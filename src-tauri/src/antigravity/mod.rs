@@ -23,9 +23,10 @@ const TAIL_BYTES: u64 = 512 << 10;
 /// How often the agy processes are listed (a scan of every process name, a cwd read once per pid).
 const PROCS_EVERY: Duration = Duration::from_secs(5);
 
-/// How many ticks in a row a pending call's step may say neither waiting nor running before the session counts as
-/// idle and its database is left alone: an interrupted turn leaves its last call without a result for ever. Not at
-/// once: between two steps the newest one is, for a moment, the finished model response.
+/// How many ticks in a row a pending call's step may say neither waiting nor running (or nothing, its database
+/// unreadable) before the session counts as idle and its database is left alone: an interrupted turn leaves its
+/// last call without a result for ever. Not at once: between two steps the newest one is, for a moment, the finished
+/// model response. A settled session is asked once more whenever its `-wal` changes: agy wrote a step since.
 const QUIET_TICKS: u32 = 5;
 
 /// What is kept of a shown conversation between ticks: its transcript as last read, and its generated title.
@@ -39,19 +40,21 @@ struct Memo {
     status: &'static str,
     /// Ticks in a row that step said nothing (`QUIET_TICKS`), since the transcript last changed.
     quiet: u32,
+    /// The database's `-wal` (len, mtime) when its step was last asked: once settled, a change asks it again.
+    wal: Option<(u64, i64)>,
     /// The Orca terminal its agy runs in (`ORCA_TERMINAL_HANDLE` of the process), to open it from the card.
     orca: Option<String>,
 }
 
 /// What the newest step's status says of a session whose transcript waits on the call `ask`: `waiting` on its
 /// permission prompt, at the `shell` while a command runs (as Claude's unanswered Bash call), `busy` while another
-/// tool runs, the model generates or the database cannot be read; None when the step is neither (done, cancelled).
+/// tool runs or the model generates; None when the step is neither (done, cancelled) or the database cannot be read.
 fn live(ask: &str, step: Option<i64>) -> Option<&'static str> {
     match step {
         Some(steps::WAITING) => Some("waiting"),
         Some(steps::RUNNING) if ask.starts_with("command: ") => Some("shell"),
-        Some(steps::RUNNING | steps::GENERATING) | None => Some("busy"),
-        Some(_) => None,
+        Some(steps::RUNNING | steps::GENERATING) => Some("busy"),
+        Some(_) | None => None,
     }
 }
 
@@ -122,7 +125,8 @@ fn orca_handle(sys: &mut System, pid: u32) -> Option<String> {
 /// The Antigravity side of each tick. Without `presence/` (no Antigravity CLI) or without a running agy nothing
 /// else is read. The processes are listed at most every PROCS_EVERY; a transcript is re-read only when its
 /// (len, mtime) changed, its tail only; a conversation's database is asked only while a tool call of its transcript
-/// has no result, and no longer once that call's step has said nothing for QUIET_TICKS (an interrupted turn).
+/// has no result, and no longer once that call's step has said nothing for QUIET_TICKS (an interrupted turn), until
+/// its `-wal` changes (only stat'ed meanwhile).
 pub struct Source {
     /// `~/.gemini/antigravity-cli`.
     root: PathBuf,
@@ -196,20 +200,30 @@ impl Source {
                     read.task = std::mem::take(&mut memo.read.task);
                 }
                 read.context = read.context.or(memo.read.context.take());
-                *memo = Memo { stamp, status: read.status, read, title: memo.title.take(), quiet: 0, orca: None };
+                *memo = Memo { stamp, status: read.status, read, title: memo.title.take(), quiet: 0, wal: None, orca: None };
             }
             // The title comes a little after the first prompt: only its small file is tried again until then.
             if changed || (stamp.is_some() && memo.title.is_none()) {
                 let title = std::fs::read_to_string(self.root.join("annotations").join(format!("{}.pbtxt", o.id))).ok().and_then(|t| title_of(&t));
                 memo.title = title.or(memo.title.take());
             }
-            if let Some(ask) = memo.read.pending.as_deref().filter(|_| memo.quiet < QUIET_TICKS) {
-                match live(ask, steps::newest(&self.root.join("conversations").join(format!("{}.db", o.id)))) {
-                    Some(status) => (memo.status, memo.quiet) = (status, 0),
-                    None => {
-                        memo.quiet += 1;
-                        memo.status = if memo.quiet < QUIET_TICKS { "busy" } else { "idle" };
+            if let Some(ask) = memo.read.pending.as_deref() {
+                let db = self.root.join("conversations").join(format!("{}.db", o.id));
+                let wal = registry::stat(&steps::wal_of(&db)).map(|f| (f.len, f.mtime_ms));
+                // Settled, but agy wrote its database since: asked once more (one tick, so a step that still says
+                // nothing settles again at once, with no flicker back to busy).
+                if memo.quiet >= QUIET_TICKS && wal != memo.wal {
+                    memo.quiet = QUIET_TICKS - 1;
+                }
+                if memo.quiet < QUIET_TICKS {
+                    match live(ask, steps::newest(&db)) {
+                        Some(status) => (memo.status, memo.quiet) = (status, 0),
+                        None => {
+                            memo.quiet += 1;
+                            memo.status = if memo.quiet < QUIET_TICKS { "busy" } else { "idle" };
+                        }
                     }
+                    memo.wal = wal;
                 }
             }
             let (sys, handle_of) = (&mut self.sys, self.handle_of);
@@ -251,7 +265,7 @@ mod tests {
             context: Some(Context { tokens: 12284, model: "gemini-4-neon-high".into() }),
             pending: Some("command: ls -la".into()),
         };
-        HashMap::from([(A.to_string(), Memo { stamp: Some((1, 1)), read, title: title.map(str::to_string), status: "busy", quiet: 0, orca: None })])
+        HashMap::from([(A.to_string(), Memo { stamp: Some((1, 1)), read, title: title.map(str::to_string), status: "busy", quiet: 0, wal: None, orca: None })])
     }
 
     #[test]
@@ -393,7 +407,7 @@ mod tests {
     fn the_step_refines_a_pending_call() {
         assert_eq!((live("command: ls", Some(9)), live("edit: a.rs", Some(9))), (Some("waiting"), Some("waiting")));
         assert_eq!((live("command: cargo build", Some(2)), live("edit: a.rs", Some(2)), live("command: ls", Some(8))), (Some("shell"), Some("busy"), Some("busy")));
-        assert_eq!(live("command: ls", None), Some("busy"), "a database that cannot be read says nothing against the transcript");
+        assert_eq!(live("command: ls", None), None, "a database that cannot be read says nothing: QUIET_TICKS settles it");
         assert_eq!((live("command: ls", Some(3)), live("command: ls", Some(6)), live("command: ls", Some(i64::MIN))), (None, None, None));
     }
 
@@ -410,12 +424,50 @@ mod tests {
         w.execute("INSERT INTO steps (idx, step_type, status) VALUES (2, 132, 6)", []).unwrap(); // cancelled
         let seen: Vec<String> = (0..QUIET_TICKS as i64 + 1).map(|t| src.roster(100 + t)[0].status.clone()).collect();
         assert_eq!(seen, ["busy", "busy", "busy", "busy", "idle", "idle"], "not at once: between two steps the newest one is a finished one");
+        assert_eq!(src.roster(150)[0].status, "idle", "settled: nothing written, the database is left alone");
         w.execute("UPDATE steps SET status = 9 WHERE idx = 2", []).unwrap();
-        assert_eq!(src.roster(200)[0].status, "idle", "settled: the database is left alone");
+        assert_eq!(src.roster(200)[0].status, "waiting", "agy wrote its database: asked again");
         // the next prompt changes the transcript: asked again
         write_lines(&transcript(&d), &[prompt(), call(), prompt(), call()]);
         assert_eq!(src.roster(300)[0].status, "waiting");
         drop(w);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A source that pairs the lock file with its agy by folder (no lock table, as off Linux): runs on every OS.
+    fn source_by_folder(d: &Path) -> Source {
+        let mut s = source(d, one_agy);
+        s.locks = d.join("no-lock-table");
+        s
+    }
+
+    #[test]
+    fn a_settled_session_is_asked_again_once_agy_writes_its_database() {
+        let d = data_dir("resettle");
+        let mut src = source_by_folder(&d);
+        write_lines(&transcript(&d), &[prompt(), call()]);
+        let db = d.join("conversations").join(format!("{A}.db"));
+        let w = rusqlite::Connection::open(&db).unwrap();
+        w.pragma_update(None, "journal_mode", "WAL").unwrap();
+        w.execute_batch(include_str!("testdata/steps.sql")).unwrap();
+        w.execute("INSERT INTO steps (idx, step_type, status) VALUES (2, 132, 3)", []).unwrap(); // a step done, the next not yet made
+        let seen: Vec<String> = (0..QUIET_TICKS as i64).map(|t| src.roster(100 + t)[0].status.clone()).collect();
+        assert_eq!(seen.last().map(String::as_str), Some("idle"), "settled: {seen:?}");
+        assert_eq!(src.roster(150)[0].status, "idle", "nothing written: still settled");
+        w.execute("INSERT INTO steps (idx, step_type, status) VALUES (3, 132, 9)", []).unwrap(); // the next call's prompt
+        let r = src.roster(200);
+        assert_eq!((r[0].status.as_str(), r[0].asks.as_deref()), ("waiting", Some("command: ls -la")), "a prompt after settling is a petition");
+        drop(w);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn an_interrupted_call_without_a_readable_database_settles_idle() {
+        let d = data_dir("nodb");
+        let mut src = source_by_folder(&d);
+        write_lines(&transcript(&d), &[prompt(), call()]); // Esc, and no database agy has open
+        let seen: Vec<String> = (0..QUIET_TICKS as i64 + 1).map(|t| src.roster(100 + t)[0].status.clone()).collect();
+        assert_eq!(seen, ["busy", "busy", "busy", "busy", "idle", "idle"], "an unreadable database says nothing, as a finished step");
         let _ = std::fs::remove_dir_all(&d);
     }
 

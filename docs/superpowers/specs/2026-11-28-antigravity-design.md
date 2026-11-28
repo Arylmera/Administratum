@@ -243,9 +243,10 @@ What the implementation and its review changed from the design above:
   ends the turn as observed; `CANCELED` / `INTERRUPTED` end it too. The pending call is the first call of the
   newest model response that has no result yet, so the second of two parallel calls can be a petition.
 - **The step status does more than "waiting".** While a call has no result: 9 is `waiting`, 2 is `shell` for a
-  command (so a long build is not flagged stuck) and busy for another tool, 8 is busy. Any other status five ticks
-  in a row means the turn was interrupted: the session is idle and its database is not asked again until the
-  transcript changes.
+  command (so a long build is not flagged stuck) and busy for another tool, 8 is busy. Any other status, or a
+  database that cannot be read, five ticks in a row means the turn was interrupted: the session is idle and its
+  database is not asked again until the transcript changes or its `-wal` does (only stat'ed meanwhile; a write
+  means agy made a step, which may be the next call's permission prompt).
 - **The task** is the prompt's first non-empty line, quoted and clipped, as for the other agents.
 - **The roster reads the transcript's last 512 KB**, keeping the task and context read before when they fall out of
   it.

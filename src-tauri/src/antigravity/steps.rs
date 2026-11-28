@@ -2,7 +2,10 @@
 //! says what the transcript cannot (it only holds finished steps): the step waits on a permission, or runs. An
 //! integer column; the protobuf columns are never touched.
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
-use std::{path::Path, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 /// `CORTEX_STEP_STATUS_WAITING`: the status of a tool step while its permission prompt is up (observed on 1.5.19,
 /// with 3 done and 7 error).
@@ -15,9 +18,7 @@ pub const GENERATING: i64 = 8;
 /// does not have it open, and a read-only open of a closed WAL database would create `-wal` and `-shm` in
 /// Antigravity's folder: never opened then), a busy or foreign database, no step.
 pub fn newest(db: &Path) -> Option<i64> {
-    let mut wal = db.as_os_str().to_owned();
-    wal.push("-wal");
-    if !db.is_file() || !Path::new(&wal).is_file() {
+    if !db.is_file() || !wal_of(db).is_file() {
         return None;
     }
     // Read-only, never `immutable` (agy writes it meanwhile); one statement in its own short transaction.
@@ -27,6 +28,13 @@ pub fn newest(db: &Path) -> Option<i64> {
         conn.query_row("SELECT status FROM steps ORDER BY idx DESC LIMIT 1", [], |r| r.get(0)).optional()
     };
     newest().ok().flatten()
+}
+
+/// The `-wal` file beside the database at `db`: it exists while agy has the database open, and grows as it writes.
+pub fn wal_of(db: &Path) -> PathBuf {
+    let mut wal = db.as_os_str().to_owned();
+    wal.push("-wal");
+    PathBuf::from(wal)
 }
 
 #[cfg(test)]
