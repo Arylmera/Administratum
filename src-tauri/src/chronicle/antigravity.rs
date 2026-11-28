@@ -29,7 +29,7 @@ fn exit_code(text: &str) -> Option<i64> {
 }
 
 /// One record as the Claude transcript lines `extract_line` and `track_turn` read, so events come from the same
-/// code: a turn's first prompt, a model response with its usage and tool calls (`run_command` -> Bash, `edit_file`
+/// code: a prompt, a model response with its usage and tool calls (`run_command` -> Bash, `edit_file`
 /// -> Edit, `write_file` -> Write, `read_file` -> Read), a tool result, and at a response without tool calls (the
 /// final answer) the turn's duration.
 pub(super) fn claude_lines(st: &mut AgCursor, rec: &Value) -> Vec<String> {
@@ -37,10 +37,9 @@ pub(super) fn claude_lines(st: &mut AgCursor, rec: &Value) -> Vec<String> {
     let Some(created) = ms_of(rec) else { return vec![] };
     match kind {
         "USER_INPUT" => {
-            st.calls.clear(); // a new prompt: no result of an earlier turn is still to come
-            if st.open.is_some() {
-                return vec![]; // steered in: the same turn
-            }
+            // Every prompt opens its turn: one left open (interrupted, refused, or steered into) is dropped, never
+            // stretched to the next answer, and no result of it is still to come.
+            st.calls.clear();
             st.open = Some(created);
             vec![json!({"type": "user", "timestamp": ts, "message": {"content": prompt_text(rec["content"].as_str().unwrap_or(""))}}).to_string()]
         }

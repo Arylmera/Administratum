@@ -14,38 +14,52 @@ pub struct Read {
     pub task: String,
     /// Model and context of the newest model response that carries tokens.
     pub context: Option<Context>,
-    /// The first tool call of the last record, when that record is a model response still waiting for its results.
+    /// The tool call the turn waits on: the first of the newest model response's calls that has no result yet.
     pub pending: Option<String>,
+}
+
+/// The operator refused a tool call: the turn ends there (a tool that merely failed does not end it).
+pub fn refused(rec: &Value) -> bool {
+    rec["status"] == "ERROR" && rec["error"].as_str().or(rec["content"].as_str()).is_some_and(|t| t.contains("user denied permission"))
 }
 
 pub fn read(text: &str) -> Read {
     let mut r = Read { status: "idle", task: "—".into(), ..Default::default() };
+    // The asks of the newest model response's tool calls, and how many results have come since.
+    let (mut calls, mut results): (Vec<String>, usize) = (vec![], 0);
     // Only whole lines: the last one may still be in the middle of a write.
     let whole = text.rfind('\n').map_or("", |i| &text[..i]);
     for rec in whole.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
-        let Some(kind) = rec["type"].as_str() else { continue };
-        let calls = rec["tool_calls"].as_array().filter(|c| !c.is_empty());
-        r.since_ms = rec["created_at"].as_str().and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok()).map_or(0, |t| t.timestamp_millis());
-        r.pending = None;
-        r.status = "busy";
-        match kind {
-            "USER_INPUT" => r.task = prompt_text(rec["content"].as_str().unwrap_or("")).to_string(),
-            "PLANNER_RESPONSE" => {
+        let stopped = matches!(rec["status"].as_str(), Some("CANCELED" | "INTERRUPTED"));
+        // Only the steps of a turn move the status: a system message or an unknown record changes nothing.
+        match rec["type"].as_str() {
+            Some("USER_INPUT") => {
+                if let Some(line) = prompt_text(rec["content"].as_str().unwrap_or("")).lines().map(str::trim).find(|l| !l.is_empty()) {
+                    r.task = crate::registry::clip(&format!("“{line}”"));
+                }
+                (r.status, calls, results) = ("busy", vec![], 0);
+            }
+            Some("PLANNER_RESPONSE") => {
                 if let Some(model) = rec["model"].as_str() {
                     let n = |k: &str| rec[k].as_u64().unwrap_or(0);
                     r.context = Some(Context { tokens: n("input_tokens").saturating_add(n("cache_read_tokens")), model: model.into() });
                 }
-                match calls {
-                    Some(c) => r.pending = Some(ask(&c[0])),
-                    None => r.status = "idle", // the turn's final answer
+                calls = if stopped || rec["status"] == "ERROR" { vec![] } else { rec["tool_calls"].as_array().into_iter().flatten().map(ask).collect() };
+                results = 0;
+                r.status = if calls.is_empty() { "idle" } else { "busy" }; // no call: the turn's final answer
+            }
+            Some("GENERIC") => {
+                results += 1;
+                r.status = "busy";
+                if stopped || refused(&rec) {
+                    (r.status, calls) = ("idle", vec![]);
                 }
             }
-            _ => {}
+            _ => continue,
         }
-        if matches!(rec["status"].as_str(), Some("ERROR" | "CANCELED" | "INTERRUPTED")) {
-            (r.status, r.pending) = ("idle", None);
-        }
+        r.since_ms = rec["created_at"].as_str().and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok()).map_or(0, |t| t.timestamp_millis());
     }
+    r.pending = calls.into_iter().nth(results);
     r
 }
 
@@ -115,7 +129,7 @@ mod tests {
     #[test]
     fn a_prompt_alone_is_busy_with_its_task() {
         let r = read(&text(&[user()]));
-        assert_eq!((r.status, r.task.as_str(), r.since_ms, r.pending, r.context), ("busy", "list the files", ms("2026-11-28T18:48:34Z"), None, None));
+        assert_eq!((r.status, r.task.as_str(), r.since_ms, r.pending, r.context), ("busy", "“list the files”", ms("2026-11-28T18:48:34Z"), None, None));
     }
 
     #[test]
@@ -136,16 +150,55 @@ mod tests {
     #[test]
     fn a_final_answer_is_idle() {
         let r = read(&text(&[user(), planner(ls()), result("DONE"), answer()]));
-        assert_eq!((r.status, r.pending, r.task.as_str()), ("idle", None, "list the files"));
+        assert_eq!((r.status, r.pending, r.task.as_str()), ("idle", None, "“list the files”"));
         assert_eq!(r.context, Some(Context { tokens: 20000, model: "gemini-4-neon-high".into() }));
         assert_eq!(read(&text(&[user(), planner(json!([]))])).status, "idle", "an empty tool_calls list is a final answer");
     }
 
     #[test]
-    fn an_error_or_cancelled_last_step_is_idle() {
-        for st in ["ERROR", "CANCELED", "INTERRUPTED"] {
-            assert_eq!(read(&text(&[user(), planner(ls()), result(st)])).status, "idle", "{st}");
+    fn a_cancelled_step_or_a_refusal_ends_the_turn_a_failed_tool_does_not() {
+        for st in ["CANCELED", "INTERRUPTED"] {
+            let r = read(&text(&[user(), planner(ls()), result(st)]));
+            assert_eq!((r.status, r.pending), ("idle", None), "{st}");
         }
+        let failed = read(&text(&[user(), planner(ls()), result("ERROR")]));
+        assert_eq!(failed.status, "busy", "the model goes on after a failed tool");
+        let refused = json!({"step_index":2,"type":"GENERIC","status":"ERROR","created_at":"2026-11-28T18:48:40Z","error":"permission check failed for unsandboxed \"ls -la\": user denied permission to run command:\nls -la"});
+        assert_eq!(read(&text(&[user(), planner(ls()), refused])).status, "idle", "the operator said no");
+        let mut cut = planner(ls());
+        cut["status"] = "CANCELED".into();
+        assert_eq!((read(&text(&[user(), cut])).status, read(&text(&[user(), planner(ls())])).pending.is_some()), ("idle", true));
+    }
+
+    #[test]
+    fn a_task_is_the_prompts_first_line_quoted_and_clipped() {
+        let prompt = |content: String| json!({"type":"USER_INPUT","status":"DONE","created_at":"2026-11-28T18:48:34Z","content":content});
+        let r = read(&text(&[prompt("<USER_REQUEST>\n\n  first line  \nsecond line\n</USER_REQUEST>".into())]));
+        assert_eq!(r.task, "“first line”");
+        let long = read(&text(&[prompt(format!("<USER_REQUEST>{}</USER_REQUEST>", "x".repeat(5000)))])).task;
+        assert!(long.chars().count() < 200 && long.starts_with("“x"), "a pasted log does not travel in the roster: {} chars", long.chars().count());
+        assert_eq!(read(&text(&[prompt("<USER_REQUEST>\n \n</USER_REQUEST>".into())])).task, "—", "an empty prompt names no task");
+    }
+
+    #[test]
+    fn pending_follows_the_calls_still_without_a_result() {
+        let two = json!([{"name":"run_command","args":{"CommandLine":"\"ls -la\""}}, {"name":"edit_file","args":{"Path":"\"a.rs\""}}]);
+        let r = read(&text(&[user(), planner(two.clone())]));
+        assert_eq!(r.pending.as_deref(), Some("command: ls -la"));
+        let r = read(&text(&[user(), planner(two.clone()), result("DONE")]));
+        assert_eq!((r.status, r.pending.as_deref()), ("busy", Some("edit: a.rs")), "the second call may still ask");
+        let r = read(&text(&[user(), planner(two), result("DONE"), result("DONE")]));
+        assert_eq!((r.status, r.pending), ("busy", None), "all answered: the model's turn");
+    }
+
+    #[test]
+    fn only_step_records_move_the_status() {
+        let note = json!({"step_index":4,"source":"SYSTEM","type":"SYSTEM_MESSAGE","status":"DONE","created_at":"2026-11-28T19:00:00Z","content":"injected"});
+        let r = read(&text(&[user(), planner(ls()), result("DONE"), answer(), note.clone()]));
+        assert_eq!((r.status, r.since_ms), ("idle", ms("2026-11-28T18:48:45Z")), "a system message after the answer changes nothing");
+        let mut other = note;
+        other["type"] = "CHECKPOINT".into();
+        assert_eq!(read(&text(&[user(), planner(ls()), other])).pending.as_deref(), Some("command: ls -la"), "nor does a record of an unknown type");
     }
 
     #[test]

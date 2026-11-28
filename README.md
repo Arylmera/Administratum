@@ -445,9 +445,10 @@ Conversations of the Antigravity CLI (`agy`) are scribes too, read from the file
 
 - A conversation is shown for as long as an `agy` has it open, idle included, and leaves when that `agy` quits:
   Antigravity keeps a lock file per open conversation. A one-shot `agy -p` shows while it runs.
-- Its status comes from its transcript (a prompt, a tool call or a tool result: working; a final answer, an error or
-  a cancelled step: idle). Its name is the title Antigravity gives the conversation, the first characters of its id
-  until it has one.
+- Its status comes from its transcript (a prompt, a tool call or a tool result: working; a final answer, a cancelled
+  step or a call you refused: idle). While a command it launched runs, it is at the shell, like a Claude session. A
+  turn you interrupt with Esc shows idle a few seconds later. Its name is the title Antigravity gives the
+  conversation, the first characters of its id until it has one.
 - A permission prompt shows as a petition with the command or the file it is about, and toasts like any other. It is
   **answered in Antigravity's own terminal**: the card, the toast and the remote view have no ✓ / ✗ for it, and
   there is no **Open in Orca** link.
@@ -697,7 +698,7 @@ configuration, and installs no hooks. It reads:
 | `~/.local/share/opencode/opencode.db` (OpenCode 2.x), read-only, only while OpenCode has it open | OpenCode sessions, their prompts, context, subagents, Chronicon events and tokens |
 | `~/.gemini/antigravity-cli/presence/*.lock`, and on Linux `/proc/locks` | Which Antigravity conversations an `agy` holds open, and which process. The lock files are listed, never opened, locked or tested |
 | `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl`, `annotations/<id>.pbtxt`, `cache/last_conversations.json` | An Antigravity conversation's status, task, model and context, its Chronicon events and tokens, its title, its folder |
-| `~/.gemini/antigravity-cli/conversations/<id>.db`, read-only, only while `agy` has it open and its transcript ends on a tool call | Whether that call waits on a permission prompt: one number, the status of its newest step |
+| `~/.gemini/antigravity-cli/conversations/<id>.db`, read-only, only while `agy` has it open and a tool call of its transcript has no result | Whether that call waits on a permission prompt or runs: one number, the status of its newest step |
 | `~/.local/state/opencode/service.json` | OpenCode's local service: its address (accepted only on `127.0.0.1` / `localhost` / `::1`) and password, used to ask which sessions run and wait, and to send an answer you clicked. The password is never stored, logged or shown |
 | `.git/HEAD` in or above each session's working directory (following a worktree's `.git` file) | The branch shown under the department plaque. Read directly, git is never run |
 | `.git/config`, `.git/refs/remotes/<remote>/<branch>` and `.git/packed-refs`, same lookup, only while *Show the CI result after a push* is on | The GitHub repository, the pushed commit's full SHA and the default branch (`refs/remotes/<remote>/HEAD`) for the CI check. Read directly, git is never run |

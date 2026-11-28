@@ -2534,7 +2534,6 @@ mod tests {
             ag("GENERIC", 2, 2_500, serde_json::json!({"content":"edited"})),
             ag("GENERIC", 3, 2_600, serde_json::json!({"content":"written"})),
             ag("GENERIC", 4, 2_700, serde_json::json!({"content":"read"})),
-            ag_prompt(5, 3_000, "and the toast"), // steered in: the same turn
             ag_planner(6, 61_000, "gemini-4-carbon-high", (1, 0, 1), &[]),
             ag("SYSTEM_MESSAGE", 7, 62_000, serde_json::json!({"content":"injected"})),
         ];
@@ -2547,10 +2546,26 @@ mod tests {
                 Usage { ts: 61_000, model: "gemini-4-carbon-high".into(), tokens: Tokens { input: 1, output: 1, cache_read: 0, cache_write: 0 }, in_window: false },
             ]
         );
-        assert_eq!(turns, [Turn { ts: 61_000, ms: 60_000 }], "first prompt to the final answer, the steered prompt inside it");
+        assert_eq!(turns, [Turn { ts: 61_000, ms: 60_000 }], "first prompt to the final answer");
         assert_eq!((st.cur.turn.started_ms, st.cur.turn.tools), (Some(1_000), 3));
         assert_eq!(st.cur.turn.files, ["src/a.rs", "notes.md"]);
         assert!(st.open.is_none() && st.calls.is_empty());
+    }
+
+    #[test]
+    fn antigravity_an_interrupted_turn_does_not_merge_into_the_next() {
+        let mut st = AgCursor::default();
+        let lines = [
+            ag_prompt(0, 1_000, "build it"),
+            ag_planner(1, 2_000, "m", (1, 0, 1), &[("edit_file", "Path", "old.rs")]), // Esc: no result, no answer
+            ag_prompt(2, 14_400_000, "something else"),
+            ag_planner(3, 14_405_000, "m", (1, 0, 1), &[("run_command", "CommandLine", "ls")]),
+            ag_result(4, 14_406_000, "", 0),
+            ag_planner(5, 14_410_000, "m", (1, 0, 1), &[]),
+        ];
+        let (_, _, turns, _) = ag_feed(&mut st, &lines);
+        assert_eq!(turns, [Turn { ts: 14_410_000, ms: 10_000 }], "four idle hours are no working time");
+        assert_eq!((st.cur.turn.started_ms, st.cur.turn.tools, st.cur.turn.files.len()), (Some(14_400_000), 1, 0), "the card's turn is the new one");
     }
 
     #[test]

@@ -23,6 +23,11 @@ const TAIL_BYTES: u64 = 512 << 10;
 /// How often the agy processes are listed (a scan of every process name, a cwd read once per pid).
 const PROCS_EVERY: Duration = Duration::from_secs(5);
 
+/// How many ticks in a row a pending call's step may say neither waiting nor running before the session counts as
+/// idle and its database is left alone: an interrupted turn leaves its last call without a result for ever. Not at
+/// once: between two steps the newest one is, for a moment, the finished model response.
+const QUIET_TICKS: u32 = 5;
+
 /// What is kept of a shown conversation between ticks: its transcript as last read, and its generated title.
 #[derive(Clone, Debug, Default)]
 struct Memo {
@@ -30,17 +35,33 @@ struct Memo {
     stamp: Option<(u64, i64)>,
     read: Read,
     title: Option<String>,
+    /// The status shown: the transcript's, refined by the newest step while a tool call has no result (`live`).
+    status: &'static str,
+    /// Ticks in a row that step said nothing (`QUIET_TICKS`), since the transcript last changed.
+    quiet: u32,
 }
 
-/// The hall's Antigravity sessions: one per open conversation, `waiting` (on a permission, since `waiting[id]`) when
-/// it is in that map, else what its transcript says. The name is the generated title, the short id until one exists.
+/// What the newest step's status says of a session whose transcript waits on the call `ask`: `waiting` on its
+/// permission prompt, at the `shell` while a command runs (as Claude's unanswered Bash call), `busy` while another
+/// tool runs, the model generates or the database cannot be read; None when the step is neither (done, cancelled).
+fn live(ask: &str, step: Option<i64>) -> Option<&'static str> {
+    match step {
+        Some(steps::WAITING) => Some("waiting"),
+        Some(steps::RUNNING) if ask.starts_with("command: ") => Some("shell"),
+        Some(steps::RUNNING | steps::GENERATING) | None => Some("busy"),
+        Some(_) => None,
+    }
+}
+
+/// The hall's Antigravity sessions: one per open conversation, in its memo's status; `waiting` (on a permission)
+/// since `waiting[id]`. The name is the generated title, the short id until one exists.
 fn build(open: &[Open], memos: &HashMap<String, Memo>, waiting: &HashMap<String, i64>) -> Vec<Session> {
     let temp_root = std::env::temp_dir().to_string_lossy().into_owned();
     let mut out: Vec<Session> = open
         .iter()
         .map(|o| {
-            let memo = memos.get(&o.id).cloned().unwrap_or_else(|| Memo { read: transcript::read(""), ..Default::default() });
-            let since = waiting.get(&o.id).copied();
+            let memo = memos.get(&o.id).cloned().unwrap_or_else(Memo::fresh);
+            let since = waiting.get(&o.id).copied().filter(|_| memo.status == "waiting");
             let temp = registry::temp_dept(&o.cwd, &temp_root);
             Session {
                 id: o.id.clone(),
@@ -49,7 +70,7 @@ fn build(open: &[Open], memos: &HashMap<String, Memo>, waiting: &HashMap<String,
                 temp: temp.is_some(),
                 dept: temp.unwrap_or_else(|| registry::dept_of(&o.cwd)),
                 cwd: o.cwd.clone(),
-                status: if since.is_some() { "waiting" } else { memo.read.status }.into(),
+                status: memo.status.into(),
                 waiting_for: since.map(|_| "permission".into()),
                 since_ms: since.unwrap_or(memo.read.since_ms),
                 task: memo.read.task.clone(),
@@ -63,6 +84,13 @@ fn build(open: &[Open], memos: &HashMap<String, Memo>, waiting: &HashMap<String,
         .collect();
     out.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
     out
+}
+
+impl Memo {
+    /// A conversation just opened: no transcript yet.
+    fn fresh() -> Self {
+        Memo { read: transcript::read(""), status: "idle", ..Default::default() }
+    }
 }
 
 /// The title in `annotations/<id>.pbtxt`: the text between the quotes of its `title:"…"` line.
@@ -82,8 +110,8 @@ fn scan_agy(sys: &mut System) -> Vec<(u32, String)> {
 
 /// The Antigravity side of each tick. Without `presence/` (no Antigravity CLI) or without a running agy nothing
 /// else is read. The processes are listed at most every PROCS_EVERY; a transcript is re-read only when its
-/// (len, mtime) changed, its tail only; a conversation's database is asked only while its transcript ends on a
-/// tool call still waiting for its result.
+/// (len, mtime) changed, its tail only; a conversation's database is asked only while a tool call of its transcript
+/// has no result, and no longer once that call's step has said nothing for QUIET_TICKS (an interrupted turn).
 pub struct Source {
     /// `~/.gemini/antigravity-cli`.
     root: PathBuf,
@@ -143,19 +171,32 @@ impl Source {
             let file = self.root.join("brain").join(&o.id).join(".system_generated").join("logs").join("transcript.jsonl");
             let stat = registry::stat(&file);
             let stamp = stat.as_ref().map(|f| (f.len, f.mtime_ms));
-            let memo = self.memos.entry(o.id.clone()).or_insert_with(|| Memo { read: transcript::read(""), ..Default::default() });
-            if memo.stamp != stamp || (stamp.is_some() && memo.title.is_none()) {
+            let memo = self.memos.entry(o.id.clone()).or_insert_with(Memo::fresh);
+            let changed = memo.stamp != stamp;
+            if changed {
                 let mut read = transcript::read(&registry::file_tail(&file, TAIL_BYTES).unwrap_or_default());
                 // A long turn can push the prompt or the last model response out of the tail: keep the ones read before.
                 if read.task == "—" {
                     read.task = std::mem::take(&mut memo.read.task);
                 }
                 read.context = read.context.or(memo.read.context.take());
-                let title = std::fs::read_to_string(self.root.join("annotations").join(format!("{}.pbtxt", o.id))).ok().and_then(|t| title_of(&t));
-                *memo = Memo { stamp, read, title: title.or(memo.title.take()) };
+                *memo = Memo { stamp, status: read.status, read, title: memo.title.take(), quiet: 0 };
             }
-            let asks = memo.read.pending.is_some() && steps::waiting(&self.root.join("conversations").join(format!("{}.db", o.id)));
-            if asks {
+            // The title comes a little after the first prompt: only its small file is tried again until then.
+            if changed || (stamp.is_some() && memo.title.is_none()) {
+                let title = std::fs::read_to_string(self.root.join("annotations").join(format!("{}.pbtxt", o.id))).ok().and_then(|t| title_of(&t));
+                memo.title = title.or(memo.title.take());
+            }
+            if let Some(ask) = memo.read.pending.as_deref().filter(|_| memo.quiet < QUIET_TICKS) {
+                match live(ask, steps::newest(&self.root.join("conversations").join(format!("{}.db", o.id)))) {
+                    Some(status) => (memo.status, memo.quiet) = (status, 0),
+                    None => {
+                        memo.quiet += 1;
+                        memo.status = if memo.quiet < QUIET_TICKS { "busy" } else { "idle" };
+                    }
+                }
+            }
+            if memo.status == "waiting" {
                 self.waiting.entry(o.id.clone()).or_insert(now_ms);
             } else {
                 self.waiting.remove(&o.id);
@@ -191,21 +232,23 @@ mod tests {
             context: Some(Context { tokens: 12284, model: "gemini-4-neon-high".into() }),
             pending: Some("command: ls -la".into()),
         };
-        HashMap::from([(A.to_string(), Memo { stamp: Some((1, 1)), read, title: title.map(str::to_string) })])
+        HashMap::from([(A.to_string(), Memo { stamp: Some((1, 1)), read, title: title.map(str::to_string), status: "busy", quiet: 0 })])
     }
 
     #[test]
     fn build_makes_a_scribe_per_open_conversation() {
-        let s = &build(&open_a("/home/x/git/Terra"), &busy_memo(Some("Fix the gate")), &HashMap::new())[0];
+        let s = &build(&open_a("/home/x/git/Terra"), &busy_memo(Some("Fix the gate")), &HashMap::from([(A.to_string(), 5000)]))[0];
         assert_eq!((s.id.as_str(), s.name.as_str(), s.title.as_deref(), s.pid, s.cwd.as_str(), s.dept.as_str()), (A, "Fix the gate", Some("Fix the gate"), 42, "/home/x/git/Terra", "Terra"));
-        assert_eq!((s.status.as_str(), s.since_ms, s.task.as_str(), &s.waiting_for, &s.asks), ("busy", 1000, "list the files", &None, &None));
+        assert_eq!((s.status.as_str(), s.since_ms, s.task.as_str(), &s.waiting_for, &s.asks), ("busy", 1000, "list the files", &None, &None), "a waiting time left over is not shown on a busy scribe");
         assert_eq!(s.context, Some(Context { tokens: 12284, model: "gemini-4-neon-high".into() }));
         assert_eq!((s.source, &s.orca, &s.web, &s.opencode_request, s.helpers.len(), s.temp), (Agent::Antigravity, &None, &None, &None, 0, false));
     }
 
     #[test]
     fn a_pending_call_on_a_waiting_step_is_a_petition() {
-        let s = &build(&open_a("/w/Terra"), &busy_memo(None), &HashMap::from([(A.to_string(), 5000)]))[0];
+        let mut memos = busy_memo(None);
+        memos.get_mut(A).unwrap().status = "waiting";
+        let s = &build(&open_a("/w/Terra"), &memos, &HashMap::from([(A.to_string(), 5000)]))[0];
         assert_eq!((s.status.as_str(), s.waiting_for.as_deref(), s.asks.as_deref(), s.since_ms), ("waiting", Some("permission"), Some("command: ls -la"), 5000));
     }
 
@@ -287,7 +330,7 @@ mod tests {
         write_lines(&transcript(&d), &[prompt(), call()]);
         std::fs::write(d.join("annotations").join(format!("{A}.pbtxt")), "title:\"List Files\"").unwrap();
         let r = src.roster(200);
-        assert_eq!((r[0].status.as_str(), r[0].name.as_str(), r[0].task.as_str(), r[0].cwd.as_str(), r[0].pid), ("busy", "List Files", "list the files", "/w/Terra", 42));
+        assert_eq!((r[0].status.as_str(), r[0].name.as_str(), r[0].task.as_str(), r[0].cwd.as_str(), r[0].pid), ("busy", "List Files", "“list the files”", "/w/Terra", 42));
         assert_eq!(r[0].context.as_ref().map(|c| c.tokens), Some(15));
         assert_eq!(src.files().iter().map(|(id, f)| (id.as_str(), f.path.clone())).collect::<Vec<_>>(), [(A, transcript(&d))]);
 
@@ -303,6 +346,8 @@ mod tests {
         w.execute("UPDATE steps SET status = 3 WHERE idx = 2", []).unwrap();
         let r = src.roster(500);
         assert_eq!((r[0].status.as_str(), &r[0].asks), ("busy", &None), "allowed: back to work");
+        w.execute("INSERT INTO steps (idx, step_type, status) VALUES (3, 132, 2)", []).unwrap();
+        assert_eq!(src.roster(600)[0].status, "shell", "its command runs: at the shell, never flagged silent");
         drop(w);
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -318,6 +363,48 @@ mod tests {
         src.procs = None; // the next listing
         assert!(src.roster(200).is_empty(), "the lock file stays, its holder is gone");
         assert!(src.files().is_empty());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_step_refines_a_pending_call() {
+        assert_eq!((live("command: ls", Some(9)), live("edit: a.rs", Some(9))), (Some("waiting"), Some("waiting")));
+        assert_eq!((live("command: cargo build", Some(2)), live("edit: a.rs", Some(2)), live("command: ls", Some(8))), (Some("shell"), Some("busy"), Some("busy")));
+        assert_eq!(live("command: ls", None), Some("busy"), "a database that cannot be read says nothing against the transcript");
+        assert_eq!((live("command: ls", Some(3)), live("command: ls", Some(6)), live("command: ls", Some(i64::MIN))), (None, None, None));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_interrupted_call_settles_idle_and_is_asked_no_more() {
+        let d = data_dir("esc");
+        let mut src = source(&d, one_agy);
+        write_lines(&transcript(&d), &[prompt(), call()]); // Esc: the call never gets its result
+        let db = d.join("conversations").join(format!("{A}.db"));
+        let w = rusqlite::Connection::open(&db).unwrap();
+        w.pragma_update(None, "journal_mode", "WAL").unwrap();
+        w.execute_batch(include_str!("testdata/steps.sql")).unwrap();
+        w.execute("INSERT INTO steps (idx, step_type, status) VALUES (2, 132, 6)", []).unwrap(); // cancelled
+        let seen: Vec<String> = (0..QUIET_TICKS as i64 + 1).map(|t| src.roster(100 + t)[0].status.clone()).collect();
+        assert_eq!(seen, ["busy", "busy", "busy", "busy", "idle", "idle"], "not at once: between two steps the newest one is a finished one");
+        w.execute("UPDATE steps SET status = 9 WHERE idx = 2", []).unwrap();
+        assert_eq!(src.roster(200)[0].status, "idle", "settled: the database is left alone");
+        // the next prompt changes the transcript: asked again
+        write_lines(&transcript(&d), &[prompt(), call(), prompt(), call()]);
+        assert_eq!(src.roster(300)[0].status, "waiting");
+        drop(w);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_title_that_comes_later_is_picked_up() {
+        let d = data_dir("title");
+        let mut src = source(&d, one_agy);
+        write_lines(&transcript(&d), &[prompt()]);
+        assert_eq!(src.roster(100)[0].name, "10944192");
+        std::fs::write(d.join("annotations").join(format!("{A}.pbtxt")), "title:\"Later\"").unwrap();
+        assert_eq!(src.roster(200)[0].name, "Later", "without any change of the transcript");
         let _ = std::fs::remove_dir_all(&d);
     }
 

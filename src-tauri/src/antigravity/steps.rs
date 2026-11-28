@@ -1,21 +1,24 @@
-//! The one read of a conversation's database (`conversations/<uuid>.db`): whether its newest step waits on the
-//! user, which the transcript cannot say (it only holds finished steps). An integer column; the protobuf columns
-//! are never touched.
+//! The one read of a conversation's database (`conversations/<uuid>.db`): the status of its newest step, which
+//! says what the transcript cannot (it only holds finished steps): the step waits on a permission, or runs. An
+//! integer column; the protobuf columns are never touched.
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use std::{path::Path, time::Duration};
 
 /// `CORTEX_STEP_STATUS_WAITING`: the status of a tool step while its permission prompt is up (observed on 1.5.19,
-/// with 2 running, 3 done, 7 error, 8 generating).
+/// with 3 done and 7 error).
 pub const WAITING: i64 = 9;
+/// A tool step that runs, and a model response being generated.
+pub const RUNNING: i64 = 2;
+pub const GENERATING: i64 = 8;
 
-/// Whether the newest step of the database at `db` waits on the user. False when it cannot be said: no `-wal`
-/// beside it (agy does not have it open, and a read-only open of a closed WAL database would create `-wal` and
-/// `-shm` in Antigravity's folder: never opened then), a busy or foreign database, no step.
-pub fn waiting(db: &Path) -> bool {
+/// The status of the newest step of the database at `db`. None when it cannot be said: no `-wal` beside it (agy
+/// does not have it open, and a read-only open of a closed WAL database would create `-wal` and `-shm` in
+/// Antigravity's folder: never opened then), a busy or foreign database, no step.
+pub fn newest(db: &Path) -> Option<i64> {
     let mut wal = db.as_os_str().to_owned();
     wal.push("-wal");
     if !db.is_file() || !Path::new(&wal).is_file() {
-        return false;
+        return None;
     }
     // Read-only, never `immutable` (agy writes it meanwhile); one statement in its own short transaction.
     let newest = || -> rusqlite::Result<Option<i64>> {
@@ -23,7 +26,7 @@ pub fn waiting(db: &Path) -> bool {
         conn.busy_timeout(Duration::from_millis(200))?;
         conn.query_row("SELECT status FROM steps ORDER BY idx DESC LIMIT 1", [], |r| r.get(0)).optional()
     };
-    newest().ok().flatten() == Some(WAITING)
+    newest().ok().flatten()
 }
 
 #[cfg(test)]
@@ -62,25 +65,25 @@ mod tests {
         for (idx, kind, status) in [(0, 14, 3), (1, 15, 3), (2, 132, WAITING)] {
             step(&w, idx, kind, status);
         }
-        assert!(waiting(&db), "the tool step waits for its permission");
+        assert_eq!(newest(&db), Some(WAITING), "the tool step waits for its permission");
         step(&w, 2, 132, 3);
-        assert!(!waiting(&db), "allowed and done");
+        assert_eq!(newest(&db), Some(3), "allowed and done");
         step(&w, 2, 132, WAITING);
         step(&w, 3, 132, 2);
-        assert!(!waiting(&db), "an older waiting step under a running one");
+        assert_eq!(newest(&db), Some(RUNNING), "an older waiting step under a running one");
         drop(w);
         let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
-    fn an_empty_or_foreign_database_is_not_waiting() {
+    fn an_empty_or_foreign_database_says_nothing() {
         let d = dir("foreign");
         let (empty, foreign) = (d.join("empty.db"), d.join("foreign.db"));
         let (a, b) = (writer(&empty, SCHEMA), writer(&foreign, "CREATE TABLE other (x);"));
-        assert!(!waiting(&empty) && !waiting(&foreign) && !waiting(&d.join("missing.db")));
+        assert_eq!((newest(&empty), newest(&foreign), newest(&d.join("missing.db"))), (None, None, None));
         std::fs::write(d.join("junk.db"), "not a database").unwrap();
         std::fs::write(d.join("junk.db-wal"), "").unwrap();
-        assert!(!waiting(&d.join("junk.db")));
+        assert_eq!(newest(&d.join("junk.db")), None);
         drop((a, b));
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -91,11 +94,11 @@ mod tests {
         let db = d.join("c.db");
         let w = writer(&db, SCHEMA);
         step(&w, 0, 132, WAITING);
-        assert!(waiting(&db));
+        assert_eq!(newest(&db), Some(WAITING));
         drop(w); // agy quits: the last connection checkpoints and removes the -wal
         let before = listing(&d);
         assert_eq!(before, ["c.db"], "no sidecar left by the writer");
-        assert!(!waiting(&db), "not read without its -wal");
+        assert_eq!(newest(&db), None, "not read without its -wal");
         assert_eq!(listing(&d), before, "and nothing created in Antigravity's folder");
         let _ = std::fs::remove_dir_all(&d);
     }
