@@ -12,7 +12,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod antigravity;
 mod opencode;
+pub use antigravity::{feed_antigravity, AgCursor};
 pub use opencode::{feed_opencode, Msg, OcCursor, OPENCODE_BATCH};
 mod report;
 pub use report::{report, write_capture};
@@ -820,6 +822,8 @@ pub struct Chronicle {
     /// Per OpenCode session id: the seq read up to and when it was last read (ms), saved with the offsets.
     seqs: HashMap<String, (i64, i64)>,
     oc: HashMap<String, OcCursor>,
+    /// Per Antigravity conversation id: its transcript's pairing and turn state (its offset is in `offsets`).
+    ag: HashMap<String, AgCursor>,
     tithe: Tithe,
     last_flush_ms: i64,
     /// Tithe or offsets changed since the last flush.
@@ -895,7 +899,7 @@ impl Chronicle {
         prune_seqs(&mut seqs, today_start);
         let today = day_of(now_ms);
         let tithe = load_tithe(&dir, &today).unwrap_or_else(|| Tithe::new(&today));
-        Chronicle { dir, offsets, cursors: HashMap::new(), seqs, oc: HashMap::new(), tithe, last_flush_ms: now_ms, dirty: false, recent: HashMap::new(), ci: vec![] }
+        Chronicle { dir, offsets, cursors: HashMap::new(), seqs, oc: HashMap::new(), ag: HashMap::new(), tithe, last_flush_ms: now_ms, dirty: false, recent: HashMap::new(), ci: vec![] }
     }
 
     pub fn dir(&self) -> &Path {
@@ -1032,6 +1036,37 @@ impl Chronicle {
     /// Each OpenCode hall session's current turn, by session id (as `turns`).
     pub fn opencode_turns(&self) -> impl Iterator<Item = (String, TurnSummary)> + '_ {
         self.oc.iter().filter(|(_, st)| st.main && st.cur.turn.started()).map(|(id, st)| (id.clone(), st.cur.turn.clone()))
+    }
+
+    /// New events from the Antigravity conversations in the hall, tokens to the Tithe: `files` gives each one's
+    /// transcript (antigravity `Source::files`), read like a Claude transcript (the same offsets, a first read
+    /// keeps today's entries only), each record translated by `feed_antigravity`.
+    pub fn read_antigravity(&mut self, roster: &[Session], files: &[(String, FileStat)], now_ms: i64) -> Vec<Event> {
+        let today_start = midnight_ms(now_ms);
+        let mut events = vec![];
+        for (id, f) in files {
+            let Some(s) = roster.iter().find(|s| s.id == *id && s.source == Agent::Antigravity) else { continue };
+            let key = f.path.to_string_lossy().into_owned();
+            let st = self.ag.entry(id.clone()).or_default();
+            let mut found = Found::default();
+            let read = read_new(f, self.offsets.get(&key).copied(), today_start, |line, today_only| {
+                let src = Src { session_id: &s.id, name: &s.name, dept: &s.dept, helper: None, branch: s.branch.as_deref().filter(|_| !today_only), cwd: &s.cwd, live: !today_only };
+                feed_antigravity(st, line, if today_only { today_start } else { i64::MIN }, &src, &mut found);
+            });
+            self.ci.append(&mut st.cur.ci);
+            let Some(offset) = read else { continue };
+            if self.offsets.insert(key, offset) != Some(offset) {
+                self.dirty = true;
+            }
+            self.absorb(s, found, &mut events);
+        }
+        self.ag.retain(|id, _| files.iter().any(|(f, _)| f == id));
+        events
+    }
+
+    /// Each Antigravity hall session's current turn, by session id (as `turns`).
+    pub fn antigravity_turns(&self) -> impl Iterator<Item = (String, TurnSummary)> + '_ {
+        self.ag.iter().filter(|(_, st)| st.cur.turn.started()).map(|(id, st)| (id.clone(), st.cur.turn.clone()))
     }
 
     /// The Tithe of `ts`'s day, rolling over (flushing the old one, dropping offsets of files
@@ -2443,5 +2478,133 @@ mod tests {
         let saved = fs::read_to_string(d.join(format!("{}.tithe.json", day_of(ts)))).unwrap();
         assert!(!saved.contains("window") && saved.contains("\"fine\""), "fine is saved, the window never");
         let _ = fs::remove_dir_all(&d);
+    }
+
+    // ---- Antigravity records (shapes read from the CLI 1.5.19's transcript.jsonl) ----
+
+    fn ag(kind: &str, step: i64, ts: i64, extra: Value) -> String {
+        let mut d = serde_json::json!({"step_index":step,"source":"MODEL","type":kind,"status":"DONE","created_at":iso(ts)});
+        d.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        d.to_string()
+    }
+    fn ag_prompt(step: i64, ts: i64, text: &str) -> String {
+        ag("USER_INPUT", step, ts, serde_json::json!({"content": format!("<USER_REQUEST>\n{text}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>x</ADDITIONAL_METADATA>")}))
+    }
+    /// A model response: its tool calls as (name, argument key, value), arguments JSON-encoded once more as agy does.
+    fn ag_planner(step: i64, ts: i64, model: &str, tokens: (u64, u64, u64), calls: &[(&str, &str, &str)]) -> String {
+        let calls: Vec<Value> = calls.iter().map(|(n, k, v)| serde_json::json!({"name": n, "args": {*k: Value::from(*v).to_string()}})).collect();
+        ag("PLANNER_RESPONSE", step, ts, serde_json::json!({"model":model,"input_tokens":tokens.0,"cache_read_tokens":tokens.1,"output_tokens":tokens.2,"tool_calls":calls}))
+    }
+    fn ag_result(step: i64, ts: i64, text: &str, exit: i64) -> String {
+        ag("GENERIC", step, ts, serde_json::json!({"content": format!("Created At: x\nCommand exited with code {exit}.\n\nCommand output:\n{text}")}))
+    }
+    fn ag_feed(st: &mut AgCursor, lines: &[String]) -> Found {
+        let mut out = Found::default();
+        for l in lines {
+            feed_antigravity(st, l, i64::MIN, &SRC, &mut out);
+        }
+        out
+    }
+
+    #[test]
+    fn antigravity_tools_give_the_same_events_as_claude_ones() {
+        let cases = [
+            ("cargo test", "test result: FAILED. 4 passed; 1 failed;", 101),
+            ("cargo test", "test result: ok. 5 passed; 0 failed;", 0),
+            ("git commit -m \"agy: read sessions\"", "[agy 1a2b] agy: read sessions", 0),
+            ("git push origin agy", "", 0),
+            ("cargo build", "error[E0425]: cannot find value", 101),
+        ];
+        for (i, (cmd, text, exit)) in cases.iter().enumerate() {
+            let id = format!("t{i}");
+            let claude = run(&mut Cursor::default(), &[bash_use(&id, cmd, 5), result(&id, (*text).into(), Some(*exit != 0), 5)]);
+            let lines = [ag_planner(1, 5, "gemini-4-neon-high", (1, 0, 1), &[("run_command", "CommandLine", cmd)]), ag_result(2, 5, text, *exit)];
+            let (ev, _, _, _) = ag_feed(&mut AgCursor::default(), &lines);
+            assert_eq!(kinds(&ev).iter().map(|(k, _)| *k).collect::<Vec<_>>(), kinds(&claude).iter().map(|(k, _)| *k).collect::<Vec<_>>(), "{cmd}");
+            assert!(!ev.is_empty(), "{cmd}: the case must yield an event");
+        }
+    }
+
+    #[test]
+    fn antigravity_tokens_turns_and_files() {
+        let mut st = AgCursor::default();
+        let lines = [
+            ag_prompt(0, 1_000, "fix the card"),
+            ag_planner(1, 2_000, "gemini-4-carbon-high", (100, 50, 20), &[("edit_file", "Path", "C:\\git\\Terra\\src\\a.rs"), ("write_file", "Path", "notes.md"), ("read_file", "Path", "x")]),
+            ag("GENERIC", 2, 2_500, serde_json::json!({"content":"edited"})),
+            ag("GENERIC", 3, 2_600, serde_json::json!({"content":"written"})),
+            ag("GENERIC", 4, 2_700, serde_json::json!({"content":"read"})),
+            ag_prompt(5, 3_000, "and the toast"), // steered in: the same turn
+            ag_planner(6, 61_000, "gemini-4-carbon-high", (1, 0, 1), &[]),
+            ag("SYSTEM_MESSAGE", 7, 62_000, serde_json::json!({"content":"injected"})),
+        ];
+        let (ev, usage, turns, _) = ag_feed(&mut st, &lines);
+        assert!(ev.is_empty(), "{:?}", kinds(&ev));
+        assert_eq!(
+            usage,
+            [
+                Usage { ts: 2_000, model: "gemini-4-carbon-high".into(), tokens: Tokens { input: 100, output: 20, cache_read: 50, cache_write: 0 }, in_window: false },
+                Usage { ts: 61_000, model: "gemini-4-carbon-high".into(), tokens: Tokens { input: 1, output: 1, cache_read: 0, cache_write: 0 }, in_window: false },
+            ]
+        );
+        assert_eq!(turns, [Turn { ts: 61_000, ms: 60_000 }], "first prompt to the final answer, the steered prompt inside it");
+        assert_eq!((st.cur.turn.started_ms, st.cur.turn.tools), (Some(1_000), 3));
+        assert_eq!(st.cur.turn.files, ["src/a.rs", "notes.md"]);
+        assert!(st.open.is_none() && st.calls.is_empty());
+    }
+
+    #[test]
+    fn antigravity_tokens_never_count_in_the_usage_window() {
+        let (_, usage, _, _) = ag_feed(&mut AgCursor::default(), &[ag_planner(1, 5, "claude-opus-5-5-high", (10, 0, 5), &[])]);
+        assert_eq!(usage.len(), 1);
+        assert!(!usage[0].in_window, "a Claude model run through Antigravity is billed by Google");
+    }
+
+    #[test]
+    fn antigravity_refusals_pair_and_are_not_tool_errors() {
+        let two = [("run_command", "CommandLine", "curl x"), ("edit_file", "Path", "a.rs")];
+        let denied = ag("GENERIC", 2, 6, serde_json::json!({"status":"ERROR","error":"permission check failed for unsandboxed \"curl x\": user denied permission to run command:\ncurl x"}));
+        let failed = ag("GENERIC", 3, 7, serde_json::json!({"status":"ERROR","error":"File not found: a.rs"}));
+        let (ev, _, _, _) = ag_feed(&mut AgCursor::default(), &[ag_planner(1, 5, "m", (1, 0, 1), &two), denied, failed]);
+        assert_eq!(kinds(&ev), [("tool-error", "Edit · File not found: a.rs")], "the refusal is no error, and the next result is the next call's");
+        // garbage and records of no interest never panic and leave nothing
+        let mut st = AgCursor::default();
+        let junk = [
+            "not json".to_string(),
+            "[1]".into(),
+            "{}".into(),
+            ag("GENERIC", 1, 5, serde_json::json!({"content":"orphan result"})),
+            serde_json::json!({"type":"PLANNER_RESPONSE","created_at":"never"}).to_string(),
+        ];
+        let (ev, usage, turns, _) = ag_feed(&mut st, &junk);
+        assert!(ev.is_empty() && usage.is_empty() && turns.is_empty());
+    }
+
+    #[test]
+    fn chronicle_reads_an_antigravity_transcript_once() {
+        let root = temp_dir("antigravity");
+        let t = now();
+        let mut c = Chronicle::open(root.join("chron"), t, true);
+        let s = Session { source: Agent::Antigravity, ..crate::registry::tests_session("conv-a") };
+        let file = root.join("transcript.jsonl");
+        let commit = |step: i64, msg: &str| {
+            [ag_planner(step, t, "gemini-4-neon-high", (1, 3, 2), &[("run_command", "CommandLine", &format!("git commit -m {msg}"))]), ag_result(step + 1, t, "", 0)].join("\n") + "\n"
+        };
+        fs::write(&file, commit(1, "first")).unwrap();
+        let files = |file: &Path| vec![("conv-a".to_string(), crate::registry::stat(file).unwrap())];
+        let ev = c.read_antigravity(std::slice::from_ref(&s), &files(&file), t);
+        assert_eq!(kinds(&ev), [("commit", "first")]);
+        assert_eq!(ev[0].session_id, "conv-a");
+        assert_eq!(tithe_of(&c.dir, &c.tithe, &day_of(t)).by_project["Terra"].tokens, 6);
+        assert!(c.read_antigravity(std::slice::from_ref(&s), &files(&file), t).is_empty(), "nothing new");
+        fs::write(&file, commit(1, "first") + &commit(3, "second")).unwrap();
+        assert_eq!(kinds(&c.read_antigravity(std::slice::from_ref(&s), &files(&file), t)), [("commit", "second")], "only what was appended");
+        assert!(c.read_antigravity(&[], &files(&file), t).is_empty(), "not in the hall: not read");
+        let claude = crate::registry::tests_session("conv-a");
+        assert!(c.read_antigravity(std::slice::from_ref(&claude), &files(&file), t).is_empty(), "another agent's session of that id: not read");
+        assert_eq!(tithe_of(&c.dir, &c.tithe, &day_of(t)).by_project["Terra"].tokens, 12);
+        assert!(c.antigravity_turns().any(|(id, turn)| id == "conv-a" && turn.tools == 2));
+        assert!(c.read_antigravity(std::slice::from_ref(&s), &[], t).is_empty());
+        assert_eq!(c.antigravity_turns().count(), 0, "gone from the hall: its cursor is dropped");
     }
 }

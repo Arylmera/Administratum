@@ -760,8 +760,10 @@ fn poll_loop(app: AppHandle, demo: bool) {
                     let mut ev = c.read_transcripts(&roster, &poller.files, now);
                     let family = opencode.family();
                     ev.extend(opencode.with_messages(|rows| c.read_opencode(&roster, &family, rows, now)));
+                    ev.extend(c.read_antigravity(&roster, antigravity.files(), now));
                     turns = c.turns(&poller.files);
                     turns.extend(c.opencode_turns());
+                    turns.extend(c.antigravity_turns());
                     pairs = c.conflicts(&roster, now);
                     pushes = c.take_ci();
                     ev

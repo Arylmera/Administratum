@@ -451,6 +451,9 @@ Conversations of the Antigravity CLI (`agy`) are scribes too, read from the file
 - A permission prompt shows as a petition with the command or the file it is about, and toasts like any other. It is
   **answered in Antigravity's own terminal**: the card, the toast and the remote view have no ✓ / ✗ for it, and
   there is no **Open in Orca** link.
+- Chronicon events (tests, commits, pushes, edited files), turns and Tithe tokens are counted as for Claude Code,
+  from the commands and file edits its transcript records. A command you type yourself with `!` is not in the
+  transcript. Its tokens never count in the usage window, whatever the model: Antigravity bills through Google.
 - On Linux each lock is paired with the process that holds it, so two `agy` in one folder are two scribes. On macOS
   and Windows (not tested yet) the conversation is the newest one Antigravity recorded for the folder an `agy` runs
   in.
@@ -514,7 +517,7 @@ Claude's "resets 2pm" suggests) and lasts 5 hours. A usage limit that names its 
 fixes the window to the 5 hours before that reset. Each tick on the bar is a ceiling: this PC's share of the window
 at a past limit hit (limits recorded in the last 7 days), and the lowest tick is marked. Until a limit is recorded,
 the bar is an empty frame. The app cannot see your real quota: use on claude.ai or on another machine spends the
-same quota and does not show here. OpenCode tokens count only from Anthropic models. Days recorded by 0.6.8 or older
+same quota and does not show here. OpenCode tokens count only from Anthropic models, Antigravity tokens never. Days recorded by 0.6.8 or older
 give no share and no ceiling; on the day you update, the count is complete only from the first token after the
 update, so a ceiling (or the window's start time) that reaches before it is not shown.
 
@@ -690,7 +693,7 @@ configuration, and installs no hooks. It reads:
 | Process name and start time of each session's pid | Whether the session is still alive (guards against pid reuse) |
 | `~/.local/share/opencode/opencode.db` (OpenCode 2.x), read-only, only while OpenCode has it open | OpenCode sessions, their prompts, context, subagents, Chronicon events and tokens |
 | `~/.gemini/antigravity-cli/presence/*.lock`, and on Linux `/proc/locks` | Which Antigravity conversations an `agy` holds open, and which process. The lock files are listed, never opened, locked or tested |
-| `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl`, `annotations/<id>.pbtxt`, `cache/last_conversations.json` | An Antigravity conversation's status, task, model and context, its title, its folder |
+| `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl`, `annotations/<id>.pbtxt`, `cache/last_conversations.json` | An Antigravity conversation's status, task, model and context, its Chronicon events and tokens, its title, its folder |
 | `~/.gemini/antigravity-cli/conversations/<id>.db`, read-only, only while `agy` has it open and its transcript ends on a tool call | Whether that call waits on a permission prompt: one number, the status of its newest step |
 | `~/.local/state/opencode/service.json` | OpenCode's local service: its address (accepted only on `127.0.0.1` / `localhost` / `::1`) and password, used to ask which sessions run and wait, and to send an answer you clicked. The password is never stored, logged or shown |
 | `.git/HEAD` in or above each session's working directory (following a worktree's `.git` file) | The branch shown under the department plaque. Read directly, git is never run |
