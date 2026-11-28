@@ -8,8 +8,9 @@ the prompt is a numbered list in its TUI, so answering through Orca, as for Clau
 Picks up `2026-10-07-other-agents-acp-notes.md` step 2 ("read their own session files first"), as
 `2026-10-16-opencode-design.md` did for OpenCode.
 
-**Status: draft for review, nothing implemented.** The live behaviour was observed on 2026-11-28 (see "Observed
-live").
+**Status: implemented** (branch `antigravity`, plan `docs/superpowers/plans/2026-11-28-antigravity.md`), on Linux.
+The live behaviour was observed on 2026-11-28 (see "Observed live"); where the code differs from this note's first
+draft, "As built" at the end says how.
 
 ## Decisions (proposed)
 
@@ -127,9 +128,9 @@ Status of a shown conversation, from its last transcript record:
 
 | Status | Rule |
 |---|---|
-| `idle` | no transcript yet; or the last record is a `PLANNER_RESPONSE` without `tool_calls`; or a step with status `CANCELED` / `INTERRUPTED` / `ERROR` |
+| `idle` | no transcript yet; or the last step record is a `PLANNER_RESPONSE` without `tool_calls`; or a step with status `CANCELED` / `INTERRUPTED`, or a refused call (see "As built") |
 | `busy` | otherwise: a `USER_INPUT`, a `PLANNER_RESPONSE` with `tool_calls`, a `GENERIC` tool result |
-| `waiting` | the transcript says `busy` on a `PLANNER_RESPONSE` with `tool_calls`, **and** the newest row of `steps` in the conversation database has `status` 9 (`waiting_for` = "permission", `asks` = the tool and its `CommandLine` or `Path`) |
+| `waiting` | a tool call of the newest `PLANNER_RESPONSE` has no result yet, **and** the newest row of `steps` in the conversation database has `status` 9 (`waiting_for` = "permission", `asks` = the tool and its `CommandLine` or `Path`) |
 
 `since_ms` = the last record's `created_at`. The transcript rule matched the database's own run status at every
 transition observed (`RUNNING` within a second of the prompt, `IDLE` 0.4 s after the final answer), so
@@ -232,6 +233,32 @@ A shell command typed by the user (`! ls -la`) leaves no transcript line. In `au
   Chronicon mapping; on a temp dir laid out like the data dir for the roster; the Linux lock pairing on a canned
   `/proc/locks` text.
 - End to end on the Linux machine with two `agy` sessions; then the checks of "Still to verify".
+
+## As built
+
+What the implementation and its review changed from the design above:
+
+- **Status rule.** Only `USER_INPUT`, `PLANNER_RESPONSE` and `GENERIC` records move the status. A tool result with
+  status `ERROR` keeps the session busy (the model goes on), except a refusal (`user denied permission`), which
+  ends the turn as observed; `CANCELED` / `INTERRUPTED` end it too. The pending call is the first call of the
+  newest model response that has no result yet, so the second of two parallel calls can be a petition.
+- **The step status does more than "waiting".** While a call has no result: 9 is `waiting`, 2 is `shell` for a
+  command (so a long build is not flagged stuck) and busy for another tool, 8 is busy. Any other status five ticks
+  in a row means the turn was interrupted: the session is idle and its database is not asked again until the
+  transcript changes.
+- **The task** is the prompt's first non-empty line, quoted and clipped, as for the other agents.
+- **The roster reads the transcript's last 512 KB**, keeping the task and context read before when they fall out of
+  it.
+- **Chronicon.** Every prompt opens its turn (a turn left open by an interruption is dropped, not stretched); a
+  refused call gets no result and is no tool error; the transcript's offset is in the existing offset map.
+- **Context window.** The 512K setting applies to a model whose name contains `gemini`, not to every Antigravity
+  session: the card only knows the model. A Claude model run through Antigravity keeps the Claude window.
+- **Two `agy` in one folder off Linux**: one scribe, the conversation `last_conversations.json` names (the design's
+  "both are shown" cannot be done without the lock table).
+
+Known and left: a result is paired with its call by order, so a call that never gets one shifts the pairing until
+the next model response's results run out or the next prompt; a command that goes on in the background may read as
+finished; the toast of a petition names the department, not the command.
 
 ## Out of scope
 
