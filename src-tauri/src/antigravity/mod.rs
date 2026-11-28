@@ -4,4 +4,5 @@
 //! Antigravity's is ever written, created or locked, and nothing here can answer a prompt.
 #![allow(dead_code)] // until the roster reads it (the next commits)
 pub mod presence;
+pub mod steps;
 pub mod transcript;
