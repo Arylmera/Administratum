@@ -78,7 +78,10 @@ pub(super) fn claude_lines(st: &mut AgCursor, rec: &Value) -> Vec<String> {
         }
         "GENERIC" => {
             let Some(id) = st.calls.pop_front() else { return vec![] };
-            let text = rec["content"].as_str().or(rec["error"].as_str()).unwrap_or("");
+            // A result opens with its `Created At:` / `Completed At:` lines: not what it says.
+            let raw = rec["content"].as_str().or(rec["error"].as_str()).unwrap_or("");
+            let text = raw.lines().skip_while(|l| l.starts_with("Created At:") || l.starts_with("Completed At:") || l.trim().is_empty()).collect::<Vec<_>>().join("\n");
+            let text = text.as_str();
             // A call the operator refused is no tool error (as an OpenCode decline): it gets no result.
             if text.contains("user denied permission") {
                 return vec![];

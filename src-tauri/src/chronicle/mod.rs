@@ -2569,6 +2569,20 @@ mod tests {
     }
 
     #[test]
+    fn antigravity_results_lose_their_time_header() {
+        let call = ag_planner(1, 5, "m", (1, 0, 1), &[("run_command", "CommandLine", "make")]);
+        let failed = ag(
+            "GENERIC",
+            2,
+            6,
+            serde_json::json!({"content":"Created At: 2026-11-28T19:57:17+01:00\nCompleted At: 2026-11-28T19:57:18+01:00\nCreated At: 2026-11-28T19:57:17+01:00\nCompleted At: 2026-11-28T19:57:18+01:00\nCommand exited with code 2.\n\nCommand output:\nmake: *** No rule to make target"}),
+        );
+        let (ev, _, _, _) = ag_feed(&mut AgCursor::default(), &[call, failed]);
+        assert_eq!(kinds(&ev).len(), 1);
+        assert!(!ev[0].detail.contains("Created At") && ev[0].detail.contains("exited with code 2"), "{}", ev[0].detail);
+    }
+
+    #[test]
     fn antigravity_tokens_never_count_in_the_usage_window() {
         let (_, usage, _, _) = ag_feed(&mut AgCursor::default(), &[ag_planner(1, 5, "claude-opus-5-5-high", (10, 0, 5), &[])]);
         assert_eq!(usage.len(), 1);
