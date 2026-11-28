@@ -107,6 +107,7 @@ pub fn has_buttons(s: &Session) -> bool {
     s.status == "waiting"
         && match s.source {
             Agent::OpenCode => s.opencode_request.is_some(),
+            Agent::Antigravity => false, // watched only: its prompt is answered in its own terminal
             Agent::Claude => {
                 s.orca.is_some()
                     && s.waiting_for.as_deref().is_some_and(|w| {
@@ -306,6 +307,7 @@ pub fn petition_toast(app: &AppHandle, s: &Session, title: String, body: String)
             let answered = match s.source {
                 Agent::OpenCode => opencode::answer(std::slice::from_ref(&s), &s.id, s.opencode_request.as_deref().unwrap_or_default(), choice),
                 Agent::Claude => answer_petition(s.orca.clone().unwrap_or_default(), choice.to_string()),
+                Agent::Antigravity => Err("an Antigravity prompt is answered in its terminal".into()), // never has buttons
             };
             if let Err(e) = answered {
                 crate::status::report("toast", crate::status::State::Warn, format!("toast answer: {e}"));

@@ -153,13 +153,15 @@ pub struct Stuck {
     pub count: u32,
 }
 
-/// The agent a session runs in, serialized `"claude"` / `"opencode"`.
+/// The agent a session runs in, serialized `"claude"` / `"opencode"` / `"antigravity"`.
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Agent {
     #[default]
     Claude,
     OpenCode,
+    #[allow(dead_code)] // until its source builds sessions (antigravity/mod.rs)
+    Antigravity,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -256,6 +258,9 @@ mod tests {
         let oc = Session { source: Agent::OpenCode, opencode_request: Some("per_1".into()), ..tests_session("b") };
         let json = serde_json::to_value(oc).unwrap();
         assert_eq!((&json["source"], &json["opencodeRequest"]), (&serde_json::json!("opencode"), &serde_json::json!("per_1")));
+        let agy = Session { source: Agent::Antigravity, ..tests_session("c") };
+        let json = serde_json::to_value(agy).unwrap();
+        assert_eq!((&json["source"], &json["opencodeRequest"]), (&serde_json::json!("antigravity"), &serde_json::Value::Null));
     }
 
     #[test]
