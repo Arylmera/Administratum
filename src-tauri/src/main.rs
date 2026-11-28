@@ -738,6 +738,8 @@ fn poll_loop(app: AppHandle, demo: bool) {
             };
             rooms::assign(&mut roster, &rooms::get()); // before anything reads the roster: toasts, the remote view, prev
             request_risk(&mut roster);
+            // An Antigravity session's terminal can be opened, never read or answered (orca.rs).
+            orca::set_watch_only(roster.iter().filter(|s| s.source == registry::Agent::Antigravity).filter_map(|s| s.orca.clone()).collect());
             let limit_events = notify(&app, &mut tracker, &roster, first, now);
             let mut turns = std::collections::HashMap::new();
             let mut pairs = vec![];

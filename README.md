@@ -450,8 +450,10 @@ Conversations of the Antigravity CLI (`agy`) are scribes too, read from the file
   turn you interrupt with Esc shows idle a few seconds later. Its name is the title Antigravity gives the
   conversation, the first characters of its id until it has one.
 - A permission prompt shows as a petition with the command or the file it is about, and toasts like any other. It is
-  **answered in Antigravity's own terminal**: the card, the toast and the remote view have no ✓ / ✗ for it, and
-  there is no **Open in Orca** link.
+  **answered in Antigravity's own terminal**: the card, the toast and the remote view have no ✓ / ✗ for it.
+- An `agy` started in an Orca terminal has the **Open in Orca** link, and a click on its scribe goes there, as for a
+  Claude session. That terminal is only ever opened: Administratum never reads its screen nor types in it, because
+  Antigravity's dialog is not Claude Code's and its option numbers mean other things.
 - Chronicon events (tests, commits, pushes, edited files), turns and Tithe tokens are counted as for Claude Code,
   from the commands and file edits its transcript records. A command you type yourself with `!` is not in the
   transcript. Its tokens never count in the usage window, whatever the model: Antigravity bills through Google.

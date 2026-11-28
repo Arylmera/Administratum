@@ -256,6 +256,11 @@ What the implementation and its review changed from the design above:
 - **Two `agy` in one folder off Linux**: one scribe, the conversation `last_conversations.json` names (the design's
   "both are shown" cannot be done without the lock table).
 
+- **Open in Orca** is there: an `agy` started in an Orca terminal has `ORCA_TERMINAL_HANDLE` in its environment,
+  read once per process like a Claude session's. Because a session with a handle would otherwise look answerable,
+  the interface excludes the source and the backend refuses to peek or answer on such a terminal: Antigravity's
+  option 3 is "always allow, persist to settings.json" where Claude Code's is "No".
+
 Known and left: a result is paired with its call by order, so a call that never gets one shifts the pairing until
 the next model response's results run out or the next prompt; a command that goes on in the background may read as
 finished; the toast of a petition names the department, not the command.

@@ -191,6 +191,7 @@ pub struct Peek {
 /// come from the screen (untrusted) and are only ever shown as text.
 #[tauri::command(async)]
 pub fn peek_petition(handle: String) -> Result<Peek, String> {
+    refuse_watch_only(&handle)?;
     let p = read_prompt(&handle)?;
     let label = |n: u8| p.options[n as usize - 1].1.clone(); // options are numbered 1, 2, ... by the parser
     Ok(Peek { question: p.question.clone(), yes: label(p.yes), always: p.always.map(label), no: label(p.no) })
@@ -203,6 +204,7 @@ pub fn peek_petition(handle: String) -> Result<Peek, String> {
 /// main thread (async).
 #[tauri::command(async)]
 pub fn answer_petition(handle: String, choice: String) -> Result<(), String> {
+    refuse_watch_only(&handle)?;
     let p = read_prompt(&handle)?;
     let n = match choice.as_str() {
         "yes" => p.yes,
@@ -215,9 +217,40 @@ pub fn answer_petition(handle: String, choice: String) -> Result<(), String> {
     Ok(())
 }
 
+/// What a watch-only terminal answers to a peek or an answer.
+pub const WATCH_ONLY: &str = "this session is watched only: answer in its terminal";
+
+/// The Orca terminals of sessions whose prompts are never read or answered (Antigravity's: its dialog is not Claude
+/// Code's, and its option digits mean other things). Set by the poll loop from the roster each tick, so the card,
+/// the toast and the remote view are all refused here, whatever they send.
+static WATCHED: std::sync::Mutex<Option<std::collections::HashSet<String>>> = std::sync::Mutex::new(None);
+
+pub fn set_watch_only(handles: std::collections::HashSet<String>) {
+    *WATCHED.lock().unwrap_or_else(|e| e.into_inner()) = Some(handles);
+}
+
+fn refuse_watch_only(handle: &str) -> Result<(), String> {
+    let watched = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
+    if watched.as_ref().is_some_and(|w| w.contains(handle)) {
+        return Err(WATCH_ONLY.into());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_watch_only_terminal_is_never_read_or_answered() {
+        set_watch_only(["term_a9".to_string()].into());
+        for choice in ["yes", "always", "no"] {
+            assert_eq!(answer_petition("term_a9".into(), choice.into()), Err(WATCH_ONLY.into()), "{choice}");
+        }
+        assert_eq!(peek_petition("term_a9".into()).err().as_deref(), Some(WATCH_ONLY));
+        set_watch_only(Default::default());
+        assert_ne!(answer_petition("term_a9".into(), "yes".into()), Err(WATCH_ONLY.into()), "no longer listed: the usual path");
+    }
 
     /// The test binary stands in for the Orca CLI: started with `ADM_FAKE_ORCA` set (by `fake`), this test plays a
     /// fake CLI and exits; in a normal run the variable is absent and it does nothing.

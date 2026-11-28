@@ -39,6 +39,8 @@ struct Memo {
     status: &'static str,
     /// Ticks in a row that step said nothing (`QUIET_TICKS`), since the transcript last changed.
     quiet: u32,
+    /// The Orca terminal its agy runs in (`ORCA_TERMINAL_HANDLE` of the process), to open it from the card.
+    orca: Option<String>,
 }
 
 /// What the newest step's status says of a session whose transcript waits on the call `ask`: `waiting` on its
@@ -77,6 +79,7 @@ fn build(open: &[Open], memos: &HashMap<String, Memo>, waiting: &HashMap<String,
                 title: memo.title,
                 asks: since.and(memo.read.pending.clone()),
                 context: memo.read.context.clone(),
+                orca: memo.orca,
                 source: Agent::Antigravity,
                 ..Default::default()
             }
@@ -108,6 +111,14 @@ fn scan_agy(sys: &mut System) -> Vec<(u32, String)> {
     agy.filter_map(|p| Some((p.pid().as_u32(), p.cwd()?.to_string_lossy().into_owned()))).collect()
 }
 
+/// The Orca terminal a process was started in: `ORCA_TERMINAL_HANDLE` in its environment (as the poller reads it
+/// for a Claude session).
+fn orca_handle(sys: &mut System, pid: u32) -> Option<String> {
+    let pid = sysinfo::Pid::from_u32(pid);
+    sys.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, ProcessRefreshKind::nothing().with_environ(UpdateKind::Always));
+    sys.process(pid)?.environ().iter().find_map(|e| e.to_str()?.strip_prefix("ORCA_TERMINAL_HANDLE=").map(str::to_string))
+}
+
 /// The Antigravity side of each tick. Without `presence/` (no Antigravity CLI) or without a running agy nothing
 /// else is read. The processes are listed at most every PROCS_EVERY; a transcript is re-read only when its
 /// (len, mtime) changed, its tail only; a conversation's database is asked only while a tool call of its transcript
@@ -126,6 +137,9 @@ pub struct Source {
     sys: System,
     /// Lists the agy processes: `scan_agy`, a fixed list in tests.
     lister: fn(&mut System) -> Vec<(u32, String)>,
+    /// Each shown agy's Orca terminal, read once per process (`orca_handle`, a fixed answer in tests).
+    handles: HashMap<u32, Option<String>>,
+    handle_of: fn(&mut System, u32) -> Option<String>,
 }
 
 impl Source {
@@ -134,7 +148,7 @@ impl Source {
     }
 
     fn at(root: PathBuf, locks: PathBuf) -> Self {
-        Source { root, locks, memos: HashMap::new(), waiting: HashMap::new(), shown: vec![], procs: None, sys: System::new(), lister: scan_agy }
+        Source { root, locks, memos: HashMap::new(), waiting: HashMap::new(), shown: vec![], procs: None, sys: System::new(), lister: scan_agy, handles: HashMap::new(), handle_of: orca_handle }
     }
 
     fn agy(&mut self) -> &[(u32, String)] {
@@ -145,6 +159,7 @@ impl Source {
     }
 
     fn clear(&mut self) -> Vec<Session> {
+        self.handles.clear();
         self.memos.clear();
         self.waiting.clear();
         self.shown.clear();
@@ -165,6 +180,7 @@ impl Source {
         let last = std::fs::read_to_string(self.root.join("cache").join("last_conversations.json")).unwrap_or_default();
         let open = presence::open(&presence::list(&dir), locks.as_deref(), &procs, &last);
         self.memos.retain(|id, _| open.iter().any(|o| o.id == *id));
+        self.handles.retain(|pid, _| open.iter().any(|o| o.pid == *pid));
         self.waiting.retain(|id, _| open.iter().any(|o| o.id == *id));
         self.shown.clear();
         for o in &open {
@@ -180,7 +196,7 @@ impl Source {
                     read.task = std::mem::take(&mut memo.read.task);
                 }
                 read.context = read.context.or(memo.read.context.take());
-                *memo = Memo { stamp, status: read.status, read, title: memo.title.take(), quiet: 0 };
+                *memo = Memo { stamp, status: read.status, read, title: memo.title.take(), quiet: 0, orca: None };
             }
             // The title comes a little after the first prompt: only its small file is tried again until then.
             if changed || (stamp.is_some() && memo.title.is_none()) {
@@ -196,6 +212,8 @@ impl Source {
                     }
                 }
             }
+            let (sys, handle_of) = (&mut self.sys, self.handle_of);
+            memo.orca = self.handles.entry(o.pid).or_insert_with(|| handle_of(sys, o.pid).filter(|h| registry::valid_orca_handle(h))).clone();
             if memo.status == "waiting" {
                 self.waiting.entry(o.id.clone()).or_insert(now_ms);
             } else {
@@ -232,7 +250,7 @@ mod tests {
             context: Some(Context { tokens: 12284, model: "gemini-4-neon-high".into() }),
             pending: Some("command: ls -la".into()),
         };
-        HashMap::from([(A.to_string(), Memo { stamp: Some((1, 1)), read, title: title.map(str::to_string), status: "busy", quiet: 0 })])
+        HashMap::from([(A.to_string(), Memo { stamp: Some((1, 1)), read, title: title.map(str::to_string), status: "busy", quiet: 0, orca: None })])
     }
 
     #[test]
@@ -306,7 +324,11 @@ mod tests {
         std::fs::write(d.join("cache").join("last_conversations.json"), json!({"/w/Terra": A}).to_string()).unwrap();
         let mut s = Source::at(d.to_path_buf(), d.join("locks"));
         s.lister = lister;
+        s.handle_of = no_handle;
         s
+    }
+    fn no_handle(_: &mut System, _: u32) -> Option<String> {
+        None
     }
     fn one_agy(_: &mut System) -> Vec<(u32, String)> {
         vec![(42, "/w/Terra".into())]
@@ -405,6 +427,22 @@ mod tests {
         assert_eq!(src.roster(100)[0].name, "10944192");
         std::fs::write(d.join("annotations").join(format!("{A}.pbtxt")), "title:\"Later\"").unwrap();
         assert_eq!(src.roster(200)[0].name, "Later", "without any change of the transcript");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_session_in_an_orca_terminal_carries_its_handle() {
+        let d = data_dir("orca");
+        let mut src = source(&d, one_agy);
+        assert_eq!(src.roster(100)[0].orca, None, "not started from Orca");
+        src.handle_of = |_, pid| (pid == 42).then(|| "term_4cab6b29-c25b".to_string());
+        assert_eq!(src.roster(200)[0].orca, None, "read once per process");
+        src.handles.clear();
+        assert_eq!(src.roster(300)[0].orca.as_deref(), Some("term_4cab6b29-c25b"));
+        src.handle_of = |_, _| Some("term_; rm -rf".to_string());
+        src.handles.clear();
+        assert_eq!(src.roster(400)[0].orca, None, "a handle that is not one never leaves the backend");
         let _ = std::fs::remove_dir_all(&d);
     }
 

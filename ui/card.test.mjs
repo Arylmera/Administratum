@@ -169,6 +169,7 @@ assert.deepEqual(watchLines({}), []);
 // Antigravity: watched only. Its petition has no Orca terminal and no request to answer.
 const agy = { id: '10944192-aad7-4bc0-a136-e5cec942218d', status: 'waiting', source: 'antigravity', orca: null, opencodeRequest: null, waitingFor: 'permission', asks: 'command: ls -la' };
 assert.ok(!answerable(agy), 'answered in its own terminal');
+assert.ok(!answerable({ ...agy, orca: 'term_ab' }), 'in an Orca terminal it can be opened, never answered: its dialog is not Claude\'s');
 // Its models' ranks (spec 2026-11-28-antigravity-design): Carbon high, Neon standard, Hydrogen novice.
 {
   const { rankOf } = await import('./ranks.js');
