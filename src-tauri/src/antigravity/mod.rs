@@ -231,6 +231,7 @@ impl Source {
 }
 
 #[cfg(test)]
+#[cfg_attr(not(unix), allow(dead_code))] // the tests over a data dir pair a lock with its holder by inode: Unix only
 mod tests {
     use super::*;
     use crate::registry::Context;
