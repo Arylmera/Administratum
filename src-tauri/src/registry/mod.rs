@@ -160,7 +160,6 @@ pub enum Agent {
     #[default]
     Claude,
     OpenCode,
-    #[allow(dead_code)] // until its source builds sessions (antigravity/mod.rs)
     Antigravity,
 }
 

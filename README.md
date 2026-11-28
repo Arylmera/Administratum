@@ -50,6 +50,8 @@ the app with `--demo`.
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) (tested with 2.1.283).
 - Optional: [OpenCode](https://opencode.ai) 2.x (tested with 2.3.2). Its sessions show up beside Claude Code's, and
   their permission prompts can be answered without Orca. See [OpenCode sessions](#opencode-sessions).
+- Optional: the [Antigravity](https://antigravity.google) CLI (`agy`, tested with 1.5.19, on Linux). Its conversations
+  show up too, watched only. See [Antigravity sessions](#antigravity-sessions).
 - Optional: Orca (tested with 1.4.220), needed to jump to a session's terminal and to answer
   petitions from the widget. The `orca` CLI must be on `PATH`, or installed at
   `%LOCALAPPDATA%\Programs\orca\resources\bin\orca.exe` (Windows), or at
@@ -436,6 +438,25 @@ Sessions of OpenCode 2.x (the `opencode` TUI) are scribes too, read from OpenCod
 - Not seen: OpenCode before 2.0, TUIs started with `--standalone` (they register no service), and OpenCode's
   sessions while OpenCode is closed. There is no **Open in Orca** link for an OpenCode session.
 
+### Antigravity sessions
+
+Conversations of the Antigravity CLI (`agy`) are scribes too, read from the files it keeps under
+`~/.gemini/antigravity-cli`. Nothing to configure, and nothing of Antigravity's is changed: no hook, no setting.
+
+- A conversation is shown for as long as an `agy` has it open, idle included, and leaves when that `agy` quits:
+  Antigravity keeps a lock file per open conversation. A one-shot `agy -p` shows while it runs.
+- Its status comes from its transcript (a prompt, a tool call or a tool result: working; a final answer, an error or
+  a cancelled step: idle). Its name is the title Antigravity gives the conversation, the first characters of its id
+  until it has one.
+- A permission prompt shows as a petition with the command or the file it is about, and toasts like any other. It is
+  **answered in Antigravity's own terminal**: the card, the toast and the remote view have no ✓ / ✗ for it, and
+  there is no **Open in Orca** link.
+- On Linux each lock is paired with the process that holds it, so two `agy` in one folder are two scribes. On macOS
+  and Windows (not tested yet) the conversation is the newest one Antigravity recorded for the folder an `agy` runs
+  in.
+- Not seen: the Antigravity desktop IDE, remote agents, an agent's questions (it shows as working), subagents, and
+  conversations nobody has open.
+
 ### Remote view
 
 Watch the hall from a tablet or phone on the same network, in its browser:
@@ -580,7 +601,7 @@ to defaults leaves the rooms alone. The remote view shows them read only.
 | Petition turns stale after | 5 min (1–120) | Stale escalation: beacon, servo-skull, second toast |
 | Quiet hours | off, 22:00–08:00 | No toast and no chime for a new petition, question, long task or usage limit inside the window. A petition turning stale still toasts and chimes. A moon shows in the header while it is quiet |
 | Token alert | off | One toast (and a Chronicon event) the first time a session passes this many new tokens (input, output and cache writes; cache reads left out) in a day. A count you pick: the app cannot see your subscription's quota |
-| Flag stuck sessions | on | A busy session (not one running a shell command) with no transcript written for *Stuck when busy with no writing for* (15 min, 5–120), or whose last *identical tool calls* (5, 3–20) are the same tool with the same input and each got the same error (timestamps, durations, hex, long numbers and temp paths ignored), gets a dashed tag over the scribe and a line on its card. A success (a successful edit included) ends the run; identical calls that succeed are no loop; a failed edit retried with the same error is one. Polling (`BashOutput`, `sleep`, `watch`) never counts as a loop. OpenCode sessions are only checked for loops |
+| Flag stuck sessions | on | A busy session (not one running a shell command) with no transcript written for *Stuck when busy with no writing for* (15 min, 5–120), or whose last *identical tool calls* (5, 3–20) are the same tool with the same input and each got the same error (timestamps, durations, hex, long numbers and temp paths ignored), gets a dashed tag over the scribe and a line on its card. A success (a successful edit included) ends the run; identical calls that succeed are no loop; a failed edit retried with the same error is one. Polling (`BashOutput`, `sleep`, `watch`) never counts as a loop. OpenCode sessions are only checked for loops; Antigravity sessions for both |
 | Toast when a session gets stuck | on | One toast per stuck episode (quiet hours respected), and a Chronicon event |
 | *(always on)* Watchful pack | — | Read-only, nothing is sent to Claude. **Risky commands**: a petition whose pending command is risky (`rm -r`, `git push --force` or `+ref`, `git reset --hard`, `DROP TABLE`, `terraform destroy`, `curl … \| sh`, `irm … \| iex`, `sudo` and others, `src-tauri/src/registry/risk.rs`; read from the whole command, every line) turns its label and card red with the reason; *Always* is hidden, *Approve* needs a second click 0.4 to 5 s after the first (a double-click never sends), the phone, the remote view and the toast offer Deny only, and the app refuses any other remote answer. **Same file**: two live sessions that edited the same file in the last 20 min get a dotted tag and a card line (`same file: app.js · other`), one toast per pair and file, and a Chronicon event. **Port in use**: a shell's output saying a port is already in use adds a Chronicon event and a card line for that turn. **Secrets masked**: strings shaped like API keys, tokens, private keys, JWTs, `password=` values and Bearer tokens show as `•••` in the hall, the remote view and new Chronicon lines. **Cache clock**: an idle scribe's desk light burns down over its prompt cache's lifetime (5 min, or 1 h when the session writes 1 h cache) and goes out when the cache is cold; the card says `cache warm · 3 min left` or `cache cold` |
 | Send a test notification | button | Sends one plain notification, to see whether notifications reach the desktop (quiet hours do not apply). The line beside it says whether it was sent, or why not |
@@ -668,6 +689,9 @@ configuration, and installs no hooks. It reads:
 | `ORCA_TERMINAL_HANDLE` in the environment of running `claude.exe` processes | Which Orca terminal a session lives in. Read once per process |
 | Process name and start time of each session's pid | Whether the session is still alive (guards against pid reuse) |
 | `~/.local/share/opencode/opencode.db` (OpenCode 2.x), read-only, only while OpenCode has it open | OpenCode sessions, their prompts, context, subagents, Chronicon events and tokens |
+| `~/.gemini/antigravity-cli/presence/*.lock`, and on Linux `/proc/locks` | Which Antigravity conversations an `agy` holds open, and which process. The lock files are listed, never opened, locked or tested |
+| `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl`, `annotations/<id>.pbtxt`, `cache/last_conversations.json` | An Antigravity conversation's status, task, model and context, its title, its folder |
+| `~/.gemini/antigravity-cli/conversations/<id>.db`, read-only, only while `agy` has it open and its transcript ends on a tool call | Whether that call waits on a permission prompt: one number, the status of its newest step |
 | `~/.local/state/opencode/service.json` | OpenCode's local service: its address (accepted only on `127.0.0.1` / `localhost` / `::1`) and password, used to ask which sessions run and wait, and to send an answer you clicked. The password is never stored, logged or shown |
 | `.git/HEAD` in or above each session's working directory (following a worktree's `.git` file) | The branch shown under the department plaque. Read directly, git is never run |
 | `.git/config`, `.git/refs/remotes/<remote>/<branch>` and `.git/packed-refs`, same lookup, only while *Show the CI result after a push* is on | The GitHub repository, the pushed commit's full SHA and the default branch (`refs/remotes/<remote>/HEAD`) for the CI check. Read directly, git is never run |
