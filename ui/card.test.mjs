@@ -165,3 +165,26 @@ assert.deepEqual(watchLines({}), []);
     closeCard(); actors.clear(); delete replies.open_session;
   }
 }
+
+// Antigravity: watched only. Its petition has no Orca terminal and no request to answer.
+const agy = { id: '10944192-aad7-4bc0-a136-e5cec942218d', status: 'waiting', source: 'antigravity', orca: null, opencodeRequest: null, waitingFor: 'permission', asks: 'command: ls -la' };
+assert.ok(!answerable(agy), 'answered in its own terminal');
+// Its models' ranks (spec 2026-11-28-antigravity-design): Carbon high, Neon standard, Hydrogen novice.
+{
+  const { rankOf } = await import('./ranks.js');
+  for (const [m, r] of [['gemini-4-carbon-high', 'high'], ['gemini-pro-orchestrator', 'high'], ['gemini-pro-orchestrator-neon', 'standard'],
+    ['gemini-4-neon-xhigh', 'standard'], ['gemini-4-hydrogen-low', 'novice'], ['gemini-4-argon-high', 'standard'], ['gemini-3.8-flash-high', 'standard'],
+    ['claude-opus-5-5-high', 'high'], ['claude-fable-5-2', 'high'], ['claude-sonnet-5-5', 'standard'], ['claude-haiku-5-5', 'novice'], [undefined, 'standard']])
+    assert.equal(rankOf(m), r, String(m));
+  // The card's short model name, and the Gemini context window (512 k by default, its own setting).
+  const { modelName, fillOf } = await import('./card.js');
+  const { settings } = await import('./settings.js');
+  assert.deepEqual(['gemini-4-neon-high', 'gemini-4-carbon-medium', 'gemini-4-hydrogen-low', 'gemini-pro-orchestrator', 'claude-opus-5-5', 'gpt-oss-120b-medium', undefined].map(modelName),
+    ['Neon', 'Carbon', 'Hydrogen', 'Orchestrator', 'Opus', 'gpt-oss-120b-medium', 'unrecorded']);
+  assert.equal(settings.ctxGemini, 512);
+  assert.equal(fillOf({ tokens: 256_000, model: 'gemini-4-neon-high' }), 0.5);
+  assert.equal(fillOf({ tokens: 256_000, model: 'claude-opus-5-5' }), 256_000 / (1000 * settings.ctxOther), 'the other models keep their window');
+  settings.ctxGemini = 1024;
+  assert.equal(fillOf({ tokens: 256_000, model: 'gemini-4-carbon-high' }), 0.25);
+  settings.ctxGemini = 512;
+}

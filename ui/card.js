@@ -13,11 +13,11 @@ import { ago, statusOf, hhmmLocale } from './format.js';
 let cast, rosterOf; // app.js's cast, and a getter for its roster (reassigned on each roster tick) (initCard)
 export function initCard(o) { ({ cast, roster: rosterOf } = o); }
 // Context window by model family, in tokens (settings panel). Fill = context.tokens / window.
-const windowOf = model => 1000 * (/haiku/i.test(model ?? '') ? settings.ctxHaiku : settings.ctxOther);
+const windowOf = model => 1000 * (/gemini/i.test(model ?? '') ? settings.ctxGemini : /haiku/i.test(model ?? '') ? settings.ctxHaiku : settings.ctxOther);
 export const fillOf = ctx => (ctx ? ctx.tokens / windowOf(ctx.model) : 0);
 const kM = n => (n >= 999_500 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 const contextLine = ctx => `Context · ${ctx ? `${kM(ctx.tokens)} / ${kM(windowOf(ctx.model))} (${Math.round(100 * fillOf(ctx))}%)` : '—'}`;
-const modelName = model => { const m = /opus|sonnet|haiku|fable/i.exec(model ?? '')?.[0].toLowerCase(); return m ? m[0].toUpperCase() + m.slice(1) : model ?? 'unrecorded'; };
+export const modelName = model => { const m = /opus|sonnet|haiku|fable|carbon|neon|hydrogen|orchestrator/i.exec(model ?? '')?.[0].toLowerCase(); return m ? m[0].toUpperCase() + m.slice(1) : model ?? 'unrecorded'; };
 const rankLine = model => `${modelName(model)} · ${t(`rank.${rankOf(model)}`)}`;
 
 export let sel = null;

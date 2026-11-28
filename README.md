@@ -454,6 +454,8 @@ Conversations of the Antigravity CLI (`agy`) are scribes too, read from the file
 - Chronicon events (tests, commits, pushes, edited files), turns and Tithe tokens are counted as for Claude Code,
   from the commands and file edits its transcript records. A command you type yourself with `!` is not in the
   transcript. Its tokens never count in the usage window, whatever the model: Antigravity bills through Google.
+- Its scribe's rank follows Google's order of the Gemini 4 families: Carbon (and the Orchestrator) high, Neon
+  standard, Hydrogen novice. A Claude model run through Antigravity keeps its own rank.
 - On Linux each lock is paired with the process that holds it, so two `agy` in one folder are two scribes. On macOS
   and Windows (not tested yet) the conversation is the newest one Antigravity recorded for the folder an `agy` runs
   in.
@@ -618,6 +620,7 @@ to defaults leaves the rooms alone. The remote view shows them read only.
 | Also write the day report to a folder | off | When the Night Vigil arms and when it fires, writes the day report as `YYYY-MM-DD-administratum-day.md` into *Folder* (an absolute folder that already exists; never created), replacing that day's file. Armed before 04:00, the report covers the day before |
 | Context window: Haiku | 200 k tokens | Window used for the context fill of Haiku sessions |
 | Context window: Other models | 1000 k tokens | Window for every other model |
+| Context window: Gemini (Antigravity) | 512 k tokens | Window for a Gemini model, as Antigravity documents it for Gemini 4 Neon |
 | Open departments with | Explorer (macOS: Finder) | Explorer or Finder / VS Code / Custom command. A custom command gets the folder as one argument (`{path}`, else appended) and never runs through a shell |
 
 **Themes** *(PC only)*
