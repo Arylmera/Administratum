@@ -36,7 +36,7 @@ for (const bad of ['javascript:alert(1)', 'https://evil.com', 'https://github.co
   `https://github.com/${R}/../../x`, `https://github.com/${R}/a\x5cb`, `https://github.com/${R}/a"onmouseover="x`,
   `https://github.com/${R}/a'b`, `https://github.com/${R}/<b>`, `https://github.com/${R}/a b`,
   `http://github.com/${R}/issues/1`, `data:text/html,x`, `//evil.com`,
-  `https://github.com/${R}/K`]) {
+  `https://github.com/${R}/${String.fromCharCode(0x212A)}`]) {
   const h = md(`[a](${bad})`);
   assert.ok(!h.includes('<a'), `link kept: ${bad} -> ${h}`);
   assert.ok(!h.includes('href'), bad);
@@ -71,12 +71,12 @@ for (const t of ['# <img src=x onerror=y>', '- <iframe src=x>', '**<svg onload=y
 // a placeholder-looking input is not resolved to stored fragments
 assert.ok(!md('`a` \u00000\u0000').includes('<code>a</code> <code>'));
 // I1: Kelvin sign lowercases to ASCII k; no non-ASCII URL may match, whatever it folds to
-const K = 'K';
+const K = String.fromCharCode(0x212A); // KELVIN SIGN: lowercases to ASCII k
 assert.ok(!renderMd(`[a](https://github.com/foo/${K}it/1)`, 'foo/kit').includes('<a'));
 assert.ok(!renderMd(`[a](https://github.com/foo/kit/${K})`, 'foo/kit').includes('<a'));
 assert.ok(renderMd('[a](https://github.com/foo/Kit/1)', 'foo/kit').includes('<a'));
 // I2: an invalid repo fails closed, no link at all
-for (const bad of ['', 'anyone', undefined, null, 'a/b/c', 'a/', '/b', 'a b/c', 'a/b!', `${K}/x`]) {
+for (const bad of ['', 'anyone', undefined, null, 'a/b/c', 'a/', '/b', 'a b/c', 'a/b!', 'foo/..', 'foo/.', `${K}/x`]) {
   for (const u of ['https://github.com//x', 'https://github.com/anyone/x', 'https://github.com/undefined/x', 'https://github.com/a/b/x'])
     assert.ok(!renderMd(`[a](${u})`, bad).includes('<a'), `${bad} ${u}`);
 }
@@ -91,6 +91,17 @@ fast('em', '*a '.repeat(30000));
 fast('strong', '**a '.repeat(20000));
 fast('code', '`a '.repeat(30000));
 fast('many lines', '[a'.concat(String.fromCharCode(10)).repeat(60000));
+fast('bounded under cap', ('['.repeat(9999) + String.fromCharCode(10)).repeat(6));
+fast('bounded em under cap', ('*a '.repeat(3333) + String.fromCharCode(10)).repeat(20));
+fast('bounded strong under cap', ('**a '.repeat(2499) + String.fromCharCode(10)).repeat(20));
+// the bounds themselves, deterministically: a span over 500 chars stays plain text, one at the bound renders
+const X = n => 'x'.repeat(n);
+assert.equal(md('**' + X(600) + '**'), '<p>**' + X(600) + '**</p>');
+assert.equal(md('*' + X(600) + '*'), '<p>*' + X(600) + '*</p>');
+assert.equal(md('`' + X(600) + '`'), '<p>`' + X(600) + '`</p>');
+assert.ok(!md('[' + X(600) + '](https://github.com/' + R + '/a)').includes('<a'));
+assert.ok(md('**' + X(500) + '**').includes('<strong>') && md('*' + X(500) + '*').includes('<em>'));
+assert.ok(md('`' + X(500) + '`').includes('<code>') && md('[' + X(500) + '](https://github.com/' + R + '/a)').includes('<a '));
 assert.equal(md('**' + 'x'.repeat(10000) + '**'), '<p>**' + 'x'.repeat(10000) + '**</p>');
 assert.equal(md('**b** ' + '<'.repeat(10000)), '<p>**b** ' + '&lt;'.repeat(10000) + '</p>');
 console.log('md ok');

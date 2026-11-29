@@ -10,7 +10,7 @@ const MARK = '\u0000'; // stored-fragment marker; stripped from the input so the
 // A link target passes only as https://github.com/<repo>/… (repo compared case-insensitively, as GitHub does), with no quote,
 // angle bracket, whitespace or backslash, and no '..' segment. `u` is escaped text: a quote or angle bracket from the input is
 // an entity there, so those are refused by entity; only &amp; is undone for the comparison.
-const REPO = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
+const REPO = /^[A-Za-z0-9-]+\/(?!\.\.?$)[A-Za-z0-9._-]+$/;
 // ASCII-only fold: toLowerCase maps U+212A (Kelvin sign) to k, which would let a foreign path match the repo
 const fold = s => s.replace(/[A-Z]/g, c => String.fromCharCode(c.charCodeAt(0) + 32));
 const urlOk = (u, repo) => {
@@ -28,6 +28,7 @@ const inline = (s, repo) => {
   if (s.length > LONG) return s;
   const store = [];
   const keep = html => MARK + (store.push(html) - 1) + MARK;
+  // the {1,500} bounds: a span over 500 chars stays plain text, and link text cannot hold '['; no failed start rescans the line
   s = s.replace(/`([^`\n]{1,500})`/g, (_, c) => keep(`<code>${c}</code>`));
   s = s.replace(/\[([^[\]\n]{1,500})\]\(((?:[^()\s]|\([^()\s]*\))*)\)/g, (_, text, url) =>
     keep(urlOk(url, repo) ? `<a href="${url}" data-open>${text}</a>` : text));
