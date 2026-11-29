@@ -227,8 +227,8 @@
 #mailbox .msg.right .who { flex-direction: row-reverse; }
 #mailbox .msg .who time { flex: none; margin-left: auto; }
 #mailbox .msg.right .who time { margin: 0 auto 0 0; }
-#mailbox .msg .badge { flex: none; display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--tint); color: var(--paper-hi); font-weight: bold; }
-#mailbox .msg .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pk); font-weight: bold; }
+#mailbox .msg .badge { flex: none; display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: var(--r-round); background: var(--tint); color: var(--paper-hi); }
+#mailbox .msg .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--em); letter-spacing: var(--em-track); }
 #mailbox .msg .md > :last-child { margin-bottom: 0; }
 html.strip #mailbox .msg { max-width: 100%; }
 #mailbox .md { overflow-wrap: anywhere; }
