@@ -28,6 +28,7 @@ const THREAD = {
     { author: 'Alice', at: '2026-11-29T10:00:00Z', body: 'second <img src=x onerror=alert(1)>' },
     { author: 'Bob', at: '2026-11-28T10:00:00Z', body: 'first' },
   ],
+  viewer: 'alice', // the gh login, another case than the author's: the match folds case
 };
 Object.assign(replies, {
   mailbox_snapshot: S,
@@ -81,7 +82,7 @@ assert.equal(wild.querySelector('.subject').textContent, LONG, 'the title is the
 assert.ok(wild.querySelector('.subject').classList.contains('subject'), 'the clipping class');
 assert.equal(wild.descendants().filter(e => ['b', 'img', 'script'].includes(e.localName)).length, 0, 'no element made from a title');
 
-// a card opens the thread: body, then comments oldest first, through renderMd; a back arrow
+// a card opens the thread: the opening post and the comments as messages, oldest first, through renderMd; a back arrow
 wild.click(); // the marked-up one: its thread is the same fixture
 await flush();
 assert.deepEqual(invoked('mailbox_thread').at(-1).args, { number: 2 });
@@ -91,19 +92,25 @@ assert.equal(thread.querySelector('h3.title').textContent, LONG, 'its title as t
 assert.equal(thread.descendants().filter(e => ['img', 'script', 'b'].includes(e.localName)).length, 0, 'no raw html from a title, body or comment');
 const mds = thread.querySelectorAll('.md');
 assert.equal(mds.length, 3, 'the body and two comments');
+const msgs = thread.querySelectorAll('.msgs .msg');
+assert.equal(msgs.length, 3, 'the opening post is a message like the comments');
+assert.deepEqual(msgs.map(m => m.querySelector('.md')), mds, 'each message holds its own markdown');
 assert.match(html(mds[0]), /<strong>world<\/strong>/);
 assert.match(html(mds[0]), /&lt;script&gt;/, 'the script tag is text');
 assert.match(html(mds[1]), /^<p>first<\/p>$/);
 assert.match(html(mds[2]), /second &lt;img/, 'the second comment came second');
-assert.deepEqual(thread.querySelectorAll('.comment .who .name').map(text), ['Bob', 'Alice'], 'oldest first');
+assert.deepEqual(msgs.map(m => m.querySelector('.who .name').textContent), ['Bob', 'Bob', 'Alice'], 'the opener, then oldest first');
+assert.deepEqual(msgs.map(m => m.querySelector('.badge').textContent), ['B', 'B', 'A'], "each author's initial");
+// sides: the viewer's own on the right, the others on the left; one tint per author, by first appearance
+const sides = ms => ms.map(m => ['left', 'right', 'mine', 'opener'].filter(c => m.classList.contains(c)).join(' '));
+assert.deepEqual(sides(msgs), ['left opener', 'left', 'right mine'], 'Alice is the viewer (any case): her message on the right');
+assert.deepEqual(msgs.map(m => m.dataset.tint), ['0', '0', '1'], 'one tint per author');
 // times: readable local day and clock, the ISO time in the tooltip (header and each comment)
 const local = iso => { const d = new Date(iso); return `${d.getDate()} Nov ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-const meta = thread.querySelector('.meta');
-assert.equal(meta.textContent, `#2 · Bob · ${local('2026-11-28T09:00:00Z')}`, 'the header time is readable, not the ISO');
-assert.equal(meta.querySelector('time').title, '2026-11-28T09:00:00Z', 'the ISO time in the tooltip');
-const stamps = thread.querySelectorAll('.comment time');
-assert.deepEqual(stamps.map(text), [local('2026-11-28T10:00:00Z'), local('2026-11-29T10:00:00Z')], 'each comment shows its time');
-assert.deepEqual(stamps.map(e => e.title), ['2026-11-28T10:00:00Z', '2026-11-29T10:00:00Z']);
+assert.equal(thread.querySelector('.meta').textContent, '#2', 'the number under the title; the author and time are on the opening message');
+const stamps = msgs.map(m => m.querySelector('.who time'));
+assert.deepEqual(stamps.map(text), [local('2026-11-28T09:00:00Z'), local('2026-11-28T10:00:00Z'), local('2026-11-29T10:00:00Z')], 'each message shows its time, readable');
+assert.deepEqual(stamps.map(e => e.title), ['2026-11-28T09:00:00Z', '2026-11-28T10:00:00Z', '2026-11-29T10:00:00Z'], 'the ISO time in the tooltip');
 const back = thread.querySelector('.back');
 assert.equal(back.getAttribute('aria-label'), 'Back');
 
@@ -144,6 +151,21 @@ assert.equal(invoked('mailbox_open').length, 4, 'click, auxclick, the refused cl
 back.click();
 assert.equal(body.querySelector('.thread'), null);
 assert.equal(body.querySelectorAll('.col').length, 3);
+
+// no viewer (gh api user failed): the opener's author on the left, the others on the right, nothing marked as mine
+replies.mailbox_thread = () => ({ ...THREAD, viewer: null, comments: [...THREAD.comments, { author: 'Carol', at: '2026-11-29T11:00:00Z', body: '' }] });
+body.querySelector('.card').click();
+await flush();
+const loose = body.querySelectorAll('.msgs .msg');
+assert.deepEqual(sides(loose), ['left opener', 'left', 'right', 'right'], 'no viewer: the opener left, the others right');
+assert.deepEqual(loose.map(m => m.dataset.tint), ['0', '0', '1', '2']);
+body.querySelector('.back').click();
+// the viewer opened the thread: their messages on the right all the same, the other side on the left
+replies.mailbox_thread = () => ({ ...THREAD, viewer: 'BOB' });
+body.querySelector('.card').click();
+await flush();
+assert.deepEqual(sides(body.querySelectorAll('.msgs .msg')), ['right mine opener', 'right mine', 'left'], 'the viewer is the opener: still on the right');
+body.querySelector('.back').click();
 
 // a thread that cannot be read says so, as text
 replies.mailbox_thread = () => new Error('<b>boom</b>');

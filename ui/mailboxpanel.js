@@ -1,6 +1,6 @@
 // The mailbox panel (spec 2026-11-29-mailbox-design.md, "The panel"): a parchment panel in the Chronicon's style, two tabs.
-// Board: three columns of cards; a card opens its thread (body and comments, oldest first). Archive: the archived files by
-// year, a filter over titles; a file opens rendered. Host only (the remote and phone views draw nothing of it).
+// Board: three columns of cards; a card opens its thread (the opening post and the comments as messages, oldest first,
+// the viewer's own on the right). Archive: the archived files by year, a filter over titles; a file opens rendered. Host only (the remote and phone views draw nothing of it).
 // Untrusted text: a title, an author or a file name reaches the page through textContent; a body, a comment and an archive
 // file only through renderMd(text, repo) (md.js escapes first). A link in them is an <a href data-open> for the configured
 // repo alone; its click hands the href to the backend's mailbox_open, which checks it again. Nothing here opens a page itself.
@@ -91,6 +91,27 @@ export function initMailboxPanel() {
     }
     return grid;
   }
+  // The conversation as messages: the opening post first, then the comments oldest first, each a card with its author's
+  // initial, name and time. The viewer's own (th.viewer, the gh login, any case) sit on the right; without a viewer the
+  // opener's author sits on the left and the others on the right. Each author keeps one tint, by first appearance.
+  function messages(th) {
+    const list = h('div', 'msgs'), tints = new Map();
+    const fold = s => (s ?? '').toLowerCase(), viewer = fold(th.viewer), opener = fold(th.author);
+    const all = [{ author: th.author, at: th.at, body: th.body, opener: true }, ...[...(th.comments ?? [])].sort(byTime)];
+    for (const m of all) {
+      const who = fold(m.author), mine = !!viewer && who === viewer;
+      if (!tints.has(who)) tints.set(who, tints.size % 3);
+      const box = h('article', `msg ${(viewer ? mine : who !== opener) ? 'right' : 'left'}${mine ? ' mine' : ''}${m.opener ? ' opener' : ''}`);
+      box.dataset.tint = String(tints.get(who));
+      const head = h('p', 'who'), name = m.author ?? '';
+      const badge = h('span', 'badge', (name.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase());
+      badge.setAttribute('aria-hidden', 'true');
+      head.append(badge, h('span', 'name', name), stamp(m.at));
+      box.append(head, md(m.body ?? ''));
+      list.append(box);
+    }
+    return list;
+  }
   async function openThread(c) {
     const my = ++seq;
     detail = { loading: true };
@@ -109,15 +130,7 @@ export function initMailboxPanel() {
     gh.onclick = () => openUrl(c.url);
     bar.append(gh);
     const title = h('h3', 'title', th.title ?? c.title);
-    const meta = h('p', 'meta', `#${c.number} · ${th.author ?? ''} · `);
-    meta.append(stamp(th.at));
-    view.append(bar, title, meta, md(th.body ?? ''));
-    for (const m of [...(th.comments ?? [])].sort(byTime)) {
-      const box = h('article', 'comment'), who = h('p', 'who');
-      who.append(h('span', 'name', m.author ?? ''), ' · ', stamp(m.at));
-      box.append(who, md(m.body ?? ''));
-      view.append(box);
-    }
+    view.append(bar, title, h('p', 'meta', `#${c.number}`), messages(th));
     body.replaceChildren(view);
     body.scrollTop = 0;
   }
