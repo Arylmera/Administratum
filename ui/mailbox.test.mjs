@@ -117,4 +117,79 @@ assert.equal(btn.hidden, true);
 
 // the wording keys exist
 for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'settled', 'empty', 'back', 'openGithub', 'filter', 'close', 'them', 'toast.one', 'toast.many', 'status.ready', 'status.notFound', 'status.notLoggedIn', 'status.noAccess', 'status.notSet', 'status.rateLimit', 'status.failed']) assert.notEqual(t(`mailbox.${k}`), `mailbox.${k}`, `mailbox.${k} is a wording key`);
+// ---- in the hall (Task 7): the mailbox and the shelf beside the gate, south of the aisle, west of the west brazier
+{
+  const { mailboxSpots, mailboxDrawn, mailboxHit, MAILBOX_SIZE, SHELF_SIZE } = await import('./mailbox.js');
+  const { hallOf, SCENE, MAX_W } = await import('./layout.js');
+  const { setHallPlan } = await import('./hallplan.js');
+  const { propsOf } = await import('./scene.js');
+  const { MAPS, PROP_AT, RES, WATCH } = await import('./sprites.js');
+  const size = map => [map[0].length / RES, map.length / RES];
+  const box = (s, [w, h]) => ({ x: s.x - w / 2, y: s.y - h, w, h }); // a spot is a foot: bottom centre
+  const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const spans = (r, x) => r.x <= x && x <= r.x + r.w;
+  // What a rect overlaps in hall H, every obstacle built from the layout's own data: the gate's frame, every prop
+  // (the braziers among them), each queued petitioner (16 x 17 above the feet), the Watchman at his countdown post
+  // (actors.js: entry + (36, -6), his frame's size), a burner over each brazier's fire (entry.x +- 23, on the aisle),
+  // the aisle's walkers (anything north of its line), the walk north from the gate (x = entry.x) and the corridors.
+  function blocked(r, H) {
+    const e = H.entry, out = [], A = PROP_AT.GATE, [gw, gh] = size(MAPS.GATE), [ww, wh] = size(WATCH.down);
+    if (hit(r, { x: e.x - A.entry[0], y: e.y - A.entry[1], w: gw, h: gh })) out.push('gate');
+    for (const [name, x, y] of propsOf(H).props) { const [w, h] = size(MAPS[name]); if (hit(r, { x, y, w, h })) out.push(`${name} ${x},${y}`); }
+    for (const q of H.queue) if (hit(r, { x: q.x - 8, y: q.y - 17, w: 16, h: 17 })) out.push(`queue ${q.x},${q.y}`);
+    if (hit(r, { x: e.x + 36 - ww / 2, y: e.y - 6 - wh, w: ww, h: wh })) out.push('watchman');
+    for (const x of [e.x - 23, e.x + 23]) if (hit(r, { x: x - 8, y: H.aisleY - 17, w: 16, h: 17 })) out.push('burner');
+    if (r.y <= H.aisleY) out.push('aisle');
+    for (const x of [e.x, H.corridorX, ...(H.corridors ?? [])]) if (spans(r, x)) out.push(`walk x ${x}`);
+    if (r.x < 0 || r.x + r.w > H.w || r.y + r.h > H.h) out.push('outside');
+    return out;
+  }
+  // the check itself can fail: a rect on the west brazier, on the Watchman's post, on a queue slot, on the gate
+  {
+    setHallPlan('open');
+    const H = hallOf(0), e = H.entry, w = propsOf(H).props.find(p => p[0] === 'BRAZIER' && p[1] < e.x);
+    assert.ok(blocked({ x: w[1], y: w[2], w: 4, h: 4 }, H).some(b => b.startsWith('BRAZIER')), 'a rect on the brazier is caught');
+    assert.ok(blocked({ x: e.x + 34, y: e.y - 10, w: 4, h: 4 }, H).includes('watchman'), 'a rect on the Watchman is caught');
+    const q = H.queue.at(-1);
+    assert.ok(blocked({ x: q.x - 2, y: q.y - 4, w: 4, h: 4 }, H).some(b => b.startsWith('queue')), 'a rect on a queue slot is caught');
+    assert.ok(blocked({ x: e.x - 2, y: e.y - 6, w: 4, h: 4 }, H).includes('gate'), 'a rect on the gate is caught');
+  }
+  const SIZES = [SCENE, { w: 960, h: 520 }, { w: MAX_W, h: 297 }, { w: MAX_W, h: SCENE.h }, { w: 346, h: 680 }, { w: 450, h: 400 }];
+  const wing = [{ id: 'rA', rows: 1 }];
+  for (const plan of ['open', 'rooms']) {
+    setHallPlan(plan);
+    for (const S of SIZES) for (const bays of [0, 2]) for (const wg of plan === 'open' ? [null, wing] : [null]) {
+      const H = hallOf(bays, S, wg), tag = `${plan} ${S.w}x${S.h}+${bays}${wg ? ' wing' : ''}`, sp = mailboxSpots(H);
+      const M = box(sp.mailbox, MAILBOX_SIZE), Sh = box(sp.shelf, SHELF_SIZE);
+      assert.deepEqual(blocked(M, H), [], `${tag}: the mailbox at ${JSON.stringify(M)} is clear`);
+      assert.deepEqual(blocked(Sh, H), [], `${tag}: the shelf at ${JSON.stringify(Sh)} is clear`);
+      assert.ok(!hit(M, Sh), `${tag}: the mailbox and the shelf apart`);
+      // beside the gate: on its wall (their feet on the braziers' line), within a brazier's reach of it
+      for (const [n, r] of [['mailbox', M], ['shelf', Sh]]) assert.ok(r.y + r.h >= H.entry.y - 1 && Math.abs(r.x + r.w / 2 - H.entry.x) <= 56, `${tag}: the ${n} beside the gate`);
+    }
+  }
+  setHallPlan('open');
+  const H = hallOf(0);
+  assert.equal(mailboxSpots({ ...H, strip: true }), null, 'none in the desktop strip');
+  assert.equal(mailboxSpots({ ...H, column: true }), null, 'none in the column');
+  // what is drawn: nothing without a snapshot (the feature off, no repo) or a spot; the seal only while yours > 0; the
+  // shelf by the archive's count
+  assert.deepEqual(mailboxDrawn(H, null), [], 'nothing drawn while the state is null');
+  assert.deepEqual(mailboxDrawn({ ...H, strip: true }, snap()), [], 'nothing drawn in the strip');
+  const files = n => Array.from({ length: n }, (_, i) => ({ year: '2026', number: i, path: `archive/2026/${i}.md`, title: 'x' }));
+  const two = mailboxDrawn(H, snap([conv(1, 'yours', 'a'), conv(2, 'yours', 'b'), conv(3, 'theirs', 'c')], files(5)));
+  assert.deepEqual(two.map(d => [d.kind, d.frame, d.seal]), [['mailbox', 'MAILBOX', 2], ['shelf', 'SHELF_ARCHIVE.2', 0]]);
+  const none = mailboxDrawn(H, snap([conv(3, 'theirs', 'c'), conv(4, 'settled', 'd')]));
+  assert.deepEqual(none.map(d => [d.kind, d.frame, d.seal]), [['mailbox', 'MAILBOX', 0], ['shelf', 'SHELF_ARCHIVE.0', 0]], 'no seal at zero');
+  assert.deepEqual(two[0].size, MAILBOX_SIZE); assert.deepEqual(two[1].size, SHELF_SIZE);
+  // a click: on the mailbox the board, on the shelf the archive, elsewhere nothing; through `at` (the 39° view's feet)
+  const flat = (x, y) => [x, y], sp = mailboxSpots(H);
+  assert.equal(mailboxHit(two, sp.mailbox.x, sp.mailbox.y - 4, flat), 'board');
+  assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y - 4, flat), 'archive');
+  assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y - 40, flat), null);
+  assert.equal(mailboxHit([], sp.mailbox.x, sp.mailbox.y - 4, flat), null, 'nothing drawn, nothing to click');
+  const moved = (x, y) => [x + 100, y + 50];
+  assert.equal(mailboxHit(two, sp.mailbox.x + 100, sp.mailbox.y + 46, moved), 'board', 'the projected foot');
+  assert.equal(mailboxHit(two, sp.mailbox.x, sp.mailbox.y - 4, moved), null);
+}
 console.log('mailbox ok');

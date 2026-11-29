@@ -19,6 +19,8 @@ const LOW = {
   'CILAMP.off': [5, 10], 'CILAMP.amber': [5, 10], 'CILAMP.amber_dim': [5, 10], 'CILAMP.green': [5, 10], 'CILAMP.red': [5, 10],
   // the department's main lamp (tools/cimain_art/kit.mjs, in art px there)
   'CIMAIN.off': [7, 14], 'CIMAIN.amber': [7, 14], 'CIMAIN.amber_dim': [7, 14], 'CIMAIN.green': [7, 14], 'CIMAIN.red': [7, 14],
+  // the mailbox and its archive shelf beside the gate (tools/mailbox_art/kit.mjs, in art px there)
+  MAILBOX: [8, 14], 'SHELF_ARCHIVE.0': [12, 12], 'SHELF_ARCHIVE.1': [12, 12], 'SHELF_ARCHIVE.2': [12, 12], 'SHELF_ARCHIVE.3': [12, 12],
   // the rooms plan's room computer (tools/roomcog_art/kit.mjs, in art px there)
   ROOMCOG: [16, 12], 'ROOMCOG.off': [16, 12],
   SCROLL_PILE: [18, 7], BOOKS: [10, 9], LOOSE_A: [5, 4], LOOSE_B: [4, 5], GAUGE: [6, 6], CENSER: [5, 10],

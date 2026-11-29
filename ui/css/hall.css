@@ -87,6 +87,8 @@ html.vstrip.right #strip-menu { left: auto; right: calc(2 * var(--px)); }
 .lbl.same { border-style: dotted; border-color: var(--flame); }
 .lbl.sleep { font-size: calc(var(--fs-8) * var(--k, 1)); opacity: 0.8; }
 .lbl.sheets { font-size: calc(var(--fs-8) * var(--k, 1)); border-color: var(--green); }
+/* the mailbox's red seal (overlay.js syncMailSeal): the count waiting on you, a wax disc in the petitions' red */
+.lbl.mailseal { justify-content: center; min-width: 1.4em; padding: 0 var(--sp-2); border-color: var(--alarm); border-radius: var(--r-round); background: var(--blood); color: var(--ink-on-blood); font-size: calc(var(--fs-8) * var(--k, 1)); }
 .tip { position: absolute; transform: translate(-50%, -100%); padding: 0 var(--sp-4); background: color-mix(in srgb, var(--outline) 85%, transparent); border: 1px solid var(--edge); border-radius: var(--r-2); color: var(--ink); font-size: calc(var(--fs-9) * var(--k, 1)); white-space: nowrap; }
 .tip[hidden] { display: none; }
 /* Edge arrows: characters beyond the panned view (overlay.js syncEdges). */

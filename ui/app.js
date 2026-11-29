@@ -11,8 +11,8 @@ import { T, onTheme, switchTheme, t, hexA } from './theme.js';
 import { guarded } from './themes.js'; // registers the themes beyond Tier II
 import { Cast, isStale, isQuestion, lanternOf, LAMP_S, FRESH_MS, WATCH_ID, RING_S, GREET_MS } from './actors.js';
 import { initChronicon } from './chronicon.js';
-import { start as startMailbox, rerender as rerenderMailbox } from './mailbox.js';
-import { initMailboxPanel } from './mailboxpanel.js';
+import { start as startMailbox, rerender as rerenderMailbox, mailboxDrawn, mailboxHit } from './mailbox.js';
+import { initMailboxPanel, openMailbox } from './mailboxpanel.js';
 import { settings, store, place, perf, quiet, initSettings, renderSettings } from './settings.js';
 import { view as viewMode, setView, onView, sceneSize, toScreen, toFloor, hallView, stripKind } from './view.js';
 import { buildHall39, floorMask } from './isohall.js';
@@ -26,7 +26,7 @@ import { hhmmLocale } from './format.js';
 import { initCard, fillOf, renderCard, answerable, probeActions, pick, closeCard, actionsOn, noActions } from './card.js';
 import { vigil, onVigil, secondsLeft, bellDue } from './vigil.js';
 import { initViewport, scale, size, pan, lag, viewW, viewH, drag, dragged, coarse, fit, stepPan, settleLag, setViewW, setDragged } from './viewport.js';
-import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncTags, syncHover, syncEdges, sealTags, sealText, stuckTags, stuckText, sheetTags, sheetText, sleepTags, sleepText, watchTags, watchText, syncLampKeys, litLamps, lampHit, openLamp } from './overlay.js';
+import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncTags, syncHover, syncEdges, sealTags, sealText, stuckTags, stuckText, sheetTags, sheetText, sleepTags, sleepText, watchTags, watchText, syncLampKeys, litLamps, lampHit, openLamp, syncMailSeal } from './overlay.js';
 import { rooms } from './rooms.js';
 import { initStripWin, switchStrip, stripHit, setThrough, growStrip, toggleStrip, showMenu, applyColumn, colScale, colHeight } from './stripwin.js';
 
@@ -302,6 +302,7 @@ const draw = guarded(now => {
   syncTags(sheetTags, 'sheets', sheetText, 10, -2);
   syncTags(sleepTags, 'sleep', sleepText, 10, -2);
   syncTags(watchTags, 'petition', watchText, 0, -22);
+  syncMailSeal(); // the mailbox's seal: the count waiting on you
   syncHover();
   syncEdges();
 });
@@ -419,10 +420,16 @@ function actorRects() {
   }
   return out;
 }
+// The mailbox's or its shelf's panel tab under a pointer (mailbox.js mailboxHit: the board, the archive), through `at`
+// as the lamps; nothing while the feature is off.
+function mailAt(e) {
+  const r = canvas.getBoundingClientRect();
+  return mailboxHit(mailboxDrawn(hall), (e.clientX - r.left) / scale, (e.clientY - r.top) / scale, at, lampPad());
+}
 canvas.onclick = e => {
   if (dragged) { setDragged(false); return; } // the end of a pan, not a click
-  const a = actorAt(e), l = !a && !REMOTE && lampAt(e);
-  if (a) pick(a.id); else if (l) openLamp(l.who); else closeCard();
+  const a = actorAt(e), l = !a && !REMOTE && lampAt(e), m = !a && !l && !REMOTE && mailAt(e);
+  if (a) pick(a.id); else if (l) openLamp(l.who); else if (m) openMailbox(m); else closeCard();
 };
 // Any click outside the card (header, backdrop) closes it; canvas and petition labels handle their own. The event's
 // path, not its target's ancestors: a kin link or "+N more" is removed by its own click (the card re-renders).

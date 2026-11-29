@@ -9,6 +9,7 @@
 import { P39, IsoBuf, VS39, TAN39 as K, depthSort } from './iso.js';
 import { WALL, WALL_DY, zonesOf, wingZones, mainSpots, scribeSpots } from './layout.js';
 import { lampsAt, scribeLampsAt, lampLights, LENS } from './cilamp.js';
+import { mailboxDrawn } from './mailbox.js';
 import { toFloor } from './view.js';
 import { bounds, placeProps, gateOf, fx, fy } from './isohall.js';
 import { build39, sheetOf } from './faces.js';
@@ -111,6 +112,9 @@ export const lampFoot = s => {
   const v = 2 * (s.y - WALL), u = (s.size[0] + 1) / 2, back = s.frame?.startsWith('CIMAIN') ? 4 : 0;
   return { u0: 2 * s.x - u, u1: 2 * s.x + u, v0: v - 2 - back, v1: v - back };
 };
+// The mailbox's or its shelf's floor footprint (mailbox.js mailboxDrawn), a thin box at its foot as wide as its frame:
+// south of the aisle and west of the west brazier, so the depth sort draws a walker on the aisle behind it.
+export const mailboxFoot = d => { const v = 2 * (d.y - WALL), u = d.size[0]; return { u0: 2 * d.x - u, u1: 2 * d.x + u, v0: v - 4, v1: v }; };
 // An actor's floor footprint: a small box at its feet.
 export const actorFoot = a => { const x = Math.round(a.x), v = 2 * (Math.round(a.y) - WALL); return { u0: 2 * x - 4, u1: 2 * x + 4, v0: v - 3, v1: v + 1 }; };
 
@@ -281,6 +285,14 @@ export function drawScene39(g, layout, actors, fillOf, now) {
   for (const s of lamps) {
     const [w, h] = s.size, map = MAPS[s.frame], x = half(s.x - w / 2), y = s.y - h;
     items.push({ foot: lampFoot(s), draw: g2 => save(g2, g3 => upright(g3, s.x, s.y, pin(s.x, s.y)), g3 => blit(g3, map, x, y, LENS[s.frame])) });
+    floor.push(g2 => contactShadow(g2, shadowOf(map, x, y), shade));
+  }
+
+  // the mailbox and its archive shelf beside the gate (mailbox.js: nothing while the feature is off), upright on their
+  // projected feet like the lamps (the flat frames as billboards), the seal on the mailbox's front while yours > 0
+  for (const d of mailboxDrawn(H)) {
+    const [map, x, y] = S.mailboxArt(d);
+    items.push({ foot: mailboxFoot(d), draw: g2 => save(g2, g3 => upright(g3, d.x, d.y, pin(d.x, d.y)), g3 => S.drawMailbox(g3, d, map, x, y)) });
     floor.push(g2 => contactShadow(g2, shadowOf(map, x, y), shade));
   }
 

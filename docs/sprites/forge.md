@@ -288,3 +288,14 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="cimain-amber_dim"></a>`CIMAIN.amber_dim` | 7×14 | Main lamp, the off beat of the blink while CI runs. Source: `ui/art/forge/cimain.png` | <img src="forge/CIMAIN.amber_dim.png" height="112"> |
 | <a id="cimain-green"></a>`CIMAIN.green` | 7×14 | Main lamp, the default branch's head passed. Source: `ui/art/forge/cimain.png` | <img src="forge/CIMAIN.green.png" height="112"> |
 | <a id="cimain-red"></a>`CIMAIN.red` | 7×14 | Main lamp, the default branch's head failed. Source: `ui/art/forge/cimain.png` | <img src="forge/CIMAIN.red.png" height="112"> |
+
+## Mailbox
+
+| Sprite | Logical size | Notes | Image |
+|---|---|---|---|
+| <a id="mailbox"></a>`MAILBOX` | 8×14 | Mailbox (Settings > Mailbox), on the south wall west of the gate: the red seal on its front, with the count, while conversations wait on you; a click opens the board. Not drawn while the feature is off, nor in the desktop strip and column. Source: `ui/art/mailbox.png` | <img src="forge/MAILBOX.png" height="112"> |
+| <a id="shelf_archive-0"></a>`SHELF_ARCHIVE.0` | 12×12 | Archive shelf beside the mailbox, no archived file yet; a click opens the archive. Source: `ui/art/mailbox.png` | <img src="forge/SHELF_ARCHIVE.0.png" height="96"> |
+| <a id="shelf_archive-1"></a>`SHELF_ARCHIVE.1` | 12×12 | Archive shelf, 1 to 4 archived files. Source: `ui/art/mailbox.png` | <img src="forge/SHELF_ARCHIVE.1.png" height="96"> |
+| <a id="shelf_archive-2"></a>`SHELF_ARCHIVE.2` | 12×12 | Archive shelf, 5 to 14 archived files. Source: `ui/art/mailbox.png` | <img src="forge/SHELF_ARCHIVE.2.png" height="96"> |
+| <a id="shelf_archive-3"></a>`SHELF_ARCHIVE.3` | 12×12 | Archive shelf, 15 archived files or more: full, a sealed scroll laid on top. Source: `ui/art/mailbox.png` | <img src="forge/SHELF_ARCHIVE.3.png" height="96"> |
+| <a id="mailbox-sealed"></a>`MAILBOX.sealed` | 8×14 | Mailbox with its red seal: conversations wait on you (the count rides above it as a tag). Source: `ui/art/mailbox.png` | <img src="forge/MAILBOX.sealed.png" height="112"> |

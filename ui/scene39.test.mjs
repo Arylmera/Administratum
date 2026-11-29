@@ -4,7 +4,7 @@ import { hallOf, MAX_W, WALL, layoutDepartments, mainSpots } from './layout.js';
 import { LAMP_SIZE, MAIN_SIZE } from './cilamp.js';
 import { setView, sceneSize, toScreen, toFloor } from './view.js';
 import { Cast, face39, pipeOf } from './actors.js';
-import { use, pin, placeOf, lampFoot, actorFoot, actorAt39, frontShift, sitLevel, spriteOf, feetOf, actorShadow, gateFeet, frontProps } from './scene39.js';
+import { use, pin, placeOf, lampFoot, actorFoot, actorAt39, frontShift, sitLevel, spriteOf, feetOf, actorShadow, gateFeet, frontProps, mailboxFoot } from './scene39.js';
 import { setTheme } from './theme.js';
 import { beginFrame, stepGate, stepAlarm, sceneBusy, deskFill, reactionLights, KIND, flameOf, doorFrame } from './scene.js';
 import { SCRIBE, SCRIBE39 } from './sprites.js';
@@ -166,6 +166,29 @@ for (const plan of ['open', 'rooms']) {
   const gate = { ox: 0, oy: 0, w: 4000, h: 4000 }, fronts = frontProps(F.frame, gate, -2000, -2000); // a frame canvas over everything: the in-front rule alone
   assert.ok(fronts.some(f => f.p.name === 'BRAZIER' && f.p.x > hall.entry.x), `${plan}: the east brazier is redrawn over the gate`);
   assert.ok(!fronts.some(f => f.p.name === 'BRAZIER' && f.p.x < hall.entry.x), `${plan}: the west brazier stays behind it`);
+}
+// the mailbox and its shelf (mailbox.js), upright billboards on their feet: each foot clear of the gate's back and frame
+// and of every standing prop's (the braziers), so the depth sort never weighs them against the gate; an actor on the
+// aisle north of them drawn before them, one on the gate's line south of them after
+{
+  const { mailboxDrawn } = await import('./mailbox.js'), { placeProps } = await import('./isohall.js'), { STANDING } = await import('./scene.js');
+  const snap = { repo: 'o/r', me: 'to:me', at: '', status: 'ok', conversations: [{ number: 1, turn: 'yours', lastAt: 'a' }], archive: [] };
+  const apart = (a, b) => a.u1 <= b.u0 || b.u1 <= a.u0 || a.v1 <= b.v0 || b.v1 <= a.v0;
+  for (const plan of ['open', 'rooms']) for (const n of [0, 1]) {
+    (await import('./hallplan.js')).setHallPlan(plan); // before the hall: hallOf builds the plan's
+    const hall = n ? hallOf(2, { w: MAX_W, h: 420 }) : hallOf(0);
+    use(hall);
+    const { back, frame } = gateFeet(hall), drawn = mailboxDrawn(hall, snap), tag = `${plan} ${hall.w}x${hall.h}`;
+    assert.equal(drawn.length, 2, `${tag}: both drawn`);
+    for (const d of drawn) {
+      const f = mailboxFoot(d);
+      assert.ok(f.u1 <= frame.u0 || f.u0 >= frame.u1, `${tag}: ${d.kind} foot ${JSON.stringify(f)} beside the gate, never in front of it`);
+      assert.ok(apart(f, back) && apart(f, frame), `${tag}: ${d.kind} foot clear of the gate`);
+      for (const p of placeProps(hall)) if (p.on === 'floor' && STANDING.has(p.name)) assert.ok(apart(f, p.foot), `${tag}: ${d.kind} clear of ${p.name} at ${p.x}`);
+      const ks = depthSort([{ k: 'm', foot: f }, { k: 'n', foot: actorFoot({ x: d.x, y: hall.aisleY }) }]).map(i => i.k).join('');
+      assert.equal(ks, 'nm', `${tag}: a walker on the aisle passes behind the ${d.kind}`);
+    }
+  }
 }
 (await import('./hallplan.js')).setHallPlan('open');
 setTheme('tier2');
