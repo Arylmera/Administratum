@@ -1,0 +1,61 @@
+// A small Markdown subset for GitHub issue bodies, comments and archive files: untrusted text written by agents and people,
+// drawn inside the app's own page, so this is a security boundary. The whole input is HTML-escaped FIRST; every later step
+// works on that escaped text and only adds tags this file writes itself, so no step can produce a tag from the input.
+// Links become <a href data-open> only for https://github.com/<repo>/…; anything else shows its text.
+
+const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = s => s.replace(/[&<>"']/g, c => ESC[c]);
+const MARK = '\u0000'; // stored-fragment marker; stripped from the input so the text cannot forge one
+
+// A link target passes only as https://github.com/<repo>/… (repo compared case-insensitively, as GitHub does), with no quote,
+// angle bracket, whitespace or backslash, and no '..' segment. `u` is escaped text: a quote or angle bracket from the input is
+// an entity there, so those are refused by entity; only &amp; is undone for the comparison.
+const urlOk = (u, repo) => {
+  if (/&(?:quot|#39|lt|gt);/.test(u)) return false;
+  const raw = u.replace(/&amp;/g, '&');
+  if (/["'<>\s\x5c]/.test(raw)) return false;
+  const prefix = `https://github.com/${repo}/`;
+  if (raw.slice(0, prefix.length).toLowerCase() !== prefix.toLowerCase()) return false;
+  return !raw.slice(prefix.length).split(/[/?#]/).some(seg => /^(?:\.|%2e){2}$/i.test(seg));
+};
+
+const inline = (s, repo) => {
+  const store = [];
+  const keep = html => MARK + (store.push(html) - 1) + MARK;
+  s = s.replace(/`([^`\n]+)`/g, (_, c) => keep(`<code>${c}</code>`));
+  s = s.replace(/\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))*)\)/g, (_, text, url) =>
+    keep(urlOk(url, repo) ? `<a href="${url}" data-open>${text}</a>` : text));
+  s = s.replace(/\*\*(?!\s)(.+?)(?<!\s)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/\*(?!\s)(.+?)(?<!\s)\*/g, '<em>$1</em>');
+  // fragments may hold earlier fragments (code inside link text), so resolve until none is left
+  const back = new RegExp(MARK + '([0-9]+)' + MARK, 'g');
+  for (let i = 0; i <= store.length && back.test(s); i++) { back.lastIndex = 0; s = s.replace(back, (_, n) => store[n]); back.lastIndex = 0; }
+  return s;
+};
+
+export const renderMd = (text, repo) => {
+  const lines = esc(String(text ?? '').replaceAll(MARK, '').replace(/\r\n?/g, '\n')).split('\n');
+  const out = [];
+  let para = [], list = null, fence = null;
+  const endPara = () => { if (para.length) out.push(`<p>${para.map(l => inline(l, repo)).join('<br>')}</p>`); para = []; };
+  const endList = () => { if (list) out.push(`<${list.tag}>${list.items.join('')}</${list.tag}>`); list = null; };
+  for (const line of lines) {
+    if (fence) {
+      if (/^\s*```/.test(line)) { out.push(`<pre><code>${fence.join('\n')}</code></pre>`); fence = null; } else fence.push(line);
+      continue;
+    }
+    let m;
+    if (/^\s*```/.test(line)) { endPara(); endList(); fence = []; }
+    else if (!line.trim()) { endPara(); endList(); }
+    else if ((m = /^(#{1,3}) +(.*)$/.exec(line))) { endPara(); endList(); out.push(`<h${m[1].length}>${inline(m[2], repo)}</h${m[1].length}>`); }
+    else if ((m = /^\s*(?:([-*])|\d+\.) +(.*)$/.exec(line))) {
+      endPara();
+      const tag = m[1] ? 'ul' : 'ol';
+      if (list && list.tag !== tag) endList();
+      (list ??= { tag, items: [] }).items.push(`<li>${inline(m[2], repo)}</li>`);
+    } else { endList(); para.push(line); }
+  }
+  if (fence) out.push(`<pre><code>${fence.join('\n')}</code></pre>`);
+  endPara(); endList();
+  return out.join('');
+};
