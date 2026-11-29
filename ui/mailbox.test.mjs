@@ -121,9 +121,12 @@ for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'sett
 {
   const { mailboxSpots, mailboxDrawn, mailboxHit, MAILBOX_SIZE, SHELF_SIZE } = await import('./mailbox.js');
   const { hallOf, SCENE, MAX_W } = await import('./layout.js');
-  const { setHallPlan } = await import('./hallplan.js');
+  const { setHallPlan, setHallMailbox } = await import('./hallplan.js');
   const { propsOf } = await import('./scene.js');
   const { MAPS, PROP_AT, RES, WATCH } = await import('./sprites.js');
+  // Settings > Mailbox on with a repo set: the hall keeps the mailbox's corner (layout.js). After the imports: settings.js
+  // (scene.js imports it) sets the flag from the store as it loads.
+  setHallMailbox(true);
   const size = map => [map[0].length / RES, map.length / RES];
   const box = (s, [w, h]) => ({ x: s.x - w / 2, y: s.y - h, w, h }); // a spot is a foot: bottom centre
   const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -167,6 +170,16 @@ for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'sett
       // beside the gate: on its wall (their feet on the braziers' line), within a brazier's reach of it
       for (const [n, r] of [['mailbox', M], ['shelf', Sh]]) assert.ok(r.y + r.h >= H.entry.y - 1 && Math.abs(r.x + r.w / 2 - H.entry.x) <= 56, `${tag}: the ${n} beside the gate`);
     }
+  }
+  setHallPlan('open');
+  // the feature off (or no repo): the hall keeps no corner, so nothing stands, draws or answers a click there, even with
+  // a snapshot in hand (the old west queue slot would stand on the mailbox)
+  for (const plan of ['open', 'rooms']) {
+    setHallPlan(plan); setHallMailbox(false);
+    const H0 = hallOf(0);
+    assert.equal(mailboxSpots(H0), null, `${plan}: off, no spot`);
+    assert.deepEqual(mailboxDrawn(H0, snap([conv(1, 'yours', 'a')])), [], `${plan}: off, nothing drawn`);
+    setHallMailbox(true);
   }
   setHallPlan('open');
   const H = hallOf(0);

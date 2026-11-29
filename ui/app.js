@@ -375,7 +375,7 @@ function consolesOf(dept) {
   return order;
 }
 
-initOverlay({ cast, canvas, overlay, at, feet, strip, hall: () => hall, layout: () => layout, roster: () => roster, mouse: () => mouse, actorAt, lampAt, paused, hhmm: hhmmLocale }); // plaques, labels, tags, edges, tip (overlay.js)
+initOverlay({ cast, canvas, overlay, at, feet, strip, hall: () => hall, layout: () => layout, roster: () => roster, mouse: () => mouse, actorAt, lampAt, mailAt, paused, hhmm: hhmmLocale }); // plaques, labels, tags, edges, tip (overlay.js)
 
 listen('strip-cursor', ({ payload: p }) => {
   if (!strip()) return;
@@ -429,7 +429,7 @@ function mailAt(e) {
 canvas.onclick = e => {
   if (dragged) { setDragged(false); return; } // the end of a pan, not a click
   const a = actorAt(e), l = !a && !REMOTE && lampAt(e), m = !a && !l && !REMOTE && mailAt(e);
-  if (a) pick(a.id); else if (l) openLamp(l.who); else if (m) openMailbox(m); else closeCard();
+  if (a) pick(a.id); else if (l) openLamp(l.who); else if (m) { closeCard(); openMailbox(m); } else closeCard();
 };
 // Any click outside the card (header, backdrop) closes it; canvas and petition labels handle their own. The event's
 // path, not its target's ancestors: a kin link or "+N more" is removed by its own click (the card re-renders).

@@ -5,7 +5,7 @@
 // WALL: the back wall's height (scriptorium and refectorium): the wall band 0..WALL, its foot WALL - 4..WALL, the floor
 // from WALL down. The positions here and in scene.js were measured on the original 346x226 hall with a 40 px wall:
 // whatever stands below that wall moves down by WALL_DY, and the minimum scene is WALL_DY taller.
-import { hallPlan } from './hallplan.js';
+import { hallPlan, hallMailbox } from './hallplan.js';
 import { GAP as STRIP_GAP } from './strip.js';
 
 export const WALL = 62;
@@ -29,7 +29,7 @@ const halls = new Map(), NO_ROOMS = Object.freeze([]); // one empty list: a hall
 export function hallOf(bays = 0, size = SCENE, wing = null) {
   if (hallPlan.rooms) return mirrorHall(bays, size); // the rooms plan: no wing, the Sanctum in the middle
   if (wing) return wingHall(hallOf(bays, size), wing);
-  const w = Math.max(SCENE.w, Math.round(size.w)), baseH = Math.max(SCENE.h, Math.round(size.h)), key = `${w}x${baseH}:${bays}`;
+  const mb = hallMailbox.on, w = Math.max(SCENE.w, Math.round(size.w)), baseH = Math.max(SCENE.h, Math.round(size.h)), key = `${w}x${baseH}:${bays}${mb ? ':mb' : ''}`;
   let H = halls.get(key);
   if (H) return H;
   if (halls.size > 64) halls.clear();
@@ -44,7 +44,7 @@ export function hallOf(bays = 0, size = SCENE, wing = null) {
   const pairs = Math.floor((split - D - 84) / 26) + 1;
   const refectory = Array.from({ length: pairs }, (_, k) => [271, 285, 299].map(x => ({ x: x + ox, y: 70 + D + 26 * k }))).flat();
   // The petition line: before the Magos's desk, then rows snaking down the sanctum, then the hall's bottom aisle
-  // (round the gate) when the sanctum is full; west of the gate past the mailbox and its shelf.
+  // (round the gate) when the sanctum is full; west of the gate past the mailbox and its shelf while they stand (hallMailbox).
   const queue = [{ x: 276, y: 187 }, { x: 248, y: 189 }, { x: 220, y: 189 }].map(q => ({ x: q.x + ox, y: q.y + sd }));
   for (let r = 1; r <= Math.floor((baseH - split - 112) / 22); r++) {
     const xs = [220, 248, 276, 304];
@@ -52,9 +52,9 @@ export function hallOf(bays = 0, size = SCENE, wing = null) {
   }
   queue.push({ x: corridorX - 4, y: 213 + hy });
   for (let x = corridorX - 28; x - entry.x >= 36; x -= 22) queue.push({ x, y: 217 + hy });
-  for (let x = entry.x - 62; x >= 38; x -= 22) queue.push({ x, y: 217 + hy }); // west of the mailbox and its shelf (mailbox.js mailboxSpots)
+  for (let x = entry.x - (mb ? 62 : 40); x >= 38; x -= 22) queue.push({ x, y: 217 + hy }); // with the mailbox on, west of it and its shelf (mailbox.js mailboxSpots)
   H = {
-    key, wx: 0, rooms: NO_ROOMS, bays, dy, w, h, baseH, sw, rx, ox, dx, split, sd, sb, hy, rows,
+    key, wx: 0, rooms: NO_ROOMS, bays, dy, w, h, baseH, sw, rx, ox, dx, split, sd, sb, hy, rows, mailbox: mb,
     x0, x1, y0, y1, aisleY, corridorX, entry,
     // Walk lanes: horizontal ones above the desks, in the gap under each slot row (desk-free in every layout,
     // see layoutDepartments: slot rows start at y0 + 64k) and the bottom aisle; one vertical corridor east of
@@ -84,7 +84,7 @@ export const ROOM_CX = 13, ROOM_LAMP_X = 25.5, ROOM_LAMP_STEP = 16;
 export const HORS_COLOR = '#8a8f98'; // Hors zones: the departments in no rule
 export const MIN_H = WALL + 18 + 4 * SLOT_H + 30;
 function mirrorHall(bays, size) {
-  const w = Math.max(MAX_W, Math.round(size.w)), baseH = Math.max(SCENE.h, MIN_H, Math.round(size.h)), key = `m:${w}x${baseH}:${bays}`;
+  const mb = hallMailbox.on, w = Math.max(MAX_W, Math.round(size.w)), baseH = Math.max(SCENE.h, MIN_H, Math.round(size.h)), key = `m:${w}x${baseH}:${bays}${mb ? ':mb' : ''}`;
   let H = halls.get(key);
   if (H) return H;
   if (halls.size > 64) halls.clear();
@@ -99,7 +99,7 @@ function mirrorHall(bays, size) {
   const queue = [];
   for (let y = magos.y + 67; y <= aisleY - 22; y += 22) queue.push({ x: entry.x - 12, y }, { x: entry.x + 12, y });
   H = {
-    key, wx: 0, rooms: NO_ROOMS, bays, dy, w, h, baseH, sw, rx, ox, dx, split, sd, sb, hy, rows,
+    key, wx: 0, rooms: NO_ROOMS, bays, dy, w, h, baseH, sw, rx, ox, dx, split, sd, sb, hy, rows, mailbox: mb, // its aisle has no queue: the corner is free
     x0, x1, y0, y1, aisleY, corridorX, entry, sanct, corridors, sides, magos,
     // Walk lanes: horizontal ones above the desks, in the gap under each slot row (desk-free in every layout,
     // see layoutDepartments: slot rows start at y0 + 64k) and the bottom aisle.

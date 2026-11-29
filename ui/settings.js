@@ -12,7 +12,7 @@ import { PACKS } from './themes.js';
 import { minutesOf, hhmmOf } from './quiet.js';
 import { view as viewMode, viewName, setView, onView, stripKind } from './view.js';
 import { rooms, roomsOf, setRooms, MAX_ROOMS } from './rooms.js';
-import { PLANS, setHallPlan } from './hallplan.js';
+import { PLANS, setHallPlan, setHallMailbox } from './hallplan.js';
 import { ago } from './format.js';
 import { mailboxState, onMailbox, statusLine } from './mailbox.js';
 
@@ -137,6 +137,10 @@ const monitorGet = k => store.get(`adm.${k}`, MONITOR[k]);
 // starting with '-', and not `local`; name 1-100 of letters, digits, '.', '_' and '-', not '.' or '..'; mailbox.rs label_ok),
 // so a value it would drop is not saved. The default: off, toast on.
 export const MAILBOX = { mailbox: '0', mailboxRepo: '', mailboxMe: '', mailboxToast: '1' };
+// The hall keeps the mailbox's corner (hallplan.js hallMailbox) while the feature is on with a repo set, on the host only
+// (the remote view draws nothing of it). Applied at start, and on a change of either key or a reset: the hall rebuilt.
+const mailboxHall = () => !REMOTE && store.get('adm.mailbox', MAILBOX.mailbox) === '1' && store.get('adm.mailboxRepo', MAILBOX.mailboxRepo) !== '';
+setHallMailbox(mailboxHall());
 const MAILBOX_OK = { mailboxRepo: /^(?!-)(?!local\/)[A-Za-z0-9-]{1,39}\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/i, mailboxMe: /^to:[A-Za-z0-9_-]{1,39}$/ };
 const MAILBOX_BAD = { mailboxRepo: 'The repo is owner/name (the owner cannot start with - or be local).', mailboxMe: 'The label is to: and a name (letters, digits, _ and -).' };
 
@@ -604,6 +608,7 @@ function onChange(e, { field, hooks, setPlace, readLogin, applyRemote, readStatu
     const bad = set.querySelector('[aria-invalid]');
     err.hidden = !bad; err.textContent = bad ? MAILBOX_BAD[bad.name] : '';
   }
+  if ((k === 'mailbox' || k === 'mailboxRepo') && setHallMailbox(mailboxHall())) hooks.planChanged?.();
   else if (k in MONITOR) {
     store.set(`adm.${k}`, el.type === 'checkbox' ? (el.checked ? '1' : '0') : monitorNorm(k, el.value.trim()));
     if (el.type !== 'checkbox') el.value = monitorGet(k); // show what is used, even while focused
@@ -628,6 +633,7 @@ function resetAll(hooks, setPlace) {
   store.set('adm.vigilDeadline', '');
   for (const k in MONITOR) store.set(`adm.${k}`, MONITOR[k]);
   for (const k in MAILBOX) store.set(`adm.${k}`, MAILBOX[k]);
+  if (setHallMailbox(mailboxHall())) hooks.planChanged?.();
   const mb = document.getElementById('mailbox-prefs');
   for (const e of mb.querySelectorAll('[aria-invalid]')) e.removeAttribute('aria-invalid'); // before sync: it redraws the fields
   mb.querySelector('.mb-err').hidden = true;

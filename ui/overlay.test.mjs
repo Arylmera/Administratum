@@ -328,3 +328,49 @@ console.log('overlay rooms ok');
   assert.equal(lampTip({ kind: 'main', who: 'Terra' }), '');
   pointer = null;
 }
+
+// The mailbox's red seal (syncMailSeal): a count tag over the mailbox while conversations wait on you, its count kept up
+// to date, removed at 0, when the feature goes off (no snapshot) and in a hall that keeps no mailbox corner; the pointer
+// cursor over the mailbox and over its shelf (syncHover through mailAt), as over a lamp.
+{
+  const { syncMailSeal, syncHover } = await import('./overlay.js');
+  const { setMailbox, mailboxDrawn, mailboxHit, mailboxSpots, MAILBOX_SIZE } = await import('./mailbox.js');
+  const { hallOf } = await import('./layout.js'), { setHallMailbox } = await import('./hallplan.js');
+  const { scale } = await import('./viewport.js');
+  setHallMailbox(true);
+  let H = hallOf(0), pointer = null;
+  const at = (x, y, up = 0) => [x, y - up], ov = document.createElement('div');
+  initOverlay({ cast: { actors: new Map() }, canvas, overlay: ov, at, feet: () => [0, 0], strip: () => false, hall: () => H, layout: () => null,
+    roster: () => [], mouse: () => pointer, actorAt: () => null, lampAt: () => null, mailAt: e => mailboxHit(mailboxDrawn(H), e.clientX, e.clientY, at, 2), paused: () => false, hhmm: () => '' });
+  const conv = (number, turn) => ({ number, title: `T${number}`, turn, lastAt: `2026-11-0${number}` });
+  const snap = convs => ({ repo: 'o/r', me: 'to:me', at: '', status: 'gh ready', conversations: convs, archive: [] });
+  const seal = () => ov.querySelectorAll('.lbl.mailseal');
+  const sp = mailboxSpots(H);
+  setMailbox(snap([conv(1, 'yours'), conv(2, 'yours'), conv(3, 'theirs')])); syncMailSeal();
+  assert.equal(seal().length, 1, 'a seal while letters wait on you');
+  assert.equal(seal()[0].textContent, '2', 'its count: yours');
+  assert.equal(seal()[0].style.left, `${sp.mailbox.x * scale}px`, 'over the mailbox');
+  assert.equal(seal()[0].style.top, `${(sp.mailbox.y - MAILBOX_SIZE[1] - 1) * scale}px`, 'above its top');
+  setMailbox(snap([conv(1, 'yours'), conv(3, 'theirs')])); syncMailSeal();
+  assert.equal(seal().length, 1); assert.equal(seal()[0].textContent, '1', 'updated in place');
+  setMailbox(snap([conv(3, 'theirs')])); syncMailSeal();
+  assert.equal(seal().length, 0, 'none at 0');
+  setMailbox(snap([conv(1, 'yours')])); syncMailSeal();
+  assert.equal(seal().length, 1, 'back with a letter');
+  setMailbox(null); syncMailSeal();
+  assert.equal(seal().length, 0, 'the feature off: removed');
+  setMailbox(snap([conv(1, 'yours')])); syncMailSeal();
+  assert.equal(seal().length, 1);
+  setHallMailbox(false); H = hallOf(0); syncMailSeal();
+  assert.equal(seal().length, 0, 'a hall without the corner: removed');
+  setHallMailbox(true); H = hallOf(0);
+  // the cursor
+  const over = (x, y) => { pointer = { clientX: x, clientY: y, pointerType: 'mouse' }; syncHover(); return canvas.style.cursor; };
+  assert.equal(over(sp.mailbox.x, sp.mailbox.y - 4), 'pointer', 'over the mailbox');
+  assert.equal(over(sp.shelf.x, sp.shelf.y - 4), 'pointer', 'over the shelf');
+  assert.notEqual(over(sp.shelf.x, sp.shelf.y - 60), 'pointer', 'beside them: no pointer');
+  setMailbox(null);
+  assert.notEqual(over(sp.mailbox.x, sp.mailbox.y - 4), 'pointer', 'the feature off: nothing to point at');
+  pointer = null; setHallMailbox(false);
+}
+console.log('overlay mailbox ok');

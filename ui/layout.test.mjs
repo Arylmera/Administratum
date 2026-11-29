@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { layoutDepartments, planLayout, zonesOf, zoneSequence, DESK_GRACE_MS, DEPT_GRACE_MS, SHRINK_MS, MAX_BAYS, BAY_H, hallOf, route, phaseOf, lightLevel, QUEUE_SLOTS, DOOR_OUT, DOOR_IN, AISLE_Y, HALL, ENTRY, REF_OUT, REF_IN, RECAFF_SPOT, REFECTORY_SPOTS, COG_SPOTS, SCENE, MAX_W, roomOf, WALL, WALL_DY, WING_W, WING_X, WING_CX, WING_DIV, wingZones, SLOT_H, scribeSpots, mainSpots } from './layout.js';
-import { setHallPlan } from './hallplan.js';
+import { setHallPlan, setHallMailbox } from './hallplan.js';
 import { layoutStrip, stripOf, FLOOR } from './strip.js';
 import { layoutColumn, columnOf, COL_W } from './column.js';
 import { LAMP_SIZE, MAIN_SIZE } from './cilamp.js';
@@ -955,6 +955,43 @@ assert.ok(propsOf(hallOf(0, SCENE)).props.some(([name, , , alt]) => name === 'HA
       assert.ok(s.y <= fy + 44 - 30, `column ${side}: ${s.dept}'s lamp above the next floor's lecterns`);
     });
   }
+}
+
+// The mailbox's corner (hallplan.js hallMailbox: Settings > Mailbox on with a repo set). Off, every hall's queue is
+// exactly the base branch's: ui/fixtures/queue-base.json was written by running 7973248's ui/layout.js (before the
+// mailbox), not this one. On, the open hall's west aisle slots start past the shelf (entry - 62); a switch either way
+// gives the other hall (its own cache key), never a stale one.
+{
+  const fs = await import('node:fs');
+  const BASE_QUEUE = JSON.parse(fs.readFileSync(new URL('./fixtures/queue-base.json', import.meta.url), 'utf8'));
+  const SIZES = [SCENE, { w: 960, h: 520 }, { w: MAX_W, h: 297 }, { w: 450, h: 400 }, { w: 346, h: 680 }];
+  const halls = () => {
+    const out = {};
+    for (const plan of ['open', 'rooms']) {
+      setHallPlan(plan);
+      for (const S of SIZES) for (const bays of [0, 2]) for (const wing of plan === 'open' ? [null, [{ id: 'rA', rows: 1 }]] : [null]) out[`${plan} ${S.w}x${S.h}+${bays}${wing ? ' wing' : ''}`] = hallOf(bays, S, wing);
+    }
+    setHallPlan('open');
+    return out;
+  };
+  assert.ok(Object.keys(BASE_QUEUE).length >= 25, 'the fixture holds every case');
+  setHallMailbox(false);
+  const off = halls();
+  assert.deepEqual(Object.keys(off), Object.keys(BASE_QUEUE));
+  for (const [tag, H] of Object.entries(off)) {
+    assert.deepEqual(H.queue.map(q => [q.x, q.y]), BASE_QUEUE[tag], `${tag}: the mailbox off, the queue as before the mailbox`);
+    assert.ok(!H.mailbox, `${tag}: no mailbox corner`);
+  }
+  setHallMailbox(true);
+  for (const [tag, H] of Object.entries(halls())) {
+    assert.ok(H.mailbox, `${tag}: the mailbox corner kept`);
+    assert.notEqual(H.key, off[tag].key, `${tag}: its own cache key`);
+    const west = H.queue.filter(q => q.y > H.aisleY && q.x < H.entry.x);
+    if (tag.startsWith('open')) assert.ok(west.every(q => q.x <= H.entry.x - 62), `${tag}: the west slots past the shelf`);
+    else assert.deepEqual(H.queue.map(q => [q.x, q.y]), BASE_QUEUE[tag], `${tag}: the rooms plan's queue is in the Sanctum, unchanged`);
+  }
+  setHallMailbox(false);
+  for (const [tag, H] of Object.entries(halls())) assert.deepEqual(H.queue.map(q => [q.x, q.y]), BASE_QUEUE[tag], `${tag}: switched off again, the queue as before`);
 }
 
 console.log('layout ok');

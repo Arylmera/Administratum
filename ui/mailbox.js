@@ -38,11 +38,11 @@ export const shelfFrame = n => `SHELF_ARCHIVE.${n >= 15 ? 3 : n >= 5 ? 2 : n >= 
 // west brazier, their feet on the gate's line (hall.entry.y), south of the aisle: clear of the gate, the braziers, the
 // burner over the fire, the queue (layout.js starts the aisle's west slots past the shelf) and every walk; east of the
 // gate is the Watchman's countdown post. The same spots in the open hall, the west wing's and the rooms plan's; none in
-// the desktop strip or the column. mailbox.test.mjs checks them against the layout's own rects.
+// the desktop strip or the column, none in a hall that keeps no corner for them (H.mailbox: the feature off, no repo). mailbox.test.mjs checks them against the layout's own rects.
 export const MAILBOX_SIZE = [8, 14], SHELF_SIZE = [12, 12];
 export const MAILBOX_DX = -34, SHELF_DX = -46; // their feet (bottom centre), from the gate's entry
 export function mailboxSpots(H) {
-  if (!H?.entry || H.strip || H.column) return null;
+  if (!H?.entry || !H.mailbox || H.strip || H.column) return null; // no corner kept (the feature off: hallplan.js hallMailbox)
   const { x, y } = H.entry;
   return { mailbox: { x: x + MAILBOX_DX, y }, shelf: { x: x + SHELF_DX, y } };
 }

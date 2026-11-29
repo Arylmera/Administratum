@@ -176,6 +176,7 @@ for (const plan of ['open', 'rooms']) {
   const apart = (a, b) => a.u1 <= b.u0 || b.u1 <= a.u0 || a.v1 <= b.v0 || b.v1 <= a.v0;
   for (const plan of ['open', 'rooms']) for (const n of [0, 1]) {
     (await import('./hallplan.js')).setHallPlan(plan); // before the hall: hallOf builds the plan's
+    (await import('./hallplan.js')).setHallMailbox(true); // the feature on with a repo: the hall keeps the corner
     const hall = n ? hallOf(2, { w: MAX_W, h: 420 }) : hallOf(0);
     use(hall);
     const { back, frame } = gateFeet(hall), drawn = mailboxDrawn(hall, snap), tag = `${plan} ${hall.w}x${hall.h}`;
@@ -190,6 +191,7 @@ for (const plan of ['open', 'rooms']) {
     }
   }
 }
+(await import('./hallplan.js')).setHallMailbox(false);
 (await import('./hallplan.js')).setHallPlan('open');
 setTheme('tier2');
 console.log('scene39 ok');
