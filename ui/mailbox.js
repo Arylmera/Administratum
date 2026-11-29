@@ -23,7 +23,7 @@ export function columns(snapshot) {
   return out;
 }
 
-// "✉ 1 to you · 4 to Christian": the other side's name from the first theirs conversation that has one, else "them".
+// "✉ 1 to you · 4 to Alice": the other side's name from the first theirs conversation that has one, else "them".
 export function headerText(snapshot, say = t) {
   const { yours, theirs } = columns(snapshot);
   const other = theirs.find(c => c.other)?.other ?? say('mailbox.them');

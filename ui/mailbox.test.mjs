@@ -13,19 +13,19 @@ const { t } = await import('./theme.js');
 }
 
 const conv = (number, turn, lastAt, extra = {}) => ({ number, title: `T${number}`, turn, flag: null, other: null, lastBy: 'x', lastAt, url: `https://github.com/o/r/issues/${number}`, ...extra });
-const snap = (conversations = [], archive = [], status = 'gh ready') => ({ repo: 'o/r', me: 'to:guillaume', at: '2026-11-29T10:00:00Z', status, conversations, archive });
+const snap = (conversations = [], archive = [], status = 'gh ready') => ({ repo: 'o/r', me: 'to:me', at: '2026-11-29T10:00:00Z', status, conversations, archive });
 
 // columns: split by turn, newest last word first
 {
-  const s = snap([conv(1, 'yours', '2026-11-01T00:00:00Z'), conv(2, 'theirs', '2026-11-02T00:00:00Z', { other: 'Christian' }), conv(3, 'yours', '2026-11-05T00:00:00Z'),
-    conv(4, 'settled', '2026-10-30T00:00:00Z'), conv(5, 'theirs', '2026-11-09T00:00:00Z', { other: 'Christian' })]);
+  const s = snap([conv(1, 'yours', '2026-11-01T00:00:00Z'), conv(2, 'theirs', '2026-11-02T00:00:00Z', { other: 'Alice' }), conv(3, 'yours', '2026-11-05T00:00:00Z'),
+    conv(4, 'settled', '2026-10-30T00:00:00Z'), conv(5, 'theirs', '2026-11-09T00:00:00Z', { other: 'Alice' })]);
   const c = columns(s);
   assert.deepEqual(c.yours.map(x => x.number), [3, 1]);
   assert.deepEqual(c.theirs.map(x => x.number), [5, 2]);
   assert.deepEqual(c.settled.map(x => x.number), [4]);
   assert.deepEqual(s.conversations.map(x => x.number), [1, 2, 3, 4, 5], 'the snapshot is not reordered');
-  assert.equal(headerText(s, t), '✉ 2 to you · 2 to Christian');
-  assert.equal(headerText(snap([conv(1, 'yours', 'a'), conv(2, 'theirs', 'b', { other: 'Christian' }), conv(3, 'theirs', 'c', { other: 'Christian' }), conv(4, 'theirs', 'd', { other: 'Christian' }), conv(5, 'theirs', 'e', { other: 'Christian' })]), t), '✉ 1 to you · 4 to Christian');
+  assert.equal(headerText(s, t), '✉ 2 to you · 2 to Alice');
+  assert.equal(headerText(snap([conv(1, 'yours', 'a'), conv(2, 'theirs', 'b', { other: 'Alice' }), conv(3, 'theirs', 'c', { other: 'Alice' }), conv(4, 'theirs', 'd', { other: 'Alice' }), conv(5, 'theirs', 'e', { other: 'Alice' })]), t), '✉ 1 to you · 4 to Alice');
   assert.equal(headerText(snap([conv(1, 'yours', 'a')]), t), '✉ 1 to you · 0 to them', 'no theirs conversation: to them');
   assert.equal(headerText(snap([conv(2, 'theirs', 'b')]), t), '✉ 0 to you · 1 to them', 'a theirs without a name: to them');
   assert.deepEqual(columns(snap()), { yours: [], theirs: [], settled: [] });
@@ -51,23 +51,23 @@ const seen = [];
 onMailbox(s => seen.push(s));
 let clicks = 0;
 onHeaderClick(() => { clicks++; });
-const s1 = snap([conv(1, 'yours', '2026-11-01T00:00:00Z'), conv(2, 'theirs', '2026-11-02T00:00:00Z', { other: 'Christian <b>' })], [{ year: '2026', number: 3, path: 'archive/2026/3.md', title: 'x' }]);
+const s1 = snap([conv(1, 'yours', '2026-11-01T00:00:00Z'), conv(2, 'theirs', '2026-11-02T00:00:00Z', { other: 'Alice <b>' })], [{ year: '2026', number: 3, path: 'archive/2026/3.md', title: 'x' }]);
 replies.mailbox_snapshot = s1;
 start();
 await flush();
 assert.equal(invoked('mailbox_snapshot').length, 1, 'one read at start');
 assert.equal(mailboxState(), s1);
 assert.equal(btn.hidden, false);
-assert.equal(btn.textContent, '✉ 1 to you · 1 to Christian <b>', 'inserted as text, never as HTML');
+assert.equal(btn.textContent, '✉ 1 to you · 1 to Alice <b>', 'inserted as text, never as HTML');
 assert.equal(btn.children?.length ?? btn.childNodes.filter(n => n.nodeType === 1).length, 0);
 btn.click();
 assert.equal(clicks, 1, 'the click reaches the hook');
 
 // an event is newer than the read; the whole snapshot replaces the old
-const s2 = snap([conv(7, 'theirs', '2026-11-10T00:00:00Z', { other: 'Christian' })]);
+const s2 = snap([conv(7, 'theirs', '2026-11-10T00:00:00Z', { other: 'Alice' })]);
 emit('mailbox', s2);
 assert.equal(mailboxState(), s2);
-assert.equal(btn.textContent, '✉ 0 to you · 1 to Christian');
+assert.equal(btn.textContent, '✉ 0 to you · 1 to Alice');
 assert.equal(seen.at(-1), s2, 'subscribers hear it');
 // null clears and hides
 emit('mailbox', null);
@@ -78,15 +78,15 @@ assert.equal(seen.at(-1), null);
 emit('mailbox', s2);
 assert.equal(btn.hidden, false);
 const { defineTheme, setTheme } = await import('./theme.js');
-assert.equal(btn.textContent, '✉ 0 to you · 1 to Christian');
+assert.equal(btn.textContent, '✉ 0 to you · 1 to Alice');
 defineTheme({ id: 'mb-reword', world: 'w40k', name: 'Reword', text: { mailbox: { header: 'Post: {mine} / {theirs} ({other})' } } });
 setTheme('mb-reword');
-assert.equal(btn.textContent, '✉ 0 to you · 1 to Christian', 'the switch alone does not redraw: rerender does');
+assert.equal(btn.textContent, '✉ 0 to you · 1 to Alice', 'the switch alone does not redraw: rerender does');
 rerender();
-assert.equal(btn.textContent, 'Post: 0 / 1 (Christian)');
+assert.equal(btn.textContent, 'Post: 0 / 1 (Alice)');
 setTheme('tier2');
 rerender();
-assert.equal(btn.textContent, '✉ 0 to you · 1 to Christian');
+assert.equal(btn.textContent, '✉ 0 to you · 1 to Alice');
 
 // the answer to the read does not overwrite a newer event
 restart();

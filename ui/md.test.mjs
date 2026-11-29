@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { renderMd } from './md.js';
 
-const R = 'Arylmera/Synedrium';
+const R = 'Octo/Repo';
 const md = t => renderMd(t, R);
 // a rendered page may carry only tags the renderer writes itself
 const TAGS = new Set(['h1', 'h2', 'h3', 'p', 'strong', 'em', 'code', 'pre', 'ul', 'ol', 'li', 'a', 'br']);
@@ -66,7 +66,7 @@ assert.ok(md(`[a](https://github.com/${R}/issues?q=a+b,c@d%20)`).includes('<a hr
   assert.deepEqual([...jsSet].sort(), [...rsSet].sort(), `md.js ${jsSet} vs open_target ${rsSet}`);
 }
 // the repo compares case-insensitively, as GitHub does
-assert.ok(md('[a](https://github.com/arylmera/synedrium/issues/3)').includes('<a href='));
+assert.ok(md('[a](https://github.com/octo/repo/issues/3)').includes('<a href='));
 // & in a URL is emitted escaped; a quote never survives into an attribute
 assert.ok(md(`[a](https://github.com/${R}/issues?x=1&y=2)`).includes('x=1&amp;y=2" data-open'));
 assert.equal(md(`[a](https://github.com/${R}/x&quot;onmouseover=&quot;y)`), '<p>a</p>', '& and ; are not path characters');

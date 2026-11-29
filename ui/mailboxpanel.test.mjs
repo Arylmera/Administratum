@@ -7,13 +7,13 @@ const { windowListeners } = install(undefined, Date.UTC(2026, 10, 29, 12, 0));
 globalThis.open = () => assert.fail('window.open');
 globalThis.location = new Proxy({}, { set: () => assert.fail('location set'), get: () => assert.fail('location read') });
 
-const conv = (number, turn, lastAt, extra = {}) => ({ number, title: `T${number}`, turn, flag: null, other: null, lastBy: 'Arylmera', lastAt, url: `https://github.com/o/r/issues/${number}`, ...extra });
-const snap = (conversations, archive = [], status = 'gh ready') => ({ repo: 'o/r', me: 'to:guillaume', at: '2026-11-29T10:00:00Z', status, conversations, archive });
+const conv = (number, turn, lastAt, extra = {}) => ({ number, title: `T${number}`, turn, flag: null, other: null, lastBy: 'Bob', lastAt, url: `https://github.com/o/r/issues/${number}`, ...extra });
+const snap = (conversations, archive = [], status = 'gh ready') => ({ repo: 'o/r', me: 'to:me', at: '2026-11-29T10:00:00Z', status, conversations, archive });
 const LONG = `<b>${'x'.repeat(300)}</b><img src=x onerror=alert(1)>`;
 const S = snap([
-  conv(1, 'yours', '2026-11-29T11:00:00Z', { title: 'Plan the release', lastBy: 'ChristianLemer', flag: 'label?' }),
+  conv(1, 'yours', '2026-11-29T11:00:00Z', { title: 'Plan the release', lastBy: 'Alice', flag: 'label?' }),
   conv(2, 'yours', '2026-11-29T11:30:00Z', { title: LONG }),
-  conv(3, 'theirs', '2026-11-28T12:00:00Z', { title: 'Waiting on them', other: 'Christian' }),
+  conv(3, 'theirs', '2026-11-28T12:00:00Z', { title: 'Waiting on them', other: 'Alice' }),
   conv(4, 'settled', '2026-11-20T12:00:00Z', { title: 'Done' }),
 ], [
   { year: '2025', number: 3, path: 'archive/2025/0003-old-one.md', title: 'Old one' },
@@ -23,16 +23,16 @@ const S = snap([
 ]);
 const THREAD = {
   title: LONG, body: 'Hello **world** <script>alert(1)</script> [issue](https://github.com/o/r/issues/1) [evil](https://evil.example/x)',
-  author: 'Arylmera', at: '2026-11-28T09:00:00Z',
+  author: 'Bob', at: '2026-11-28T09:00:00Z',
   comments: [
-    { author: 'ChristianLemer', at: '2026-11-29T10:00:00Z', body: 'second <img src=x onerror=alert(1)>' },
-    { author: 'Arylmera', at: '2026-11-28T10:00:00Z', body: 'first' },
+    { author: 'Alice', at: '2026-11-29T10:00:00Z', body: 'second <img src=x onerror=alert(1)>' },
+    { author: 'Bob', at: '2026-11-28T10:00:00Z', body: 'first' },
   ],
 };
 Object.assign(replies, {
   mailbox_snapshot: S,
   mailbox_thread: ({ number }) => (number === 99 ? new Error('no such issue') : THREAD),
-  mailbox_archive_file: ({ path }) => (path.endsWith('0012-twelve.md') ? '# Twelve\n\n## Arylmera, 2026-11-01\n\nhi `code` <script>x</script>' : new Error('gone')),
+  mailbox_archive_file: ({ path }) => (path.endsWith('0012-twelve.md') ? '# Twelve\n\n## Bob, 2026-11-01\n\nhi `code` <script>x</script>' : new Error('gone')),
   mailbox_open: null,
 });
 
@@ -69,7 +69,7 @@ const card1 = cols[0].querySelectorAll('.card')[1];
 assert.equal(card1.querySelector('.subject').textContent, 'Plan the release');
 assert.equal(card1.querySelector('.num').textContent, '#1');
 assert.equal(card1.querySelector('.age').textContent, '1h');
-assert.equal(card1.querySelector('.by').textContent, 'ChristianLemer');
+assert.equal(card1.querySelector('.by').textContent, 'Alice');
 assert.equal(card1.querySelector('.flag').textContent, 'label?');
 assert.equal(cols[1].querySelector('.card .flag'), null, 'no flag, no marker');
 assert.equal(cols[1].querySelector('.card .age').textContent, '24h', 'age of the last word');
@@ -95,11 +95,11 @@ assert.match(html(mds[0]), /<strong>world<\/strong>/);
 assert.match(html(mds[0]), /&lt;script&gt;/, 'the script tag is text');
 assert.match(html(mds[1]), /^<p>first<\/p>$/);
 assert.match(html(mds[2]), /second &lt;img/, 'the second comment came second');
-assert.deepEqual(thread.querySelectorAll('.comment .who .name').map(text), ['Arylmera', 'ChristianLemer'], 'oldest first');
+assert.deepEqual(thread.querySelectorAll('.comment .who .name').map(text), ['Bob', 'Alice'], 'oldest first');
 // times: readable local day and clock, the ISO time in the tooltip (header and each comment)
 const local = iso => { const d = new Date(iso); return `${d.getDate()} Nov ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const meta = thread.querySelector('.meta');
-assert.equal(meta.textContent, `#2 · Arylmera · ${local('2026-11-28T09:00:00Z')}`, 'the header time is readable, not the ISO');
+assert.equal(meta.textContent, `#2 · Bob · ${local('2026-11-28T09:00:00Z')}`, 'the header time is readable, not the ISO');
 assert.equal(meta.querySelector('time').title, '2026-11-28T09:00:00Z', 'the ISO time in the tooltip');
 const stamps = thread.querySelectorAll('.comment time');
 assert.deepEqual(stamps.map(text), [local('2026-11-28T10:00:00Z'), local('2026-11-29T10:00:00Z')], 'each comment shows its time');

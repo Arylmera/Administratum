@@ -1,4 +1,4 @@
-// The hall plan (hallplan.js; docs/superpowers/specs/2026-11-14-hall-plan-toggle-design.md): 'open', Guillaume's open
+// The hall plan (hallplan.js; docs/superpowers/specs/2026-11-14-hall-plan-toggle-design.md): 'open', the user's open
 // space, untouched (every other test runs in it), or 'rooms', the rooms round the Sanctum (the mirror hall): its
 // geometry, places, walks, props, and the behaviour that goes with it (a shell at the room's computer, a nap at the desk).
 import assert from 'node:assert/strict';

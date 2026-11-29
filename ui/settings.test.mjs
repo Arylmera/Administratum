@@ -249,8 +249,8 @@ assert.equal(field('theme').value, T.id);
   assert.equal(store.get('adm.mailboxToast'), '0');
   change('mailboxToast', true);
   assert.equal(store.get('adm.mailboxToast'), '1');
-  change('mailboxRepo', ' Arylmera/Synedrium ');
-  assert.equal(store.get('adm.mailboxRepo'), 'Arylmera/Synedrium', 'trimmed');
+  change('mailboxRepo', ' Octo/Repo ');
+  assert.equal(store.get('adm.mailboxRepo'), 'Octo/Repo', 'trimmed');
   assert.equal(hallMailbox.on, true, 'on with a repo: the hall keeps the corner');
   assert.equal(plans(), n + 1, 'the hall rebuilt once');
   change('mailbox', false);
@@ -259,16 +259,16 @@ assert.equal(field('theme').value, T.id);
   change('mailbox', true);
   assert.equal(hallMailbox.on, true);
   n = plans();
-  change('mailboxRepo', 'Arylmera/Synedrium');
+  change('mailboxRepo', 'Octo/Repo');
   assert.equal(plans(), n, 'the same answer: no rebuild');
   assert.equal(err.hidden, true);
-  change('mailboxMe', 'to:guillaume');
-  assert.equal(store.get('adm.mailboxMe'), 'to:guillaume');
+  change('mailboxMe', 'to:me');
+  assert.equal(store.get('adm.mailboxMe'), 'to:me');
   await store.flush();
-  assert.equal(last('settings_save').values['adm.mailboxRepo'], 'Arylmera/Synedrium', 'sent to the backend');
+  assert.equal(last('settings_save').values['adm.mailboxRepo'], 'Octo/Repo', 'sent to the backend');
   for (const bad of ['-a/b', 'local/x', 'LOCAL/x', 'Local/x', 'norepo', 'a/', '/b', 'a/b/c', 'a b/c', '../x', 'a/..', 'a/.', 'o/r<x>', `${'a'.repeat(40)}/r`, 'a/' + 'b'.repeat(101), 'é/r']) {
     change('mailboxRepo', bad);
-    assert.equal(store.get('adm.mailboxRepo'), 'Arylmera/Synedrium', `${bad}: not saved`);
+    assert.equal(store.get('adm.mailboxRepo'), 'Octo/Repo', `${bad}: not saved`);
     assert.equal(err.hidden, false, `${bad}: an error is shown`);
     assert.ok(err.textContent.length > 0);
     assert.equal(field('mailboxRepo').getAttribute('aria-invalid'), 'true');
@@ -280,27 +280,27 @@ assert.equal(field('theme').value, T.id);
   assert.equal(store.get('adm.mailboxRepo'), 'o/r.git-x_y');
   assert.equal(err.hidden, true, 'a valid one clears the error');
   assert.equal(field('mailboxRepo').getAttribute('aria-invalid'), null);
-  for (const bad of ['guillaume', 'to:', 'to:a b', 'to:é', `to:${'a'.repeat(40)}`, 'TO:x', 'to:a/b']) {
+  for (const bad of ['me', 'to:', 'to:a b', 'to:é', `to:${'a'.repeat(40)}`, 'TO:x', 'to:a/b']) {
     change('mailboxMe', bad);
-    assert.equal(store.get('adm.mailboxMe'), 'to:guillaume', `${bad}: not saved`);
+    assert.equal(store.get('adm.mailboxMe'), 'to:me', `${bad}: not saved`);
     assert.equal(err.hidden, false, `${bad}: an error is shown`);
   }
   change('mailboxMe', `to:${'a'.repeat(39)}`);
   assert.equal(err.hidden, true);
-  change('mailboxMe', 'to:guillaume');
-  assert.equal(store.get('adm.mailboxMe'), 'to:guillaume');
+  change('mailboxMe', 'to:me');
+  assert.equal(store.get('adm.mailboxMe'), 'to:me');
   // an empty repo or label clears the setting (the feature then idles)
   change('mailboxRepo', '');
   assert.equal(store.get('adm.mailboxRepo'), '');
   assert.equal(err.hidden, true);
-  change('mailboxRepo', 'Arylmera/Synedrium');
+  change('mailboxRepo', 'Octo/Repo');
   // the status line: on with a repo or label unset or invalid, it says so (never empty); else the snapshot's status in the theme's words
   change('mailboxRepo', '');
   assert.equal(status.textContent, t('mailbox.status.notSet'), 'on, no repo');
-  change('mailboxRepo', 'Arylmera/Synedrium');
+  change('mailboxRepo', 'Octo/Repo');
   change('mailboxMe', '');
   assert.equal(status.textContent, t('mailbox.status.notSet'), 'on, no label');
-  change('mailboxMe', 'to:guillaume');
+  change('mailboxMe', 'to:me');
   change('mailbox', false);
   assert.equal(status.textContent, '', 'off: nothing to say');
   change('mailbox', true);
