@@ -23,6 +23,7 @@ mod status;
 mod strip;
 mod toast;
 mod vigil;
+mod webguard;
 mod window;
 
 use chronicle::{Chronicle, DaySummary, Event, Tithe};
@@ -636,6 +637,8 @@ fn main() {
             if let Ok(dir) = app.path().app_data_dir() {
                 status::init(&dir); // the log file, before the first thing that can fail
             }
+            // the main window, guarded (webguard.rs): before build_tray, reveal and watch_visibility look it up
+            webguard::main_window(app.handle())?;
             app.manage::<vigil::app::VigilBox>(Mutex::new(vigil::Vigil::default())); // before build_tray: the tray item reads it
             #[cfg(target_os = "linux")]
             strip::init(); // before build_tray: the tray's strip item asks strip_supported
