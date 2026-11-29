@@ -619,7 +619,9 @@ fn main() {
             toast::test_notification,
             ci_lamps,
             ci_open,
-            mailbox::mailbox_snapshot
+            mailbox::mailbox_snapshot,
+            mailbox::mailbox_thread,
+            mailbox::mailbox_archive_file
         ])
         .setup(move |app| {
             // No Dock icon or app menu: a widget that lives in the tray (skipTaskbar is ignored on macOS).

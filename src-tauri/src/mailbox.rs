@@ -80,11 +80,7 @@ pub struct Snapshot {
 /// yours, flagged "label?" (it needs a human). Closed within 30 days is settled.
 pub fn turn_of(state: &str, labels: &[String], closed_at: Option<&str>, me: &str, now: DateTime<Utc>) -> Option<(Turn, Option<String>)> {
     if state.eq_ignore_ascii_case("closed") {
-        let at = closed_at.and_then(|t| t.parse::<DateTime<Utc>>().ok());
-        return match at {
-            Some(t) if now - t > Duration::days(30) => None,
-            _ => Some((Turn::Settled, None)),
-        };
+        return if long_closed(closed_at, now) { None } else { Some((Turn::Settled, None)) };
     }
     // GitHub labels are case-insensitive; a bare `to:` names no side
     let mine = labels.iter().any(|l| l.eq_ignore_ascii_case(me));
@@ -94,6 +90,11 @@ pub fn turn_of(state: &str, labels: &[String], closed_at: Option<&str>, me: &str
         (false, [one]) => (Turn::Theirs, side_of(one).map(capitalised)),
         _ => (Turn::Yours, Some("label?".to_string())),
     })
+}
+
+/// Closed over 30 days ago: no longer shown. No usable time is not over.
+fn long_closed(closed_at: Option<&str>, now: DateTime<Utc>) -> bool {
+    closed_at.and_then(|t| t.parse::<DateTime<Utc>>().ok()).is_some_and(|t| now - t > Duration::days(30))
 }
 
 /// The name of a `to:<name>` label (`to:` in any case, a non-empty name).
@@ -143,7 +144,12 @@ pub struct Mailbox {
     /// A poll succeeded: the next ones can toast.
     based: bool,
     toast: Option<String>,
+    /// The poller went from a snapshot to off: the UI is to be cleared, once.
+    cleared: bool,
 }
+
+/// The status a panicking poll leaves.
+const POLL_FAILED: &str = "mailbox poll failed";
 
 fn status_of(e: &GhError, repo: &str) -> String {
     match e {
@@ -174,11 +180,33 @@ impl Mailbox {
         self.toast.take()
     }
 
+    /// Whether the feature went off since the last call, with a snapshot shown: true once.
+    pub fn take_cleared(&mut self) -> bool {
+        std::mem::take(&mut self.cleared)
+    }
+
+    /// `poll`, but a panic in it is caught: the status says so, the cache stays and the thread goes on.
+    pub fn poll_guarded(&mut self, cfg: &Config, gh: &dyn Gh, now: DateTime<Utc>) -> Option<Snapshot> {
+        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.poll(cfg, gh, now)));
+        let Err(_) = ran else { return ran.unwrap_or(None) };
+        let (Some(repo), Some(me)) = (cfg.repo.clone().filter(|_| cfg.enabled), cfg.me.clone()) else { return None };
+        let next = match self.snap.clone() {
+            Some(p) => Snapshot { status: POLL_FAILED.into(), ..p },
+            None => self.build(&repo, &me, now, POLL_FAILED),
+        };
+        if self.snap.as_ref().is_some_and(|p| Snapshot { at: p.at.clone(), ..next.clone() } == *p) {
+            return None;
+        }
+        self.snap = Some(next.clone());
+        Some(next)
+    }
+
     /// One poll when it is due. `Some` only when the snapshot changed (or is the first). Off or incomplete: forgets
     /// everything and calls nothing. A failed call keeps the conversations and sets the status.
     pub fn poll(&mut self, cfg: &Config, gh: &dyn Gh, now: DateTime<Utc>) -> Option<Snapshot> {
         let (Some(repo), Some(me)) = (cfg.repo.clone().filter(|_| cfg.enabled), cfg.me.clone().filter(|_| cfg.enabled)) else {
-            *self = Mailbox::default();
+            let shown = self.snap.is_some() || self.cleared;
+            *self = Mailbox { cleared: shown, ..Mailbox::default() };
             return None;
         };
         let key = (repo.clone(), me.clone());
@@ -232,8 +260,7 @@ impl Mailbox {
             }
             let state = text(it, "state");
             // closed over 30 days ago, only touched since: never shown, so no call is spent on it
-            let long_closed = state.eq_ignore_ascii_case("closed") && it["closed_at"].as_str().and_then(|t| t.parse::<DateTime<Utc>>().ok()).is_some_and(|t| now - t > Duration::days(30));
-            if long_closed {
+            if state.eq_ignore_ascii_case("closed") && long_closed(it["closed_at"].as_str(), now) {
                 continue;
             }
             closed_now |= state.eq_ignore_ascii_case("closed") && !old.is_some_and(|o| o.state.eq_ignore_ascii_case("closed"));
@@ -360,27 +387,147 @@ pub fn spawn(app: AppHandle) {
         let mut mb = Mailbox::default();
         loop {
             let cfg = get();
-            if let Some(s) = mb.poll(&cfg, &RealGh, Utc::now()) {
-                publish(&app, &cfg, &s);
-                if let Some(t) = mb.take_toast().filter(|_| cfg.toast && !crate::quiet::active()) {
-                    let _ = app.notification().builder().title(t).show();
+            if let Some(s) = mb.poll_guarded(&cfg, &RealGh, Utc::now()) {
+                let toast = mb.take_toast();
+                // a poll the settings moved on from neither shows nor toasts
+                if publish(&app, &cfg, &s) {
+                    if let Some(t) = toast.filter(|_| cfg.toast && !crate::quiet::active()) {
+                        let _ = app.notification().builder().title(t).show();
+                    }
                 }
+            }
+            if mb.take_cleared() {
+                let _ = app.emit_to("main", "mailbox", Option::<Snapshot>::None);
             }
             std::thread::sleep(std::time::Duration::from_secs(2));
         }
     });
 }
 
-/// The snapshot to the main webview only, unless the settings moved on while the poll ran.
-fn publish(app: &AppHandle, cfg: &Config, s: &Snapshot) {
-    {
-        let mut shared = crate::lock(&SHARED);
-        if shared.cfg.as_ref().is_none_or(|c| (&c.repo, &c.me) != (&cfg.repo, &cfg.me) || !c.enabled) {
-            return;
-        }
-        shared.snap = Some(s.clone());
+/// Keeps the snapshot unless the settings moved on while the poll ran. Whether it was kept.
+fn store(shared: &Mutex<Shared>, cfg: &Config, s: &Snapshot) -> bool {
+    let mut shared = crate::lock(shared);
+    if shared.cfg.as_ref().is_none_or(|c| (&c.repo, &c.me) != (&cfg.repo, &cfg.me) || !c.enabled) {
+        return false;
     }
-    let _ = app.emit_to("main", "mailbox", s);
+    shared.snap = Some(s.clone());
+    true
+}
+
+/// The snapshot to the main webview only, when `store` kept it.
+fn publish(app: &AppHandle, cfg: &Config, s: &Snapshot) -> bool {
+    let kept = store(&SHARED, cfg, s);
+    if kept {
+        let _ = app.emit_to("main", "mailbox", s);
+    }
+    kept
+}
+
+// ---- the on-demand reads (host only: no remote route calls them) -------------------------------------------------
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Comment {
+    pub author: String,
+    pub at: String,
+    pub body: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Thread {
+    pub title: String,
+    pub body: String,
+    pub author: String,
+    pub at: String,
+    pub comments: Vec<Comment>,
+}
+
+/// The configured repo while the feature is on.
+fn repo_of(cfg: &Config) -> Result<&str, String> {
+    cfg.repo.as_deref().filter(|_| cfg.enabled).ok_or_else(|| "mailbox off".to_string())
+}
+
+/// One conversation: the issue and its comments, oldest first.
+pub fn thread(cfg: &Config, gh: &dyn Gh, number: u64) -> Result<Thread, String> {
+    let repo = repo_of(cfg)?;
+    let fail = |e: GhError| status_of(&e, repo);
+    let issue = json_of(&gh.run(&["api", &format!("repos/{repo}/issues/{number}")]).map_err(fail)?).map_err(fail)?;
+    let mut comments: Vec<Comment> = paged(gh, &format!("repos/{repo}/issues/{number}/comments?per_page=100"))
+        .map_err(fail)?
+        .iter()
+        .map(|c| Comment { author: text(&c["user"], "login"), at: text(c, "created_at"), body: text(c, "body") })
+        .collect();
+    comments.sort_by(|a, b| a.at.cmp(&b.at));
+    Ok(Thread { title: text(&issue, "title"), body: text(&issue, "body"), author: text(&issue["user"], "login"), at: text(&issue, "created_at"), comments })
+}
+
+/// The most an archive file may weigh.
+const MAX_FILE: u64 = 262_144;
+
+/// `archive/` and plain segments (letters, digits, `.`, `_`, `-`; none empty or starting with a dot).
+fn archive_path_ok(p: &str) -> bool {
+    let mut segs = p.split('/');
+    let plain = |s: &str| !s.is_empty() && !s.starts_with('.') && s.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'));
+    segs.next() == Some("archive") && segs.clone().next().is_some() && segs.all(plain)
+}
+
+/// RFC 4648 base64 as `contents` sends it (line breaks allowed). `None` if it is not.
+fn unbase64(s: &str) -> Option<Vec<u8>> {
+    let (mut out, mut acc, mut bits, mut pad) = (vec![], 0u32, 0u32, false);
+    for c in s.bytes().filter(|c| !c.is_ascii_whitespace()) {
+        let v = match c {
+            b'=' => {
+                pad = true;
+                continue;
+            }
+            _ if pad => return None,
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        acc = acc << 6 | v as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
+/// One archived file's text. The path is checked before any call; a file over 256 KiB is not read.
+pub fn archive_file(cfg: &Config, gh: &dyn Gh, path: &str) -> Result<String, String> {
+    let repo = repo_of(cfg)?;
+    if !archive_path_ok(path) {
+        return Err("not an archive file".into());
+    }
+    let fail = |e: GhError| status_of(&e, repo);
+    let v = json_of(&gh.run(&["api", &format!("repos/{repo}/contents/{path}")]).map_err(fail)?).map_err(fail)?;
+    if v["type"] != "file" || v["encoding"] != "base64" {
+        return Err("not a file".into());
+    }
+    if v["size"].as_u64().is_none_or(|n| n > MAX_FILE) {
+        return Err("file too large".into());
+    }
+    let bytes = unbase64(v["content"].as_str().unwrap_or("")).filter(|b| b.len() as u64 <= MAX_FILE).ok_or("unreadable file")?;
+    String::from_utf8(bytes).map_err(|_| "not text".to_string())
+}
+
+/// One conversation, for the host's own window.
+#[tauri::command(async)]
+pub fn mailbox_thread(number: u64) -> Result<Thread, String> {
+    thread(&get(), &RealGh, number)
+}
+
+/// One archived file's text, for the host's own window.
+#[tauri::command(async)]
+pub fn mailbox_archive_file(path: String) -> Result<String, String> {
+    archive_file(&get(), &RealGh, &path)
 }
 
 #[cfg(test)]
@@ -783,5 +930,154 @@ mod tests {
         let gh = with(lists(vec![issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z")], vec![]), vec![Err(GhError::NoAccess)]);
         mb.poll(&cfg(), &gh, at(120)).unwrap();
         assert_eq!(mb.take_toast(), None, "the first good poll is the baseline");
+    }
+
+    // ---- reads and rulings ---------------------------------------------------------------------------------------
+
+    #[test]
+    fn long_closed_is_one_predicate() {
+        assert!(long_closed(Some("2026-10-30T11:59:59Z"), now()));
+        assert!(!long_closed(Some("2026-10-30T12:00:00Z"), now()));
+        assert!(!long_closed(None, now()));
+        assert!(!long_closed(Some("not a time"), now()));
+    }
+
+    struct PanicGh;
+    impl Gh for PanicGh {
+        fn run(&self, _: &[&str]) -> Result<String, GhError> {
+            panic!("boom")
+        }
+    }
+
+    #[test]
+    fn a_panicking_poll_sets_the_status_and_the_next_one_goes_on() {
+        let mut mb = Mailbox::default();
+        let s = mb.poll_guarded(&cfg(), &PanicGh, now()).expect("a status snapshot");
+        assert_eq!(s.status, "mailbox poll failed");
+        assert!(!mb.due(at(119)), "the failed poll is not retried before the floor");
+        let gh = with(lists(vec![issue(1, "open", &["to:christian"], "2026-11-28T10:00:00Z")], vec![]), vec![Err(GhError::NoAccess)]);
+        let s = mb.poll_guarded(&cfg(), &gh, at(120)).expect("recovered");
+        assert_eq!((s.status.as_str(), s.conversations.len()), ("gh ready", 1));
+    }
+
+    #[test]
+    fn a_panicking_poll_keeps_the_conversations() {
+        let mut mb = Mailbox::default();
+        let (first, _) = first_poll(&mut mb);
+        let s = mb.poll_guarded(&cfg(), &PanicGh, at(120)).unwrap();
+        assert_eq!((s.status.as_str(), s.conversations), ("mailbox poll failed", first.conversations));
+    }
+
+    #[test]
+    fn going_off_clears_once() {
+        let mut mb = Mailbox::default();
+        first_poll(&mut mb);
+        assert!(!mb.take_cleared(), "still on");
+        mb.poll(&Config { enabled: false, ..cfg() }, &Stub::new(vec![]), at(10));
+        assert!(mb.take_cleared());
+        assert!(!mb.take_cleared(), "once");
+        mb.poll(&Config { enabled: false, ..cfg() }, &Stub::new(vec![]), at(20));
+        assert!(!mb.take_cleared(), "already off: nothing to clear");
+        // no repo counts the same
+        first_poll(&mut mb);
+        mb.poll(&Config { repo: None, ..cfg() }, &Stub::new(vec![]), at(30));
+        assert!(mb.take_cleared());
+    }
+
+    #[test]
+    fn a_stale_snapshot_is_not_stored_and_so_not_toasted() {
+        let shared = Mutex::new(Shared { cfg: Some(cfg()), snap: None });
+        let s = snap(&[(1, Turn::Yours)]);
+        assert!(store(&shared, &cfg(), &s));
+        assert_eq!(shared.lock().unwrap().snap, Some(s.clone()));
+        let other = Config { repo: Some("Arylmera/Other".into()), ..cfg() };
+        assert!(!store(&shared, &other, &s), "the repo changed while the poll ran");
+        assert!(!store(&Mutex::new(Shared { cfg: Some(Config { enabled: false, ..cfg() }), snap: None }), &cfg(), &s), "turned off");
+        assert!(!store(&Mutex::new(Shared { cfg: None, snap: None }), &cfg(), &s));
+    }
+
+    fn issue_json() -> Result<String, GhError> {
+        ok(json!({"number": 7, "title": "Hello", "body": "the **body**", "user": {"login": "Arylmera"}, "created_at": "2026-11-01T08:00:00Z"}))
+    }
+
+    #[test]
+    fn thread_maps_body_and_comments_oldest_first() {
+        let gh = Stub::new(vec![
+            issue_json(),
+            ok(json!([
+                {"user": {"login": "Zed"}, "created_at": "2026-11-03T08:00:00Z", "body": "second"},
+                {"user": {"login": "Christian"}, "created_at": "2026-11-02T08:00:00Z", "body": "first"},
+                {"user": null, "created_at": "2026-11-04T08:00:00Z", "body": null}
+            ])),
+        ]);
+        let t = thread(&cfg(), &gh, 7).unwrap();
+        assert_eq!(gh.log(), vec!["api repos/Arylmera/Synedrium/issues/7".to_string(), "api repos/Arylmera/Synedrium/issues/7/comments?per_page=100".into()]);
+        assert_eq!((t.title.as_str(), t.body.as_str(), t.author.as_str(), t.at.as_str()), ("Hello", "the **body**", "Arylmera", "2026-11-01T08:00:00Z"));
+        assert_eq!(t.comments.iter().map(|c| (c.author.as_str(), c.body.as_str())).collect::<Vec<_>>(), vec![("Christian", "first"), ("Zed", "second"), ("", "")]);
+        assert_eq!(serde_json::to_value(&t).unwrap()["comments"][0]["at"], "2026-11-02T08:00:00Z");
+    }
+
+    #[test]
+    fn thread_without_body_and_errors() {
+        let gh = Stub::new(vec![ok(json!({"title": "T", "body": null, "user": {"login": "a"}, "created_at": "x"})), ok(json!([]))]);
+        assert_eq!(thread(&cfg(), &gh, 1).unwrap().body, "");
+        assert_eq!(thread(&cfg(), &Stub::always(Err(GhError::NoAccess)), 1).unwrap_err(), "no access to Arylmera/Synedrium");
+    }
+
+    #[test]
+    fn reads_are_refused_while_the_feature_is_off() {
+        for c in [Config { enabled: false, ..cfg() }, Config { repo: None, ..cfg() }] {
+            let gh = Stub::new(vec![]);
+            assert_eq!(thread(&c, &gh, 1).unwrap_err(), "mailbox off");
+            assert_eq!(archive_file(&c, &gh, "archive/2026/a.md").unwrap_err(), "mailbox off");
+            assert!(gh.log().is_empty());
+        }
+    }
+
+    /// Base64 as GitHub sends file content: a newline every 60 characters and at the end.
+    fn b64(s: &str) -> String {
+        let t = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::new();
+        for ch in s.as_bytes().chunks(3) {
+            let n = ch.iter().enumerate().fold(0u32, |a, (i, b)| a | (*b as u32) << (16 - 8 * i));
+            for i in 0..4 {
+                out.push(if i <= ch.len() { t[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
+            }
+        }
+        out.as_bytes().chunks(60).map(|c| std::str::from_utf8(c).unwrap()).collect::<Vec<_>>().join("\n") + "\n"
+    }
+
+    #[test]
+    fn archive_file_decodes_the_content() {
+        let text = "Dear Christian,\n\u{e9}t\u{e9} \u{2014} a long letter ".repeat(6);
+        for t in [text.as_str(), "", "a", "ab", "abc"] {
+            let gh = Stub::new(vec![ok(json!({"type": "file", "size": t.len(), "encoding": "base64", "content": b64(t)}))]);
+            assert_eq!(archive_file(&cfg(), &gh, "archive/2026/0007-first-letter.md").unwrap(), t);
+            assert_eq!(gh.log(), vec!["api repos/Arylmera/Synedrium/contents/archive/2026/0007-first-letter.md".to_string()]);
+        }
+    }
+
+    #[test]
+    fn archive_file_refuses_paths_outside_the_archive_without_a_call() {
+        for bad in [
+            "archive/../x", "notes/x.md", "archive/2026/a b.md", "archive", "archive/", "/archive/a.md", "archive//a.md", "archive/./a.md", "archive/.x/a.md", "archive\\a.md",
+            "archive/a.md?ref=x", "archive/%2e%2e/a.md", "Archive/a.md", "archive/2026/a.md/",
+        ] {
+            let gh = Stub::new(vec![]);
+            assert!(archive_file(&cfg(), &gh, bad).is_err(), "{bad}");
+            assert!(gh.log().is_empty(), "{bad}: no call");
+        }
+    }
+
+    #[test]
+    fn archive_file_refuses_a_big_file_and_a_non_file() {
+        let big = Stub::new(vec![ok(json!({"type": "file", "size": 262145, "encoding": "base64", "content": ""}))]);
+        assert!(archive_file(&cfg(), &big, "archive/2026/a.md").is_err());
+        let edge = Stub::new(vec![ok(json!({"type": "file", "size": 262144, "encoding": "base64", "content": b64("ok")}))]);
+        assert_eq!(archive_file(&cfg(), &edge, "archive/2026/a.md").unwrap(), "ok");
+        let dir = Stub::new(vec![ok(json!([{"name": "a.md"}]))]);
+        assert!(archive_file(&cfg(), &dir, "archive/2026").is_err());
+        let bad = Stub::new(vec![ok(json!({"type": "file", "size": 4, "encoding": "base64", "content": "!!!!"}))]);
+        assert!(archive_file(&cfg(), &bad, "archive/2026/a.md").is_err());
     }
 }

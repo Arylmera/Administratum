@@ -222,8 +222,7 @@ fn route(req: &Req, token: &str, actions: bool) -> Route {
         ("GET", "/api/honours") => Route::Call(Call::Honours),
         ("GET", "/api/settings_load") => Route::Call(Call::SettingsLoad),
         ("GET", "/api/peek_petition") => peek_gate(req, actions).map_or_else(|| with("handle", Call::PeekPetition), Route::Status),
-        ("GET", "/api/theme_packs") => Route::Call(Call::ThemePacks),
-        ("POST", "/api/answer_petition") => action_gate(req, actions).map_or(Route::Answer, Route::Status),
+        ("GET", "/api/theme_packs") => Route::Call(Call::ThemePacks),        ("POST", "/api/answer_petition") => action_gate(req, actions).map_or(Route::Answer, Route::Status),
         ("POST", "/api/vigil") => action_gate(req, actions).map_or(Route::Vigil, Route::Status),
         ("GET", p) if !p.starts_with("/api/") => asset_path(p).map_or(Route::Status(404), Route::Asset),
         ("GET", _) => Route::Status(404),
@@ -713,6 +712,16 @@ mod tests {
             assert!(matches!(r, Route::Status(404 | 405)), "{url}: {r:?}");
         }
         assert_eq!(get("/api/theme_pack_file?path=p/pack.json", &a), Route::Status(404), "the host's command is not a remote call");
+    }
+
+    #[test]
+    fn mailbox_commands_are_not_remote_calls() {
+        let a = authed(&[]);
+        for url in ["/api/mailbox_snapshot", "/api/mailbox_thread?number=1", "/api/mailbox_archive_file?path=archive/2026/a.md"] {
+            assert_eq!(get(url, &a), Route::Status(404), "{url}: a paired client gets nothing of the mailbox");
+            let r = post_to(url, &authed(&[("x-adm", "1"), ("origin", "http://192.168.1.5:7770"), ("content-type", "application/json")]), true);
+            assert!(matches!(r, Route::Status(404 | 405)), "{url}: {r:?}");
+        }
     }
 
     #[test]
