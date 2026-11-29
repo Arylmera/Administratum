@@ -765,7 +765,7 @@ mod tests {
 
     #[test]
     fn an_archive_name_the_read_would_refuse_is_not_listed() {
-        let year = ok(json!([{"name": "0001-ok.md", "type": "file"}, {"name": "0002-a b.md", "type": "file"}, {"name": "0003-{e9}.md", "type": "file"}]));
+        let year = ok(json!([{"name": "0001-ok.md", "type": "file"}, {"name": "0002-a b.md", "type": "file"}, {"name": "0003-\u{e9}.md", "type": "file"}]));
         let gh = with(lists(vec![], vec![]), vec![archive_dirs(), year]);
         let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
         assert_eq!(s.archive.iter().map(|a| a.number).collect::<Vec<_>>(), vec![1]);
