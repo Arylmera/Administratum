@@ -31,7 +31,7 @@ html.iso.bare, html.iso.bare body { background: transparent !important; } /* 2.5
 html.iso #stage { box-shadow: none; } /* the 39° hall floats on the backdrop, its corners transparent */
 html.strip #stage { box-shadow: none; position: fixed; left: 0; bottom: 0; margin: 0; max-width: none; max-height: none; overflow: visible; }
 /* The panels open above the strip (stripwin.js growStrip makes the window taller while one is open). */
-html.strip :is(#card, #prefs, #chron, #strip-menu) { top: auto; bottom: calc(100% + 4px); left: 4px; transform: none; max-height: none; }
+html.strip :is(#card, #prefs, #chron, #mailbox, #strip-menu) { top: auto; bottom: calc(100% + 4px); left: 4px; transform: none; max-height: none; }
 html.strip #chron { height: 30em; }
 /* The handle: a 12 logical px cog over the gate, at the strip's left end, and its menu. */
 #strip-handle, #strip-menu { display: none; }
@@ -43,8 +43,8 @@ html.strip #strip-menu:not([hidden]) { display: flex; flex-direction: column; po
    floor at the outer corner. --colw: the column's CSS width (stripwin.js). */
 html.vstrip #stage { top: 0; bottom: auto; }
 html.vstrip.right #stage { left: auto; right: 0; }
-html.vstrip :is(#card, #prefs, #chron) { top: 8px; bottom: auto; left: calc(var(--colw, 256px) + 8px); right: auto; }
-html.vstrip.right :is(#card, #prefs, #chron) { left: auto; right: calc(var(--colw, 256px) + 8px); }
+html.vstrip :is(#card, #prefs, #chron, #mailbox) { top: 8px; bottom: auto; left: calc(var(--colw, 256px) + 8px); right: auto; }
+html.vstrip.right :is(#card, #prefs, #chron, #mailbox) { left: auto; right: calc(var(--colw, 256px) + 8px); }
 html.vstrip #card { width: min(21em, 80%); } /* beside the column, as wide as before (the window grows by it) */
 html.vstrip #strip-handle { left: calc(2 * var(--px)); bottom: calc(4 * var(--px)); }
 html.vstrip.right #strip-handle { left: auto; right: calc(2 * var(--px)); }

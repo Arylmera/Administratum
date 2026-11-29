@@ -99,6 +99,15 @@
     </div>
     <div class="rod"></div>
   </div>
+  <div id="mailbox" class="panel" role="dialog" aria-modal="true" aria-label="Mailbox" data-t-aria="mailbox.title" hidden>
+    <div class="rod"></div>
+    <div class="sheet">
+      <div class="top"><h2 data-t="mailbox.title">Mailbox</h2><button type="button" class="close" aria-label="Close the mailbox" data-t-aria="mailbox.close">✕</button></div>
+      <div class="tabs" role="tablist" aria-label="Mailbox"></div>
+      <div class="body"></div>
+    </div>
+    <div class="rod"></div>
+  </div>
   <div id="prefs" class="panel" role="dialog" aria-modal="true" aria-label="Settings" hidden>
     <div class="rod"></div>
     <div class="sheet">
@@ -221,6 +230,15 @@
             <label><span>Open departments with</span><select name="openWith"><option value="explorer">Explorer</option><option value="code">VS Code</option><option value="custom">Custom command</option></select></label>
             <label><span>Custom command</span><input type="text" name="openCmd" spellcheck="false" placeholder='"C:\Path\app.exe" {path}'></label>
             <p class="hint">A click on a department's plaque opens its folder. {path} is the folder, passed as one argument.</p>
+          </fieldset>
+          <fieldset data-host class="host-only" id="mailbox-prefs"><legend>Mailbox</legend>
+            <label><span>Watch a conversation repo</span><input type="checkbox" name="mailbox"></label>
+            <label><span>Repo</span><input type="text" name="mailboxRepo" spellcheck="false" autocomplete="off" placeholder="owner/repo"></label>
+            <label><span>My label</span><input type="text" name="mailboxMe" spellcheck="false" autocomplete="off" placeholder="to:me"></label>
+            <label><span>Toast when it is my turn</span><input type="checkbox" name="mailboxToast"></label>
+            <p class="hint err mb-err" role="alert" hidden></p>
+            <p class="hint mb-status" role="status" aria-live="polite"></p>
+            <p class="hint">Read only: each issue of the repo is a conversation, and a to:name label says whose turn it is. It asks GitHub through your own gh. Off: nothing is asked.</p>
           </fieldset>
         </section>
         <section data-cat="themes" class="host-only" hidden>

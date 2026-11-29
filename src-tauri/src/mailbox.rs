@@ -540,6 +540,32 @@ pub fn mailbox_archive_file(path: String) -> Result<String, String> {
     archive_file(&get(), &RealGh, &path)
 }
 
+/// The page a mailbox link may open: `https://github.com/<configured repo>/…` and nothing else. The URL is checked
+/// before the shell sees it: printable ASCII, and of that only the characters of a plain GitHub path (so none that
+/// `cmd` or a shell reads: `& | ^ % " < >`), the repo compared with an ASCII fold, no `.` or `..` segment. Query and
+/// fragment are dropped. Returns the URL to open, written with the configured repo's own case.
+pub fn open_target(cfg: &Config, url: &str) -> Result<String, String> {
+    let repo = repo_of(cfg)?;
+    let refuse = || "not a page of the mailbox repo".to_string();
+    let path = url.split(['?', '#']).next().unwrap_or("");
+    if !path.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-' | b'~' | b'/' | b':')) {
+        return Err(refuse());
+    }
+    let prefix = format!("https://github.com/{repo}/");
+    let rest = path.get(prefix.len()..).filter(|_| path.as_bytes()[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes())).ok_or_else(refuse)?;
+    if rest.split('/').any(|seg| seg == "." || seg == "..") {
+        return Err(refuse());
+    }
+    Ok(format!("{prefix}{rest}"))
+}
+
+/// A link or "Open on GitHub" from the panel: opened in the browser only when `open_target` accepts it.
+#[tauri::command]
+pub fn mailbox_open(url: String) -> Result<(), String> {
+    let target = open_target(&get(), &url)?;
+    crate::orca::open_url(&target).map(|_| ()).map_err(|e| format!("could not open the page: {e}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -550,6 +576,61 @@ mod tests {
     }
     fn l(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn on(repo: &str) -> Config {
+        Config { enabled: true, repo: Some(repo.into()), me: Some("to:me".into()), toast: true }
+    }
+
+    #[test]
+    fn open_target_keeps_the_path_and_drops_query_and_fragment() {
+        let c = on("Arylmera/Synedrium");
+        assert_eq!(open_target(&c, "https://github.com/arylmera/synedrium/issues/7").as_deref(), Ok("https://github.com/Arylmera/Synedrium/issues/7"));
+        assert_eq!(open_target(&c, "https://github.com/Arylmera/Synedrium/issues/7?x=1&y=2#issuecomment-3").as_deref(), Ok("https://github.com/Arylmera/Synedrium/issues/7"));
+        assert_eq!(open_target(&c, "https://github.com/Arylmera/Synedrium/#frag").as_deref(), Ok("https://github.com/Arylmera/Synedrium/"));
+    }
+
+    #[test]
+    fn open_target_refuses_what_is_not_the_repo() {
+        let c = on("o/r");
+        for bad in [
+            "http://github.com/o/r/issues/1",
+            "https://github.com/o/other/issues/1",
+            "https://github.com/o/rx/issues/1",
+            "https://github.com/o/r",
+            "https://github.com@evil.example/o/r/x",
+            "https://evil.example/https://github.com/o/r/x",
+            "https://github.com/o/r/issues/1 && calc",
+            "https://github.com/o/r/a b",
+            "https://github.com/o/r/\u{212a}",
+            "https://github.com/\u{212a}/r/x",
+            "https://github.com/o/r/é",
+            "https://github.com/o/r/\t",
+            "https://github.com/o/r/a&b",
+            "https://github.com/o/r/a|b",
+            "https://github.com/o/r/a^b",
+            "https://github.com/o/r/%PATH%",
+            "https://github.com/o/r/\"x",
+            "https://github.com/o/r/<x>",
+            "https://github.com/o/r/..",
+            "https://github.com/o/r/../x",
+            "https://github.com/o/r/a/..?q",
+            "https://github.com/o/r/./x",
+            "https://github.com/o/r/%2e%2e/x",
+            "https://github.com/o/r/%2E/x",
+            "https://github.com/o/r/x/..#f",
+            "",
+        ] {
+            assert!(open_target(&c, bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn open_target_needs_the_feature_on_and_a_repo() {
+        let u = "https://github.com/o/r/issues/1";
+        assert!(open_target(&Config { enabled: false, ..on("o/r") }, u).is_err());
+        assert!(open_target(&Config { repo: None, ..on("o/r") }, u).is_err());
+        assert!(open_target(&config_from(&Value::Null), u).is_err());
     }
 
     #[test]

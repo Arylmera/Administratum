@@ -23,7 +23,7 @@ const FILES = { 'bob__worlds/steam/theme.json': packFile({ name: 'Steam', world:
 replies.theme_packs = () => disk.map(p => ({ ...p }));
 replies.theme_pack_file = ({ path }) => FILES[path] ?? new Error(path === 'mine/broken/theme.json' ? '<b>bad</b> bytes' : 'not found');
 await import('./themes.js'); // every world's styles, as app.js loads them
-const { settings, store, view, quiet, place, initSettings, MONITOR } = await import('./settings.js');
+const { settings, store, view, quiet, place, initSettings, MONITOR, MAILBOX } = await import('./settings.js');
 const { T, t } = await import('./theme.js');
 
 // Loading: out-of-range values are clamped, unknown choices fall back to the default.
@@ -230,6 +230,64 @@ assert.equal(T.id, Object.values(THEMES).find(th => th.world === 'cyber').id);
 assert.ok(Object.values(THEMES).filter(th => th.world === 'cyber').length > 1, 'a world with several styles');
 assert.equal(field('theme').value, T.id);
 
+// Mailbox card (host only, Work): four string keys; an invalid repo or label shows an error and is not saved.
+{
+  const set = form.querySelector('#mailbox-prefs'), err = set.querySelector('.mb-err'), status = set.querySelector('.mb-status');
+  assert.ok(set.closest('section[data-cat="work"]'), 'in the Work tab');
+  assert.ok(set.hasAttribute('data-host') && set.classList.contains('host-only'), 'host only');
+  assert.equal(field('mailbox').checked, false, 'off by default');
+  assert.equal(field('mailboxToast').checked, true, 'toast on by default');
+  assert.equal(err.hidden, true);
+  change('mailbox', true);
+  assert.equal(store.get('adm.mailbox'), '1');
+  change('mailboxToast', false);
+  assert.equal(store.get('adm.mailboxToast'), '0');
+  change('mailboxToast', true);
+  assert.equal(store.get('adm.mailboxToast'), '1');
+  change('mailboxRepo', ' Arylmera/Synedrium ');
+  assert.equal(store.get('adm.mailboxRepo'), 'Arylmera/Synedrium', 'trimmed');
+  assert.equal(err.hidden, true);
+  change('mailboxMe', 'to:guillaume');
+  assert.equal(store.get('adm.mailboxMe'), 'to:guillaume');
+  await store.flush();
+  assert.equal(last('settings_save').values['adm.mailboxRepo'], 'Arylmera/Synedrium', 'sent to the backend');
+  for (const bad of ['norepo', 'a/', '/b', 'a/b/c', 'a b/c', '../x', 'a/..', 'a/.', 'o/r<x>', `${'a'.repeat(40)}/r`, 'a/' + 'b'.repeat(101), 'é/r']) {
+    change('mailboxRepo', bad);
+    assert.equal(store.get('adm.mailboxRepo'), 'Arylmera/Synedrium', `${bad}: not saved`);
+    assert.equal(err.hidden, false, `${bad}: an error is shown`);
+    assert.ok(err.textContent.length > 0);
+    assert.equal(field('mailboxRepo').getAttribute('aria-invalid'), 'true');
+  }
+  assert.equal(field('mailboxRepo').value, 'é/r', 'what was typed stays for the correction');
+  change('mailboxRepo', 'o/r.git-x_y');
+  assert.equal(store.get('adm.mailboxRepo'), 'o/r.git-x_y');
+  assert.equal(err.hidden, true, 'a valid one clears the error');
+  assert.equal(field('mailboxRepo').getAttribute('aria-invalid'), null);
+  for (const bad of ['guillaume', 'to:', 'to:a b', 'to:é', `to:${'a'.repeat(40)}`, 'TO:x', 'to:a/b']) {
+    change('mailboxMe', bad);
+    assert.equal(store.get('adm.mailboxMe'), 'to:guillaume', `${bad}: not saved`);
+    assert.equal(err.hidden, false, `${bad}: an error is shown`);
+  }
+  change('mailboxMe', `to:${'a'.repeat(39)}`);
+  assert.equal(err.hidden, true);
+  change('mailboxMe', 'to:guillaume');
+  assert.equal(store.get('adm.mailboxMe'), 'to:guillaume');
+  // an empty repo or label clears the setting (the feature then idles)
+  change('mailboxRepo', '');
+  assert.equal(store.get('adm.mailboxRepo'), '');
+  assert.equal(err.hidden, true);
+  change('mailboxRepo', 'Arylmera/Synedrium');
+  // the status line: the snapshot's status in the theme's words
+  assert.equal(status.textContent, '', 'no snapshot yet');
+  const { setMailbox } = await import('./mailbox.js');
+  setMailbox({ repo: 'o/r', me: 'to:g', at: 'x', status: 'gh not logged in', conversations: [], archive: [] });
+  assert.equal(status.textContent, t('mailbox.status.notLoggedIn'));
+  setMailbox({ repo: 'o/r', me: 'to:g', at: 'x', status: 'no access to o/r', conversations: [], archive: [] });
+  assert.equal(status.textContent, t('mailbox.status.noAccess', { repo: 'o/r' }));
+  setMailbox(null);
+  assert.equal(status.textContent, '');
+}
+
 // Monitoring numbers show what the backend uses (monitor.rs ranges): clamped, and the token alert a plain integer.
 change('stuckMin', '2');
 assert.equal(store.get('adm.stuckMin'), '5');
@@ -297,7 +355,7 @@ assert.deepEqual(seen.filter(s => s[0] === 'mode' || s[0] === 'muted'), [['mode'
 // panel removes the rows the backend cannot serve).
 {
   const html = parse(readFileSync(new URL('./index.html', import.meta.url), 'utf8'));
-  const keys = [...Object.keys(settings), ...Object.keys(MONITOR), 'lat', 'lon', 'idleFps', 'pauseHidden', 'questions', 'questionToast',
+  const keys = [...Object.keys(settings), ...Object.keys(MONITOR), ...Object.keys(MAILBOX), 'lat', 'lon', 'idleFps', 'pauseHidden', 'questions', 'questionToast',
     'quietOn', 'quietFrom', 'quietTo', 'vigilDeadline', 'openWith', 'openCmd', 'login', 'updateCheck', 'packCheck', 'world', 'theme', 'view',
     'mode', 'chime', 'scale', 'scaleAuto', 'remoteOn', 'remoteActions', 'remotePort'];
   assert.ok(keys.length >= 45 && new Set(keys).size === keys.length, 'the list names each key once');
@@ -345,6 +403,11 @@ assert.equal(field('stuckMin').value, '15');
 assert.equal(field('reportOn').checked, false);
 assert.equal(field('reportDir').value, '');
 assert.ok(stuckOpts.every(n => !field(n).disabled) && field('reportDir').disabled);
+// ... and the Mailbox card: off, no repo or label, toast on.
+assert.deepEqual(['adm.mailbox', 'adm.mailboxRepo', 'adm.mailboxMe', 'adm.mailboxToast'].map(k => store.get(k)), ['0', '', '', '1']);
+assert.equal(field('mailbox').checked, false);
+assert.equal(field('mailboxRepo').value, '');
+assert.equal(field('mailboxToast').checked, true);
 
 // The desktop column's window (stripwin.js growStrip): placed by kind and side, a side change re-placed even with a
 // panel open (its key holds the side), the panels widening it, the handle's menu (inside the column) never. base: its

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { install, replies, invoked, flush, emit, events } from './testdom.mjs';
 
 install();
-const { columns, headerText, shelfFrame, statusLine, mailboxState, onMailbox, onHeaderClick, start, restart } = await import('./mailbox.js');
+const { columns, headerText, shelfFrame, statusLine, mailboxState, onMailbox, onHeaderClick, rerender, start, restart } = await import('./mailbox.js');
 const { t } = await import('./theme.js');
 
 const conv = (number, turn, lastAt, extra = {}) => ({ number, title: `T${number}`, turn, flag: null, other: null, lastBy: 'x', lastAt, url: `https://github.com/o/r/issues/${number}`, ...extra });
@@ -67,9 +67,19 @@ emit('mailbox', null);
 assert.equal(mailboxState(), null);
 assert.equal(btn.hidden, true);
 assert.equal(seen.at(-1), null);
-// the wording is the theme's: a reworded key changes the counter
+// the wording is the theme's: after a switch to a theme that rewords the key, rerender (app.js: onTheme) changes the counter
 emit('mailbox', s2);
 assert.equal(btn.hidden, false);
+const { defineTheme, setTheme } = await import('./theme.js');
+assert.equal(btn.textContent, '✉ 0 to you · 1 to Christian');
+defineTheme({ id: 'mb-reword', world: 'w40k', name: 'Reword', text: { mailbox: { header: 'Post: {mine} / {theirs} ({other})' } } });
+setTheme('mb-reword');
+assert.equal(btn.textContent, '✉ 0 to you · 1 to Christian', 'the switch alone does not redraw: rerender does');
+rerender();
+assert.equal(btn.textContent, 'Post: 0 / 1 (Christian)');
+setTheme('tier2');
+rerender();
+assert.equal(btn.textContent, '✉ 0 to you · 1 to Christian');
 
 // the answer to the read does not overwrite a newer event
 restart();
@@ -106,5 +116,5 @@ assert.equal((events.mailbox ?? []).length, listening, 'REMOTE: no listener');
 assert.equal(btn.hidden, true);
 
 // the wording keys exist
-for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'settled', 'empty', 'back', 'openGithub', 'filter', 'them', 'toast.one', 'toast.many', 'status.ready', 'status.notFound', 'status.notLoggedIn', 'status.noAccess', 'status.rateLimit', 'status.failed']) assert.notEqual(t(`mailbox.${k}`), `mailbox.${k}`, `mailbox.${k} is a wording key`);
+for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'settled', 'empty', 'back', 'openGithub', 'filter', 'close', 'them', 'toast.one', 'toast.many', 'status.ready', 'status.notFound', 'status.notLoggedIn', 'status.noAccess', 'status.rateLimit', 'status.failed']) assert.notEqual(t(`mailbox.${k}`), `mailbox.${k}`, `mailbox.${k} is a wording key`);
 console.log('mailbox ok');
