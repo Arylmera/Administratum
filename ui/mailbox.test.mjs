@@ -116,5 +116,5 @@ assert.equal((events.mailbox ?? []).length, listening, 'REMOTE: no listener');
 assert.equal(btn.hidden, true);
 
 // the wording keys exist
-for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'settled', 'empty', 'back', 'openGithub', 'filter', 'close', 'them', 'toast.one', 'toast.many', 'status.ready', 'status.notFound', 'status.notLoggedIn', 'status.noAccess', 'status.rateLimit', 'status.failed']) assert.notEqual(t(`mailbox.${k}`), `mailbox.${k}`, `mailbox.${k} is a wording key`);
+for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'settled', 'empty', 'back', 'openGithub', 'filter', 'close', 'them', 'toast.one', 'toast.many', 'status.ready', 'status.notFound', 'status.notLoggedIn', 'status.noAccess', 'status.notSet', 'status.rateLimit', 'status.failed']) assert.notEqual(t(`mailbox.${k}`), `mailbox.${k}`, `mailbox.${k} is a wording key`);
 console.log('mailbox ok');

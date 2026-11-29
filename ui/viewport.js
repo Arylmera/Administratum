@@ -158,7 +158,7 @@ export function initViewport(o) {
   canvas.ondblclick = () => { if (pannable()) { const S = scene(); centreOn(S.w / 2, S.h / 2); } };
   addEventListener('keydown', e => {
     const d = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
-    if (!d || !pannable() || e.target.closest?.('input, select, textarea, #chron, #prefs')) return;
+    if (!d || !pannable() || e.target.closest?.('input, select, textarea, #chron, #prefs, #mailbox')) return;
     e.preventDefault();
     const from = pan.to ?? pan;
     panTo(from.x + d[0] * 60, from.y + d[1] * 60);

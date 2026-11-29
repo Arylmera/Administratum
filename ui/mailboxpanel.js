@@ -153,17 +153,29 @@ export function initMailboxPanel() {
   }
 
   // The one way out: the backend re-checks the address (repo, characters, no dot segments) and opens it, or refuses.
-  const openUrl = url => { invoke('mailbox_open', { url }).catch(() => {}); };
-  body.addEventListener('click', e => {
-    const a = e.target.closest?.('a[data-open]');
+  // A refusal or failure is shown, as text, above the body.
+  const note = h('p', 'quiet err open-err');
+  note.hidden = true; note.setAttribute('role', 'alert');
+  tabs.after(note);
+  const openUrl = url => {
+    note.hidden = true;
+    invoke('mailbox_open', { url }).catch(e => { note.textContent = String(e?.message ?? e); note.hidden = false; });
+  };
+  // A click, a middle click or a drag of a link never reaches the webview's own handling: the href goes to mailbox_open alone.
+  const link = e => e.target.closest?.('a[data-open]');
+  const follow = e => {
+    const a = link(e);
     if (!a) return;
     e.preventDefault();
+    if (e.type === 'dragstart') return;
     const href = a.getAttribute('href');
     if (href) openUrl(href);
-  });
+  };
+  for (const type of ['click', 'auxclick', 'dragstart']) body.addEventListener(type, follow);
 
   function draw() {
     mark();
+    note.hidden = true;
     if (detail) return;
     refill = null;
     body.replaceChildren(tab === 'board' ? board() : archive());

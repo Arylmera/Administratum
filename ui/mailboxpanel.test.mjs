@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { install, replies, invoked, tick, flush, emit } from './testdom.mjs';
 
 const { windowListeners } = install(undefined, Date.UTC(2026, 10, 29, 12, 0));
@@ -101,13 +102,32 @@ assert.equal(back.getAttribute('aria-label'), 'Back');
 const anchors = mds[0].querySelectorAll('a');
 assert.equal(anchors.length, 1);
 assert.equal(anchors[0].getAttribute('href'), 'https://github.com/o/r/issues/1');
-anchors[0].click();
+let stopped = 0;
+const stop = () => { stopped++; };
+anchors[0].dispatch('click', { preventDefault: stop });
 assert.deepEqual(invoked('mailbox_open').at(-1).args, { url: 'https://github.com/o/r/issues/1' });
+// a middle click goes the same way, a drag of the link is stopped
+anchors[0].dispatch('auxclick', { button: 1, preventDefault: stop });
+assert.equal(invoked('mailbox_open').length, 2, 'auxclick: through mailbox_open');
+assert.deepEqual(invoked('mailbox_open').at(-1).args, { url: 'https://github.com/o/r/issues/1' });
+anchors[0].dispatch('dragstart', { preventDefault: stop });
+assert.equal(invoked('mailbox_open').length, 2, 'a drag opens nothing');
+assert.equal(stopped, 3, 'click, auxclick and dragstart are all prevented');
+// a refusal from the backend shows in the panel, as text
+replies.mailbox_open = new Error('<i>not a page of the mailbox repo</i>');
+anchors[0].click();
+await flush();
+assert.equal(root.querySelector('.open-err').textContent, '<i>not a page of the mailbox repo</i>');
+assert.equal(root.querySelector('.open-err').hidden, false);
+assert.equal(root.querySelector('.open-err i'), null);
+replies.mailbox_open = null;
+root.querySelector('.open-err').hidden = true; // (the panel hides it when anything is redrawn)
 // Open on GitHub: the conversation's own url, through the same command
 thread.querySelector('.gh').click();
+await flush();
 assert.deepEqual(invoked('mailbox_open').at(-1).args, { url: 'https://github.com/o/r/issues/2' });
 assert.equal(thread.querySelector('.gh').textContent, 'Open on GitHub');
-assert.equal(invoked('mailbox_open').length, 2);
+assert.equal(invoked('mailbox_open').length, 4, 'click, auxclick, the refused click, Open on GitHub');
 
 // the back arrow returns to the board
 back.click();
@@ -196,5 +216,12 @@ body.querySelector('.card').click();
 await flush();
 emit('mailbox', snap([conv(5, 'theirs', '2026-11-29T11:59:30Z', { title: 'New one' })]));
 assert.ok(body.querySelector('.thread'), 'an open thread is not torn down by a poll');
-assert.equal(invoked('mailbox_open').length, 2, 'nothing else was opened');
+assert.equal(invoked('mailbox_open').length, 4, 'nothing else was opened');
+assert.equal(root.querySelector('.open-err').hidden, true, 'the refusal went when the view changed');
+// every list of the panels' ids outside the CSS names the mailbox too (strip click-through and growth, arrow-key pan)
+for (const f of ['stripwin.js', 'viewport.js']) {
+  const lines = readFileSync(new URL(`./${f}`, import.meta.url), 'utf8').split(/\r?\n/).filter(l => l.includes('#chron'));
+  assert.ok(lines.length >= 1);
+  for (const l of lines) assert.ok(l.includes('#mailbox'), `${f}: ${l.trim()}`);
+}
 console.log('mailboxpanel ok');

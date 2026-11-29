@@ -251,7 +251,7 @@ assert.equal(field('theme').value, T.id);
   assert.equal(store.get('adm.mailboxMe'), 'to:guillaume');
   await store.flush();
   assert.equal(last('settings_save').values['adm.mailboxRepo'], 'Arylmera/Synedrium', 'sent to the backend');
-  for (const bad of ['norepo', 'a/', '/b', 'a/b/c', 'a b/c', '../x', 'a/..', 'a/.', 'o/r<x>', `${'a'.repeat(40)}/r`, 'a/' + 'b'.repeat(101), 'é/r']) {
+  for (const bad of ['-a/b', 'local/x', 'LOCAL/x', 'Local/x', 'norepo', 'a/', '/b', 'a/b/c', 'a b/c', '../x', 'a/..', 'a/.', 'o/r<x>', `${'a'.repeat(40)}/r`, 'a/' + 'b'.repeat(101), 'é/r']) {
     change('mailboxRepo', bad);
     assert.equal(store.get('adm.mailboxRepo'), 'Arylmera/Synedrium', `${bad}: not saved`);
     assert.equal(err.hidden, false, `${bad}: an error is shown`);
@@ -259,6 +259,8 @@ assert.equal(field('theme').value, T.id);
     assert.equal(field('mailboxRepo').getAttribute('aria-invalid'), 'true');
   }
   assert.equal(field('mailboxRepo').value, 'é/r', 'what was typed stays for the correction');
+  change('mailboxRepo', 'locale/r');
+  assert.equal(store.get('adm.mailboxRepo'), 'locale/r', 'local as a prefix of an owner is fine');
   change('mailboxRepo', 'o/r.git-x_y');
   assert.equal(store.get('adm.mailboxRepo'), 'o/r.git-x_y');
   assert.equal(err.hidden, true, 'a valid one clears the error');
@@ -277,8 +279,17 @@ assert.equal(field('theme').value, T.id);
   assert.equal(store.get('adm.mailboxRepo'), '');
   assert.equal(err.hidden, true);
   change('mailboxRepo', 'Arylmera/Synedrium');
-  // the status line: the snapshot's status in the theme's words
-  assert.equal(status.textContent, '', 'no snapshot yet');
+  // the status line: on with a repo or label unset or invalid, it says so (never empty); else the snapshot's status in the theme's words
+  change('mailboxRepo', '');
+  assert.equal(status.textContent, t('mailbox.status.notSet'), 'on, no repo');
+  change('mailboxRepo', 'Arylmera/Synedrium');
+  change('mailboxMe', '');
+  assert.equal(status.textContent, t('mailbox.status.notSet'), 'on, no label');
+  change('mailboxMe', 'to:guillaume');
+  change('mailbox', false);
+  assert.equal(status.textContent, '', 'off: nothing to say');
+  change('mailbox', true);
+  assert.equal(status.textContent, '', 'no snapshot yet, but set');
   const { setMailbox } = await import('./mailbox.js');
   setMailbox({ repo: 'o/r', me: 'to:g', at: 'x', status: 'gh not logged in', conversations: [], archive: [] });
   assert.equal(status.textContent, t('mailbox.status.notLoggedIn'));
@@ -325,6 +336,8 @@ change('reportOn', true);
 
 // Reset: every value back to its default, theme and view included. Two clicks: the first only arms (F8).
 seen.length = 0;
+change('mailboxRepo', 'not a repo'); // an invalid entry on the card when Reset comes
+assert.equal(form.querySelector('.mb-err').hidden, false);
 {
   const reset = form.querySelector('.reset'), label = reset.textContent;
   assert.ok(settings.staleMin !== 5 && label === 'Reset to defaults');
@@ -406,7 +419,9 @@ assert.ok(stuckOpts.every(n => !field(n).disabled) && field('reportDir').disable
 // ... and the Mailbox card: off, no repo or label, toast on.
 assert.deepEqual(['adm.mailbox', 'adm.mailboxRepo', 'adm.mailboxMe', 'adm.mailboxToast'].map(k => store.get(k)), ['0', '', '', '1']);
 assert.equal(field('mailbox').checked, false);
-assert.equal(field('mailboxRepo').value, '');
+assert.equal(field('mailboxRepo').value, '', 'reset clears an invalid entry');
+assert.equal(field('mailboxRepo').getAttribute('aria-invalid'), null);
+assert.equal(form.querySelector('.mb-err').hidden, true);
 assert.equal(field('mailboxToast').checked, true);
 
 // The desktop column's window (stripwin.js growStrip): placed by kind and side, a side change re-placed even with a
@@ -434,6 +449,10 @@ assert.equal(field('mailboxToast').checked, true);
   growStrip();
   assert.deepEqual(places().at(-1), { width: 256, side: 'left', base: 256 });
   shown('strip-menu', 0);
+  shown('mailbox', 300); // the mailbox widens the column like the other panels
+  growStrip();
+  assert.deepEqual(places().at(-1), { width: 256 + 308, side: 'left', base: 256 });
+  shown('mailbox', 0);
   setView('flat');
 }
 

@@ -125,7 +125,7 @@ export const TEXT = {
   mailbox: { header: '✉ {mine} to you · {theirs} to {other}', them: 'them', title: 'Mailbox', board: 'Board', archive: 'Archive', yours: 'Your turn', theirs: 'Their turn', settled: 'Settled',
     empty: 'No conversation', back: 'Back', openGithub: 'Open on GitHub', filter: 'Filter by title', close: 'Close the mailbox',
     toast: { one: 'Your turn: {title}', many: '{n} conversations — your turn' },
-    status: { ready: 'Mailbox ready', notFound: 'gh was not found', notLoggedIn: 'gh is not logged in', noAccess: 'No access to {repo}', rateLimit: 'gh is rate limited', failed: 'The mailbox poll failed' } },
+    status: { notSet: 'Set a repo and a label', ready: 'Mailbox ready', notFound: 'gh was not found', notLoggedIn: 'gh is not logged in', noAccess: 'No access to {repo}', rateLimit: 'gh is rate limited', failed: 'The mailbox poll failed' } },
   mobile: { empty: 'No petition waits' }, // the phone page with no petition (mobile.js)
   petition: { armed: 'Approve? click again' }, // a risky Approve, armed by its first click (card.js, overlay.js)
   tithe: { hint: 'Tithe today: tokens and working time', day: 'Tithe today: {tokens} tokens, {time} of work' },

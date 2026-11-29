@@ -22,7 +22,7 @@ let actorAt, actorRects; // app.js's hit test on the cast and the cast's rects (
 // is over the strip (it gets no pointer events while ignoring them). Where it can (Windows: a mouse hook, Linux: the
 // layer surface) the backend decides itself from the places we send it (watchHits), and this decision is not used.
 let through = null, byRects = false;
-const HIT = '.lbl, .plaque, #card, #prefs, #chron, #strip-handle, #strip-menu';
+const HIT = '.lbl, .plaque, #card, #prefs, #chron, #mailbox, #strip-handle, #strip-menu';
 export function stripHit(x, y) {
   const el = document.elementFromPoint(x, y);
   return !!el?.closest(HIT) || !!actorAt({ clientX: x, clientY: y });
@@ -95,7 +95,7 @@ const shapeKey = css => `${viewMode.column ? settings.stripSide : 'bar'}:${css}`
 export function growStrip() {
   if (!strip() || !tauri()) return;
   // the column's handle menu opens inside it (index.html), so only the panels widen it
-  const open = [...document.querySelectorAll(viewMode.column ? '#card, #prefs, #chron' : '#card, #prefs, #chron, #strip-menu')].filter(el => el.offsetParent);
+  const open = [...document.querySelectorAll(viewMode.column ? '#card, #prefs, #chron, #mailbox' : '#card, #prefs, #chron, #mailbox, #strip-menu')].filter(el => el.offsetParent);
   const css = baseCss() + Math.max(0, ...open.map(el => (viewMode.column ? el.offsetWidth : el.offsetHeight) + 8));
   if (shapeKey(css) !== grownTo) { grownTo = shapeKey(css); placeStrip(css).catch(() => {}); }
 }
@@ -117,7 +117,7 @@ export const showMenu = on => { stripMenu.hidden = !on; stripHandle.setAttribute
 export function initStripWin({ actorAt: hit, actorRects: rects, fromStrip, toggleVigil }) {
   actorAt = hit; actorRects = rects;
   bootStrip = fromStrip;
-  const panels = document.querySelectorAll('#card, #prefs, #chron, #strip-menu');
+  const panels = document.querySelectorAll('#card, #prefs, #chron, #mailbox, #strip-menu');
   const ro = new ResizeObserver(growStrip), mo = new MutationObserver(growStrip);
   for (const el of panels) { ro.observe(el); mo.observe(el, { attributes: true, attributeFilter: ['hidden', 'class'] }); }
   stripMenu = document.getElementById('strip-menu'); stripHandle = document.getElementById('strip-handle');
