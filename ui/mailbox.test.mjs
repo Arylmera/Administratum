@@ -4,6 +4,13 @@ import { install, replies, invoked, flush, emit, events } from './testdom.mjs';
 install();
 const { columns, headerText, shelfFrame, statusLine, mailboxState, onMailbox, onHeaderClick, rerender, start, restart } = await import('./mailbox.js');
 const { t } = await import('./theme.js');
+// the toast is the backend's English (mailbox.rs toast_of), not theme text: no dead mailbox.toast keys, the rest stays
+{
+  const { TEXT } = await import('./theme.js');
+  assert.equal(TEXT.mailbox.toast, undefined, 'no mailbox.toast.* keys');
+  assert.equal(TEXT.mailbox.status.ready, 'Mailbox ready', 'the status keys stay');
+  assert.equal(TEXT.mailbox.openGithub, 'Open on GitHub');
+}
 
 const conv = (number, turn, lastAt, extra = {}) => ({ number, title: `T${number}`, turn, flag: null, other: null, lastBy: 'x', lastAt, url: `https://github.com/o/r/issues/${number}`, ...extra });
 const snap = (conversations = [], archive = [], status = 'gh ready') => ({ repo: 'o/r', me: 'to:guillaume', at: '2026-11-29T10:00:00Z', status, conversations, archive });
@@ -116,7 +123,7 @@ assert.equal((events.mailbox ?? []).length, listening, 'REMOTE: no listener');
 assert.equal(btn.hidden, true);
 
 // the wording keys exist
-for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'settled', 'empty', 'back', 'openGithub', 'filter', 'close', 'them', 'toast.one', 'toast.many', 'status.ready', 'status.notFound', 'status.notLoggedIn', 'status.noAccess', 'status.notSet', 'status.rateLimit', 'status.failed']) assert.notEqual(t(`mailbox.${k}`), `mailbox.${k}`, `mailbox.${k} is a wording key`);
+for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'settled', 'empty', 'back', 'openGithub', 'filter', 'close', 'them', 'status.ready', 'status.notFound', 'status.notLoggedIn', 'status.noAccess', 'status.notSet', 'status.rateLimit', 'status.failed']) assert.notEqual(t(`mailbox.${k}`), `mailbox.${k}`, `mailbox.${k} is a wording key`);
 // ---- in the hall (Task 7): the mailbox and the shelf beside the gate, south of the aisle, west of the west brazier
 {
   const { mailboxSpots, mailboxDrawn, mailboxHit, MAILBOX_SIZE, SHELF_SIZE } = await import('./mailbox.js');
