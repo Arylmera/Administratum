@@ -357,7 +357,7 @@ Both views draw from one art source, and every world (Warhammer, Neon Grid, Orbi
 has its own 39° art. Every world also has a tall window on the back wall and full-height hangings (gothic window and
 banners in the Warhammer themes, each other world its own design), in both views. The remote view keeps its own View.
 
-**Header.** From left to right: petition counter, Tithe plaque (`⛁ tokens · working time` today, with the
+**Header.** From left to right: petition counter, the [Mailbox](#mailbox) counter (only while it is on), Tithe plaque (`⛁ tokens · working time` today, with the
 usage-window bar under it, see [Chronicon and Tithe](#chronicon-and-tithe)), Chronicon,
 Settings, a moon while quiet hours are on, mute chime, then the window buttons: **–** hides to the tray (the window
 has no taskbar button), **□** maximizes and restores, **✕** quits. To move the window,
@@ -464,6 +464,40 @@ Conversations of the Antigravity CLI (`agy`) are scribes too, read from the file
   in.
 - Not seen: the Antigravity desktop IDE, remote agents, an agent's questions (it shows as working), subagents, and
   conversations nobody has open.
+
+### Mailbox
+
+Off by default, PC only. A GitHub repository can serve as a mailbox between two sides: each issue is one
+conversation, and a `to:<name>` label on it says whose turn it is. Turn it on in Settings > Work > Mailbox, with the
+repository (`owner/repo`) and your own label (`to:<name>`). The app reads it through your own
+[`gh`](https://cli.github.com) CLI, so `gh` must be installed and logged in with access to that repository. It only
+reads: it never comments, labels, closes or writes anything on GitHub.
+
+- **Whose turn.** An open issue with your label alone is *your turn*; with exactly one other `to:` label, *their
+  turn* (the other side's name is that label's part after `to:`); with both labels or none, *your turn* marked
+  `label?`, since a human has to fix it. An issue closed in the last 30 days is *settled*; older ones are not shown.
+- **In the hall.** A mailbox and an archive shelf stand beside the gate, west of it, in the flat and 2.5D views (not
+  in the desktop strip or column). A red seal on the mailbox counts the conversations on your turn (no seal at
+  zero); the shelf fills as files gather under the repository's `archive/` folder (empty, 1-4, 5-14, 15 and more).
+  With the feature off, the hall is laid out exactly as without it.
+- **In the header.** `✉ 1 to you · 4 to Christian`: your turn, their turn, and the other side's name. A world may
+  reword it.
+- **The panel.** A click on the counter or the mailbox opens the board: three columns (*Your turn*, *Their turn*,
+  *Settled*), each card with its subject, `#n`, who spoke last and how long ago. A card shows the thread, body then
+  comments oldest first, with *Open on GitHub*. A click on the shelf opens the archive: the `archive/<year>/` files,
+  newest year first, with a filter over titles; a click shows one file.
+- **Untrusted text.** Issue bodies, comments and archive files are drawn from a small Markdown subset with every
+  character escaped first: no HTML from GitHub reaches the page. A link is clickable only when it points to
+  `https://github.com/<your repository>/…`, and the app checks it again before your browser opens it; any other link
+  shows as plain text.
+- **Toast.** When a conversation turns to you between two reads, one toast (`<subject> — your turn`, or
+  `<n> conversations — your turn` for several), never on the first read after start, and not during quiet hours.
+  It can be turned off.
+- **How often.** At most every 2 minutes, so the CI check keeps its share of GitHub's rate limit. A failed read
+  keeps what the hall shows and says why on the card's status line (`gh` not found, not logged in, no access, rate
+  limited).
+- **PC only.** The remote view and the phone page show nothing of it and cannot ask for it: issue text never
+  crosses the network to them.
 
 ### Remote view
 
@@ -619,6 +653,10 @@ to defaults leaves the rooms alone. The remote view shows them read only.
 | Setting | Default | Effect |
 |---|---|---|
 | Show the CI result after a push | off | After a live `git push` from a session to a GitHub repository, asks GitHub for the CI result of the pushed commit through your own [`gh`](https://cli.github.com) CLI and shows it as the scribe's lamp and the session's card line, and follows each department's default branch for the department's main lamp, every 5 min and when a scribe ends its turn (see *What it shows*). Turning it on checks `gh auth status` once and shows `gh ready`, `gh not found` or `gh not logged in: run gh auth login` (also in Settings > Status). Needs `gh` installed and logged in (`gh auth login`); the app never sees your token. Off: no `gh` process, no network call The line under the switch shows what `gh` answered (`gh ready`, `gh not found`, `gh not logged in: run gh auth login`), read again when you flip it; the same entry is in Settings > Status |
+| Watch a conversation repo *(Mailbox)* | off | Shows a GitHub conversation repository in the hall, the header and a panel (see *Mailbox*), read through your own `gh`. PC only |
+| Repo *(Mailbox)* | empty | The repository, `owner/repo`. No default |
+| My label *(Mailbox)* | empty | Your turn label, `to:` and a name of letters, digits, `_` and `-` (`to:guillaume`). Any other `to:` label is the other side's turn |
+| Toast when it is my turn *(Mailbox)* | on | One toast when a conversation turns to you (quiet hours respected) |
 | Night Vigil deadline | empty | At this time an armed vigil starts its two-minute countdown to shutdown, even if a session is still working (see *Night Vigil*). Empty: no deadline |
 | Also write the day report to a folder | off | When the Night Vigil arms and when it fires, writes the day report as `YYYY-MM-DD-administratum-day.md` into *Folder* (an absolute folder that already exists; never created), replacing that day's file. Armed before 04:00, the report covers the day before |
 | Context window: Haiku | 200 k tokens | Window used for the context fill of Haiku sessions |
@@ -745,7 +783,14 @@ authentication is `gh`'s own. Its arguments go straight to the process, never th
 parsed as JSON. A quiet push (`-q`, or already up to date), a `git -C <dir> push` and a push from your own terminal
 get no verdict. A `gh` failure (not installed, not logged in, no access, a rate limit) shows in Settings > Status, never
 as a toast. The checks page opens in your browser only when you click a lamp or a card's CI line; the app builds its
-address from the commit and checks it (`https://github.com/<owner>/<repo>/commit/<40 hex>/checks`) before it opens it. The only other outbound
+address from the commit and checks it (`https://github.com/<owner>/<repo>/commit/<40 hex>/checks`) before it opens it. **The Mailbox is also opt-in, off by default.** Only while it is on with a repository and a label set, the app runs
+your own `gh` CLI for `gh api` GETs on that repository: its open issues and those closed in the last 30 days (number,
+title, state, labels, author, times, comment count), the last comment of an issue that changed, and the `archive/`
+folder's listing, at most every 2 minutes; an issue's thread or an archive file (at most 256 KiB) only when you open
+it. GitHub sees your IP address, your account and the repository. Nothing is written to GitHub, nothing is stored on
+disk but the four settings, and none of it reaches the remote view. A link from that text opens in your browser only
+when the app has checked that it is a page of that repository.
+The only other outbound
 action is opening a `https://claude.ai/code/<id>` link in your browser when you click *Open on claude.ai* (or its
 `claude://code/<id>` form in the Claude desktop app, *Open in Claude*). That URL is validated (fixed prefix, id limited to letters, digits, `_` and `-`) before it is passed to the shell.
 To know whether the desktop app runs, the app lists this PC's processes and their executable paths, every 5 s and only while a session has a claude.ai link; nothing of it leaves the PC.

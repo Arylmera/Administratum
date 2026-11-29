@@ -48,8 +48,9 @@ what was settled.
   `to:christian`). "Their turn" is any other `to:` label.
 - *Toast when a conversation turns to me* (default on, my call: the point of a mailbox is to notice).
 - Stored in the UI settings file (`settings.json`) like the other preferences; the backend reads them on save.
-- A status line under the card, as the CI line does: `gh ready`, `gh not found`, `gh not logged in`, `no access to
-  <repo>`, or the error.
+- A status line under the card, as the CI line does: the backend's status (`gh ready`, `gh not found`, `gh not
+  logged in`, `no access to <repo>`, `gh rate limited`, `mailbox poll failed`, or the error) in the theme's
+  `mailbox.status.*` words, and `Set a repo and a label` while the feature is on with either missing.
 
 ## The data (Rust, `src-tauri/src/mailbox.rs`)
 
@@ -57,14 +58,15 @@ what was settled.
   most (my call: the CI watcher shares the rate limit) it reads:
   - open issues and issues closed in the last 30 days, with number, title, state, labels, author login,
     created/updated/closed time, comment count;
-  - for an issue whose `updated_at` moved since the last poll (and on the first poll), its comments, kept to the
-    last comment's author login and time;
+  - for an issue whose `updated_at` moved since the last poll (and on the first poll), its last comment only (the
+    one page of one at its comment count), kept to its author login and time;
   - the archive listing under `archive/` (year folders, then files), refreshed only when an issue was closed since
     the last poll, or on the first poll.
 - **Cache.** The last good snapshot, in memory. A failed poll keeps it and sets the status line; it never clears the
   hall.
-- **Event** `mailbox` to the main webview with the whole snapshot (never a diff): `{repo, me, at, status, issues,
-  archive}`. Sent on start and when it changed.
+- **Event** `mailbox` to the main webview only with the whole snapshot (never a diff, camelCase): `{repo, me, at,
+  status, conversations, archive}`. Sent on the first poll and when it changed; `null` once when the feature goes off
+  or loses its repo or label. `mailbox_snapshot` answers the current one for the UI's first read.
 - **Reads on demand** (commands, host only, not routed by the remote API):
   - `mailbox_thread(number)`: the issue body and every comment (author, time, body).
   - `mailbox_archive_file(path)`: one archive file, path under `archive/`, plain segments, at most 256 KiB.
@@ -72,7 +74,8 @@ what was settled.
   exactly one other `to:` label is *theirs*; both or neither is *yours* marked "label?" (my call: it needs a human).
   Closed in the last 30 days is *settled*.
 - **Toast.** When an issue becomes *yours* between two polls (not on the first poll after start: a baseline), one
-  toast through `toast.rs`: "<subject> — your turn". At most one toast per poll; more than one becomes "<n>
+  notification through tauri-plugin-notification, outside quiet hours, its English text written by the backend (not
+  theme text): "<subject> — your turn". At most one toast per poll; more than one becomes "<n>
   conversations — your turn".
 
 ## The repo's shape (verified 2026-11-29 on Synedrium)
@@ -85,10 +88,12 @@ issue number, zero-padded); a file starts with `# <title>`, then `**Conversation
 
 ## In the hall (user)
 
-- **Mailbox** by the gate, on the wall beside it, with the app's red seal counting *yours*; no seal at zero.
+- **Mailbox** by the gate, on the south wall west of the gate's west brazier, with the app's red seal and a red tag
+  counting *yours*; no seal at zero.
 - **Shelf** beside it, sealed scrolls, fuller as settled conversations add up: frames by count bands 0, 1–4, 5–14,
   15+ of archived files.
-- Both drawn only when the feature is on and a repo is set. A new art family `mailbox` (`ui/art/mailbox.png|json`,
+- Both drawn only when the feature is on, a repo is set and a snapshot came; the hall keeps their corner only while
+  the feature is on with a repo, so with it off the layout (queue slots included) is exactly as before. A new art family `mailbox` (`ui/art/mailbox.png|json`,
   frames `MAILBOX`, `SHELF_ARCHIVE.0` … `.3`, each at most 32x32, key palette), placed by the hall layout beside
   the gate in the flat and 2.5D views, clear of the gate, the braziers and the queue. Themes may redraw the family
   like any other (`theme.json` `art`), so a world can have its own mailbox (Christian's packs included).
