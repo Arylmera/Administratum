@@ -450,6 +450,7 @@ fn settings_save(values: serde_json::Value, app: AppHandle) -> Result<(), String
     settings::update(&path, |old| settings::merge_ui(&old, &values))?;
     let saved = settings::load(&path);
     monitor::set(monitor::config_from(&saved));
+    mailbox::set(mailbox::config_from(&saved));
     rooms::set(rooms::rules_from(&saved));
     Ok(())
 }
@@ -617,7 +618,8 @@ fn main() {
             status::integration_status,
             toast::test_notification,
             ci_lamps,
-            ci_open
+            ci_open,
+            mailbox::mailbox_snapshot
         ])
         .setup(move |app| {
             // No Dock icon or app menu: a widget that lives in the tray (skipTaskbar is ignored on macOS).
@@ -645,6 +647,7 @@ fn main() {
             let (on, from, to) = settings::quiet_from_settings(&saved);
             quiet::set(on, from, to);
             monitor::set(monitor::config_from(&saved));
+            mailbox::set(mailbox::config_from(&saved));
             rooms::set(rooms::rules_from(&saved));
             #[cfg(not(windows))]
             toast::actions::hook(app.handle()); // before the first toast: toasts shown earlier report no click
@@ -655,6 +658,8 @@ fn main() {
             let hub = std::sync::Arc::new(ci::Hub::default());
             app.manage(hub.clone());
             ci::spawn(hub);
+            // the mailbox poller idles until `adm.mailbox` is on and a repo is set: no `gh` process before that
+            mailbox::spawn(app.handle().clone());
             let handle = app.handle().clone();
             thread::spawn(move || poll_loop(handle, demo));
             remote::app::start_saved(app.handle());

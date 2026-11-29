@@ -1,8 +1,13 @@
 //! The Mailbox: a GitHub repo where each issue is a conversation and a `to:<side>` label says whose turn it is.
-//! Read only. This file holds the pure rules: the config, whose turn, the snapshot and what newly turned to me.
+//! Read only. The pure rules (the config, whose turn, the snapshot, what newly turned to me), then the poller that
+//! fills them from `gh api` GETs, its cache, the `mailbox` event and the toast.
+use crate::ci::{Gh, GhError, RealGh};
 use chrono::{DateTime, Duration, Utc};
 use serde::Serialize;
 use serde_json::Value;
+use std::{collections::BTreeMap, sync::Mutex};
+use tauri::{AppHandle, Emitter};
+use tauri_plugin_notification::NotificationExt;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
@@ -81,13 +86,20 @@ pub fn turn_of(state: &str, labels: &[String], closed_at: Option<&str>, me: &str
             _ => Some((Turn::Settled, None)),
         };
     }
-    let mine = labels.iter().any(|l| l == me);
-    let others: Vec<&String> = labels.iter().filter(|l| l.starts_with("to:") && l.as_str() != me).collect();
+    // GitHub labels are case-insensitive; a bare `to:` names no side
+    let mine = labels.iter().any(|l| l.eq_ignore_ascii_case(me));
+    let others: Vec<&str> = labels.iter().map(String::as_str).filter(|l| side_of(l).is_some() && !l.eq_ignore_ascii_case(me)).collect();
     Some(match (mine, others.as_slice()) {
         (true, []) => (Turn::Yours, None),
-        (false, [one]) => (Turn::Theirs, Some(capitalised(&one[3..]))),
+        (false, [one]) => (Turn::Theirs, side_of(one).map(capitalised)),
         _ => (Turn::Yours, Some("label?".to_string())),
     })
+}
+
+/// The name of a `to:<name>` label (`to:` in any case, a non-empty name).
+fn side_of(l: &str) -> Option<&str> {
+    let (p, n) = (l.get(..3)?, l.get(3..)?);
+    (p.eq_ignore_ascii_case("to:") && !n.is_empty()).then_some(n)
 }
 
 fn capitalised(s: &str) -> String {
@@ -100,6 +112,248 @@ pub fn newly_yours(prev: Option<&Snapshot>, next: &Snapshot) -> Vec<u64> {
     let Some(prev) = prev else { return vec![] };
     let was = |n: u64| prev.conversations.iter().any(|c| c.number == n && c.turn == Turn::Yours);
     next.conversations.iter().filter(|c| c.turn == Turn::Yours && !was(c.number)).map(|c| c.number).collect()
+}
+
+// ---- the poller -------------------------------------------------------------------------------------------------
+
+/// The least time between two polls: the CI watcher shares the rate limit.
+const FLOOR_SECS: i64 = 120;
+
+/// What is kept of an issue between polls: the issue, and the last comment's author and time.
+#[derive(Clone, Debug)]
+struct Cached {
+    title: String,
+    state: String,
+    labels: Vec<String>,
+    closed_at: Option<String>,
+    updated_at: String,
+    last_by: String,
+    last_at: String,
+}
+
+/// The poller's memory: the issues by number, the archive listing and the last snapshot. A new repo or label starts
+/// from nothing.
+#[derive(Default)]
+pub struct Mailbox {
+    key: Option<(String, String)>,
+    issues: BTreeMap<u64, Cached>,
+    archive: Option<Vec<ArchiveFile>>,
+    snap: Option<Snapshot>,
+    last: Option<DateTime<Utc>>,
+    /// A poll succeeded: the next ones can toast.
+    based: bool,
+    toast: Option<String>,
+}
+
+fn status_of(e: &GhError, repo: &str) -> String {
+    match e {
+        GhError::Missing => "gh not found".into(),
+        GhError::NotLoggedIn => "gh not logged in".into(),
+        GhError::NoAccess => format!("no access to {repo}"),
+        GhError::RateLimit(_) => "gh rate limited".into(),
+        GhError::Other(m) => m.clone(),
+    }
+}
+
+fn json_of(text: &str) -> Result<Value, GhError> {
+    serde_json::from_str(text).map_err(|_| GhError::Other("unexpected gh output".into()))
+}
+
+fn text(v: &Value, k: &str) -> String {
+    v[k].as_str().unwrap_or("").to_string()
+}
+
+impl Mailbox {
+    /// Whether the floor has passed since the last poll (a failed one counts).
+    pub fn due(&self, now: DateTime<Utc>) -> bool {
+        self.last.is_none_or(|t| now - t >= Duration::seconds(FLOOR_SECS))
+    }
+
+    /// The toast text a poll left, once.
+    pub fn take_toast(&mut self) -> Option<String> {
+        self.toast.take()
+    }
+
+    /// One poll when it is due. `Some` only when the snapshot changed (or is the first). Off or incomplete: forgets
+    /// everything and calls nothing. A failed call keeps the conversations and sets the status.
+    pub fn poll(&mut self, cfg: &Config, gh: &dyn Gh, now: DateTime<Utc>) -> Option<Snapshot> {
+        let (Some(repo), Some(me)) = (cfg.repo.clone().filter(|_| cfg.enabled), cfg.me.clone().filter(|_| cfg.enabled)) else {
+            *self = Mailbox::default();
+            return None;
+        };
+        let key = (repo.clone(), me.clone());
+        if self.key.as_ref() != Some(&key) {
+            *self = Mailbox { key: Some(key), ..Mailbox::default() };
+        }
+        if !self.due(now) {
+            return None;
+        }
+        self.toast = None;
+        self.last = Some(now);
+        let prev = self.snap.clone();
+        let next = match self.fetch(gh, &repo, now) {
+            Ok((issues, archive)) => {
+                self.issues = issues;
+                self.archive = Some(archive);
+                let next = self.build(&repo, &me, now, "gh ready");
+                if self.based && cfg.toast {
+                    self.toast = toast_of(prev.as_ref(), &next);
+                }
+                self.based = true;
+                next
+            }
+            Err(e) => match prev.clone() {
+                Some(p) => Snapshot { status: status_of(&e, &repo), ..p },
+                None => self.build(&repo, &me, now, &status_of(&e, &repo)),
+            },
+        };
+        let same = prev.as_ref().is_some_and(|p| Snapshot { at: p.at.clone(), ..next.clone() } == *p);
+        if same {
+            return None;
+        }
+        self.snap = Some(next.clone());
+        Some(next)
+    }
+
+    /// The new issue cache and archive, or why not; nothing is kept on failure.
+    fn fetch(&self, gh: &dyn Gh, repo: &str, now: DateTime<Utc>) -> Result<(BTreeMap<u64, Cached>, Vec<ArchiveFile>), GhError> {
+        let since = (now - Duration::days(30)).format("%Y-%m-%dT%H:%M:%SZ");
+        let list = json_of(&gh.run(&["api", &format!("repos/{repo}/issues?state=all&since={since}&per_page=100")])?)?;
+        let list = list.as_array().ok_or_else(|| GhError::Other("unexpected gh output".into()))?;
+        let mut issues = self.issues.clone();
+        let mut closed_now = false;
+        for it in list.iter().filter(|i| i.get("pull_request").is_none()) {
+            let Some(n) = it["number"].as_u64() else { continue };
+            let updated = text(it, "updated_at");
+            let old = issues.get(&n);
+            if old.is_some_and(|o| o.updated_at == updated) {
+                continue;
+            }
+            let state = text(it, "state");
+            closed_now |= state.eq_ignore_ascii_case("closed") && !old.is_some_and(|o| o.state.eq_ignore_ascii_case("closed"));
+            let comments = json_of(&gh.run(&["api", &format!("repos/{repo}/issues/{n}/comments?per_page=100")])?)?;
+            let (last_by, last_at) = match comments.as_array().and_then(|c| c.last()) {
+                Some(c) => (text(&c["user"], "login"), text(c, "created_at")),
+                None => (text(&it["user"], "login"), text(it, "created_at")),
+            };
+            let labels = it["labels"].as_array().map(|l| l.iter().map(|l| text(l, "name")).collect()).unwrap_or_default();
+            let closed_at = it["closed_at"].as_str().map(String::from);
+            issues.insert(n, Cached { title: text(it, "title"), state, labels, closed_at, updated_at: updated, last_by, last_at });
+        }
+        let archive = match (&self.archive, closed_now) {
+            (Some(a), false) => a.clone(),
+            _ => list_archive(gh, repo)?,
+        };
+        Ok((issues, archive))
+    }
+
+    /// The snapshot of the cache at `now`; issues closed over 30 days ago leave it.
+    fn build(&mut self, repo: &str, me: &str, now: DateTime<Utc>, status: &str) -> Snapshot {
+        let mut conversations = vec![];
+        self.issues.retain(|n, c| match turn_of(&c.state, &c.labels, c.closed_at.as_deref(), me, now) {
+            Some((turn, extra)) => {
+                let (flag, other) = if turn == Turn::Theirs { (None, extra) } else { (extra, None) };
+                conversations.push(Conversation { number: *n, title: c.title.clone(), turn, flag, other, last_by: c.last_by.clone(), last_at: c.last_at.clone(), url: format!("https://github.com/{repo}/issues/{n}") });
+                true
+            }
+            None => false,
+        });
+        conversations.reverse(); // newest number first
+        Snapshot { repo: repo.into(), me: me.into(), at: now.format("%Y-%m-%dT%H:%M:%SZ").to_string(), status: status.into(), conversations, archive: self.archive.clone().unwrap_or_default() }
+    }
+}
+
+/// `archive/<year>/<nnnn>-<slug>.md` files. No `archive/` folder is an empty archive.
+fn list_archive(gh: &dyn Gh, repo: &str) -> Result<Vec<ArchiveFile>, GhError> {
+    let top = match gh.run(&["api", &format!("repos/{repo}/contents/archive")]) {
+        Ok(t) => json_of(&t)?,
+        Err(GhError::NoAccess) => return Ok(vec![]),
+        Err(e) => return Err(e),
+    };
+    let mut files = vec![];
+    for year in top.as_array().into_iter().flatten().filter(|e| e["type"] == "dir").map(|e| text(e, "name")).filter(|y| !y.is_empty() && y.bytes().all(|b| b.is_ascii_digit())) {
+        let listing = match gh.run(&["api", &format!("repos/{repo}/contents/archive/{year}")]) {
+            Ok(t) => json_of(&t)?,
+            Err(GhError::NoAccess) => continue,
+            Err(e) => return Err(e),
+        };
+        for f in listing.as_array().into_iter().flatten().filter(|f| f["type"] == "file").map(|f| text(f, "name")) {
+            let digits: String = f.chars().take_while(char::is_ascii_digit).collect();
+            let Ok(number) = digits.parse::<u64>() else { continue };
+            if f.ends_with(".md") {
+                files.push(ArchiveFile { path: format!("archive/{year}/{f}"), year: year.clone(), number, title: None });
+            }
+        }
+    }
+    files.sort_by(|a, b| (&a.year, a.number).cmp(&(&b.year, b.number)));
+    Ok(files)
+}
+
+/// The toast for what newly turned to me between two polls: one title, or a count.
+fn toast_of(prev: Option<&Snapshot>, next: &Snapshot) -> Option<String> {
+    let fresh = newly_yours(prev, next);
+    match fresh.as_slice() {
+        [] => None,
+        [one] => next.conversations.iter().find(|c| c.number == *one).map(|c| format!("{} \u{2014} your turn", c.title)),
+        many => Some(format!("{} conversations \u{2014} your turn", many.len())),
+    }
+}
+
+// ---- the running feature ----------------------------------------------------------------------------------------
+
+struct Shared {
+    cfg: Option<Config>,
+    snap: Option<Snapshot>,
+}
+
+static SHARED: Mutex<Shared> = Mutex::new(Shared { cfg: None, snap: None });
+
+/// The saved settings, applied at start and on every save. A new repo, label or switch drops the cached snapshot.
+pub fn set(c: Config) {
+    let mut s = crate::lock(&SHARED);
+    if s.cfg.as_ref().is_none_or(|o| (o.enabled, &o.repo, &o.me) != (c.enabled, &c.repo, &c.me)) {
+        s.snap = None;
+    }
+    s.cfg = Some(c);
+}
+
+fn get() -> Config {
+    crate::lock(&SHARED).cfg.clone().unwrap_or_else(|| config_from(&Value::Null))
+}
+
+/// The last snapshot, for the UI's first read at start.
+#[tauri::command]
+pub fn mailbox_snapshot() -> Option<Snapshot> {
+    crate::lock(&SHARED).snap.clone()
+}
+
+/// The poller's thread on the user's own `gh`. It idles while the feature is off: no `gh` process before that.
+pub fn spawn(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut mb = Mailbox::default();
+        loop {
+            let cfg = get();
+            if let Some(s) = mb.poll(&cfg, &RealGh, Utc::now()) {
+                publish(&app, &cfg, &s);
+                if let Some(t) = mb.take_toast().filter(|_| cfg.toast && !crate::quiet::active()) {
+                    let _ = app.notification().builder().title(t).show();
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_secs(2));
+        }
+    });
+}
+
+/// The snapshot to the main webview only, unless the settings moved on while the poll ran.
+fn publish(app: &AppHandle, cfg: &Config, s: &Snapshot) {
+    {
+        let mut shared = crate::lock(&SHARED);
+        if shared.cfg.as_ref().is_none_or(|c| (&c.repo, &c.me) != (&cfg.repo, &cfg.me) || !c.enabled) {
+            return;
+        }
+        shared.snap = Some(s.clone());
+    }
+    let _ = app.emit_to("main", "mailbox", s);
 }
 
 #[cfg(test)]
@@ -159,6 +413,36 @@ mod tests {
         assert_eq!(turn_of("closed", &l(&[]), Some("2026-10-20T12:00:00Z"), "to:guillaume", now()), None);
     }
 
+    #[test]
+    fn closed_exactly_30_days_ago_is_still_settled() {
+        assert_eq!(turn_of("closed", &l(&[]), Some("2026-10-30T12:00:00Z"), "to:guillaume", now()), Some((Turn::Settled, None)));
+        assert_eq!(turn_of("closed", &l(&[]), Some("2026-10-30T11:59:59Z"), "to:guillaume", now()), None);
+    }
+
+    #[test]
+    fn closed_without_a_usable_time_is_settled() {
+        assert_eq!(turn_of("closed", &l(&[]), None, "to:guillaume", now()), Some((Turn::Settled, None)));
+        assert_eq!(turn_of("closed", &l(&[]), Some("not a time"), "to:guillaume", now()), Some((Turn::Settled, None)));
+    }
+
+    #[test]
+    fn state_and_labels_compare_ignoring_ascii_case() {
+        assert_eq!(turn_of("CLOSED", &l(&[]), Some("2026-11-28T12:00:00Z"), "to:guillaume", now()), Some((Turn::Settled, None)));
+        assert_eq!(turn_of("open", &l(&["To:Guillaume"]), None, "to:guillaume", now()), Some((Turn::Yours, None)));
+        assert_eq!(turn_of("open", &l(&["TO:christian"]), None, "to:guillaume", now()), Some((Turn::Theirs, Some("Christian".into()))));
+    }
+
+    #[test]
+    fn an_empty_to_label_is_not_a_side() {
+        assert_eq!(turn_of("open", &l(&["to:", "to:guillaume"]), None, "to:guillaume", now()), Some((Turn::Yours, None)));
+        assert_eq!(turn_of("open", &l(&["to:"]), None, "to:guillaume", now()), Some((Turn::Yours, Some("label?".into()))));
+    }
+
+    #[test]
+    fn several_other_sides_without_me_is_flagged() {
+        assert_eq!(turn_of("open", &l(&["to:a", "to:b"]), None, "to:guillaume", now()), Some((Turn::Yours, Some("label?".into()))));
+    }
+
     fn snap(v: &[(u64, Turn)]) -> Snapshot {
         Snapshot {
             repo: "a/b".into(),
@@ -190,5 +474,221 @@ mod tests {
         let v = serde_json::to_value(snap(&[(1, Turn::Yours)])).unwrap();
         assert_eq!(v["conversations"][0]["lastBy"], "");
         assert_eq!(v["conversations"][0]["turn"], "yours");
+    }
+
+    // ---- the poller ----------------------------------------------------------------------------------------------
+
+    use crate::ci::{testgh::Stub, GhError};
+
+    fn cfg() -> Config {
+        Config { enabled: true, repo: Some("Arylmera/Synedrium".into()), me: Some("to:guillaume".into()), toast: true }
+    }
+    fn at(secs: i64) -> DateTime<Utc> {
+        now() + Duration::seconds(secs)
+    }
+    /// One item of the issues list.
+    fn issue(n: u64, state: &str, labels: &[&str], updated: &str) -> Value {
+        json!({"number": n, "title": format!("Issue {n}"), "state": state, "labels": labels.iter().map(|l| json!({"name": l})).collect::<Vec<_>>(),
+            "user": {"login": "Arylmera"}, "created_at": "2026-11-01T08:00:00Z", "updated_at": updated, "closed_at": if state == "closed" { json!("2026-11-27T09:00:00Z") } else { Value::Null }})
+    }
+    fn ok(v: Value) -> Result<String, GhError> {
+        Ok(v.to_string())
+    }
+    fn comment(by: &str, when: &str) -> Value {
+        json!({"user": {"login": by}, "created_at": when, "body": "x"})
+    }
+    fn archive_dirs() -> Result<String, GhError> {
+        ok(json!([{"name": "2026", "type": "dir", "path": "archive/2026"}, {"name": "README.md", "type": "file", "path": "archive/README.md"}]))
+    }
+    fn archive_year() -> Result<String, GhError> {
+        ok(json!([{"name": "0007-first-letter.md", "type": "file", "path": "archive/2026/0007-first-letter.md"}, {"name": "notes.txt", "type": "file", "path": "archive/2026/notes.txt"}]))
+    }
+    const ISSUES: &str = "api repos/Arylmera/Synedrium/issues?state=all&since=2026-10-30T12:00:00Z&per_page=100";
+
+    /// A first poll of two issues: #1 yours with a comment, #2 theirs with none, and one archived file.
+    fn first_poll(mb: &mut Mailbox) -> (Snapshot, Stub) {
+        let gh = Stub::new(vec![
+            ok(json!([issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), issue(2, "open", &["to:christian"], "2026-11-28T11:00:00Z"), {"number": 9, "pull_request": {}}])),
+            ok(json!([comment("Arylmera", "2026-11-28T09:00:00Z"), comment("ChristianLemer", "2026-11-28T10:00:00Z")])),
+            ok(json!([])),
+            archive_dirs(),
+            archive_year(),
+        ]);
+        let snap = mb.poll(&cfg(), &gh, now()).expect("a first snapshot");
+        (snap, gh)
+    }
+
+    #[test]
+    fn first_poll_builds_the_snapshot_with_the_gh_calls_of_the_brief() {
+        let (s, gh) = first_poll(&mut Mailbox::default());
+        assert_eq!(
+            gh.log(),
+            vec![
+                ISSUES.to_string(),
+                "api repos/Arylmera/Synedrium/issues/1/comments?per_page=100".into(),
+                "api repos/Arylmera/Synedrium/issues/2/comments?per_page=100".into(),
+                "api repos/Arylmera/Synedrium/contents/archive".into(),
+                "api repos/Arylmera/Synedrium/contents/archive/2026".into(),
+            ]
+        );
+        assert_eq!((s.repo.as_str(), s.me.as_str(), s.status.as_str()), ("Arylmera/Synedrium", "to:guillaume", "gh ready"));
+        assert_eq!(s.conversations.len(), 2, "the pull request is dropped");
+        let c1 = s.conversations.iter().find(|c| c.number == 1).unwrap();
+        assert_eq!((c1.turn, c1.last_by.as_str(), c1.last_at.as_str()), (Turn::Yours, "ChristianLemer", "2026-11-28T10:00:00Z"));
+        assert_eq!(c1.url, "https://github.com/Arylmera/Synedrium/issues/1");
+        let c2 = s.conversations.iter().find(|c| c.number == 2).unwrap();
+        assert_eq!((c2.turn, c2.other.as_deref(), c2.last_by.as_str(), c2.last_at.as_str()), (Turn::Theirs, Some("Christian"), "Arylmera", "2026-11-01T08:00:00Z"));
+        assert_eq!(s.archive, vec![ArchiveFile { year: "2026".into(), number: 7, path: "archive/2026/0007-first-letter.md".into(), title: None }]);
+    }
+
+    #[test]
+    fn a_second_poll_before_120_s_makes_no_gh_call() {
+        let mut mb = Mailbox::default();
+        first_poll(&mut mb);
+        assert!(!mb.due(at(119)));
+        assert!(mb.due(at(120)));
+        assert_eq!(mb.poll(&cfg(), &Stub::new(vec![]), at(119)), None);
+    }
+
+    #[test]
+    fn comments_are_fetched_again_only_for_an_issue_whose_updated_at_moved() {
+        let mut mb = Mailbox::default();
+        first_poll(&mut mb);
+        let gh = Stub::new(vec![
+            ok(json!([issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), issue(2, "open", &["to:guillaume"], "2026-11-29T12:01:00Z")])),
+            ok(json!([comment("ChristianLemer", "2026-11-29T12:01:00Z")])),
+        ]);
+        let s = mb.poll(&cfg(), &gh, at(120)).expect("#2 turned");
+        assert_eq!(gh.log(), vec!["api repos/Arylmera/Synedrium/issues?state=all&since=2026-10-30T12:02:00Z&per_page=100".to_string(), "api repos/Arylmera/Synedrium/issues/2/comments?per_page=100".into()]);
+        assert_eq!(s.conversations.iter().find(|c| c.number == 2).unwrap().turn, Turn::Yours);
+        assert_eq!(s.conversations.len(), 2, "#1 stays from the cache");
+        assert_eq!(s.archive.len(), 1, "the archive is not listed again");
+    }
+
+    #[test]
+    fn the_archive_is_listed_again_only_after_an_issue_closed() {
+        let mut mb = Mailbox::default();
+        first_poll(&mut mb);
+        let gh = Stub::new(vec![
+            ok(json!([issue(1, "closed", &["to:guillaume"], "2026-11-29T12:01:00Z"), issue(2, "open", &["to:christian"], "2026-11-28T11:00:00Z")])),
+            ok(json!([comment("ChristianLemer", "2026-11-29T12:01:00Z")])),
+            archive_dirs(),
+            archive_year(),
+        ]);
+        let s = mb.poll(&cfg(), &gh, at(120)).unwrap();
+        assert_eq!(gh.log().len(), 4);
+        assert!(gh.log()[2].ends_with("/contents/archive") && gh.log()[3].ends_with("/contents/archive/2026"));
+        assert_eq!(s.conversations.iter().find(|c| c.number == 1).unwrap().turn, Turn::Settled);
+    }
+
+    #[test]
+    fn gh_errors_keep_snapshot_and_set_status() {
+        for (err, text) in [(GhError::NotLoggedIn, "gh not logged in"), (GhError::NoAccess, "no access to Arylmera/Synedrium"), (GhError::Missing, "gh not found")] {
+            let mut mb = Mailbox::default();
+            let (first, _) = first_poll(&mut mb);
+            let s = mb.poll(&cfg(), &Stub::always(Err(err)), at(120)).expect("the status changed");
+            assert_eq!(s.status, text);
+            assert_eq!(s.conversations, first.conversations);
+            assert_eq!(s.archive, first.archive);
+            // the failed poll is not retried before the floor
+            assert!(!mb.due(at(121)));
+        }
+    }
+
+    #[test]
+    fn a_failed_first_poll_gives_an_empty_snapshot_with_the_status() {
+        let s = Mailbox::default().poll(&cfg(), &Stub::always(Err(GhError::NotLoggedIn)), now()).unwrap();
+        assert_eq!((s.status.as_str(), s.conversations.len()), ("gh not logged in", 0));
+    }
+
+    #[test]
+    fn repo_change_drops_old_snapshot() {
+        let mut mb = Mailbox::default();
+        first_poll(&mut mb);
+        let other = Config { repo: Some("Arylmera/Other".into()), ..cfg() };
+        let gh = Stub::new(vec![ok(json!([])), Err(GhError::NoAccess)]);
+        let s = mb.poll(&other, &gh, at(5)).expect("a new snapshot at once");
+        assert_eq!(s.repo, "Arylmera/Other");
+        assert!(s.conversations.is_empty() && s.archive.is_empty());
+        assert!(gh.log().iter().all(|c| c.contains("Arylmera/Other")));
+        assert_eq!(mb.take_toast(), None);
+    }
+
+    #[test]
+    fn an_off_or_incomplete_config_drops_the_snapshot_and_calls_nothing() {
+        let mut mb = Mailbox::default();
+        first_poll(&mut mb);
+        assert_eq!(mb.poll(&Config { enabled: false, ..cfg() }, &Stub::new(vec![]), at(500)), None);
+        assert!(mb.due(at(500)), "back on, it polls at once and from nothing");
+        assert_eq!(mb.poll(&Config { repo: None, ..cfg() }, &Stub::new(vec![]), at(500)), None);
+    }
+
+    #[test]
+    fn empty_repo_without_archive() {
+        let gh = Stub::new(vec![ok(json!([])), Err(GhError::NoAccess)]);
+        let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
+        assert!(s.archive.is_empty() && s.conversations.is_empty());
+        assert_eq!(s.status, "gh ready");
+    }
+
+    #[test]
+    fn poll_returns_none_when_nothing_changed() {
+        let mut mb = Mailbox::default();
+        first_poll(&mut mb);
+        let gh = Stub::new(vec![ok(json!([issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), issue(2, "open", &["to:christian"], "2026-11-28T11:00:00Z")]))]);
+        assert_eq!(mb.poll(&cfg(), &gh, at(120)), None);
+        assert_eq!(gh.log().len(), 1);
+    }
+
+    #[test]
+    fn toast_text_one_three_and_never_on_the_first_poll() {
+        let mut mb = Mailbox::default();
+        first_poll(&mut mb);
+        assert_eq!(mb.take_toast(), None, "the first poll is a baseline");
+        let gh = Stub::new(vec![
+            ok(json!([issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), issue(2, "open", &["to:guillaume"], "2026-11-29T12:01:00Z")])),
+            ok(json!([comment("ChristianLemer", "2026-11-29T12:01:00Z")])),
+        ]);
+        mb.poll(&cfg(), &gh, at(120)).unwrap();
+        assert_eq!(mb.take_toast().as_deref(), Some("Issue 2 \u{2014} your turn"));
+        assert_eq!(mb.take_toast(), None, "taken once");
+
+        // all three theirs, then all three yours
+        let theirs = Stub::new(vec![
+            ok(json!([issue(1, "open", &["to:christian"], "2026-11-29T12:03:00Z"), issue(2, "open", &["to:christian"], "2026-11-29T12:03:00Z"), issue(3, "open", &["to:christian"], "2026-11-29T12:03:00Z")])),
+            ok(json!([])),
+            ok(json!([])),
+            ok(json!([])),
+        ]);
+        mb.poll(&cfg(), &theirs, at(240)).unwrap();
+        mb.take_toast();
+        let yours = Stub::new(vec![
+            ok(json!([issue(1, "open", &["to:guillaume"], "2026-11-29T12:05:00Z"), issue(2, "open", &["to:guillaume"], "2026-11-29T12:05:00Z"), issue(3, "open", &["to:guillaume"], "2026-11-29T12:05:00Z")])),
+            ok(json!([])),
+            ok(json!([])),
+            ok(json!([])),
+        ]);
+        mb.poll(&cfg(), &yours, at(360)).unwrap();
+        assert_eq!(mb.take_toast().as_deref(), Some("3 conversations \u{2014} your turn"));
+    }
+
+    #[test]
+    fn no_toast_when_the_setting_is_off() {
+        let mut mb = Mailbox::default();
+        let quiet = Config { toast: false, ..cfg() };
+        let first = Stub::new(vec![ok(json!([issue(1, "open", &["to:christian"], "2026-11-28T10:00:00Z")])), ok(json!([])), Err(GhError::NoAccess)]);
+        mb.poll(&quiet, &first, now()).unwrap();
+        let next = Stub::new(vec![ok(json!([issue(1, "open", &["to:guillaume"], "2026-11-29T12:01:00Z")])), ok(json!([]))]);
+        mb.poll(&quiet, &next, at(120)).unwrap();
+        assert_eq!(mb.take_toast(), None);
+    }
+
+    #[test]
+    fn a_failed_first_poll_is_not_the_baseline() {
+        let mut mb = Mailbox::default();
+        mb.poll(&cfg(), &Stub::always(Err(GhError::NotLoggedIn)), now()).unwrap();
+        let gh = Stub::new(vec![ok(json!([issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z")])), ok(json!([])), Err(GhError::NoAccess)]);
+        mb.poll(&cfg(), &gh, at(120)).unwrap();
+        assert_eq!(mb.take_toast(), None, "the first good poll is the baseline");
     }
 }
