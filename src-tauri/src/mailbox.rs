@@ -231,6 +231,11 @@ impl Mailbox {
                 continue;
             }
             let state = text(it, "state");
+            // closed over 30 days ago, only touched since: never shown, so no call is spent on it
+            let long_closed = state.eq_ignore_ascii_case("closed") && it["closed_at"].as_str().and_then(|t| t.parse::<DateTime<Utc>>().ok()).is_some_and(|t| now - t > Duration::days(30));
+            if long_closed {
+                continue;
+            }
             closed_now |= state.eq_ignore_ascii_case("closed") && !old.is_some_and(|o| o.state.eq_ignore_ascii_case("closed"));
             // the last comment is the one page of one at the comment count; none: the author
             let count = it["comments"].as_u64().unwrap_or(0);
@@ -610,6 +615,19 @@ mod tests {
         let gh = with(lists(vec![], vec![]), vec![archive_dirs(), year]);
         let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
         assert_eq!(s.archive.iter().map(|a| (a.number, a.title.as_deref())).collect::<Vec<_>>(), vec![(123, Some("a long slug here")), (124, None)]);
+    }
+
+    #[test]
+    fn an_issue_closed_over_30_days_ago_but_touched_since_costs_no_call_after_the_lists() {
+        let mut old = talked(issue(4, "closed", &["to:christian"], "2026-11-20T10:00:00Z"), 3);
+        old["closed_at"] = json!("2026-10-01T09:00:00Z");
+        let mut mb = Mailbox::default();
+        let first = with(lists(vec![], vec![old.clone()]), vec![Err(GhError::NoAccess)]);
+        let s = mb.poll(&cfg(), &first, now()).unwrap();
+        assert_eq!((s.status.as_str(), s.conversations.len()), ("gh ready", 0), "not shown, no comment call");
+        let again = Stub::new(lists(vec![], vec![old]));
+        assert_eq!(mb.poll(&cfg(), &again, at(120)), None);
+        assert_eq!(again.log().len(), 2, "the two lists only: no comments, no archive");
     }
 
     #[test]
