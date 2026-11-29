@@ -7,6 +7,7 @@ mod demo;
 #[cfg(windows)]
 mod firewall;
 mod git;
+mod mailbox;
 mod mask;
 mod monitor;
 mod opencode;
