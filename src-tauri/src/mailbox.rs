@@ -218,8 +218,9 @@ impl Mailbox {
     /// The new issue cache and archive, or why not; nothing is kept on failure.
     fn fetch(&self, gh: &dyn Gh, repo: &str, now: DateTime<Utc>) -> Result<(BTreeMap<u64, Cached>, Vec<ArchiveFile>), GhError> {
         let since = (now - Duration::days(30)).format("%Y-%m-%dT%H:%M:%SZ");
-        let list = json_of(&gh.run(&["api", &format!("repos/{repo}/issues?state=all&since={since}&per_page=100")])?)?;
-        let list = list.as_array().ok_or_else(|| GhError::Other("unexpected gh output".into()))?;
+        // open ones whatever their age, and the ones closed in the last 30 days
+        let mut list = paged(gh, &format!("repos/{repo}/issues?state=open&per_page=100"))?;
+        list.extend(paged(gh, &format!("repos/{repo}/issues?state=closed&since={since}&per_page=100"))?);
         let mut issues = self.issues.clone();
         let mut closed_now = false;
         for it in list.iter().filter(|i| i.get("pull_request").is_none()) {
@@ -231,8 +232,10 @@ impl Mailbox {
             }
             let state = text(it, "state");
             closed_now |= state.eq_ignore_ascii_case("closed") && !old.is_some_and(|o| o.state.eq_ignore_ascii_case("closed"));
-            let comments = json_of(&gh.run(&["api", &format!("repos/{repo}/issues/{n}/comments?per_page=100")])?)?;
-            let (last_by, last_at) = match comments.as_array().and_then(|c| c.last()) {
+            // the last comment is the one page of one at the comment count; none: the author
+            let count = it["comments"].as_u64().unwrap_or(0);
+            let last = if count == 0 { Value::Null } else { json_of(&gh.run(&["api", &format!("repos/{repo}/issues/{n}/comments?per_page=1&page={count}")])?)? };
+            let (last_by, last_at) = match last.as_array().and_then(|c| c.last()) {
                 Some(c) => (text(&c["user"], "login"), text(c, "created_at")),
                 None => (text(&it["user"], "login"), text(it, "created_at")),
             };
@@ -263,6 +266,24 @@ impl Mailbox {
     }
 }
 
+/// Every item of a list endpoint: pages of 100 until a short one (pull requests count, they are dropped later).
+fn paged(gh: &dyn Gh, base: &str) -> Result<Vec<Value>, GhError> {
+    let mut all = vec![];
+    for page in 1..=MAX_PAGES {
+        let url = if page == 1 { base.to_string() } else { format!("{base}&page={page}") };
+        let got = json_of(&gh.run(&["api", &url])?)?;
+        let got = got.as_array().ok_or_else(|| GhError::Other("unexpected gh output".into()))?;
+        all.extend(got.iter().cloned());
+        if got.len() < 100 {
+            break;
+        }
+    }
+    Ok(all)
+}
+
+/// A runaway repo cannot make a poll endless.
+const MAX_PAGES: u32 = 20;
+
 /// `archive/<year>/<nnnn>-<slug>.md` files. No `archive/` folder is an empty archive.
 fn list_archive(gh: &dyn Gh, repo: &str) -> Result<Vec<ArchiveFile>, GhError> {
     let top = match gh.run(&["api", &format!("repos/{repo}/contents/archive")]) {
@@ -281,7 +302,8 @@ fn list_archive(gh: &dyn Gh, repo: &str) -> Result<Vec<ArchiveFile>, GhError> {
             let digits: String = f.chars().take_while(char::is_ascii_digit).collect();
             let Ok(number) = digits.parse::<u64>() else { continue };
             if f.ends_with(".md") {
-                files.push(ArchiveFile { path: format!("archive/{year}/{f}"), year: year.clone(), number, title: None });
+                let slug = f[digits.len()..f.len() - 3].trim_start_matches('-').replace('-', " ");
+                files.push(ArchiveFile { path: format!("archive/{year}/{f}"), year: year.clone(), number, title: Some(slug).filter(|t| !t.is_empty()) });
             }
         }
     }
@@ -486,13 +508,25 @@ mod tests {
     fn at(secs: i64) -> DateTime<Utc> {
         now() + Duration::seconds(secs)
     }
-    /// One item of the issues list.
+    /// One item of an issues list, with no comment.
     fn issue(n: u64, state: &str, labels: &[&str], updated: &str) -> Value {
-        json!({"number": n, "title": format!("Issue {n}"), "state": state, "labels": labels.iter().map(|l| json!({"name": l})).collect::<Vec<_>>(),
+        json!({"number": n, "title": format!("Issue {n}"), "state": state, "comments": 0, "labels": labels.iter().map(|l| json!({"name": l})).collect::<Vec<_>>(),
             "user": {"login": "Arylmera"}, "created_at": "2026-11-01T08:00:00Z", "updated_at": updated, "closed_at": if state == "closed" { json!("2026-11-27T09:00:00Z") } else { Value::Null }})
+    }
+    fn talked(mut v: Value, comments: u64) -> Value {
+        v["comments"] = json!(comments);
+        v
     }
     fn ok(v: Value) -> Result<String, GhError> {
         Ok(v.to_string())
+    }
+    /// The open list, then the closed list: the first two answers of a poll.
+    fn lists(open: Vec<Value>, closed: Vec<Value>) -> Vec<Result<String, GhError>> {
+        vec![ok(json!(open)), ok(json!(closed))]
+    }
+    fn with(mut v: Vec<Result<String, GhError>>, more: Vec<Result<String, GhError>>) -> Stub {
+        v.extend(more);
+        Stub::new(v)
     }
     fn comment(by: &str, when: &str) -> Value {
         json!({"user": {"login": by}, "created_at": when, "body": "x"})
@@ -503,17 +537,18 @@ mod tests {
     fn archive_year() -> Result<String, GhError> {
         ok(json!([{"name": "0007-first-letter.md", "type": "file", "path": "archive/2026/0007-first-letter.md"}, {"name": "notes.txt", "type": "file", "path": "archive/2026/notes.txt"}]))
     }
-    const ISSUES: &str = "api repos/Arylmera/Synedrium/issues?state=all&since=2026-10-30T12:00:00Z&per_page=100";
+    const OPEN: &str = "api repos/Arylmera/Synedrium/issues?state=open&per_page=100";
+    const CLOSED: &str = "api repos/Arylmera/Synedrium/issues?state=closed&since=2026-10-30T12:00:00Z&per_page=100";
 
-    /// A first poll of two issues: #1 yours with a comment, #2 theirs with none, and one archived file.
+    /// A first poll of two issues: #1 yours with two comments, #2 theirs with none, and one archived file.
     fn first_poll(mb: &mut Mailbox) -> (Snapshot, Stub) {
-        let gh = Stub::new(vec![
-            ok(json!([issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), issue(2, "open", &["to:christian"], "2026-11-28T11:00:00Z"), {"number": 9, "pull_request": {}}])),
-            ok(json!([comment("Arylmera", "2026-11-28T09:00:00Z"), comment("ChristianLemer", "2026-11-28T10:00:00Z")])),
-            ok(json!([])),
-            archive_dirs(),
-            archive_year(),
-        ]);
+        let gh = with(
+            lists(
+                vec![talked(issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), 2), issue(2, "open", &["to:christian"], "2026-11-28T11:00:00Z"), json!({"number": 9, "pull_request": {}})],
+                vec![],
+            ),
+            vec![ok(json!([comment("ChristianLemer", "2026-11-28T10:00:00Z")])), archive_dirs(), archive_year()],
+        );
         let snap = mb.poll(&cfg(), &gh, now()).expect("a first snapshot");
         (snap, gh)
     }
@@ -524,12 +559,13 @@ mod tests {
         assert_eq!(
             gh.log(),
             vec![
-                ISSUES.to_string(),
-                "api repos/Arylmera/Synedrium/issues/1/comments?per_page=100".into(),
-                "api repos/Arylmera/Synedrium/issues/2/comments?per_page=100".into(),
+                OPEN.to_string(),
+                CLOSED.into(),
+                "api repos/Arylmera/Synedrium/issues/1/comments?per_page=1&page=2".into(),
                 "api repos/Arylmera/Synedrium/contents/archive".into(),
                 "api repos/Arylmera/Synedrium/contents/archive/2026".into(),
-            ]
+            ],
+            "#2 has no comment: no call"
         );
         assert_eq!((s.repo.as_str(), s.me.as_str(), s.status.as_str()), ("Arylmera/Synedrium", "to:guillaume", "gh ready"));
         assert_eq!(s.conversations.len(), 2, "the pull request is dropped");
@@ -538,7 +574,42 @@ mod tests {
         assert_eq!(c1.url, "https://github.com/Arylmera/Synedrium/issues/1");
         let c2 = s.conversations.iter().find(|c| c.number == 2).unwrap();
         assert_eq!((c2.turn, c2.other.as_deref(), c2.last_by.as_str(), c2.last_at.as_str()), (Turn::Theirs, Some("Christian"), "Arylmera", "2026-11-01T08:00:00Z"));
-        assert_eq!(s.archive, vec![ArchiveFile { year: "2026".into(), number: 7, path: "archive/2026/0007-first-letter.md".into(), title: None }]);
+        assert_eq!(s.archive, vec![ArchiveFile { year: "2026".into(), number: 7, path: "archive/2026/0007-first-letter.md".into(), title: Some("first letter".into()) }]);
+    }
+
+    #[test]
+    fn an_open_issue_quiet_for_60_days_is_in_the_snapshot() {
+        let gh = with(lists(vec![issue(5, "open", &["to:christian"], "2026-09-30T10:00:00Z")], vec![]), vec![Err(GhError::NoAccess)]);
+        let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
+        assert_eq!(s.conversations.iter().map(|c| c.number).collect::<Vec<_>>(), vec![5]);
+    }
+
+    #[test]
+    fn the_open_list_is_paged_until_a_short_page() {
+        let page = |from: u64, n: u64| ok(json!((from..from + n).map(|i| issue(i, "open", &["to:christian"], "2026-11-28T10:00:00Z")).collect::<Vec<_>>()));
+        let gh = Stub::new(vec![page(1, 100), page(101, 5), ok(json!([])), Err(GhError::NoAccess)]);
+        let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
+        assert_eq!(s.conversations.len(), 105);
+        assert_eq!(gh.log()[..3], [OPEN.to_string(), format!("{OPEN}&page=2"), CLOSED.to_string()]);
+    }
+
+    #[test]
+    fn the_last_comment_of_a_long_thread_is_fetched_directly() {
+        let gh = with(
+            lists(vec![talked(issue(3, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), 150)], vec![]),
+            vec![ok(json!([comment("Zed", "2026-11-28T09:30:00Z")])), Err(GhError::NoAccess)],
+        );
+        let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
+        assert_eq!(gh.log()[2], "api repos/Arylmera/Synedrium/issues/3/comments?per_page=1&page=150");
+        assert_eq!((s.conversations[0].last_by.as_str(), s.conversations[0].last_at.as_str()), ("Zed", "2026-11-28T09:30:00Z"));
+    }
+
+    #[test]
+    fn the_archive_title_is_the_slug_made_readable() {
+        let year = ok(json!([{"name": "0123-a-long-slug-here.md", "type": "file"}, {"name": "0124.md", "type": "file"}]));
+        let gh = with(lists(vec![], vec![]), vec![archive_dirs(), year]);
+        let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
+        assert_eq!(s.archive.iter().map(|a| (a.number, a.title.as_deref())).collect::<Vec<_>>(), vec![(123, Some("a long slug here")), (124, None)]);
     }
 
     #[test]
@@ -554,12 +625,22 @@ mod tests {
     fn comments_are_fetched_again_only_for_an_issue_whose_updated_at_moved() {
         let mut mb = Mailbox::default();
         first_poll(&mut mb);
-        let gh = Stub::new(vec![
-            ok(json!([issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), issue(2, "open", &["to:guillaume"], "2026-11-29T12:01:00Z")])),
-            ok(json!([comment("ChristianLemer", "2026-11-29T12:01:00Z")])),
-        ]);
+        let gh = with(
+            lists(
+                vec![talked(issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), 2), talked(issue(2, "open", &["to:guillaume"], "2026-11-29T12:01:00Z"), 1)],
+                vec![],
+            ),
+            vec![ok(json!([comment("ChristianLemer", "2026-11-29T12:01:00Z")]))],
+        );
         let s = mb.poll(&cfg(), &gh, at(120)).expect("#2 turned");
-        assert_eq!(gh.log(), vec!["api repos/Arylmera/Synedrium/issues?state=all&since=2026-10-30T12:02:00Z&per_page=100".to_string(), "api repos/Arylmera/Synedrium/issues/2/comments?per_page=100".into()]);
+        assert_eq!(
+            gh.log(),
+            vec![
+                OPEN.to_string(),
+                "api repos/Arylmera/Synedrium/issues?state=closed&since=2026-10-30T12:02:00Z&per_page=100".into(),
+                "api repos/Arylmera/Synedrium/issues/2/comments?per_page=1&page=1".into()
+            ]
+        );
         assert_eq!(s.conversations.iter().find(|c| c.number == 2).unwrap().turn, Turn::Yours);
         assert_eq!(s.conversations.len(), 2, "#1 stays from the cache");
         assert_eq!(s.archive.len(), 1, "the archive is not listed again");
@@ -569,15 +650,14 @@ mod tests {
     fn the_archive_is_listed_again_only_after_an_issue_closed() {
         let mut mb = Mailbox::default();
         first_poll(&mut mb);
-        let gh = Stub::new(vec![
-            ok(json!([issue(1, "closed", &["to:guillaume"], "2026-11-29T12:01:00Z"), issue(2, "open", &["to:christian"], "2026-11-28T11:00:00Z")])),
-            ok(json!([comment("ChristianLemer", "2026-11-29T12:01:00Z")])),
-            archive_dirs(),
-            archive_year(),
-        ]);
+        let gh = with(
+            lists(vec![issue(2, "open", &["to:christian"], "2026-11-28T11:00:00Z")], vec![talked(issue(1, "closed", &["to:guillaume"], "2026-11-29T12:01:00Z"), 3)]),
+            vec![ok(json!([comment("ChristianLemer", "2026-11-29T12:01:00Z")])), archive_dirs(), archive_year()],
+        );
         let s = mb.poll(&cfg(), &gh, at(120)).unwrap();
-        assert_eq!(gh.log().len(), 4);
-        assert!(gh.log()[2].ends_with("/contents/archive") && gh.log()[3].ends_with("/contents/archive/2026"));
+        assert_eq!(gh.log().len(), 5);
+        assert!(gh.log()[2].ends_with("/issues/1/comments?per_page=1&page=3"));
+        assert!(gh.log()[3].ends_with("/contents/archive") && gh.log()[4].ends_with("/contents/archive/2026"));
         assert_eq!(s.conversations.iter().find(|c| c.number == 1).unwrap().turn, Turn::Settled);
     }
 
@@ -606,7 +686,7 @@ mod tests {
         let mut mb = Mailbox::default();
         first_poll(&mut mb);
         let other = Config { repo: Some("Arylmera/Other".into()), ..cfg() };
-        let gh = Stub::new(vec![ok(json!([])), Err(GhError::NoAccess)]);
+        let gh = with(lists(vec![], vec![]), vec![Err(GhError::NoAccess)]);
         let s = mb.poll(&other, &gh, at(5)).expect("a new snapshot at once");
         assert_eq!(s.repo, "Arylmera/Other");
         assert!(s.conversations.is_empty() && s.archive.is_empty());
@@ -625,7 +705,7 @@ mod tests {
 
     #[test]
     fn empty_repo_without_archive() {
-        let gh = Stub::new(vec![ok(json!([])), Err(GhError::NoAccess)]);
+        let gh = with(lists(vec![], vec![]), vec![Err(GhError::NoAccess)]);
         let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
         assert!(s.archive.is_empty() && s.conversations.is_empty());
         assert_eq!(s.status, "gh ready");
@@ -635,9 +715,12 @@ mod tests {
     fn poll_returns_none_when_nothing_changed() {
         let mut mb = Mailbox::default();
         first_poll(&mut mb);
-        let gh = Stub::new(vec![ok(json!([issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), issue(2, "open", &["to:christian"], "2026-11-28T11:00:00Z")]))]);
+        let gh = Stub::new(lists(
+            vec![talked(issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), 2), issue(2, "open", &["to:christian"], "2026-11-28T11:00:00Z")],
+            vec![],
+        ));
         assert_eq!(mb.poll(&cfg(), &gh, at(120)), None);
-        assert_eq!(gh.log().len(), 1);
+        assert_eq!(gh.log().len(), 2);
     }
 
     #[test]
@@ -645,30 +728,22 @@ mod tests {
         let mut mb = Mailbox::default();
         first_poll(&mut mb);
         assert_eq!(mb.take_toast(), None, "the first poll is a baseline");
-        let gh = Stub::new(vec![
-            ok(json!([issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), issue(2, "open", &["to:guillaume"], "2026-11-29T12:01:00Z")])),
-            ok(json!([comment("ChristianLemer", "2026-11-29T12:01:00Z")])),
-        ]);
+        let gh = with(
+            lists(
+                vec![talked(issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), 2), talked(issue(2, "open", &["to:guillaume"], "2026-11-29T12:01:00Z"), 1)],
+                vec![],
+            ),
+            vec![ok(json!([comment("ChristianLemer", "2026-11-29T12:01:00Z")]))],
+        );
         mb.poll(&cfg(), &gh, at(120)).unwrap();
         assert_eq!(mb.take_toast().as_deref(), Some("Issue 2 \u{2014} your turn"));
         assert_eq!(mb.take_toast(), None, "taken once");
 
         // all three theirs, then all three yours
-        let theirs = Stub::new(vec![
-            ok(json!([issue(1, "open", &["to:christian"], "2026-11-29T12:03:00Z"), issue(2, "open", &["to:christian"], "2026-11-29T12:03:00Z"), issue(3, "open", &["to:christian"], "2026-11-29T12:03:00Z")])),
-            ok(json!([])),
-            ok(json!([])),
-            ok(json!([])),
-        ]);
-        mb.poll(&cfg(), &theirs, at(240)).unwrap();
+        let all = |side: &str, t: &str| lists((1..=3).map(|n| issue(n, "open", &[side], t)).collect(), vec![]);
+        mb.poll(&cfg(), &Stub::new(all("to:christian", "2026-11-29T12:03:00Z")), at(240)).unwrap();
         mb.take_toast();
-        let yours = Stub::new(vec![
-            ok(json!([issue(1, "open", &["to:guillaume"], "2026-11-29T12:05:00Z"), issue(2, "open", &["to:guillaume"], "2026-11-29T12:05:00Z"), issue(3, "open", &["to:guillaume"], "2026-11-29T12:05:00Z")])),
-            ok(json!([])),
-            ok(json!([])),
-            ok(json!([])),
-        ]);
-        mb.poll(&cfg(), &yours, at(360)).unwrap();
+        mb.poll(&cfg(), &Stub::new(all("to:guillaume", "2026-11-29T12:05:00Z")), at(360)).unwrap();
         assert_eq!(mb.take_toast().as_deref(), Some("3 conversations \u{2014} your turn"));
     }
 
@@ -676,9 +751,9 @@ mod tests {
     fn no_toast_when_the_setting_is_off() {
         let mut mb = Mailbox::default();
         let quiet = Config { toast: false, ..cfg() };
-        let first = Stub::new(vec![ok(json!([issue(1, "open", &["to:christian"], "2026-11-28T10:00:00Z")])), ok(json!([])), Err(GhError::NoAccess)]);
+        let first = with(lists(vec![issue(1, "open", &["to:christian"], "2026-11-28T10:00:00Z")], vec![]), vec![Err(GhError::NoAccess)]);
         mb.poll(&quiet, &first, now()).unwrap();
-        let next = Stub::new(vec![ok(json!([issue(1, "open", &["to:guillaume"], "2026-11-29T12:01:00Z")])), ok(json!([]))]);
+        let next = Stub::new(lists(vec![issue(1, "open", &["to:guillaume"], "2026-11-29T12:01:00Z")], vec![]));
         mb.poll(&quiet, &next, at(120)).unwrap();
         assert_eq!(mb.take_toast(), None);
     }
@@ -687,7 +762,7 @@ mod tests {
     fn a_failed_first_poll_is_not_the_baseline() {
         let mut mb = Mailbox::default();
         mb.poll(&cfg(), &Stub::always(Err(GhError::NotLoggedIn)), now()).unwrap();
-        let gh = Stub::new(vec![ok(json!([issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z")])), ok(json!([])), Err(GhError::NoAccess)]);
+        let gh = with(lists(vec![issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z")], vec![]), vec![Err(GhError::NoAccess)]);
         mb.poll(&cfg(), &gh, at(120)).unwrap();
         assert_eq!(mb.take_toast(), None, "the first good poll is the baseline");
     }
