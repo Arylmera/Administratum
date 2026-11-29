@@ -8,6 +8,7 @@ const I = T.ink; // every colour drawn here, by name (theme.js)
 let DESK_AT, LECTERN_AT, CONSOLE_AT, ROOMCOG_AT, SK, PAPER;
 import { hallOf, WALL, WALL_DY, zonesOf, wingZones, WING_W, WING_DIV, channelsOf, mainSpots, scribeSpots } from './layout.js';
 import { lampsAt, scribeLampsAt, lampLights, LENS } from './cilamp.js';
+import { mailboxDrawn } from './mailbox.js';
 import { drawActor, bodyOf, isWorking, isStale, BURN_S, PUFF_S, FX_S, PICK_S, LAMP_S } from './actors.js';
 import { screenRows, isGlass, workKind } from './liveliness.js';
 import { AMOUNT } from './ambience.js';
@@ -401,6 +402,13 @@ export function drawScene(g, layout, actors, fillOf, now) {
   for (const s of lamps) {
     const map = MAPS[s.frame], x = half(s.x - s.size[0] / 2), y = s.y - s.size[1];
     items.push({ y: s.y, draw: g2 => blit(g2, map, x, y, LENS[s.frame]) });
+    floor.push(() => footShadow(g, shadowOf(map, x, y), shade));
+  }
+  // the mailbox and its archive shelf beside the gate (mailbox.js: nothing while the feature is off, nor in the strip or
+  // the column), the red wax seal on the mailbox's front while letters wait on you (its count: overlay.js syncMailSeal)
+  for (const d of mailboxDrawn(H)) {
+    const [map, x, y] = mailboxArt(d);
+    items.push({ y: d.y, draw: g2 => drawMailbox(g2, d, map, x, y) });
     floor.push(() => footShadow(g, shadowOf(map, x, y), shade));
   }
   for (const a of all) items.push({ y: a.y, draw: g2 => { drawActor(g2, a); if (a.burn) bundle(g2, a, fillOf(a.burn.old)); } });
@@ -1228,6 +1236,13 @@ function drawDoors(g, actors, now) {
     const name = doorFrame(d.name, d.kind ?? d.name, near(actors, d.x0, d.y0, d.x1, d.y1), now), [ax, ay] = roomAt(name).door;
     tile(g, name, d.x0 - ax, d.y0 - ay); // leaves, lock cog, brass lintels and jambs
   }
+}
+
+// A drawn mailbox or shelf (mailbox.js mailboxDrawn): its frame and top-left, its foot anchor on its spot (both views).
+export const mailboxArt = d => { const map = MAPS[d.frame], [ax, ay] = PROP_AT[d.frame.split('.')[0]].foot; return [map, half(d.x - ax), d.y - ay]; };
+export function drawMailbox(g, d, map, x, y) {
+  blit(g, map, x, y);
+  if (d.seal) { const [sx, sy] = PROP_AT.MAILBOX.seal; blit(g, MAPS.COMMIT_SEAL, x + sx, y + sy); }
 }
 
 // The grand gate at ENTRY: the iron leaves slide apart into the piers (eased) while anyone is near.

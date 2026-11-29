@@ -57,6 +57,9 @@ const ABOUT = {
   'CIMAIN.amber': "Main lamp while the default branch's head commit is still in CI (blinks with `CIMAIN.amber_dim`, once a second); in the 39° view the same frame stands upright",
   'CIMAIN.amber_dim': 'Main lamp, the off beat of the blink while CI runs', 'CIMAIN.green': "Main lamp, the default branch's head passed", 'CIMAIN.red': "Main lamp, the default branch's head failed",
   ROOMCOG: 'Room computer (rooms plan), one a room on its first computer spot: lit while one of its shells or adepts runs code there', 'ROOMCOG.off': 'Room computer, unlit: nobody runs code in that room',
+  MAILBOX: 'Mailbox (Settings > Mailbox), on the south wall west of the gate: the red seal on its front, with the count, while conversations wait on you; a click opens the board. Not drawn while the feature is off, nor in the desktop strip and column',
+  'SHELF_ARCHIVE.0': 'Archive shelf beside the mailbox, no archived file yet; a click opens the archive', 'SHELF_ARCHIVE.1': 'Archive shelf, 1 to 4 archived files',
+  'SHELF_ARCHIVE.2': 'Archive shelf, 5 to 14 archived files', 'SHELF_ARCHIVE.3': 'Archive shelf, 15 archived files or more: full, a sealed scroll laid on top',
 };
 const GESTURE_ABOUT = { think: 'thinking, now and then while it works', wonder: 'puzzled, once after a tool error, or now and then while its question waits', stretch: 'stretching, once, as its turn ends and it dozes off' };
 const FILL = { repeat: 'repeats both ways', 'repeat-x': 'repeats along x', 'repeat-y': 'repeats along y', nine: 'nine-slice (corners kept, edges and centre repeat)' };
@@ -129,7 +132,7 @@ export function catalog() {
   // world's own art; false = never drawn in this world.
   const art = wallArt(), drawn = { WINDOW_TALL: art.win === MAPS.WINDOW_TALL, HANGING: art.tallHang, HANGING_B: art.hangB === MAPS.HANGING_B, SHELF_B: art.shelfB === 'SHELF_B' };
   for (const [name, rows] of Object.entries(MAPS)) {
-    if (/_FIRE_\d$|^SHELL_COG_\d+$|^DOZE_Z$|^HONOURS$|^ENCLAVE_|^CILAMP\.|^CIMAIN\.|^ROOMCOG/.test(name) || SHEET_OF[name]?.endsWith('lift') || drawn[name] === false) continue; // fire: drawn over their prop, its '.fire' row below; the effects and the plaque: last (below)
+    if (/_FIRE_\d$|^SHELL_COG_\d+$|^DOZE_Z$|^HONOURS$|^ENCLAVE_|^CILAMP\.|^CIMAIN\.|^ROOMCOG|^MAILBOX$|^SHELF_ARCHIVE\./.test(name) || SHEET_OF[name]?.endsWith('lift') || drawn[name] === false) continue; // fire: drawn over their prop, its '.fire' row below; the effects and the plaque: last (below)
     add(name, 'Props and furniture', SHEET_OF[name], [{ rows, over: {} }], false, ABOUT[name] ?? '?');
     for (const [v, over] of VARIANTS[name] ?? []) add(`${name}.${v}`, 'Props and furniture', SHEET_OF[name], [{ rows, over }], false, `${name}, ${v}`);
   }
@@ -195,5 +198,13 @@ export function catalog() {
   for (const name of ['CIMAIN.off', 'CIMAIN.amber', 'CIMAIN.amber_dim', 'CIMAIN.green', 'CIMAIN.red']) add(name, 'CI lamp', SHEET_OF[name], [{ rows: MAPS[name], over: LENS[name] ?? {} }], false, ABOUT[name]);
   // The rooms plan's room computer (scene.js drawComputers), after the CI lamps so every earlier cell ref keeps its row.
   for (const name of ['ROOMCOG', 'ROOMCOG.off']) add(name, 'Props and furniture', SHEET_OF[name], [{ rows: MAPS[name], over: {} }], false, ABOUT[name]);
+  // The mailbox and its archive shelf (ui/mailbox.js), after the room computer so every earlier cell ref keeps its row;
+  // the mailbox again with its red seal (the seal's frame laid on at its anchor, as scene.js drawMailbox).
+  for (const name of ['MAILBOX', 'SHELF_ARCHIVE.0', 'SHELF_ARCHIVE.1', 'SHELF_ARCHIVE.2', 'SHELF_ARCHIVE.3']) add(name, 'Mailbox', SHEET_OF[name], [{ rows: MAPS[name], over: {} }], false, ABOUT[name]);
+  if (MAPS.MAILBOX && PROP_AT.MAILBOX?.seal) {
+    const [sx, sy] = PROP_AT.MAILBOX.seal.map(v => v * RES), seal = MAPS.COMMIT_SEAL;
+    const rows = MAPS.MAILBOX.map((r, j) => [...r].map((c, i) => { const s = seal[j - sy]?.[i - sx]; return s && s !== '.' ? s : c; }).join(''));
+    add('MAILBOX.sealed', 'Mailbox', SHEET_OF.MAILBOX, [{ rows, over: {} }], false, 'Mailbox with its red seal: conversations wait on you (the count rides above it as a tag)');
+  }
   return out;
 }

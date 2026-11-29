@@ -716,6 +716,16 @@ mod tests {
     }
 
     #[test]
+    fn mailbox_commands_are_not_remote_calls() {
+        let a = authed(&[]);
+        for url in ["/api/mailbox_snapshot", "/api/mailbox_thread?number=1", "/api/mailbox_archive_file?path=archive/2026/a.md", "/api/mailbox_open?url=https%3A%2F%2Fgithub.com%2Fo%2Fr%2F"] {
+            assert_eq!(get(url, &a), Route::Status(404), "{url}: a paired client gets nothing of the mailbox");
+            let r = post_to(url, &authed(&[("x-adm", "1"), ("origin", "http://192.168.1.5:7770"), ("content-type", "application/json")]), true);
+            assert!(matches!(r, Route::Status(404 | 405)), "{url}: {r:?}");
+        }
+    }
+
+    #[test]
     fn no_path_traversal() {
         assert_eq!(asset_path("/"), Some("index.html".into()));
         assert_eq!(asset_path("/app.js"), Some("app.js".into()));

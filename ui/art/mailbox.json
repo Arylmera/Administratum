@@ -1,0 +1,72 @@
+{
+  "frames": {
+    "MAILBOX": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 28
+      }
+    },
+    "SHELF_ARCHIVE.0": {
+      "frame": {
+        "x": 17,
+        "y": 0,
+        "w": 24,
+        "h": 24
+      }
+    },
+    "SHELF_ARCHIVE.1": {
+      "frame": {
+        "x": 42,
+        "y": 0,
+        "w": 24,
+        "h": 24
+      }
+    },
+    "SHELF_ARCHIVE.2": {
+      "frame": {
+        "x": 67,
+        "y": 0,
+        "w": 24,
+        "h": 24
+      }
+    },
+    "SHELF_ARCHIVE.3": {
+      "frame": {
+        "x": 92,
+        "y": 0,
+        "w": 24,
+        "h": 24
+      }
+    }
+  },
+  "meta": {
+    "app": "tools/sheet_writer.mjs",
+    "image": "mailbox.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 116,
+      "h": 28
+    },
+    "palette": "key.gpl",
+    "anchors": {
+      "MAILBOX": {
+        "foot": [
+          8,
+          28
+        ],
+        "seal": [
+          4,
+          10
+        ]
+      },
+      "SHELF_ARCHIVE": {
+        "foot": [
+          12,
+          24
+        ]
+      }
+    }
+  }
+}

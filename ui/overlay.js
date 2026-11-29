@@ -19,9 +19,10 @@ import { honoursAt } from './scene.js';
 import { PROP_AT } from './sprites.js';
 import { openWeek, fmtDur } from './chronicon.js';
 import { rooms } from './rooms.js';
+import { mailboxDrawn } from './mailbox.js';
 
 // app.js's: hall, layout, roster and mouse are getters (app.js reassigns them) (initOverlay)
-let cast, canvas, overlay, at, feet, strip, hall, layout, roster, mouse, actorAt, lampAt, paused, hhmm;
+let cast, canvas, overlay, at, feet, strip, hall, layout, roster, mouse, actorAt, lampAt, mailAt, paused, hhmm;
 let edges, tip; // the edge arrows and #tip (initOverlay)
 
 // A department's most recently active session: its cwd is what the plaque opens, its branch what the plaque shows.
@@ -391,6 +392,18 @@ export const sameText = a => (!a.h && !a.leaving && a.s?.sameFile && !a.s.limit 
 // The Watchman at the gate: the countdown's seconds over him.
 export const watchTags = new Map();
 export const watchText = a => (a.watch && !a.leaving && vigil.countdownEnd != null ? `${secondsLeft(Date.now())}s` : '');
+// The mailbox's red seal (mailbox.js mailboxDrawn): the count of conversations waiting on you, a petition-red tag over
+// the mailbox while it is over 0; none while the feature is off (no snapshot, as under REMOTE), in the strip or the column.
+let mailSeal = null;
+export function syncMailSeal() {
+  const d = mailboxDrawn(hall()).find(m => m.kind === 'mailbox' && m.seal > 0);
+  if (!d) { mailSeal?.remove(); mailSeal = null; return; }
+  if (!mailSeal) { mailSeal = document.createElement('div'); mailSeal.className = 'lbl tag mailseal'; overlay.appendChild(mailSeal); }
+  const text = String(d.seal);
+  if (mailSeal.textContent !== text) mailSeal.textContent = text;
+  const [lx, ly] = at(d.x, d.y, d.size[1] + 1);
+  setStyle(mailSeal, { left: `${lx * scale}px`, top: `${ly * scale}px` });
+}
 
 // A working scribe's files changed this turn, by its desk.
 export const sheetTags = new Map();
@@ -404,7 +417,8 @@ export function syncHover() {
   if (strip() && mouse()) setThrough(!stripHit(mouse().clientX, mouse().clientY)); // re-decided every frame: a still cursor, a walking scribe
   const h = mouse() ? actorAt(mouse()) : coarse.matches && sel ? cast.actors.get(sel) : null;
   const lamp = !h && mouse() ? lampAt?.(mouse()) : null; // a character in front of a lamp is the one pointed at
-  const cursor = drag?.on ? 'grabbing' : h || (lamp && !REMOTE) ? 'pointer' : pannable() ? 'grab' : '';
+  const mail = !h && !lamp && !REMOTE && mouse() ? mailAt?.(mouse()) : null; // the mailbox or its shelf (mailbox.js mailboxHit)
+  const cursor = drag?.on ? 'grabbing' : h || (lamp && !REMOTE) || mail ? 'pointer' : pannable() ? 'grab' : '';
   if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor; // viewport.js writes it too: not through setStyle's cache
   const hide = lamp ? !lampTip(lamp) : !h || labels.has(h.id);
   if (tip.hidden !== hide) tip.hidden = hide;
@@ -421,7 +435,7 @@ export function syncHover() {
 }
 
 export function initOverlay(o) {
-  ({ cast, canvas, overlay, at, feet, strip, hall, layout, roster, mouse, actorAt, lampAt, paused, hhmm } = o);
+  ({ cast, canvas, overlay, at, feet, strip, hall, layout, roster, mouse, actorAt, lampAt, mailAt, paused, hhmm } = o);
   scribeKeys.clear(); keyBox = document.createElement('div'); keyBox.className = 'scribe-keys'; overlay.appendChild(keyBox);
   lampKeys.clear(); lampBox = document.createElement('div'); lampBox.className = 'scribe-keys'; overlay.appendChild(lampBox);
   pollUsage(); setInterval(() => paused() || pollUsage(), 60_000);

@@ -31,7 +31,7 @@ html.iso.bare, html.iso.bare body { background: transparent !important; } /* 2.5
 html.iso #stage { box-shadow: none; } /* the 39° hall floats on the backdrop, its corners transparent */
 html.strip #stage { box-shadow: none; position: fixed; left: 0; bottom: 0; margin: 0; max-width: none; max-height: none; overflow: visible; }
 /* The panels open above the strip (stripwin.js growStrip makes the window taller while one is open). */
-html.strip :is(#card, #prefs, #chron, #strip-menu) { top: auto; bottom: calc(100% + 4px); left: 4px; transform: none; max-height: none; }
+html.strip :is(#card, #prefs, #chron, #mailbox, #strip-menu) { top: auto; bottom: calc(100% + 4px); left: 4px; transform: none; max-height: none; }
 html.strip #chron { height: 30em; }
 /* The handle: a 12 logical px cog over the gate, at the strip's left end, and its menu. */
 #strip-handle, #strip-menu { display: none; }
@@ -43,8 +43,8 @@ html.strip #strip-menu:not([hidden]) { display: flex; flex-direction: column; po
    floor at the outer corner. --colw: the column's CSS width (stripwin.js). */
 html.vstrip #stage { top: 0; bottom: auto; }
 html.vstrip.right #stage { left: auto; right: 0; }
-html.vstrip :is(#card, #prefs, #chron) { top: 8px; bottom: auto; left: calc(var(--colw, 256px) + 8px); right: auto; }
-html.vstrip.right :is(#card, #prefs, #chron) { left: auto; right: calc(var(--colw, 256px) + 8px); }
+html.vstrip :is(#card, #prefs, #chron, #mailbox) { top: 8px; bottom: auto; left: calc(var(--colw, 256px) + 8px); right: auto; }
+html.vstrip.right :is(#card, #prefs, #chron, #mailbox) { left: auto; right: calc(var(--colw, 256px) + 8px); }
 html.vstrip #card { width: min(21em, 80%); } /* beside the column, as wide as before (the window grows by it) */
 html.vstrip #strip-handle { left: calc(2 * var(--px)); bottom: calc(4 * var(--px)); }
 html.vstrip.right #strip-handle { left: auto; right: calc(2 * var(--px)); }
@@ -87,6 +87,8 @@ html.vstrip.right #strip-menu { left: auto; right: calc(2 * var(--px)); }
 .lbl.same { border-style: dotted; border-color: var(--flame); }
 .lbl.sleep { font-size: calc(var(--fs-8) * var(--k, 1)); opacity: 0.8; }
 .lbl.sheets { font-size: calc(var(--fs-8) * var(--k, 1)); border-color: var(--green); }
+/* the mailbox's red seal (overlay.js syncMailSeal): the count waiting on you, a wax disc in the petitions' red */
+.lbl.mailseal { justify-content: center; min-width: 1.4em; padding: 0 var(--sp-2); border-color: var(--alarm); border-radius: var(--r-round); background: var(--blood); color: var(--ink-on-blood); font-size: calc(var(--fs-8) * var(--k, 1)); }
 .tip { position: absolute; transform: translate(-50%, -100%); padding: 0 var(--sp-4); background: color-mix(in srgb, var(--outline) 85%, transparent); border: 1px solid var(--edge); border-radius: var(--r-2); color: var(--ink); font-size: calc(var(--fs-9) * var(--k, 1)); white-space: nowrap; }
 .tip[hidden] { display: none; }
 /* Edge arrows: characters beyond the panned view (overlay.js syncEdges). */
@@ -146,8 +148,8 @@ header > svg, header > [data-tauri-drag-region] { pointer-events: none; }
 #card .ci-line:hover { filter: brightness(1.2); }
 #card .links button, #card .answer button { padding: var(--spe-25) var(--spe-75); background: var(--leather); color: var(--light); border: 1px solid var(--leather-deep); border-radius: var(--r-2); font: inherit; font-size: var(--fse-90); cursor: pointer; }
 #card .links button:hover, #card .answer button:hover { filter: brightness(1.2); }
-.tithe { font-variant-numeric: tabular-nums; cursor: pointer; background: transparent; font-family: inherit; }
-.tithe:hover { color: var(--ink); border-color: var(--copper); }
+.tithe, #mailbox-count { font-variant-numeric: tabular-nums; cursor: pointer; background: transparent; font-family: inherit; }
+.tithe:hover, #mailbox-count:hover { color: var(--ink); border-color: var(--copper); }
 /* Usage-window bar under the plaque text: fill = this PC's window tokens / highest ceiling, a tick per ceiling. */
 .tithe .gauge { position: relative; display: block; height: 3px; margin-top: var(--sp-2); border: 1px solid currentColor; opacity: .8; }
 .tithe .gauge i { position: absolute; inset: 0 auto 0 0; background: var(--copper); }

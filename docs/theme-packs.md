@@ -145,6 +145,13 @@ its first click). Added with the CI verdict and Settings > Status, all optional:
 Added with the Settings tabs regrouped, all optional: `prefs.cat.look`, `prefs.cat.alerts`, `prefs.cat.work` and
 `prefs.cat.themes` (the Appearance, Alerts, Work and Themes tabs). `prefs.cat.petitions`, `prefs.cat.scribes` and
 `prefs.cat.rooms` now title the cards inside the Alerts and Hall tabs.
+Added with the Mailbox, all optional: `mailbox.header` (the header counter, with `{mine}`, `{theirs}` and `{other}`,
+the other side's name, filled by name), `mailbox.them` (that name when no conversation gives one), `mailbox.title`,
+`mailbox.board`, `mailbox.archive`, `mailbox.yours`, `mailbox.theirs`, `mailbox.settled`, `mailbox.empty`,
+`mailbox.back`, `mailbox.openGithub`, `mailbox.filter` and `mailbox.close` (the panel), and the Settings card's status
+line under `mailbox.status` (`notSet`, `ready`, `notFound`, `notLoggedIn`, `noAccess` with `{repo}`, `rateLimit`,
+`failed`). None of them is locked. The mailbox's toast is not theme text yet: it is written by the backend in English.
+The art is the `mailbox` family (below): `MAILBOX` and the shelf's four fill levels `SHELF_ARCHIVE.0` to `.3`.
 
 **A style** (the template's `vault-pink/theme.json`):
 
@@ -275,6 +282,7 @@ gestures (below): the default art draws them for its own scribe, never for yours
 | `cilamp` | `CILAMP.off` 10x20, `CILAMP.amber` 10x20, `CILAMP.amber_dim` 10x20, `CILAMP.green` 10x20, `CILAMP.red` 10x20 |
 | `cimain` | `CIMAIN.off` 14x28, `CIMAIN.amber` 14x28, `CIMAIN.amber_dim` 14x28, `CIMAIN.green` 14x28, `CIMAIN.red` 14x28 |
 | `roomcog` | `ROOMCOG` 32x24, `ROOMCOG.off` 32x24 |
+| `mailbox` | `MAILBOX` 16x28, `SHELF_ARCHIVE.0` 24x24, `SHELF_ARCHIVE.1` 24x24, `SHELF_ARCHIVE.2` 24x24, `SHELF_ARCHIVE.3` 24x24 |
 | `room-floor` | `floor` 8x8, `channel h` 8x4, `channel v` 4x8, `sanctum passage` 4x4, `sill` 24x4, `floor vent` 8x8, `floor bolts` 8x8, `sanctum floor` 40x40 |
 | `room-walls` | `wall top` 24x20, `wall` 24x20, `wall east top` 24x20, `wall east` 24x20, `wall sanctum top` 24x20, `wall sanctum` 24x20, `wall foot` 4x4, `wall dark` 4x4, `wall base` 4x6, `sanctum base` 4x6, `pillar` 20x8, `pilaster` 8x39, `beacon off` 14x20, `beacon on` 14x20, `beacon cage` 14x20 |
 | `room-pipes` | `pipe h` 8x6, `pipe v` 6x8, `fitting h` 6x10, `fitting v` 10x6, `fitting wide` 20x4 |

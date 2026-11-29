@@ -5,3 +5,8 @@
 export const PLANS = ['open', 'rooms'];
 export const hallPlan = { rooms: false };
 export const setHallPlan = plan => { hallPlan.rooms = plan === 'rooms'; };
+// The mailbox's corner (mailbox.js mailboxSpots): while Settings > Mailbox is on with a repo set (host only: settings.js
+// sets it), the open hall's aisle queue leaves the gate's west side to the mailbox and its shelf; off, the hall is exactly
+// as it was before the mailbox. Part of every hall's cache key (layout.js); a change returns true (the hall is rebuilt).
+export const hallMailbox = { on: false };
+export const setHallMailbox = on => { const was = hallMailbox.on; hallMailbox.on = !!on; return was !== hallMailbox.on; };

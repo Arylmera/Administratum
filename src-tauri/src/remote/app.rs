@@ -29,6 +29,15 @@ fn remote_conf(path: &std::path::Path) -> Result<(bool, u16, bool, String), Stri
     Ok(out)
 }
 
+/// The settings as the remote (LAN) view gets them: never the local "open folder" program/path, the day
+/// report's folder or the mailbox keys (host only).
+fn remote_settings(mut v: serde_json::Value) -> serde_json::Value {
+    if let Some(o) = v.as_object_mut() {
+        o.retain(|k, _| !k.starts_with("adm.open") && k != "adm.reportDir" && !k.starts_with("adm.mailbox"));
+    }
+    v
+}
+
 /// A Tithe as the remote (LAN) view gets it. Per-session counts (old sessions' ids included) stay local: the remote
 /// reads tokensToday on the roster. So do the edited files' paths; their count stays.
 fn remote_tithe(mut v: serde_json::Value) -> serde_json::Value {
@@ -72,13 +81,7 @@ fn remote_backend(app: &AppHandle) -> remote::Backend {
                 remote::Call::TitheDay(day) => json(tithe_day(day, a.state())).map(remote_tithe),
                 remote::Call::ChronicleDays => json(chronicle_days(a.state())),
                 remote::Call::Honours => json(honours(a.state())),
-                remote::Call::SettingsLoad => settings_load(a.clone()).map(|mut v| {
-                    // The remote (LAN) view never learns the local "open folder" program/path or the day report's folder.
-                    if let Some(o) = v.as_object_mut() {
-                        o.retain(|k, _| !k.starts_with("adm.open") && k != "adm.reportDir");
-                    }
-                    v
-                }),
+                remote::Call::SettingsLoad => settings_load(a.clone()).map(remote_settings),
                 remote::Call::PeekPetition(handle) => json(peek_petition(handle)),
                 remote::Call::ThemePacks => json(Ok(themes_root(&a).map(|root| packs::list(&root)).unwrap_or_default())),
                 remote::Call::AnswerPetition { handle, choice } => json(answer_petition(handle, choice)),
@@ -239,7 +242,7 @@ pub fn start_saved(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::{record_bind, refused, remote_tithe};
+    use super::{record_bind, refused, remote_settings, remote_tithe};
     use crate::status::{entry, State};
     use crate::{registry::Session, remote::Call};
     use serde_json::json;
@@ -291,5 +294,18 @@ mod tests {
         assert_eq!(v["window"]["ceilings"][0], 12, "the usage window stays (it holds no paths)");
         assert_eq!(v["byProject"]["Terra"]["tokens"], 5, "the counts stay");
         assert_eq!(v["byProject"]["Terra"]["moreFiles"], 3, "a count, not a path");
+    }
+
+    #[test]
+    fn the_remote_settings_carry_no_host_only_key() {
+        let v = remote_settings(json!({
+            "adm.openProgram": "code", "adm.reportDir": "C:/r", "adm.mailbox": "1", "adm.mailboxRepo": "o/r",
+            "adm.mailboxMe": "to:me", "adm.mailboxToast": "0", "adm.theme": "default",
+        }));
+        let o = v.as_object().unwrap();
+        for k in ["adm.openProgram", "adm.reportDir", "adm.mailbox", "adm.mailboxRepo", "adm.mailboxMe", "adm.mailboxToast"] {
+            assert!(!o.contains_key(k), "{k} stays on the host: {v}");
+        }
+        assert_eq!(v["adm.theme"], "default", "the shared keys stay");
     }
 }

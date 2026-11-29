@@ -143,7 +143,7 @@
 #prefs .rv-urls { margin: 0; padding: var(--spe-30) var(--spe-75) var(--spe-40); list-style: none; user-select: text; overflow-wrap: anywhere; }
 #prefs .rv-qr { display: block; width: 180px; height: 180px; margin: var(--spe-50) auto; padding: var(--sp-6); background: #fff; image-rendering: pixelated; }
 #prefs .rv-qr[hidden] { display: none; }
-#prefs .rv-err, #prefs .save-err, #prefs .rv-state.bad, #prefs .ci-gh[data-state="error"] { color: var(--wax); }
+#prefs .rv-err, #prefs .save-err, #prefs .mb-err, #prefs .rv-state.bad, #prefs .ci-gh[data-state="error"] { color: var(--wax); }
 #prefs .ci-gh[data-state="warn"] { color: var(--paper-ink); text-decoration: underline dotted; }
 #prefs .rv-fw:not([data-rule="allowed"]) { color: var(--wax); }
 /* Themes: one row per added pack, its name, count and buttons on a line, its themes and problems under it */
@@ -181,3 +181,46 @@
   #prefs label { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { #prefs, #prefs input[type="checkbox"], #prefs input[type="checkbox"]::before { transition: none; } }
+
+/* Mailbox: the same parchment as the Chronicon (the .panel shell in base.css); a board of three columns, a list by year, a thread. */
+#mailbox { --pk: var(--paper-ink); --pm: var(--paper-ink-3);
+  z-index: var(--z-chron); top: 0; width: min(46em, calc(100% - 12px)); height: 100%; color: var(--pk); }
+#mailbox .rod { position: relative; }
+#mailbox .rod::before, #mailbox .rod::after { content: ''; position: absolute; top: -.15em; width: .6em; height: 1.2em; background: linear-gradient(var(--rod-cap), var(--copper) 50%, var(--leather)); border: 1px solid var(--rod-edge); border-radius: var(--r-2); }
+#mailbox .rod::before { left: -.4em; } #mailbox .rod::after { right: -.4em; }
+#mailbox .top { gap: var(--spe-60); padding: var(--spe-50) var(--spe-90) var(--spe-20); }
+#mailbox .close { color: var(--blood); }
+#mailbox .close:hover { background: var(--blood); color: var(--on-blood); }
+#mailbox .tabs { flex: none; display: flex; gap: var(--spe-25); padding: 0 var(--spe-90); border-bottom: 2px solid var(--paper-line); }
+#mailbox .tabs button { flex: none; padding: var(--spe-25) var(--spe-60); background: var(--paper-tab); border: 1px solid var(--paper-line); border-bottom: none; border-radius: var(--r-2) var(--r-2) 0 0; color: var(--pm); font: inherit; cursor: pointer; }
+#mailbox .tabs button:hover { background: var(--paper-hi); color: var(--pk); }
+#mailbox .tabs button[aria-selected="true"] { background: var(--blood); color: var(--on-blood); border-color: var(--blood); }
+#mailbox .body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--spe-60) var(--spe-90) var(--spe-90); scrollbar-width: thin; scrollbar-color: var(--paper-line) transparent; user-select: text; color: var(--pk); }
+#mailbox h3 { margin: 0 0 var(--spe-30); font-size: var(--fse-85); letter-spacing: .15em; text-transform: uppercase; color: var(--pm); }
+#mailbox .quiet { margin: var(--spe-30) 0; color: var(--pm); }
+#mailbox .quiet.err { color: var(--wax); }
+#mailbox .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(13em, 1fr)); gap: var(--spe-60) var(--spe-90); align-items: start; }
+#mailbox .card, #mailbox .file { display: grid; grid-template-columns: 1fr auto; gap: var(--spe-10) var(--spe-40); width: 100%; margin: 0 0 var(--spe-30); padding: var(--spe-30) var(--spe-40); text-align: left; background: var(--paper-hi); color: var(--pk); border: 1px solid var(--paper-line); border-radius: var(--r-3); font: inherit; cursor: pointer; }
+#mailbox .card:hover, #mailbox .file:hover { background: var(--paper-tab); }
+/* a title of any length stays on one line: clipped, the whole text in the tooltip */
+#mailbox .subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mailbox .num, #mailbox .age, #mailbox .by { color: var(--pm); font-size: var(--fse-90); }
+#mailbox .by { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mailbox .flag { color: var(--blood); font-size: var(--fse-90); }
+#mailbox .year { margin-bottom: var(--spe-60); }
+#mailbox .filter { box-sizing: border-box; width: 100%; margin: 0 0 var(--spe-50); padding: var(--spe-20) var(--spe-40); background: var(--paper-hi); color: var(--pk); border: 1px solid var(--paper-line); border-radius: var(--r-2); font: inherit; }
+#mailbox .bar { display: flex; align-items: center; gap: var(--spe-50); margin-bottom: var(--spe-50); }
+#mailbox .bar button { padding: var(--spe-10) var(--spe-40); background: var(--paper-tab); border: 1px solid var(--paper-line); border-radius: var(--r-2); color: var(--pk); font: inherit; cursor: pointer; }
+#mailbox .bar .gh { margin-left: auto; }
+#mailbox .thread h3.title { margin: 0 0 var(--spe-20); font-size: var(--fse-110); letter-spacing: 0; text-transform: none; color: var(--pk); overflow-wrap: anywhere; }
+#mailbox .meta { margin: 0 0 var(--spe-50); color: var(--pm); font-size: var(--fse-90); }
+#mailbox .comment { margin-top: var(--spe-60); padding-top: var(--spe-40); border-top: 1px dotted var(--paper-line); }
+#mailbox .comment .who { margin: 0 0 var(--spe-20); color: var(--pm); font-size: var(--fse-90); }
+#mailbox .md { overflow-wrap: anywhere; }
+#mailbox .md p, #mailbox .md ul, #mailbox .md ol, #mailbox .md pre { margin: 0 0 var(--spe-40); }
+#mailbox .md :is(h1, h2, h3) { margin: var(--spe-40) 0 var(--spe-20); font-size: var(--fse-100); letter-spacing: 0; text-transform: none; color: var(--pk); }
+#mailbox .md pre { padding: var(--spe-30) var(--spe-40); overflow-x: auto; background: color-mix(in srgb, var(--leather) 12%, transparent); }
+#mailbox .md code { background: color-mix(in srgb, var(--leather) 12%, transparent); }
+#mailbox .md a { color: var(--blood); cursor: pointer; text-decoration: underline; }
+#mailbox [hidden] { display: none; }
+html.strip #mailbox { height: 30em; }

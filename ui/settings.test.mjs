@@ -23,7 +23,7 @@ const FILES = { 'bob__worlds/steam/theme.json': packFile({ name: 'Steam', world:
 replies.theme_packs = () => disk.map(p => ({ ...p }));
 replies.theme_pack_file = ({ path }) => FILES[path] ?? new Error(path === 'mine/broken/theme.json' ? '<b>bad</b> bytes' : 'not found');
 await import('./themes.js'); // every world's styles, as app.js loads them
-const { settings, store, view, quiet, place, initSettings, MONITOR } = await import('./settings.js');
+const { settings, store, view, quiet, place, initSettings, MONITOR, MAILBOX } = await import('./settings.js');
 const { T, t } = await import('./theme.js');
 
 // Loading: out-of-range values are clamped, unknown choices fall back to the default.
@@ -34,7 +34,7 @@ assert.equal(view.scale, '2');
 
 const seen = [];
 const hooks = { mode: () => 'auto', setMode: m => seen.push(['mode', m]), muted: () => false, setMuted: m => seen.push(['muted', m]),
-  placed: () => seen.push(['placed']), rescaled: () => seen.push(['rescaled']), quieted: () => seen.push(['quieted']) };
+  placed: () => seen.push(['placed']), rescaled: () => seen.push(['rescaled']), quieted: () => seen.push(['quieted']), planChanged: () => seen.push(['plan']) };
 initSettings(hooks);
 await flush();
 const form = document.querySelector('#prefs form'), field = n => form.elements[n];
@@ -230,6 +230,90 @@ assert.equal(T.id, Object.values(THEMES).find(th => th.world === 'cyber').id);
 assert.ok(Object.values(THEMES).filter(th => th.world === 'cyber').length > 1, 'a world with several styles');
 assert.equal(field('theme').value, T.id);
 
+// Mailbox card (host only, Work): four string keys; an invalid repo or label shows an error and is not saved.
+{
+  const set = form.querySelector('#mailbox-prefs'), err = set.querySelector('.mb-err'), status = set.querySelector('.mb-status');
+  assert.ok(set.closest('section[data-cat="work"]'), 'in the Work tab');
+  assert.ok(set.hasAttribute('data-host') && set.classList.contains('host-only'), 'host only');
+  assert.equal(field('mailbox').checked, false, 'off by default');
+  assert.equal(field('mailboxToast').checked, true, 'toast on by default');
+  assert.equal(err.hidden, true);
+  const { hallMailbox } = await import('./hallplan.js'), plans = () => seen.filter(e => e[0] === 'plan').length;
+  assert.equal(hallMailbox.on, false, 'off: the hall keeps no mailbox corner');
+  let n = plans();
+  change('mailbox', true);
+  assert.equal(store.get('adm.mailbox'), '1');
+  assert.equal(hallMailbox.on, false, 'on without a repo: still no corner');
+  assert.equal(plans(), n, 'and the hall is not rebuilt');
+  change('mailboxToast', false);
+  assert.equal(store.get('adm.mailboxToast'), '0');
+  change('mailboxToast', true);
+  assert.equal(store.get('adm.mailboxToast'), '1');
+  change('mailboxRepo', ' Octo/Repo ');
+  assert.equal(store.get('adm.mailboxRepo'), 'Octo/Repo', 'trimmed');
+  assert.equal(hallMailbox.on, true, 'on with a repo: the hall keeps the corner');
+  assert.equal(plans(), n + 1, 'the hall rebuilt once');
+  change('mailbox', false);
+  assert.equal(hallMailbox.on, false, 'switched off: the corner given back');
+  assert.equal(plans(), n + 2, 'the hall rebuilt again');
+  change('mailbox', true);
+  assert.equal(hallMailbox.on, true);
+  n = plans();
+  change('mailboxRepo', 'Octo/Repo');
+  assert.equal(plans(), n, 'the same answer: no rebuild');
+  assert.equal(err.hidden, true);
+  change('mailboxMe', 'to:me');
+  assert.equal(store.get('adm.mailboxMe'), 'to:me');
+  await store.flush();
+  assert.equal(last('settings_save').values['adm.mailboxRepo'], 'Octo/Repo', 'sent to the backend');
+  for (const bad of ['-a/b', 'local/x', 'LOCAL/x', 'Local/x', 'norepo', 'a/', '/b', 'a/b/c', 'a b/c', '../x', 'a/..', 'a/.', 'o/r<x>', `${'a'.repeat(40)}/r`, 'a/' + 'b'.repeat(101), 'é/r']) {
+    change('mailboxRepo', bad);
+    assert.equal(store.get('adm.mailboxRepo'), 'Octo/Repo', `${bad}: not saved`);
+    assert.equal(err.hidden, false, `${bad}: an error is shown`);
+    assert.ok(err.textContent.length > 0);
+    assert.equal(field('mailboxRepo').getAttribute('aria-invalid'), 'true');
+  }
+  assert.equal(field('mailboxRepo').value, 'é/r', 'what was typed stays for the correction');
+  change('mailboxRepo', 'locale/r');
+  assert.equal(store.get('adm.mailboxRepo'), 'locale/r', 'local as a prefix of an owner is fine');
+  change('mailboxRepo', 'o/r.git-x_y');
+  assert.equal(store.get('adm.mailboxRepo'), 'o/r.git-x_y');
+  assert.equal(err.hidden, true, 'a valid one clears the error');
+  assert.equal(field('mailboxRepo').getAttribute('aria-invalid'), null);
+  for (const bad of ['me', 'to:', 'to:a b', 'to:é', `to:${'a'.repeat(40)}`, 'TO:x', 'to:a/b']) {
+    change('mailboxMe', bad);
+    assert.equal(store.get('adm.mailboxMe'), 'to:me', `${bad}: not saved`);
+    assert.equal(err.hidden, false, `${bad}: an error is shown`);
+  }
+  change('mailboxMe', `to:${'a'.repeat(39)}`);
+  assert.equal(err.hidden, true);
+  change('mailboxMe', 'to:me');
+  assert.equal(store.get('adm.mailboxMe'), 'to:me');
+  // an empty repo or label clears the setting (the feature then idles)
+  change('mailboxRepo', '');
+  assert.equal(store.get('adm.mailboxRepo'), '');
+  assert.equal(err.hidden, true);
+  change('mailboxRepo', 'Octo/Repo');
+  // the status line: on with a repo or label unset or invalid, it says so (never empty); else the snapshot's status in the theme's words
+  change('mailboxRepo', '');
+  assert.equal(status.textContent, t('mailbox.status.notSet'), 'on, no repo');
+  change('mailboxRepo', 'Octo/Repo');
+  change('mailboxMe', '');
+  assert.equal(status.textContent, t('mailbox.status.notSet'), 'on, no label');
+  change('mailboxMe', 'to:me');
+  change('mailbox', false);
+  assert.equal(status.textContent, '', 'off: nothing to say');
+  change('mailbox', true);
+  assert.equal(status.textContent, '', 'no snapshot yet, but set');
+  const { setMailbox } = await import('./mailbox.js');
+  setMailbox({ repo: 'o/r', me: 'to:g', at: 'x', status: 'gh not logged in', conversations: [], archive: [] });
+  assert.equal(status.textContent, t('mailbox.status.notLoggedIn'));
+  setMailbox({ repo: 'o/r', me: 'to:g', at: 'x', status: 'no access to o/r', conversations: [], archive: [] });
+  assert.equal(status.textContent, t('mailbox.status.noAccess', { repo: 'o/r' }));
+  setMailbox(null);
+  assert.equal(status.textContent, '');
+}
+
 // Monitoring numbers show what the backend uses (monitor.rs ranges): clamped, and the token alert a plain integer.
 change('stuckMin', '2');
 assert.equal(store.get('adm.stuckMin'), '5');
@@ -267,6 +351,8 @@ change('reportOn', true);
 
 // Reset: every value back to its default, theme and view included. Two clicks: the first only arms (F8).
 seen.length = 0;
+change('mailboxRepo', 'not a repo'); // an invalid entry on the card when Reset comes
+assert.equal(form.querySelector('.mb-err').hidden, false);
 {
   const reset = form.querySelector('.reset'), label = reset.textContent;
   assert.ok(settings.staleMin !== 5 && label === 'Reset to defaults');
@@ -284,6 +370,8 @@ seen.length = 0;
   assert.equal(reset.textContent, label);
 }
 assert.equal(settings.staleMin, 5);
+assert.equal((await import('./hallplan.js')).hallMailbox.on, false, 'reset: the mailbox off, its corner given back');
+assert.ok(seen.some(e => e[0] === 'plan'), 'and the hall rebuilt');
 assert.equal(settings.onTop, true);
 assert.equal(settings.cardOnClick, true);
 assert.equal(field('cardOnClick').checked, true);
@@ -297,7 +385,7 @@ assert.deepEqual(seen.filter(s => s[0] === 'mode' || s[0] === 'muted'), [['mode'
 // panel removes the rows the backend cannot serve).
 {
   const html = parse(readFileSync(new URL('./index.html', import.meta.url), 'utf8'));
-  const keys = [...Object.keys(settings), ...Object.keys(MONITOR), 'lat', 'lon', 'idleFps', 'pauseHidden', 'questions', 'questionToast',
+  const keys = [...Object.keys(settings), ...Object.keys(MONITOR), ...Object.keys(MAILBOX), 'lat', 'lon', 'idleFps', 'pauseHidden', 'questions', 'questionToast',
     'quietOn', 'quietFrom', 'quietTo', 'vigilDeadline', 'openWith', 'openCmd', 'login', 'updateCheck', 'packCheck', 'world', 'theme', 'view',
     'mode', 'chime', 'scale', 'scaleAuto', 'remoteOn', 'remoteActions', 'remotePort'];
   assert.ok(keys.length >= 45 && new Set(keys).size === keys.length, 'the list names each key once');
@@ -345,6 +433,13 @@ assert.equal(field('stuckMin').value, '15');
 assert.equal(field('reportOn').checked, false);
 assert.equal(field('reportDir').value, '');
 assert.ok(stuckOpts.every(n => !field(n).disabled) && field('reportDir').disabled);
+// ... and the Mailbox card: off, no repo or label, toast on.
+assert.deepEqual(['adm.mailbox', 'adm.mailboxRepo', 'adm.mailboxMe', 'adm.mailboxToast'].map(k => store.get(k)), ['0', '', '', '1']);
+assert.equal(field('mailbox').checked, false);
+assert.equal(field('mailboxRepo').value, '', 'reset clears an invalid entry');
+assert.equal(field('mailboxRepo').getAttribute('aria-invalid'), null);
+assert.equal(form.querySelector('.mb-err').hidden, true);
+assert.equal(field('mailboxToast').checked, true);
 
 // The desktop column's window (stripwin.js growStrip): placed by kind and side, a side change re-placed even with a
 // panel open (its key holds the side), the panels widening it, the handle's menu (inside the column) never. base: its
@@ -371,6 +466,10 @@ assert.ok(stuckOpts.every(n => !field(n).disabled) && field('reportDir').disable
   growStrip();
   assert.deepEqual(places().at(-1), { width: 256, side: 'left', base: 256 });
   shown('strip-menu', 0);
+  shown('mailbox', 300); // the mailbox widens the column like the other panels
+  growStrip();
+  assert.deepEqual(places().at(-1), { width: 256 + 308, side: 'left', base: 256 });
+  shown('mailbox', 0);
   setView('flat');
 }
 

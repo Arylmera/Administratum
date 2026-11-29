@@ -12,8 +12,9 @@ import { PACKS } from './themes.js';
 import { minutesOf, hhmmOf } from './quiet.js';
 import { view as viewMode, viewName, setView, onView, stripKind } from './view.js';
 import { rooms, roomsOf, setRooms, MAX_ROOMS } from './rooms.js';
-import { PLANS, setHallPlan } from './hallplan.js';
+import { PLANS, setHallPlan, setHallMailbox } from './hallplan.js';
 import { ago } from './format.js';
+import { mailboxState, onMailbox, statusLine } from './mailbox.js';
 
 const mem = {};
 let saved = null;
@@ -130,6 +131,18 @@ const monitorNorm = (k, v) => {
   return String(Number.isFinite(n) && v !== '' ? Math.min(hi, Math.max(lo, n)) : d);
 };
 const monitorGet = k => store.get(`adm.${k}`, MONITOR[k]);
+
+// Mailbox (mailbox.rs config_from reads these adm.* strings): '1' / '0' for the switches, the repo as owner/name and the
+// label as to:<name>, both checked here exactly as the backend does (packs::repo_ok: owner 1-39 letters, digits and '-', not
+// starting with '-', and not `local`; name 1-100 of letters, digits, '.', '_' and '-', not '.' or '..'; mailbox.rs label_ok),
+// so a value it would drop is not saved. The default: off, toast on.
+export const MAILBOX = { mailbox: '0', mailboxRepo: '', mailboxMe: '', mailboxToast: '1' };
+// The hall keeps the mailbox's corner (hallplan.js hallMailbox) while the feature is on with a repo set, on the host only
+// (the remote view draws nothing of it). Applied at start, and on a change of either key or a reset: the hall rebuilt.
+const mailboxHall = () => !REMOTE && store.get('adm.mailbox', MAILBOX.mailbox) === '1' && store.get('adm.mailboxRepo', MAILBOX.mailboxRepo) !== '';
+setHallMailbox(mailboxHall());
+const MAILBOX_OK = { mailboxRepo: /^(?!-)(?!local\/)[A-Za-z0-9-]{1,39}\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/i, mailboxMe: /^to:[A-Za-z0-9_-]{1,39}$/ };
+const MAILBOX_BAD = { mailboxRepo: 'The repo is owner/name (the owner cannot start with - or be local).', mailboxMe: 'The label is to: and a name (letters, digits, _ and -).' };
 
 // Custom rooms (adm.rooms, one JSON string; rooms.rs reads it at start and after each save): in force from the start.
 // Reset to defaults leaves them alone.
@@ -547,6 +560,12 @@ function syncForm(form, field, hooks, login) {
     if (el.type === 'checkbox') el.checked = monitorGet(k) === '1';
     else if (document.activeElement !== el) el.value = monitorGet(k);
   }
+  field('mailbox').checked = store.get('adm.mailbox', MAILBOX.mailbox) === '1';
+  field('mailboxToast').checked = store.get('adm.mailboxToast', MAILBOX.mailboxToast) !== '0';
+  for (const k of ['mailboxRepo', 'mailboxMe']) if (document.activeElement !== field(k) && !field(k).hasAttribute('aria-invalid')) field(k).value = store.get(`adm.${k}`, MAILBOX[k]);
+  // on with a repo or label that is unset or would be refused: say so, whatever an earlier snapshot said
+  const unset = store.get('adm.mailbox', MAILBOX.mailbox) === '1' && ['mailboxRepo', 'mailboxMe'].some(k => !MAILBOX_OK[k].test(store.get(`adm.${k}`, MAILBOX[k])));
+  form.querySelector('.mb-status').textContent = unset ? t('mailbox.status.notSet') : statusLine(mailboxState(), t);
   field('stuckToast').disabled = field('stuckMin').disabled = field('stuckRepeat').disabled = monitorGet('stuck') !== '1';
   field('reportDir').disabled = monitorGet('reportOn') !== '1';
 }
@@ -581,6 +600,15 @@ function onChange(e, { field, hooks, setPlace, readLogin, applyRemote, readStatu
   else if (k === 'openWith' || k === 'openCmd') store.set(`adm.${k}`, el.value);
   else if (k === 'login') { el.disabled = true; readLogin(el.checked); return; }
   else if (k === 'updateCheck' || k === 'packCheck') store.set(`adm.${k}`, el.checked ? '1' : '0');
+  else if (k === 'mailbox' || k === 'mailboxToast') store.set(`adm.${k}`, el.checked ? '1' : '0');
+  else if (k in MAILBOX_OK) {
+    const v = el.value.trim(), set = el.closest('#mailbox-prefs'), err = set.querySelector('.mb-err');
+    if (v !== '' && !MAILBOX_OK[k].test(v)) el.setAttribute('aria-invalid', 'true'); // kept as typed, for the correction; not saved
+    else { el.removeAttribute('aria-invalid'); store.set(`adm.${k}`, v); el.value = v; }
+    const bad = set.querySelector('[aria-invalid]');
+    err.hidden = !bad; err.textContent = bad ? MAILBOX_BAD[bad.name] : '';
+  }
+  if ((k === 'mailbox' || k === 'mailboxRepo') && setHallMailbox(mailboxHall())) hooks.planChanged?.();
   else if (k in MONITOR) {
     store.set(`adm.${k}`, el.type === 'checkbox' ? (el.checked ? '1' : '0') : monitorNorm(k, el.value.trim()));
     if (el.type !== 'checkbox') el.value = monitorGet(k); // show what is used, even while focused
@@ -604,6 +632,11 @@ function resetAll(hooks, setPlace) {
   store.set('adm.packCheck', '1');
   store.set('adm.vigilDeadline', '');
   for (const k in MONITOR) store.set(`adm.${k}`, MONITOR[k]);
+  for (const k in MAILBOX) store.set(`adm.${k}`, MAILBOX[k]);
+  if (setHallMailbox(mailboxHall())) hooks.planChanged?.();
+  const mb = document.getElementById('mailbox-prefs');
+  for (const e of mb.querySelectorAll('[aria-invalid]')) e.removeAttribute('aria-invalid'); // before sync: it redraws the fields
+  mb.querySelector('.mb-err').hidden = true;
   setScale('auto'); hooks.rescaled();
   save(); applyTop(); pushStale(); pushQuestions(); pushQuiet();
   hooks.setMode('auto'); hooks.setMuted(false);
@@ -692,6 +725,7 @@ export function initSettings(hooks) {
     resetAll(hooks, setPlace);
   };
 
+  onMailbox(() => sync()); // the poller's status line
   onView(() => sync()); // the tray or the handle switched the view under an open panel
   panel(root, [opener], { onOpen: () => { if (!REMOTE) { readLogin(); readRemote().then(readFw); packs.read(); readStatus(); } sync(); } }); // readLogin: the tray may have changed it; packs: one dropped by hand
 }
