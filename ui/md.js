@@ -23,7 +23,9 @@ const urlOk = (u, repo) => {
   if (!/^[A-Za-z0-9._~/:-]*$/.test(path)) return false;
   const prefix = `https://github.com/${repo}/`;
   if (fold(path.slice(0, prefix.length)) !== fold(prefix)) return false;
-  return !path.slice(prefix.length).split('/').some(seg => seg === '.' || seg === '..');
+  if (path.slice(prefix.length).split('/').some(seg => seg === '.' || seg === '..')) return false;
+  // and, as before, no '..' segment in the query or fragment either (plain or %2e-encoded)
+  return !raw.slice(prefix.length).split(/[/?#]/).some(seg => /^(?:\.|%2e){2}$/i.test(seg));
 };
 
 const LONG = 10000; // a longer line is shown as plain escaped text, so no inline pattern can rescan it

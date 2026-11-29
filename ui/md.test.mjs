@@ -56,6 +56,8 @@ assert.equal(md(`[a](https://github.com/${R}/issues/3)`), `<p><a href="https://g
 assert.ok(md(`[a](https://github.com/${R}/blob/main/a_b-c.d~e:f)`).includes('<a href='));
 assert.ok(md(`[a](https://github.com/${R}/issues/1#issuecomment-2)`).includes('<a href='));
 assert.ok(md(`[a](https://github.com/${R}/issues?q=a+b,c@d%20)`).includes('<a href='), 'a query may hold what a path may not');
+for (const tail of ['issues?x=../..', 'issues?x=/%2e%2e/y', 'issues#..', 'issues#/%2E%2e'])
+  assert.ok(!md(`[a](https://github.com/${R}/${tail})`).includes('<a'), `no .. segment in the query or fragment either: ${tail}`);
 // ... and the two sets are the same, read from both sources (a drift gate: change one, this goes red)
 {
   const { readFileSync } = await import('node:fs');
