@@ -288,7 +288,16 @@ impl Mailbox {
         self.issues.retain(|n, c| match turn_of(&c.state, &c.labels, c.closed_at.as_deref(), me, now) {
             Some((turn, extra)) => {
                 let (flag, other) = if turn == Turn::Theirs { (None, extra) } else { (extra, None) };
-                conversations.push(Conversation { number: *n, title: c.title.clone(), turn, flag, other, last_by: c.last_by.clone(), last_at: c.last_at.clone(), url: format!("https://github.com/{repo}/issues/{n}") });
+                conversations.push(Conversation {
+                    number: *n,
+                    title: c.title.clone(),
+                    turn,
+                    flag,
+                    other,
+                    last_by: c.last_by.clone(),
+                    last_at: c.last_at.clone(),
+                    url: format!("https://github.com/{repo}/issues/{n}"),
+                });
                 true
             }
             None => false,
@@ -333,7 +342,8 @@ fn list_archive(gh: &dyn Gh, repo: &str) -> Result<Vec<ArchiveFile>, GhError> {
         for f in listing.as_array().into_iter().flatten().filter(|f| f["type"] == "file").map(|f| text(f, "name")) {
             let digits: String = f.chars().take_while(char::is_ascii_digit).collect();
             let Ok(number) = digits.parse::<u64>() else { continue };
-            if f.ends_with(".md") {
+            // a file `mailbox_archive_file` would refuse is not offered
+            if f.ends_with(".md") && archive_path_ok(&format!("archive/{year}/{f}")) {
                 let slug = f[digits.len()..f.len() - 3].trim_start_matches('-').replace('-', " ");
                 files.push(ArchiveFile { path: format!("archive/{year}/{f}"), year: year.clone(), number, title: Some(slug).filter(|t| !t.is_empty()) });
             }
@@ -747,13 +757,18 @@ mod tests {
 
     #[test]
     fn the_last_comment_of_a_long_thread_is_fetched_directly() {
-        let gh = with(
-            lists(vec![talked(issue(3, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), 150)], vec![]),
-            vec![ok(json!([comment("Zed", "2026-11-28T09:30:00Z")])), Err(GhError::NoAccess)],
-        );
+        let gh = with(lists(vec![talked(issue(3, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), 150)], vec![]), vec![ok(json!([comment("Zed", "2026-11-28T09:30:00Z")])), Err(GhError::NoAccess)]);
         let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
         assert_eq!(gh.log()[2], "api repos/Arylmera/Synedrium/issues/3/comments?per_page=1&page=150");
         assert_eq!((s.conversations[0].last_by.as_str(), s.conversations[0].last_at.as_str()), ("Zed", "2026-11-28T09:30:00Z"));
+    }
+
+    #[test]
+    fn an_archive_name_the_read_would_refuse_is_not_listed() {
+        let year = ok(json!([{"name": "0001-ok.md", "type": "file"}, {"name": "0002-a b.md", "type": "file"}, {"name": "0003-{e9}.md", "type": "file"}]));
+        let gh = with(lists(vec![], vec![]), vec![archive_dirs(), year]);
+        let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
+        assert_eq!(s.archive.iter().map(|a| a.number).collect::<Vec<_>>(), vec![1]);
     }
 
     #[test]
@@ -791,10 +806,7 @@ mod tests {
         let mut mb = Mailbox::default();
         first_poll(&mut mb);
         let gh = with(
-            lists(
-                vec![talked(issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), 2), talked(issue(2, "open", &["to:guillaume"], "2026-11-29T12:01:00Z"), 1)],
-                vec![],
-            ),
+            lists(vec![talked(issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), 2), talked(issue(2, "open", &["to:guillaume"], "2026-11-29T12:01:00Z"), 1)], vec![]),
             vec![ok(json!([comment("ChristianLemer", "2026-11-29T12:01:00Z")]))],
         );
         let s = mb.poll(&cfg(), &gh, at(120)).expect("#2 turned");
@@ -880,10 +892,7 @@ mod tests {
     fn poll_returns_none_when_nothing_changed() {
         let mut mb = Mailbox::default();
         first_poll(&mut mb);
-        let gh = Stub::new(lists(
-            vec![talked(issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), 2), issue(2, "open", &["to:christian"], "2026-11-28T11:00:00Z")],
-            vec![],
-        ));
+        let gh = Stub::new(lists(vec![talked(issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), 2), issue(2, "open", &["to:christian"], "2026-11-28T11:00:00Z")], vec![]));
         assert_eq!(mb.poll(&cfg(), &gh, at(120)), None);
         assert_eq!(gh.log().len(), 2);
     }
@@ -894,10 +903,7 @@ mod tests {
         first_poll(&mut mb);
         assert_eq!(mb.take_toast(), None, "the first poll is a baseline");
         let gh = with(
-            lists(
-                vec![talked(issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), 2), talked(issue(2, "open", &["to:guillaume"], "2026-11-29T12:01:00Z"), 1)],
-                vec![],
-            ),
+            lists(vec![talked(issue(1, "open", &["to:guillaume"], "2026-11-28T10:00:00Z"), 2), talked(issue(2, "open", &["to:guillaume"], "2026-11-29T12:01:00Z"), 1)], vec![]),
             vec![ok(json!([comment("ChristianLemer", "2026-11-29T12:01:00Z")]))],
         );
         mb.poll(&cfg(), &gh, at(120)).unwrap();
@@ -1060,8 +1066,20 @@ mod tests {
     #[test]
     fn archive_file_refuses_paths_outside_the_archive_without_a_call() {
         for bad in [
-            "archive/../x", "notes/x.md", "archive/2026/a b.md", "archive", "archive/", "/archive/a.md", "archive//a.md", "archive/./a.md", "archive/.x/a.md", "archive\\a.md",
-            "archive/a.md?ref=x", "archive/%2e%2e/a.md", "Archive/a.md", "archive/2026/a.md/",
+            "archive/../x",
+            "notes/x.md",
+            "archive/2026/a b.md",
+            "archive",
+            "archive/",
+            "/archive/a.md",
+            "archive//a.md",
+            "archive/./a.md",
+            "archive/.x/a.md",
+            "archive\\a.md",
+            "archive/a.md?ref=x",
+            "archive/%2e%2e/a.md",
+            "Archive/a.md",
+            "archive/2026/a.md/",
         ] {
             let gh = Stub::new(vec![]);
             assert!(archive_file(&cfg(), &gh, bad).is_err(), "{bad}");
