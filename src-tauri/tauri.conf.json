@@ -9,6 +9,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Administratum",
         "width": 700,
         "height": 500,

@@ -129,19 +129,13 @@ pub fn enter(window: &tauri::WebviewWindow, shape: Shape, base: f64) -> Result<O
     Ok(Some(HallRect { x: p.x, y: p.y, w: s.width, h: s.height }))
 }
 
-/// Back to the hall: its window opened again as tauri.conf.json describes it (the window-state plugin gives it its
-/// last size), then the strip window closed.
+/// Back to the hall: its window opened again as tauri.conf.json describes it, guarded (webguard.rs; the window-state
+/// plugin gives it its last size), then the strip window closed.
 pub fn leave(window: &tauri::WebviewWindow) -> Result<(), String> {
     let app = window.app_handle().clone();
     let (app2, w) = (app.clone(), window.clone());
     app.run_on_main_thread(move || {
-        let made = app2
-            .config()
-            .app
-            .windows
-            .first()
-            .ok_or("no window in tauri.conf.json".to_string())
-            .and_then(|c| tauri::WebviewWindowBuilder::from_config(&app2, c).and_then(|b| b.build()).map_err(|e| e.to_string()));
+        let made = crate::webguard::main_window(&app2).map_err(|e| e.to_string());
         match made {
             Ok(_) => {
                 let _ = w.destroy();
