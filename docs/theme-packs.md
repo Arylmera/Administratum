@@ -146,10 +146,11 @@ Added with the Settings tabs regrouped, all optional: `prefs.cat.look`, `prefs.c
 `prefs.cat.themes` (the Appearance, Alerts, Work and Themes tabs). `prefs.cat.petitions`, `prefs.cat.scribes` and
 `prefs.cat.rooms` now title the cards inside the Alerts and Hall tabs.
 Added with the Mailbox, all optional: `mailbox.header` (the header counter, with `{mine}`, `{theirs}` and `{other}`,
-the other side's name, filled by name), `mailbox.them` (that name when no conversation gives one), `mailbox.title`,
+the other side's name, filled by name), `mailbox.reading` (the counter while the first read of the repo runs),
+`mailbox.them` (that name when no conversation gives one), `mailbox.title`,
 `mailbox.board`, `mailbox.archive`, `mailbox.yours`, `mailbox.theirs`, `mailbox.settled`, `mailbox.empty`,
 `mailbox.back`, `mailbox.openGithub`, `mailbox.filter` and `mailbox.close` (the panel), and the Settings card's status
-line under `mailbox.status` (`notSet`, `ready`, `notFound`, `notLoggedIn`, `noAccess` with `{repo}`, `rateLimit`,
+line under `mailbox.status` (`notSet`, `reading`, `ready`, `notFound`, `notLoggedIn`, `noAccess` with `{repo}`, `rateLimit`,
 `failed`). None of them is locked. The mailbox's toast is not theme text yet: it is written by the backend in English.
 The art is the `mailbox` family (below): `MAILBOX` and the shelf's four fill levels `SHELF_ARCHIVE.0` to `.3`.
 
