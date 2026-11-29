@@ -8,12 +8,28 @@ import { panel, tablist } from './panel.js';
 import { invoke, REMOTE } from './bridge.js';
 import { t, onTheme } from './theme.js';
 import { el as h } from './dom.js';
-import { ago } from './format.js';
+import { ago, hhmm } from './format.js';
 import { renderMd } from './md.js';
 import { mailboxState, columns, onMailbox, onHeaderClick } from './mailbox.js';
 
 const TABS = ['board', 'archive'];
-const when = iso => { const ms = Date.parse(iso); return Number.isFinite(ms) ? ago(ms) : '—'; };
+// A card's age: the shared `ago` under 48 h, whole days from there (a week reads 7d, not 168h)
+const DAY = 86400000;
+const when = iso => {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return '—';
+  return Date.now() - ms >= 2 * DAY ? `${Math.floor((Date.now() - ms) / DAY)}d` : ago(ms);
+};
+// A thread's or comment's time: the local day and clock ('28 Nov 10:00', the year too when it is not this one), the ISO time
+// in its tooltip. A time that does not parse is shown as it came.
+const stamp = iso => {
+  const ms = Date.parse(iso ?? ''), at = h('time', 'at');
+  at.title = iso ?? ''; if (iso) at.setAttribute('datetime', iso);
+  if (!Number.isFinite(ms)) { at.textContent = iso ?? ''; return at; }
+  const d = new Date(ms), year = d.getFullYear() !== new Date(Date.now()).getFullYear();
+  at.textContent = `${d.toLocaleDateString('en-GB', year ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' })} ${hhmm(ms)}`;
+  return at;
+};
 const byTime = (a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0); // ISO times: text order is time order
 
 let api = null; // set by initMailboxPanel
@@ -93,11 +109,13 @@ export function initMailboxPanel() {
     gh.onclick = () => openUrl(c.url);
     bar.append(gh);
     const title = h('h3', 'title', th.title ?? c.title);
-    view.append(bar, title, h('p', 'meta', `#${c.number} · ${th.author ?? ''} · ${th.at ?? ''}`), md(th.body ?? ''));
+    const meta = h('p', 'meta', `#${c.number} · ${th.author ?? ''} · `);
+    meta.append(stamp(th.at));
+    view.append(bar, title, meta, md(th.body ?? ''));
     for (const m of [...(th.comments ?? [])].sort(byTime)) {
-      const box = h('article', 'comment');
-      box.append(h('p', 'who', m.author ?? ''), md(m.body ?? ''));
-      box.querySelector('.who').title = m.at ?? '';
+      const box = h('article', 'comment'), who = h('p', 'who');
+      who.append(h('span', 'name', m.author ?? ''), ' · ', stamp(m.at));
+      box.append(who, md(m.body ?? ''));
       view.append(box);
     }
     body.replaceChildren(view);
@@ -162,12 +180,13 @@ export function initMailboxPanel() {
     invoke('mailbox_open', { url }).catch(e => { note.textContent = String(e?.message ?? e); note.hidden = false; });
   };
   // A click, a middle click or a drag of a link never reaches the webview's own handling: the href goes to mailbox_open alone.
+  // auxclick fires for the right button too: that one is stopped and opens nothing.
   const link = e => e.target.closest?.('a[data-open]');
   const follow = e => {
     const a = link(e);
     if (!a) return;
     e.preventDefault();
-    if (e.type === 'dragstart') return;
+    if (e.type === 'dragstart' || (e.type === 'auxclick' && e.button !== 1)) return;
     const href = a.getAttribute('href');
     if (href) openUrl(href);
   };

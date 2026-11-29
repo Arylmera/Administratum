@@ -73,6 +73,7 @@ assert.equal(card1.querySelector('.by').textContent, 'ChristianLemer');
 assert.equal(card1.querySelector('.flag').textContent, 'label?');
 assert.equal(cols[1].querySelector('.card .flag'), null, 'no flag, no marker');
 assert.equal(cols[1].querySelector('.card .age').textContent, '24h', 'age of the last word');
+assert.equal(cols[2].querySelector('.card .age').textContent, '9d', 'from 48 h the age is in days');
 
 // long_and_marked_up_titles: clipped by the class, inserted as text, never as markup
 const wild = cols[0].querySelectorAll('.card')[0];
@@ -94,7 +95,15 @@ assert.match(html(mds[0]), /<strong>world<\/strong>/);
 assert.match(html(mds[0]), /&lt;script&gt;/, 'the script tag is text');
 assert.match(html(mds[1]), /^<p>first<\/p>$/);
 assert.match(html(mds[2]), /second &lt;img/, 'the second comment came second');
-assert.deepEqual(thread.querySelectorAll('.comment .who').map(text), ['Arylmera', 'ChristianLemer'], 'oldest first');
+assert.deepEqual(thread.querySelectorAll('.comment .who .name').map(text), ['Arylmera', 'ChristianLemer'], 'oldest first');
+// times: readable local day and clock, the ISO time in the tooltip (header and each comment)
+const local = iso => { const d = new Date(iso); return `${d.getDate()} Nov ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const meta = thread.querySelector('.meta');
+assert.equal(meta.textContent, `#2 · Arylmera · ${local('2026-11-28T09:00:00Z')}`, 'the header time is readable, not the ISO');
+assert.equal(meta.querySelector('time').title, '2026-11-28T09:00:00Z', 'the ISO time in the tooltip');
+const stamps = thread.querySelectorAll('.comment time');
+assert.deepEqual(stamps.map(text), [local('2026-11-28T10:00:00Z'), local('2026-11-29T10:00:00Z')], 'each comment shows its time');
+assert.deepEqual(stamps.map(e => e.title), ['2026-11-28T10:00:00Z', '2026-11-29T10:00:00Z']);
 const back = thread.querySelector('.back');
 assert.equal(back.getAttribute('aria-label'), 'Back');
 
@@ -110,9 +119,11 @@ assert.deepEqual(invoked('mailbox_open').at(-1).args, { url: 'https://github.com
 anchors[0].dispatch('auxclick', { button: 1, preventDefault: stop });
 assert.equal(invoked('mailbox_open').length, 2, 'auxclick: through mailbox_open');
 assert.deepEqual(invoked('mailbox_open').at(-1).args, { url: 'https://github.com/o/r/issues/1' });
+anchors[0].dispatch('auxclick', { button: 2, preventDefault: stop });
+assert.equal(invoked('mailbox_open').length, 2, 'a right click (auxclick, button 2) opens nothing');
 anchors[0].dispatch('dragstart', { preventDefault: stop });
 assert.equal(invoked('mailbox_open').length, 2, 'a drag opens nothing');
-assert.equal(stopped, 3, 'click, auxclick and dragstart are all prevented');
+assert.equal(stopped, 4, 'click, both auxclicks and dragstart are all prevented');
 // a refusal from the backend shows in the panel, as text
 replies.mailbox_open = new Error('<i>not a page of the mailbox repo</i>');
 anchors[0].click();
@@ -208,6 +219,9 @@ await flush();
 assert.equal(tabs.querySelector('[data-tab="board"]').getAttribute('aria-selected'), 'true', 'the counter opens the board');
 assert.equal(typeof onHeaderClick, 'function');
 
+// the day unit's edge: 47 h 59 min reads in hours, 48 h in days
+emit('mailbox', snap([conv(7, 'yours', '2026-11-27T12:00:01Z'), conv(8, 'yours', '2026-11-27T12:00:00Z')]));
+assert.deepEqual([...body.querySelectorAll('.card .age')].map(text), ['47h', '2d']);
 // a snapshot that arrives while the board is open redraws it; the thread being read stays
 emit('mailbox', snap([conv(5, 'theirs', '2026-11-29T11:59:00Z', { title: 'New one' })]));
 assert.deepEqual([...body.querySelectorAll('.card')].map(c => c.dataset.number), ['5']);
