@@ -73,6 +73,9 @@ Source read: `agentclientprotocol/claude-agent-acp` 0.86.0 (formerly `zed-indust
 Done for OpenCode 2.x (2026-10-16): read from its own database and local service, petitions answered through that
 service. See `2026-10-16-opencode-design.md`.
 
+Done for the Antigravity CLI (2026-11-28): read from its presence locks, its JSONL transcripts and one status of its
+conversation database; watched only. See `2026-11-28-antigravity-design.md`.
+
 1. Keep Claude Code on file-watching.
 2. Add other agents by reading their own session files first (Codex: `~/.codex/sessions/`, Gemini CLI: under
    `~/.gemini/`; formats not checked yet). Zero setup, watch-only.

@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod antigravity;
 mod chronicle;
 mod ci;
 mod ci_main;
@@ -707,6 +708,7 @@ fn last_write(files: &poller::Files) -> i64 {
 fn poll_loop(app: AppHandle, demo: bool) {
     let mut poller = poller::Poller::new(&claude_dir());
     let mut opencode = opencode::Source::new();
+    let mut antigravity = antigravity::Source::new();
     let mut tracker = Tracker::default();
     let mut alerts = monitor::Alerts::default();
     let mut episodes = monitor::Episodes::default();
@@ -729,12 +731,15 @@ fn poll_loop(app: AppHandle, demo: bool) {
             } else {
                 let mut roster = poller.roster(&prev, now);
                 let mut theirs = opencode.roster(now);
+                theirs.extend(antigravity.roster(now));
                 registry::track_compaction(&prev, &mut theirs, now); // the poller ran it on Claude's sessions
                 roster.extend(theirs);
                 roster
             };
             rooms::assign(&mut roster, &rooms::get()); // before anything reads the roster: toasts, the remote view, prev
-            opencode_risk(&mut roster);
+            request_risk(&mut roster);
+            // An Antigravity session's terminal can be opened, never read or answered (orca.rs).
+            orca::set_watch_only(roster.iter().filter(|s| s.source == registry::Agent::Antigravity).filter_map(|s| s.orca.clone()).collect());
             let limit_events = notify(&app, &mut tracker, &roster, first, now);
             let mut turns = std::collections::HashMap::new();
             let mut pairs = vec![];
@@ -757,8 +762,10 @@ fn poll_loop(app: AppHandle, demo: bool) {
                     let mut ev = c.read_transcripts(&roster, &poller.files, now);
                     let family = opencode.family();
                     ev.extend(opencode.with_messages(|rows| c.read_opencode(&roster, &family, rows, now)));
+                    ev.extend(c.read_antigravity(&roster, antigravity.files(), now));
                     turns = c.turns(&poller.files);
                     turns.extend(c.opencode_turns());
+                    turns.extend(c.antigravity_turns());
                     pairs = c.conflicts(&roster, now);
                     pushes = c.take_ci();
                     ev
@@ -789,7 +796,10 @@ fn poll_loop(app: AppHandle, demo: bool) {
                 s.ci = hub.card(&s.id);
                 s.turn = turns.remove(&s.id);
                 // Newest write among its transcripts, subagents' included: a working subagent is progress.
-                let last_write = poller.files.get(&s.id).and_then(|fs| fs.iter().map(|(f, _)| f.mtime_ms).max());
+                let last_write = match s.source {
+                    registry::Agent::Antigravity => antigravity.files().iter().find(|(id, _)| *id == s.id).map(|(_, f)| f.mtime_ms),
+                    _ => poller.files.get(&s.id).and_then(|fs| fs.iter().map(|(f, _)| f.mtime_ms).max()),
+                };
                 s.stuck = monitor::stuck_of(s, last_write, &cfg, now);
             }
             let fresh_stuck = episodes_after_seed(&mut episodes, &roster, first_stuck);
@@ -998,10 +1008,10 @@ fn petition_body(s: &Session, words: &toast::Text) -> String {
     s.risk.as_ref().map_or_else(|| body.clone(), |r| format!("{body} · risky: {r}"))
 }
 
-/// An OpenCode petition's risk, from its request's detail as OpenCode sends it (the poller fills Claude's from the
-/// transcript, registry/tail.rs `pending_risk`).
-fn opencode_risk(roster: &mut [Session]) {
-    for s in roster.iter_mut().filter(|s| s.source == registry::Agent::OpenCode) {
+/// An OpenCode or Antigravity petition's risk, from its request's detail as the agent gives it (the poller fills
+/// Claude's from the transcript, registry/tail.rs `pending_risk`).
+fn request_risk(roster: &mut [Session]) {
+    for s in roster.iter_mut().filter(|s| s.source != registry::Agent::Claude) {
         // asks is "<action>: <resource>": the resource is the command (a command start for the patterns)
         let command = s.asks.as_deref().filter(|_| s.status == "waiting").map(|a| a.split_once(": ").map_or(a, |(_, r)| r));
         s.risk = command.and_then(registry::risk_of).map(str::to_string);
@@ -1091,6 +1101,14 @@ mod tests {
     }
 
     #[test]
+    fn an_antigravity_petition_gets_its_risk_from_its_pending_call() {
+        let agy = |asks: &str| Session { source: registry::Agent::Antigravity, asks: Some(asks.into()), ..session("a", "waiting") };
+        let mut roster = [agy("command: git push --force origin main"), agy("edit: /a"), agy("command: ls -la")];
+        request_risk(&mut roster);
+        assert_eq!(roster.iter().map(|s| s.risk.as_deref()).collect::<Vec<_>>(), [Some("git push --force"), None, None]);
+    }
+
+    #[test]
     fn an_opencode_petition_gets_its_risk_from_its_request() {
         let oc = |asks: &str, status: &str| Session { source: registry::Agent::OpenCode, asks: Some(asks.into()), ..session("o", status) };
         let mut roster = [
@@ -1100,7 +1118,7 @@ mod tests {
             oc("bash: rm -rf x", "waiting"),
             Session { asks: Some("rm -rf x".into()), risk: Some("kept".into()), ..session("c", "waiting") },
         ];
-        opencode_risk(&mut roster);
+        request_risk(&mut roster);
         let risks: Vec<_> = roster.iter().map(|s| s.risk.as_deref()).collect();
         assert_eq!(risks, [Some("git push --force"), None, None, Some("rm -r"), Some("kept")], "only a waiting OpenCode request, its command after the action; Claude's comes from its transcript");
         assert_eq!(petition_body(&roster[0], &toast::Text::default()), "Terra · approve Bash · risky: git push --force");

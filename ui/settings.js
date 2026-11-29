@@ -52,7 +52,7 @@ export const store = {
 };
 
 // Numbers: [default, min, max]. Context windows are in k tokens.
-const NUM = { staleMin: [5, 1, 120], napMin: [2, 1, 120], cogHoldS: [10, 0, 120], ctxHaiku: [200, 8, 10_000], ctxOther: [1000, 8, 10_000] };
+const NUM = { staleMin: [5, 1, 120], napMin: [2, 1, 120], cogHoldS: [10, 0, 120], ctxHaiku: [200, 8, 10_000], ctxOther: [1000, 8, 10_000], ctxGemini: [512, 8, 10_000] };
 const STRIP_SIZES = ['S', 'M', 'L']; // the strip's pixel size (stripwin.js stripScale)
 const SIDES = ['left', 'right']; // the desktop column's screen edge (stripwin.js); right by default: desktop icons sit on the left
 const DEFAULTS = { onTop: true, stripSize: 'M', stripSide: 'right', stripBackdrop: false, stripReserve: false, isoBackdrop: true, roomTint: true, cardOnClick: true, hallPlan: 'open', liveliness: 'full', ...Object.fromEntries(Object.entries(NUM).map(([k, [d]]) => [k, d])) };

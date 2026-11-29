@@ -50,6 +50,8 @@ the app with `--demo`.
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) (tested with 2.1.283).
 - Optional: [OpenCode](https://opencode.ai) 2.x (tested with 2.3.2). Its sessions show up beside Claude Code's, and
   their permission prompts can be answered without Orca. See [OpenCode sessions](#opencode-sessions).
+- Optional: the [Antigravity](https://antigravity.google) CLI (`agy`, tested with 1.5.19, on Linux). Its conversations
+  show up too, watched only. See [Antigravity sessions](#antigravity-sessions).
 - Optional: Orca (tested with 1.4.220), needed to jump to a session's terminal and to answer
   petitions from the widget. The `orca` CLI must be on `PATH`, or installed at
   `%LOCALAPPDATA%\Programs\orca\resources\bin\orca.exe` (Windows), or at
@@ -436,6 +438,33 @@ Sessions of OpenCode 2.x (the `opencode` TUI) are scribes too, read from OpenCod
 - Not seen: OpenCode before 2.0, TUIs started with `--standalone` (they register no service), and OpenCode's
   sessions while OpenCode is closed. There is no **Open in Orca** link for an OpenCode session.
 
+### Antigravity sessions
+
+Conversations of the Antigravity CLI (`agy`) are scribes too, read from the files it keeps under
+`~/.gemini/antigravity-cli`. Nothing to configure, and nothing of Antigravity's is changed: no hook, no setting.
+
+- A conversation is shown for as long as an `agy` has it open, idle included, and leaves when that `agy` quits:
+  Antigravity keeps a lock file per open conversation. A one-shot `agy -p` shows while it runs.
+- Its status comes from its transcript (a prompt, a tool call or a tool result: working; a final answer, a cancelled
+  step or a call you refused: idle). While a command it launched runs, it is at the shell, like a Claude session. A
+  turn you interrupt with Esc shows idle a few seconds later. Its name is the title Antigravity gives the
+  conversation, the first characters of its id until it has one.
+- A permission prompt shows as a petition with the command or the file it is about, and toasts like any other. It is
+  **answered in Antigravity's own terminal**: the card, the toast and the remote view have no ✓ / ✗ for it.
+- An `agy` started in an Orca terminal has the **Open in Orca** link, and a click on its scribe goes there, as for a
+  Claude session. That terminal is only ever opened: Administratum never reads its screen nor types in it, because
+  Antigravity's dialog is not Claude Code's and its option numbers mean other things.
+- Chronicon events (tests, commits, pushes, edited files), turns and Tithe tokens are counted as for Claude Code,
+  from the commands and file edits its transcript records. A command you type yourself with `!` is not in the
+  transcript. Its tokens never count in the usage window, whatever the model: Antigravity bills through Google.
+- Its scribe's rank follows Google's order of the Gemini 4 families: Carbon (and the Orchestrator) high, Neon
+  standard, Hydrogen novice. A Claude model run through Antigravity keeps its own rank.
+- On Linux each lock is paired with the process that holds it, so two `agy` in one folder are two scribes. On macOS
+  and Windows (not tested yet) the conversation is the newest one Antigravity recorded for the folder an `agy` runs
+  in.
+- Not seen: the Antigravity desktop IDE, remote agents, an agent's questions (it shows as working), subagents, and
+  conversations nobody has open.
+
 ### Remote view
 
 Watch the hall from a tablet or phone on the same network, in its browser:
@@ -493,7 +522,7 @@ Claude's "resets 2pm" suggests) and lasts 5 hours. A usage limit that names its 
 fixes the window to the 5 hours before that reset. Each tick on the bar is a ceiling: this PC's share of the window
 at a past limit hit (limits recorded in the last 7 days), and the lowest tick is marked. Until a limit is recorded,
 the bar is an empty frame. The app cannot see your real quota: use on claude.ai or on another machine spends the
-same quota and does not show here. OpenCode tokens count only from Anthropic models. Days recorded by 0.6.8 or older
+same quota and does not show here. OpenCode tokens count only from Anthropic models, Antigravity tokens never. Days recorded by 0.6.8 or older
 give no share and no ceiling; on the day you update, the count is complete only from the first token after the
 update, so a ceiling (or the window's start time) that reaches before it is not shown.
 
@@ -580,7 +609,7 @@ to defaults leaves the rooms alone. The remote view shows them read only.
 | Petition turns stale after | 5 min (1–120) | Stale escalation: beacon, servo-skull, second toast |
 | Quiet hours | off, 22:00–08:00 | No toast and no chime for a new petition, question, long task or usage limit inside the window. A petition turning stale still toasts and chimes. A moon shows in the header while it is quiet |
 | Token alert | off | One toast (and a Chronicon event) the first time a session passes this many new tokens (input, output and cache writes; cache reads left out) in a day. A count you pick: the app cannot see your subscription's quota |
-| Flag stuck sessions | on | A busy session (not one running a shell command) with no transcript written for *Stuck when busy with no writing for* (15 min, 5–120), or whose last *identical tool calls* (5, 3–20) are the same tool with the same input and each got the same error (timestamps, durations, hex, long numbers and temp paths ignored), gets a dashed tag over the scribe and a line on its card. A success (a successful edit included) ends the run; identical calls that succeed are no loop; a failed edit retried with the same error is one. Polling (`BashOutput`, `sleep`, `watch`) never counts as a loop. OpenCode sessions are only checked for loops |
+| Flag stuck sessions | on | A busy session (not one running a shell command) with no transcript written for *Stuck when busy with no writing for* (15 min, 5–120), or whose last *identical tool calls* (5, 3–20) are the same tool with the same input and each got the same error (timestamps, durations, hex, long numbers and temp paths ignored), gets a dashed tag over the scribe and a line on its card. A success (a successful edit included) ends the run; identical calls that succeed are no loop; a failed edit retried with the same error is one. Polling (`BashOutput`, `sleep`, `watch`) never counts as a loop. OpenCode sessions are only checked for loops; Antigravity sessions for both |
 | Toast when a session gets stuck | on | One toast per stuck episode (quiet hours respected), and a Chronicon event |
 | *(always on)* Watchful pack | — | Read-only, nothing is sent to Claude. **Risky commands**: a petition whose pending command is risky (`rm -r`, `git push --force` or `+ref`, `git reset --hard`, `DROP TABLE`, `terraform destroy`, `curl … \| sh`, `irm … \| iex`, `sudo` and others, `src-tauri/src/registry/risk.rs`; read from the whole command, every line) turns its label and card red with the reason; *Always* is hidden, *Approve* needs a second click 0.4 to 5 s after the first (a double-click never sends), the phone, the remote view and the toast offer Deny only, and the app refuses any other remote answer. **Same file**: two live sessions that edited the same file in the last 20 min get a dotted tag and a card line (`same file: app.js · other`), one toast per pair and file, and a Chronicon event. **Port in use**: a shell's output saying a port is already in use adds a Chronicon event and a card line for that turn. **Secrets masked**: strings shaped like API keys, tokens, private keys, JWTs, `password=` values and Bearer tokens show as `•••` in the hall, the remote view and new Chronicon lines. **Cache clock**: an idle scribe's desk light burns down over its prompt cache's lifetime (5 min, or 1 h when the session writes 1 h cache) and goes out when the cache is cold; the card says `cache warm · 3 min left` or `cache cold` |
 | Send a test notification | button | Sends one plain notification, to see whether notifications reach the desktop (quiet hours do not apply). The line beside it says whether it was sent, or why not |
@@ -594,6 +623,7 @@ to defaults leaves the rooms alone. The remote view shows them read only.
 | Also write the day report to a folder | off | When the Night Vigil arms and when it fires, writes the day report as `YYYY-MM-DD-administratum-day.md` into *Folder* (an absolute folder that already exists; never created), replacing that day's file. Armed before 04:00, the report covers the day before |
 | Context window: Haiku | 200 k tokens | Window used for the context fill of Haiku sessions |
 | Context window: Other models | 1000 k tokens | Window for every other model |
+| Context window: Gemini (Antigravity) | 512 k tokens | Window for a Gemini model, as Antigravity documents it for Gemini 4 Neon |
 | Open departments with | Explorer (macOS: Finder) | Explorer or Finder / VS Code / Custom command. A custom command gets the folder as one argument (`{path}`, else appended) and never runs through a shell |
 
 **Themes** *(PC only)*
@@ -668,6 +698,9 @@ configuration, and installs no hooks. It reads:
 | `ORCA_TERMINAL_HANDLE` in the environment of running `claude.exe` processes | Which Orca terminal a session lives in. Read once per process |
 | Process name and start time of each session's pid | Whether the session is still alive (guards against pid reuse) |
 | `~/.local/share/opencode/opencode.db` (OpenCode 2.x), read-only, only while OpenCode has it open | OpenCode sessions, their prompts, context, subagents, Chronicon events and tokens |
+| `~/.gemini/antigravity-cli/presence/*.lock`, and on Linux `/proc/locks` | Which Antigravity conversations an `agy` holds open, and which process. The lock files are listed, never opened, locked or tested |
+| `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl`, `annotations/<id>.pbtxt`, `cache/last_conversations.json` | An Antigravity conversation's status, task, model and context, its Chronicon events and tokens, its title, its folder |
+| `~/.gemini/antigravity-cli/conversations/<id>.db`, read-only, only while `agy` has it open and a tool call of its transcript has no result | Whether that call waits on a permission prompt or runs: one number, the status of its newest step |
 | `~/.local/state/opencode/service.json` | OpenCode's local service: its address (accepted only on `127.0.0.1` / `localhost` / `::1`) and password, used to ask which sessions run and wait, and to send an answer you clicked. The password is never stored, logged or shown |
 | `.git/HEAD` in or above each session's working directory (following a worktree's `.git` file) | The branch shown under the department plaque. Read directly, git is never run |
 | `.git/config`, `.git/refs/remotes/<remote>/<branch>` and `.git/packed-refs`, same lookup, only while *Show the CI result after a push* is on | The GitHub repository, the pushed commit's full SHA and the default branch (`refs/remotes/<remote>/HEAD`) for the CI check. Read directly, git is never run |
