@@ -14,7 +14,7 @@ import { view as viewMode, viewName, setView, onView, stripKind } from './view.j
 import { rooms, roomsOf, setRooms, MAX_ROOMS } from './rooms.js';
 import { PLANS, setHallPlan, setHallMailbox } from './hallplan.js';
 import { ago } from './format.js';
-import { mailboxState, onMailbox, statusLine } from './mailbox.js';
+import { mailboxState, onMailbox, statusLine, setReading } from './mailbox.js';
 
 const mem = {};
 let saved = null;
@@ -564,8 +564,12 @@ function syncForm(form, field, hooks, login) {
   field('mailboxToast').checked = store.get('adm.mailboxToast', MAILBOX.mailboxToast) !== '0';
   for (const k of ['mailboxRepo', 'mailboxMe']) if (document.activeElement !== field(k) && !field(k).hasAttribute('aria-invalid')) field(k).value = store.get(`adm.${k}`, MAILBOX[k]);
   // on with a repo or label that is unset or would be refused: say so, whatever an earlier snapshot said
-  const unset = store.get('adm.mailbox', MAILBOX.mailbox) === '1' && ['mailboxRepo', 'mailboxMe'].some(k => !MAILBOX_OK[k].test(store.get(`adm.${k}`, MAILBOX[k])));
-  form.querySelector('.mb-status').textContent = unset ? t('mailbox.status.notSet') : statusLine(mailboxState(), t);
+  const mbOn = store.get('adm.mailbox', MAILBOX.mailbox) === '1';
+  const unset = mbOn && ['mailboxRepo', 'mailboxMe'].some(k => !MAILBOX_OK[k].test(store.get(`adm.${k}`, MAILBOX[k])));
+  // set up and no snapshot yet: the first poll runs; the counter and this line say so until it lands (mailbox.js)
+  const reading = !REMOTE && mbOn && !unset && !mailboxState();
+  setReading(!REMOTE && mbOn && !unset);
+  form.querySelector('.mb-status').textContent = unset ? t('mailbox.status.notSet') : reading ? t('mailbox.status.reading') : statusLine(mailboxState(), t);
   field('stuckToast').disabled = field('stuckMin').disabled = field('stuckRepeat').disabled = monitorGet('stuck') !== '1';
   field('reportDir').disabled = monitorGet('reportOn') !== '1';
 }
