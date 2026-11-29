@@ -20,6 +20,13 @@ assert.equal(md('```\nx\ny\n```'), '<pre><code>x\ny</code></pre>');
 assert.equal(md('- a\n- b'), '<ul><li>a</li><li>b</li></ul>');
 assert.equal(md('1. a\n2. b'), '<ol><li>a</li><li>b</li></ol>');
 assert.equal(md('2 * 3 * 4'), '<p>2 * 3 * 4</p>');
+// a wrapped list item: an indented line without a marker continues the last item, joined with a space
+assert.equal(md('- item\n  continued\n- next'), '<ul><li>item continued</li><li>next</li></ul>');
+assert.equal(md('1. one\n   wraps **here**\n2. two'), '<ol><li>one wraps <strong>here</strong></li><li>two</li></ol>');
+assert.equal(md('- a\n\tb\n    c'), '<ul><li>a b c</li></ul>', 'a tab or any indent, several lines');
+assert.equal(md('- a\nb'), '<ul><li>a</li></ul><p>b</p>', 'an unindented line still ends the list');
+assert.equal(md('  indented'), '<p>  indented</p>', 'no list open: an indented line is a paragraph');
+assert.ok(onlyOwnTags(md('- a\n  <script>x</script>')) && md('- a\n  <b>').includes('a &lt;b&gt;'), 'a continuation is escaped too');
 assert.equal(md('a\r\nb'), '<p>a<br>b</p>');
 assert.equal(md(''), '');
 
@@ -33,7 +40,8 @@ assert.equal(md('&lt;script&gt;'), '<p>&amp;lt;script&amp;gt;</p>');
 
 for (const bad of ['javascript:alert(1)', 'https://evil.com', 'https://github.com/other/repo',
   `https://github.com/${R}.evil.com/`, `https://github.com/${R}@evil.com`, `https://github.com/${R}`,
-  `https://github.com/${R}/../../x`, `https://github.com/${R}/a\x5cb`, `https://github.com/${R}/a"onmouseover="x`,
+  `https://github.com/${R}/../../x`, `https://github.com/${R}/./x`, `https://github.com/${R}/a%20b`, `https://github.com/${R}/a+b`,
+  `https://github.com/${R}/a,b`, `https://github.com/${R}/a@b`, `https://github.com/${R}/a!b`, `https://github.com/${R}/a(b)`, `https://github.com/${R}/a\x5cb`, `https://github.com/${R}/a"onmouseover="x`,
   `https://github.com/${R}/a'b`, `https://github.com/${R}/<b>`, `https://github.com/${R}/a b`,
   `http://github.com/${R}/issues/1`, `data:text/html,x`, `//evil.com`,
   `https://github.com/${R}/${String.fromCharCode(0x212A)}`]) {
@@ -44,12 +52,26 @@ for (const bad of ['javascript:alert(1)', 'https://evil.com', 'https://github.co
 }
 assert.equal(md('[a](javascript:alert(1))'), '<p>a</p>');
 assert.equal(md(`[a](https://github.com/${R}/issues/3)`), `<p><a href="https://github.com/${R}/issues/3" data-open>a</a></p>`);
+// the path's characters are open_target's (mailbox.rs): [A-Za-z0-9._~/:-]; the query and fragment are not checked there
+assert.ok(md(`[a](https://github.com/${R}/blob/main/a_b-c.d~e:f)`).includes('<a href='));
+assert.ok(md(`[a](https://github.com/${R}/issues/1#issuecomment-2)`).includes('<a href='));
+assert.ok(md(`[a](https://github.com/${R}/issues?q=a+b,c@d%20)`).includes('<a href='), 'a query may hold what a path may not');
+// ... and the two sets are the same, read from both sources (a drift gate: change one, this goes red)
+{
+  const { readFileSync } = await import('node:fs');
+  const rs = readFileSync(new URL('../src-tauri/src/mailbox.rs', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('./md.js', import.meta.url), 'utf8');
+  const rsSet = rs.slice(rs.indexOf('pub fn open_target')).match(/is_ascii_alphanumeric\(\) \|\| matches!\(c, ([^)]*)\)/)[1].match(/b'(.)'/g).map(b => b[2]);
+  const jsSet = js.match(/\/\^\[A-Za-z0-9([^\]]*)\]\*\$\//)[1].split('');
+  assert.deepEqual([...jsSet].sort(), [...rsSet].sort(), `md.js ${jsSet} vs open_target ${rsSet}`);
+}
 // the repo compares case-insensitively, as GitHub does
 assert.ok(md('[a](https://github.com/arylmera/synedrium/issues/3)').includes('<a href='));
 // & in a URL is emitted escaped; a quote never survives into an attribute
 assert.ok(md(`[a](https://github.com/${R}/issues?x=1&y=2)`).includes('x=1&amp;y=2" data-open'));
-const q = md(`[a](https://github.com/${R}/x&quot;onmouseover=&quot;y)`);
-assert.ok(!/href="[^"]*"[^>]*onmouseover/.test(q) && q.split('"').length === 3, q);
+assert.equal(md(`[a](https://github.com/${R}/x&quot;onmouseover=&quot;y)`), '<p>a</p>', '& and ; are not path characters');
+const q = md(`[a](https://github.com/${R}/x?a=&quot;onmouseover=&quot;y)`);
+assert.ok(q.includes('<a ') && !/href="[^"]*"[^>]*onmouseover/.test(q) && q.split('"').length === 3, q);
 // link text holding markup stays inert
 const lt = md(`[<b onclick=x>**x**](https://github.com/${R}/issues/3)`);
 assert.ok(onlyOwnTags(lt) && !lt.includes('<b'), lt);
@@ -94,6 +116,7 @@ fast('many lines', '[a'.concat(String.fromCharCode(10)).repeat(60000));
 fast('bounded under cap', ('['.repeat(9999) + String.fromCharCode(10)).repeat(6));
 fast('bounded em under cap', ('*a '.repeat(3333) + String.fromCharCode(10)).repeat(20));
 fast('bounded strong under cap', ('**a '.repeat(2499) + String.fromCharCode(10)).repeat(20));
+fast('wrapped item', '- a\n' + '  [a *b `c\n'.repeat(20000)); // last: its long joined item must not slow the guards above
 // the bounds themselves, deterministically: a span over 500 chars stays plain text, one at the bound renders
 const X = n => 'x'.repeat(n);
 assert.equal(md('**' + X(600) + '**'), '<p>**' + X(600) + '**</p>');

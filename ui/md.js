@@ -1,14 +1,14 @@
 // A small Markdown subset for GitHub issue bodies, comments and archive files: untrusted text written by agents and people,
 // drawn inside the app's own page, so this is a security boundary. The whole input is HTML-escaped FIRST; every later step
 // works on that escaped text and only adds tags this file writes itself, so no step can produce a tag from the input.
-// Links become <a href data-open> only for https://github.com/<repo>/…; anything else shows its text.
+// Links become <a href data-open> only for https://github.com/<repo>/… with a path open_target (mailbox.rs) accepts; anything else shows its text.
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = s => s.replace(/[&<>"']/g, c => ESC[c]);
 const MARK = '\u0000'; // stored-fragment marker; stripped from the input so the text cannot forge one
 
 // A link target passes only as https://github.com/<repo>/… (repo compared case-insensitively, as GitHub does), with no quote,
-// angle bracket, whitespace or backslash, and no '..' segment. `u` is escaped text: a quote or angle bracket from the input is
+// angle bracket, whitespace or backslash, a path of open_target's characters and no '.' or '..' segment. `u` is escaped text: a quote or angle bracket from the input is
 // an entity there, so those are refused by entity; only &amp; is undone for the comparison.
 const REPO = /^[A-Za-z0-9-]+\/(?!\.\.?$)[A-Za-z0-9._-]+$/;
 // ASCII-only fold: toLowerCase maps U+212A (Kelvin sign) to k, which would let a foreign path match the repo
@@ -18,9 +18,12 @@ const urlOk = (u, repo) => {
   if (/&(?:quot|#39|lt|gt);/.test(u)) return false;
   const raw = u.replace(/&amp;/g, '&');
   if (/[^\x21-\x7e]|["'<>\x5c]/.test(raw)) return false; // printable ASCII only: no space, control or non-ASCII character
+  // the path (before ? or #) holds only what mailbox.rs open_target accepts, so no drawn link is one the backend refuses
+  const path = raw.split(/[?#]/)[0];
+  if (!/^[A-Za-z0-9._~/:-]*$/.test(path)) return false;
   const prefix = `https://github.com/${repo}/`;
-  if (fold(raw.slice(0, prefix.length)) !== fold(prefix)) return false;
-  return !raw.slice(prefix.length).split(/[/?#]/).some(seg => /^(?:\.|%2e){2}$/i.test(seg));
+  if (fold(path.slice(0, prefix.length)) !== fold(prefix)) return false;
+  return !path.slice(prefix.length).split('/').some(seg => seg === '.' || seg === '..');
 };
 
 const LONG = 10000; // a longer line is shown as plain escaped text, so no inline pattern can rescan it
@@ -45,7 +48,8 @@ export const renderMd = (text, repo) => {
   const out = [];
   let para = [], list = null, fence = null;
   const endPara = () => { if (para.length) out.push(`<p>${para.map(l => inline(l, repo)).join('<br>')}</p>`); para = []; };
-  const endList = () => { if (list) out.push(`<${list.tag}>${list.items.join('')}</${list.tag}>`); list = null; };
+  // a list keeps its items' text until it ends, so a wrapped item's next line can join it
+  const endList = () => { if (list) out.push(`<${list.tag}>${list.items.map(i => `<li>${inline(i, repo)}</li>`).join('')}</${list.tag}>`); list = null; };
   for (const line of lines) {
     if (fence) {
       if (/^\s*```/.test(line)) { out.push(`<pre><code>${fence.join('\n')}</code></pre>`); fence = null; } else fence.push(line);
@@ -59,8 +63,9 @@ export const renderMd = (text, repo) => {
       endPara();
       const tag = m[1] ? 'ul' : 'ol';
       if (list && list.tag !== tag) endList();
-      (list ??= { tag, items: [] }).items.push(`<li>${inline(m[2], repo)}</li>`);
-    } else { endList(); para.push(line); }
+      (list ??= { tag, items: [] }).items.push(m[2]);
+    } else if (list && /^\s/.test(line)) list.items[list.items.length - 1] += ` ${line.trim()}`; // a wrapped item
+    else { endList(); para.push(line); }
   }
   if (fence) out.push(`<pre><code>${fence.join('\n')}</code></pre>`);
   endPara(); endList();
