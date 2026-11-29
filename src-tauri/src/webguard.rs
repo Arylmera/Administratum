@@ -33,10 +33,11 @@ pub fn allowed(to: &Url, origins: &[Url]) -> bool {
     to.host_str().is_some() && origins.iter().any(|o| o.scheme() == to.scheme() && o.host_str() == to.host_str() && o.port_or_known_default() == to.port_or_known_default())
 }
 
-/// The origins the main webview may load: the app's own, plus the dev server in a debug build that has one.
+/// The origins the main webview may load: the app's own, plus the dev server in a dev build (`cargo tauri dev`) that has one.
 fn origins(app: &AppHandle, https: bool) -> Vec<Url> {
     let mut v = vec![app_origin(https)];
-    if cfg!(debug_assertions) {
+    // `dev`: the cfg tauri-build sets, the one Tauri itself loads the dev URL under (manager/mod.rs get_app_url)
+    if cfg!(dev) {
         if let Some(dev) = app.config().build.dev_url.clone() {
             v.push(dev);
         }

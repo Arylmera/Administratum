@@ -8,7 +8,7 @@ could be opened by the webview itself, outside the app's own URL checks (`mailbo
 
 | Guard | What it does |
 | --- | --- |
-| `on_navigation` | Allows only the app's origin: `http://tauri.localhost` on Windows (`https` if the window sets `useHttpsScheme`), `tauri://localhost` on macOS and Linux, plus the dev server in a debug build that has one. Compared by scheme, host and port, never by prefix (`Url::origin` is opaque for `tauri:`, so it is not used). |
+| `on_navigation` | Allows only the app's origin: `http://tauri.localhost` on Windows (`https` if the window sets `useHttpsScheme`), `tauri://localhost` on macOS and Linux, plus the dev server in a dev build (`cargo tauri dev`) that has one. Compared by scheme, host and port, never by prefix (`Url::origin` is opaque for `tauri:`, so it is not used). |
 | `on_new_window` | Refuses every new window (`NewWindowResponse::Deny`). |
 | `menuguard.js` | Release builds only, run before any page script. Suppresses the native context menu, except in a field or a contenteditable (paste) and on a non-empty selection whose target is not inside a link (copy). |
 
@@ -59,26 +59,34 @@ function. Each refusal is logged: `webguard info: navigation refused: <url>` or 
   by `on_new_window`: `new window refused: https://example.com/?via=menu`, and no new target appeared.
 - **Selection menu.** In the guarded build, on a selection of plain text that reads `https://example.com/…`, the
   native menu showed Copy, Copy link to highlight, Print and More tools. It showed no item that opens a URL.
+- **Final source.** After the runs above, the dev URL moved from `debug_assertions` to `cfg(dev)`. A new release
+  build of the final source was run through the same matrix (14:46 to 14:48 UTC). Every attempt was refused, as in
+  the first guarded run.
 - **Red-run log lines.** In the `nonew` run the log still printed "new window refused", because the mutation kept
   the log line and changed only the answer. The new targets are the evidence that windows opened.
 
 ## Residuals and findings
 
-- **R1: a refused navigation still sends its request.** In the guarded build the sink got `GET /href`,
+- **Request sent: a refused navigation still sends its request.** In the guarded build the sink got `GET /href`,
   `GET /assign` and `GET /click` after `on_navigation` refused them. The page did not load: no favicon fetch, and
   the page stayed on the app. A refused new window sent nothing. So a navigation the page starts can still reach a
   server once, carrying whatever is in its URL. This confirms the plugin experiment on the main webview. To stop
   the request, a WebView2 `WebResourceRequested` filter would have to answer every foreign document request. That
   is not done here: it is a follow-up.
-- **R2: the "More tools" submenu of the selection menu was not read.** The submenu closed when the cursor moved. It
+- **Unread submenu: the "More tools" submenu of the selection menu was not read.** The submenu closed when the cursor moved. It
   is reached only on a selection outside a link. If it has to be closed off, suppress the menu everywhere (copy
   stays on Ctrl+C), or filter the items in WebView2's `ContextMenuRequested` (a direct `webview2-com` dependency).
-- **R3: the Linux `strip` window is not guarded.** It is a second webview with the same commands, built in
+- **Linux strip: the Linux `strip` window is not guarded.** It is a second webview with the same commands, built in
   `strip/linux.rs` `open`. It is a follow-up: it cannot be proven on Windows.
 - **Text selection.** The page sets `user-select: none`. Text can be selected, and the menu offers Copy, only where
   the UI allows it: the Chronicon body, the remote-view URLs, and the mailbox body on its branch.
-- **Your installed app.** It was not touched. It restarted at 15:33:53 local time (PID 39952 became 17220). The
-  probe stopped only the PIDs it started.
+- **Proven on Windows only.** macOS and Linux load `tauri://localhost`: Tauri forms it in `manager/mod.rs`
+  `tauri_protocol_url` and `get_app_url` (tauri 2.12.1, lines 336 to 360 and 790 to 800). `app_origin` follows the
+  same rule, but its test compares a literal to itself, so a wrong origin would show only as a blank window at
+  launch. The `strip/linux.rs` edit was not compiled here; the Ubuntu job of `check.yml` is its first compile.
+  Launch the app once on macOS and on Linux before a release.
+- **Dev URL.** It is allowed under `cfg(dev)`, the cfg tauri-build sets and the one Tauri loads the dev URL under,
+  not under `debug_assertions`.
 
 ## Re-running it
 
