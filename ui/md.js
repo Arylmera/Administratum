@@ -10,23 +10,29 @@ const MARK = '\u0000'; // stored-fragment marker; stripped from the input so the
 // A link target passes only as https://github.com/<repo>/… (repo compared case-insensitively, as GitHub does), with no quote,
 // angle bracket, whitespace or backslash, and no '..' segment. `u` is escaped text: a quote or angle bracket from the input is
 // an entity there, so those are refused by entity; only &amp; is undone for the comparison.
+const REPO = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
+// ASCII-only fold: toLowerCase maps U+212A (Kelvin sign) to k, which would let a foreign path match the repo
+const fold = s => s.replace(/[A-Z]/g, c => String.fromCharCode(c.charCodeAt(0) + 32));
 const urlOk = (u, repo) => {
+  if (typeof repo !== 'string' || !REPO.test(repo)) return false; // a repo that is not owner/name opens no link at all
   if (/&(?:quot|#39|lt|gt);/.test(u)) return false;
   const raw = u.replace(/&amp;/g, '&');
-  if (/["'<>\s\x5c]/.test(raw)) return false;
+  if (/[^\x21-\x7e]|["'<>\x5c]/.test(raw)) return false; // printable ASCII only: no space, control or non-ASCII character
   const prefix = `https://github.com/${repo}/`;
-  if (raw.slice(0, prefix.length).toLowerCase() !== prefix.toLowerCase()) return false;
+  if (fold(raw.slice(0, prefix.length)) !== fold(prefix)) return false;
   return !raw.slice(prefix.length).split(/[/?#]/).some(seg => /^(?:\.|%2e){2}$/i.test(seg));
 };
 
+const LONG = 10000; // a longer line is shown as plain escaped text, so no inline pattern can rescan it
 const inline = (s, repo) => {
+  if (s.length > LONG) return s;
   const store = [];
   const keep = html => MARK + (store.push(html) - 1) + MARK;
-  s = s.replace(/`([^`\n]+)`/g, (_, c) => keep(`<code>${c}</code>`));
-  s = s.replace(/\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))*)\)/g, (_, text, url) =>
+  s = s.replace(/`([^`\n]{1,500})`/g, (_, c) => keep(`<code>${c}</code>`));
+  s = s.replace(/\[([^[\]\n]{1,500})\]\(((?:[^()\s]|\([^()\s]*\))*)\)/g, (_, text, url) =>
     keep(urlOk(url, repo) ? `<a href="${url}" data-open>${text}</a>` : text));
-  s = s.replace(/\*\*(?!\s)(.+?)(?<!\s)\*\*/g, '<strong>$1</strong>');
-  s = s.replace(/\*(?!\s)(.+?)(?<!\s)\*/g, '<em>$1</em>');
+  s = s.replace(/\*\*(?!\s)([^\n]{1,500}?)(?<!\s)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/\*(?!\s)([^\n]{1,500}?)(?<!\s)\*/g, '<em>$1</em>');
   // fragments may hold earlier fragments (code inside link text), so resolve until none is left
   const back = new RegExp(MARK + '([0-9]+)' + MARK, 'g');
   for (let i = 0; i <= store.length && back.test(s); i++) { back.lastIndex = 0; s = s.replace(back, (_, n) => store[n]); back.lastIndex = 0; }

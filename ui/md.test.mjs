@@ -35,7 +35,8 @@ for (const bad of ['javascript:alert(1)', 'https://evil.com', 'https://github.co
   `https://github.com/${R}.evil.com/`, `https://github.com/${R}@evil.com`, `https://github.com/${R}`,
   `https://github.com/${R}/../../x`, `https://github.com/${R}/a\x5cb`, `https://github.com/${R}/a"onmouseover="x`,
   `https://github.com/${R}/a'b`, `https://github.com/${R}/<b>`, `https://github.com/${R}/a b`,
-  `http://github.com/${R}/issues/1`, `data:text/html,x`, `//evil.com`]) {
+  `http://github.com/${R}/issues/1`, `data:text/html,x`, `//evil.com`,
+  `https://github.com/${R}/K`]) {
   const h = md(`[a](${bad})`);
   assert.ok(!h.includes('<a'), `link kept: ${bad} -> ${h}`);
   assert.ok(!h.includes('href'), bad);
@@ -69,4 +70,27 @@ for (const t of ['# <img src=x onerror=y>', '- <iframe src=x>', '**<svg onload=y
 }
 // a placeholder-looking input is not resolved to stored fragments
 assert.ok(!md('`a` \u00000\u0000').includes('<code>a</code> <code>'));
+// I1: Kelvin sign lowercases to ASCII k; no non-ASCII URL may match, whatever it folds to
+const K = 'K';
+assert.ok(!renderMd(`[a](https://github.com/foo/${K}it/1)`, 'foo/kit').includes('<a'));
+assert.ok(!renderMd(`[a](https://github.com/foo/kit/${K})`, 'foo/kit').includes('<a'));
+assert.ok(renderMd('[a](https://github.com/foo/Kit/1)', 'foo/kit').includes('<a'));
+// I2: an invalid repo fails closed, no link at all
+for (const bad of ['', 'anyone', undefined, null, 'a/b/c', 'a/', '/b', 'a b/c', 'a/b!', `${K}/x`]) {
+  for (const u of ['https://github.com//x', 'https://github.com/anyone/x', 'https://github.com/undefined/x', 'https://github.com/a/b/x'])
+    assert.ok(!renderMd(`[a](${u})`, bad).includes('<a'), `${bad} ${u}`);
+}
+// I3: no quadratic scan on one long line; very long lines stay plain escaped text
+const fast = (name, text) => {
+  const t0 = process.hrtime.bigint(); const h = renderMd(text, R); const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  assert.ok(ms < 200, `${name}: ${ms} ms`); return h;
+};
+fast('brackets', '['.repeat(131072));
+fast('links', '[a](x'.repeat(30000));
+fast('em', '*a '.repeat(30000));
+fast('strong', '**a '.repeat(20000));
+fast('code', '`a '.repeat(30000));
+fast('many lines', '[a'.concat(String.fromCharCode(10)).repeat(60000));
+assert.equal(md('**' + 'x'.repeat(10000) + '**'), '<p>**' + 'x'.repeat(10000) + '**</p>');
+assert.equal(md('**b** ' + '<'.repeat(10000)), '<p>**b** ' + '&lt;'.repeat(10000) + '</p>');
 console.log('md ok');
