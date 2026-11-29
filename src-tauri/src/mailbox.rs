@@ -451,6 +451,9 @@ pub struct Thread {
     pub author: String,
     pub at: String,
     pub comments: Vec<Comment>,
+    /// The signed-in `gh` login, so the panel can put the viewer's own messages on their side. `None` when that call
+    /// fails: the thread is still read.
+    pub viewer: Option<String>,
 }
 
 /// The configured repo while the feature is on.
@@ -458,7 +461,8 @@ fn repo_of(cfg: &Config) -> Result<&str, String> {
     cfg.repo.as_deref().filter(|_| cfg.enabled).ok_or_else(|| "mailbox off".to_string())
 }
 
-/// One conversation: the issue and its comments, oldest first.
+/// One conversation: the issue and its comments, oldest first, and the viewer's login (asked on each read: a
+/// `gh auth switch` never leaves it stale).
 pub fn thread(cfg: &Config, gh: &dyn Gh, number: u64) -> Result<Thread, String> {
     let repo = repo_of(cfg)?;
     let fail = |e: GhError| status_of(&e, repo);
@@ -469,7 +473,8 @@ pub fn thread(cfg: &Config, gh: &dyn Gh, number: u64) -> Result<Thread, String> 
         .map(|c| Comment { author: text(&c["user"], "login"), at: text(c, "created_at"), body: text(c, "body") })
         .collect();
     comments.sort_by(|a, b| a.at.cmp(&b.at));
-    Ok(Thread { title: text(&issue, "title"), body: text(&issue, "body"), author: text(&issue["user"], "login"), at: text(&issue, "created_at"), comments })
+    let viewer = gh.run(&["api", "user"]).ok().and_then(|o| json_of(&o).ok()).map(|u| text(&u, "login")).filter(|l| !l.is_empty());
+    Ok(Thread { title: text(&issue, "title"), body: text(&issue, "body"), author: text(&issue["user"], "login"), at: text(&issue, "created_at"), comments, viewer })
 }
 
 /// The most an archive file may weigh.
@@ -1089,9 +1094,12 @@ mod tests {
                 {"user": {"login": "Alice"}, "created_at": "2026-11-02T08:00:00Z", "body": "first"},
                 {"user": null, "created_at": "2026-11-04T08:00:00Z", "body": null}
             ])),
+            ok(json!({"login": "Alice"})),
         ]);
         let t = thread(&cfg(), &gh, 7).unwrap();
-        assert_eq!(gh.log(), vec!["api repos/Octo/Repo/issues/7".to_string(), "api repos/Octo/Repo/issues/7/comments?per_page=100".into()]);
+        assert_eq!(gh.log(), vec!["api repos/Octo/Repo/issues/7".to_string(), "api repos/Octo/Repo/issues/7/comments?per_page=100".into(), "api user".into()]);
+        assert_eq!(t.viewer.as_deref(), Some("Alice"));
+        assert_eq!(serde_json::to_value(&t).unwrap()["viewer"], "Alice");
         assert_eq!((t.title.as_str(), t.body.as_str(), t.author.as_str(), t.at.as_str()), ("Hello", "the **body**", "Bob", "2026-11-01T08:00:00Z"));
         assert_eq!(t.comments.iter().map(|c| (c.author.as_str(), c.body.as_str())).collect::<Vec<_>>(), vec![("Alice", "first"), ("Zed", "second"), ("", "")]);
         assert_eq!(serde_json::to_value(&t).unwrap()["comments"][0]["at"], "2026-11-02T08:00:00Z");
@@ -1099,8 +1107,11 @@ mod tests {
 
     #[test]
     fn thread_without_body_and_errors() {
-        let gh = Stub::new(vec![ok(json!({"title": "T", "body": null, "user": {"login": "a"}, "created_at": "x"})), ok(json!([]))]);
-        assert_eq!(thread(&cfg(), &gh, 1).unwrap().body, "");
+        let gh = Stub::new(vec![ok(json!({"title": "T", "body": null, "user": {"login": "a"}, "created_at": "x"})), ok(json!([])), Err(GhError::NoAccess)]);
+        let t = thread(&cfg(), &gh, 1).unwrap();
+        assert_eq!((t.body.as_str(), t.viewer), ("", None), "a failed `gh api user` still reads the thread");
+        let gh = Stub::new(vec![ok(json!({"title": "T", "user": {"login": "a"}})), ok(json!([])), ok(json!({"login": null}))]);
+        assert_eq!(thread(&cfg(), &gh, 1).unwrap().viewer, None, "no login: no viewer");
         assert_eq!(thread(&cfg(), &Stub::always(Err(GhError::NoAccess)), 1).unwrap_err(), "no access to Octo/Repo");
     }
 

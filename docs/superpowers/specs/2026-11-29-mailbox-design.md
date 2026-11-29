@@ -68,7 +68,8 @@ what was settled.
   status, conversations, archive}`. Sent on the first poll and when it changed; `null` once when the feature goes off
   or loses its repo or label. `mailbox_snapshot` answers the current one for the UI's first read.
 - **Reads on demand** (commands, host only, not routed by the remote API):
-  - `mailbox_thread(number)`: the issue body and every comment (author, time, body).
+  - `mailbox_thread(number)`: the issue body and every comment (author, time, body), and `viewer`, the signed-in `gh`
+    login (`gh api user`, asked on each read; `null` when that call fails, and the thread is still read).
   - `mailbox_archive_file(path)`: one archive file, path under `archive/`, plain segments, at most 256 KiB.
 - **Turn.** Done in Rust, so the UI and the toast agree: an open issue with exactly the `me` label is *yours*, with
   exactly one other `to:` label is *theirs*; both or neither is *yours* marked "label?" (my call: it needs a human).
@@ -109,8 +110,11 @@ board. Wording is theme text (`mailbox.header`, with `{mine}`, `{theirs}`, `{oth
 A parchment panel like the Chronicon, two tabs:
 
 - **Board.** Three columns: *Your turn*, *Their turn*, *Settled*. A card: subject, `#n`, age of the last word, who
-  spoke last, "label?" when flagged. A click shows the thread (body and comments, oldest first) with a back arrow and
-  *Open on GitHub*.
+  spoke last, "label?" when flagged. A click shows the thread with a back arrow and *Open on GitHub*: the title, then
+  the opening post and the comments as messages, oldest first. Each message is a card with the author's initial, name
+  and time. The viewer's own messages (author equal to `viewer`, any case) sit on the right, the others on the left;
+  without a `viewer`, the opener's author sits on the left and the others on the right. Each author keeps one tint
+  (three, from the theme's own colours, by first appearance).
 - **Archive.** The files by year, newest first, then by number; a filter box over titles; a click renders one file.
 
 **Rendering untrusted text.** Issue bodies, comments and archive files come from GitHub, written by agents and

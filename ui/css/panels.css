@@ -214,8 +214,23 @@
 #mailbox .bar .gh { margin-left: auto; }
 #mailbox .thread h3.title { margin: 0 0 var(--spe-20); font-size: var(--fse-110); letter-spacing: 0; text-transform: none; color: var(--pk); overflow-wrap: anywhere; }
 #mailbox .meta { margin: 0 0 var(--spe-50); color: var(--pm); font-size: var(--fse-90); }
-#mailbox .comment { margin-top: var(--spe-60); padding-top: var(--spe-40); border-top: 1px dotted var(--paper-line); }
-#mailbox .comment .who { margin: 0 0 var(--spe-20); color: var(--pm); font-size: var(--fse-90); }
+/* the conversation: one card per message, the viewer's own on the right, a tint per author (paper ink colours: they
+   read on the paper in every theme) */
+#mailbox .msgs { display: flex; flex-direction: column; gap: var(--spe-60); }
+#mailbox .msg { --tint: var(--paper-ink-2); box-sizing: border-box; max-width: 88%; padding: var(--spe-30) var(--spe-50) var(--spe-20); background: var(--paper-hi); border: 1px solid var(--paper-line); border-radius: var(--r-3); }
+#mailbox .msg[data-tint="1"] { --tint: var(--paper-err); }
+#mailbox .msg[data-tint="2"] { --tint: var(--chart-cache); }
+#mailbox .msg { border-color: color-mix(in srgb, var(--tint) 45%, var(--paper-line)); }
+#mailbox .msg.left { align-self: flex-start; border-top-left-radius: 0; }
+#mailbox .msg.right { align-self: flex-end; border-top-right-radius: 0; background: color-mix(in srgb, var(--tint) 10%, var(--paper-hi)); }
+#mailbox .msg .who { display: flex; align-items: center; gap: var(--spe-30); margin: 0 0 var(--spe-30); padding-bottom: var(--spe-20); border-bottom: 1px dotted var(--paper-line); color: var(--pm); font-size: var(--fse-90); }
+#mailbox .msg.right .who { flex-direction: row-reverse; }
+#mailbox .msg .who time { flex: none; margin-left: auto; }
+#mailbox .msg.right .who time { margin: 0 auto 0 0; }
+#mailbox .msg .badge { flex: none; display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: var(--r-round); background: var(--tint); color: var(--paper-hi); }
+#mailbox .msg .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--em); letter-spacing: var(--em-track); }
+#mailbox .msg .md > :last-child { margin-bottom: 0; }
+html.strip #mailbox .msg { max-width: 100%; }
 #mailbox .md { overflow-wrap: anywhere; }
 #mailbox .md p, #mailbox .md ul, #mailbox .md ol, #mailbox .md pre { margin: 0 0 var(--spe-40); }
 #mailbox .md :is(h1, h2, h3) { margin: var(--spe-40) 0 var(--spe-20); font-size: var(--fse-100); letter-spacing: 0; text-transform: none; color: var(--pk); }
