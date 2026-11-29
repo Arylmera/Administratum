@@ -11,6 +11,7 @@ import { T, onTheme, switchTheme, t, hexA } from './theme.js';
 import { guarded } from './themes.js'; // registers the themes beyond Tier II
 import { Cast, isStale, isQuestion, lanternOf, LAMP_S, FRESH_MS, WATCH_ID, RING_S, GREET_MS } from './actors.js';
 import { initChronicon } from './chronicon.js';
+import { start as startMailbox, rerender as rerenderMailbox } from './mailbox.js';
 import { settings, store, place, perf, quiet, initSettings, renderSettings } from './settings.js';
 import { view as viewMode, setView, onView, sceneSize, toScreen, toFloor, hallView, stripKind } from './view.js';
 import { buildHall39, floorMask } from './isohall.js';
@@ -491,6 +492,8 @@ if (tauri() || REMOTE) {
   listen('ui-command', e => ({ mute: toggleMute, light: cycleMode, strip: () => { if (!REMOTE) toggleStrip(); } })[e.payload]?.());
   listen('visible', e => { visible = e.payload; wake(); }); // the app's window only
   refreshTithe = initChronicon(colorOf);
+  startMailbox(); // the header counter (host only: start does nothing under REMOTE)
+  onTheme(rerenderMailbox); // a world rewords the counter
 }
 const hideBtn = document.getElementById('hide');
 const maxBtn = document.getElementById('maximize'), quitBtn = document.getElementById('quit');

@@ -121,6 +121,11 @@ export const TEXT = {
   modes: { full: 'Full light', candles: 'Candles' },
   log: { title: 'Chronicon', open: 'Open the Chronicon', close: 'Close the Chronicon', silent: 'The Chronicon is silent: no record could be read for this day.', empty: 'No events recorded',
     error: 'The Chronicon could not be read: {error}' },
+  // the mailbox (mailbox.js, the header counter; the panel: Task 6): {mine} {theirs} {other} the counts and the other side's name
+  mailbox: { header: '✉ {mine} to you · {theirs} to {other}', them: 'them', title: 'Mailbox', board: 'Board', archive: 'Archive', yours: 'Your turn', theirs: 'Their turn', settled: 'Settled',
+    empty: 'No conversation', back: 'Back', openGithub: 'Open on GitHub', filter: 'Filter by title',
+    toast: { one: 'Your turn: {title}', many: '{n} conversations — your turn' },
+    status: { ready: 'Mailbox ready', notFound: 'gh was not found', notLoggedIn: 'gh is not logged in', noAccess: 'No access to {repo}', rateLimit: 'gh is rate limited', failed: 'The mailbox poll failed' } },
   mobile: { empty: 'No petition waits' }, // the phone page with no petition (mobile.js)
   petition: { armed: 'Approve? click again' }, // a risky Approve, armed by its first click (card.js, overlay.js)
   tithe: { hint: 'Tithe today: tokens and working time', day: 'Tithe today: {tokens} tokens, {time} of work' },

@@ -146,8 +146,8 @@ header > svg, header > [data-tauri-drag-region] { pointer-events: none; }
 #card .ci-line:hover { filter: brightness(1.2); }
 #card .links button, #card .answer button { padding: var(--spe-25) var(--spe-75); background: var(--leather); color: var(--light); border: 1px solid var(--leather-deep); border-radius: var(--r-2); font: inherit; font-size: var(--fse-90); cursor: pointer; }
 #card .links button:hover, #card .answer button:hover { filter: brightness(1.2); }
-.tithe { font-variant-numeric: tabular-nums; cursor: pointer; background: transparent; font-family: inherit; }
-.tithe:hover { color: var(--ink); border-color: var(--copper); }
+.tithe, #mailbox-count { font-variant-numeric: tabular-nums; cursor: pointer; background: transparent; font-family: inherit; }
+.tithe:hover, #mailbox-count:hover { color: var(--ink); border-color: var(--copper); }
 /* Usage-window bar under the plaque text: fill = this PC's window tokens / highest ceiling, a tick per ceiling. */
 .tithe .gauge { position: relative; display: block; height: 3px; margin-top: var(--sp-2); border: 1px solid currentColor; opacity: .8; }
 .tithe .gauge i { position: absolute; inset: 0 auto 0 0; background: var(--copper); }
