@@ -113,6 +113,30 @@ start();
 await flush();
 assert.equal(btn.hidden, true);
 
+// reading: set up (on, repo and label valid) but no snapshot yet: the counter shows the reading word, then the snapshot
+// replaces it; a snapshot that carries an error ends the reading too; off again hides it
+{
+  const { setReading } = await import('./mailbox.js');
+  restart();
+  replies.mailbox_snapshot = null;
+  start();
+  await flush();
+  assert.equal(btn.hidden, true);
+  setReading(true);
+  assert.equal(btn.hidden, false, 'reading: the counter shows at once');
+  assert.equal(btn.textContent, t('mailbox.reading'));
+  assert.notEqual(t('mailbox.reading'), 'mailbox.reading', 'the key exists');
+  emit('mailbox', s2);
+  assert.equal(btn.textContent, '✉ 0 to you · 1 to Alice', 'the snapshot replaces the reading word');
+  emit('mailbox', snap([], [], 'gh not logged in'));
+  assert.equal(btn.textContent, '✉ 0 to you · 0 to them', 'an error snapshot ends the reading');
+  emit('mailbox', null);
+  assert.equal(btn.hidden, false, 'still set up: reading again until the next snapshot');
+  assert.equal(btn.textContent, t('mailbox.reading'));
+  setReading(false);
+  assert.equal(btn.hidden, true, 'off: hidden');
+}
+
 // under REMOTE nothing listens and nothing is asked
 restart();
 const before = invoked('mailbox_snapshot').length, listening = (events.mailbox ?? []).length;

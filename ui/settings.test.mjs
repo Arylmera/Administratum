@@ -303,15 +303,22 @@ assert.equal(field('theme').value, T.id);
   change('mailboxMe', 'to:me');
   change('mailbox', false);
   assert.equal(status.textContent, '', 'off: nothing to say');
+  assert.equal(document.getElementById('mailbox-count').hidden, true, 'off: no counter');
   change('mailbox', true);
-  assert.equal(status.textContent, '', 'no snapshot yet, but set');
+  assert.equal(status.textContent, t('mailbox.status.reading'), 'set, no snapshot yet: reading the repo');
+  assert.notEqual(t('mailbox.status.reading'), 'mailbox.status.reading', 'the key exists');
+  assert.equal(document.getElementById('mailbox-count').hidden, false, 'set: the counter shows the reading word at once');
+  assert.equal(document.getElementById('mailbox-count').textContent, t('mailbox.reading'));
+  change('mailboxMe', '');
+  assert.equal(document.getElementById('mailbox-count').hidden, true, 'a label missing: not reading');
+  change('mailboxMe', 'to:me');
   const { setMailbox } = await import('./mailbox.js');
   setMailbox({ repo: 'o/r', me: 'to:g', at: 'x', status: 'gh not logged in', conversations: [], archive: [] });
   assert.equal(status.textContent, t('mailbox.status.notLoggedIn'));
   setMailbox({ repo: 'o/r', me: 'to:g', at: 'x', status: 'no access to o/r', conversations: [], archive: [] });
   assert.equal(status.textContent, t('mailbox.status.noAccess', { repo: 'o/r' }));
   setMailbox(null);
-  assert.equal(status.textContent, '');
+  assert.equal(status.textContent, t('mailbox.status.reading'), 'still set: reading again');
 }
 
 // Monitoring numbers show what the backend uses (monitor.rs ranges): clamped, and the token alert a plain integer.

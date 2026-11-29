@@ -77,11 +77,19 @@ export function statusLine(snapshot, say = t) {
 }
 
 const counter = () => document.getElementById('mailbox-count');
+// Set up (Settings: on, a repo and a label) with no snapshot yet: the first poll runs (it can take seconds, one gh call
+// per issue). The counter then says so at once instead of staying hidden. settings.js sets it on every sync.
+let reading = false;
 function render() {
   const el = counter();
   if (!el) return;
-  el.hidden = !state;
+  el.hidden = !state && !reading;
   if (state) el.textContent = headerText(state);
+  else if (reading) el.textContent = t('mailbox.reading');
+}
+export function setReading(on) {
+  reading = !!on;
+  render();
 }
 export function setMailbox(next) {
   state = next && typeof next === 'object' ? next : null;
