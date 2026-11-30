@@ -154,8 +154,9 @@ line under `mailbox.status` (`notSet`, `reading`, `ready`, `notFound`, `notLogge
 `failed`). None of them is locked. The mailbox's toast is not theme text yet: it is written by the backend in English.
 The art is the `mailbox` family (below): `MAILBOX` and the shelf's four fill levels `SHELF_ARCHIVE.0` to `.3`; in the 2.5D
 view the `mailbox39` family, the same five frames drawn in 3D, with the anchors `mailbox` and `shelf` (each one's foot,
-the front's bottom centre) and `seal` (the red seal's top-left on the pillar box's face). Without it, the flat frames stand
-upright.
+the front's bottom centre) and `seal` (the red seal's top-left on the pillar box's face). Without its own, a world uses
+the base `mailbox39` in its palette (as with every 2.5D family), so a redrawn flat `mailbox` alone does not change the
+2.5D view.
 
 **A style** (the template's `vault-pink/theme.json`):
 

@@ -16,10 +16,11 @@ import { TAN39 } from './iso.js';
 import { JAMB_UP } from './isohall.js';
 import { scale, pan, viewW, viewH, pannable, centreOn, drag, coarse, stage } from './viewport.js';
 import { honoursAt } from './scene.js';
-import { PROP_AT } from './sprites.js';
+import { PROP_AT, MAILBOX39_AT } from './sprites.js';
 import { openWeek, fmtDur } from './chronicon.js';
 import { rooms } from './rooms.js';
 import { mailboxDrawn } from './mailbox.js';
+import { mailboxArt39 } from './scene39.js';
 
 // app.js's: hall, layout, roster and mouse are getters (app.js reassigns them) (initOverlay)
 let cast, canvas, overlay, at, feet, strip, hall, layout, roster, mouse, actorAt, lampAt, mailAt, paused, hhmm;
@@ -401,7 +402,9 @@ export function syncMailSeal() {
   if (!mailSeal) { mailSeal = document.createElement('div'); mailSeal.className = 'lbl tag mailseal'; overlay.appendChild(mailSeal); }
   const text = String(d.seal);
   if (mailSeal.textContent !== text) mailSeal.textContent = text;
-  const [lx, ly] = at(d.x, d.y, d.size[1] + 1);
+  // in 2.5D over its own 39° art (mailbox39): above the drawn frame, centred on the pillar's face (the seal's anchor)
+  const own = view.mode === '39' && mailboxArt39(d);
+  const [lx, ly] = own ? [own[1] + MAILBOX39_AT.seal.x + 2, own[2] - 1] : at(d.x, d.y, d.size[1] + 1);
   setStyle(mailSeal, { left: `${lx * scale}px`, top: `${ly * scale}px` });
 }
 
