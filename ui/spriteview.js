@@ -19,7 +19,7 @@ const ISSUE = { scribe: 4, adept: 5, magos: 6, workstations: 7, cogitator: 8, sa
 const newIssue = id => `${REPO}/issues/new?template=sprite.yml&title=${encodeURIComponent(`[sprite] ${id}`)}&sprite=${encodeURIComponent(id)}`;
 
 const $ = id => document.getElementById(id);
-const link = (href, text) => Object.assign(el('a', null, text), { href, target: '_blank' });
+const link = (href, text) => Object.assign(el('a', null, text), { href, target: '_blank', rel: 'noopener' });
 const caption = (ref, text) => { const c = el('figcaption'); c.append(el('span', 'ref', ref), text); return c; };
 const pref = (k, d) => { try { return localStorage.getItem(`sprites.${k}`) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(`sprites.${k}`, v); } catch {} };
