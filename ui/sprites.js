@@ -300,9 +300,14 @@ function useArt(id) {
   };
   refill(SCRIBE, { ...walker(S.scribe), gesture: gesturesOf('scribe', S.scribe.frames, n => own('scribe', n, 'up 0')), rank: rankLayer('scribe', S.scribe.frames, same('scribe')), marks: marksOf(S.scribe.frames) }); refill(SCRIBE_AT, { ...anchorsOf(S.scribe), rank: rankAt('scribe', 'up 0') });
   // the Antigravity mark ('glyph agy', any world's, both views: agy.js) is laid at the places of the sheet that draws the
-  // body: a world's (a pack's) own scribe without places of its own wears none, never the base body's
-  const body = src('scribe', 'up 0'), places = body === 'scribe' ? base.scribe.anchors : (themed[id]?.scribe?.frames['up 0'] ? themed[id] : themed[dir]).scribe.anchors;
-  for (const [r, at] of [[null, SCRIBE_AT], ...Object.entries(SCRIBE_AT.rank)]) for (const k of Object.keys(at)) if (k.startsWith('glyph ') && !places[k] && !(r && places[r]?.[k])) delete at[k];
+  // body of that face (glyph up: up 0's, glyph down: down 0's): a world's (a pack's) own body without places of its own
+  // wears none, never the base body's
+  const placesOf = frame => (src('scribe', frame) === 'scribe' ? base.scribe.anchors : (themed[id]?.scribe?.frames[frame] ? themed[id] : themed[dir]).scribe.anchors);
+  const BODY_OF = { 'glyph up': 'up 0', 'glyph down': 'down 0' };
+  for (const [r, at] of [[null, SCRIBE_AT], ...Object.entries(SCRIBE_AT.rank)]) for (const k of Object.keys(at)) {
+    const places = k.startsWith('glyph ') && placesOf(BODY_OF[k] ?? 'up 0');
+    if (places && !places[k] && !(r && places[r]?.[k])) delete at[k];
+  }
   refill(ADEPT, { ...walker(S.adept), marks: marksOf(S.adept.frames, n => own('adept', n, 'down 0')), rank: rankLayer('adept', S.adept.frames, same('adept')) }); refill(ADEPT_AT, { ...anchorsOf(S.adept), rank: rankAt('adept', 'down 0') });
   refill(MAGOS, { body: S.magos.frames.body, arm: S.magos.frames.arm, claw: own('magos', 'claw', 'body') ? S.magos.frames.claw : undefined }); refill(MAGOS_AT, anchorsOf(S.magos));
   refill(WATCH, { ...walker(S.watch), ring: S.watch.frames.ring }); refill(WATCH_AT, anchorsOf(S.watch));

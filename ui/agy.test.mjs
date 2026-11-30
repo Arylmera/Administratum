@@ -133,27 +133,31 @@ assert.ok(gestures >= 6, `the gestures were visited (${gestures})`);
     const vault = JSON.parse(fs.readFileSync('ui/art/vault/scribe.json', 'utf8'));
     const strip = j => { const c = structuredClone(j); for (const k of Object.keys(c.meta.anchors)) if (k.startsWith('glyph ')) delete c.meta.anchors[k]; return JSON.stringify(c); };
     const moved = j => { const c = structuredClone(j); c.meta.anchors['glyph up'] = [13, 18]; return JSON.stringify(c); };
+    const front = j => JSON.stringify({ frames: { 'down 0': j.frames['down 0'] }, meta: { ...j.meta, anchors: {} } }); // its own front only
     const files = {
       'p/older/theme.json': JSON.stringify({ format: 1, name: 'Older', base: 'vault', art: ['scribe'] }),
       'p/older/scribe.json': strip(vault), 'p/older/scribe.png': disk('vault/scribe.png'),
       'p/moved/theme.json': JSON.stringify({ format: 1, name: 'Moved', base: 'vault', art: ['scribe'] }),
       'p/moved/scribe.json': moved(vault), 'p/moved/scribe.png': disk('vault/scribe.png'),
+      'p/front/theme.json': JSON.stringify({ format: 1, name: 'Front', base: 'forge', art: ['scribe'] }),
+      'p/front/scribe.json': front(vault), 'p/front/scribe.png': disk('vault/scribe.png'),
     };
     const read = async (dir, p) => { if (!(dir + '/' + p in files)) throw Object.assign(new Error(p + ': not found'), { code: 'ENOENT' }); const v = files[dir + '/' + p]; return typeof v === 'string' ? new TextEncoder().encode(v) : v; };
-    await loadPacks([{ id: 'a/p', dir: 'p', themes: ['older', 'moved'] }], read);
+    await loadPacks([{ id: 'a/p', dir: 'p', themes: ['older', 'moved', 'front'] }], read);
     const { THEMES, setTheme } = await import('./ui/theme.js');
     const { SCRIBE_AT } = await import('./ui/sprites.js');
     const { bodyOf } = await import('./ui/actors.js');
     const a = src => ({ id: 's', s: { status: 'busy', source: src, context: null }, sash: '#5fae7a', pose: 'desk', dir: 'up', x: 50, y: 50, wait: 0, walked: 0, fx: [], t: 0 });
     const out = { themes: Object.keys(THEMES).filter(id => id.startsWith('a/p:')).sort(), problems: PACKS.get('a/p').problems };
     for (const id of out.themes) { setTheme(id); const c = bodyOf(a('claude')), g = bodyOf(a('antigravity'));
-      out[id] = { at: SCRIBE_AT['glyph up'] ?? null, same: c.map === g.map, recoloured: c.over.r !== g.over.r }; }
+      out[id] = { at: SCRIBE_AT['glyph up'] ?? null, front: SCRIBE_AT['glyph down'] ?? null, same: c.map === g.map, recoloured: c.over.r !== g.over.r }; }
     console.log(JSON.stringify(out));`;
   const out = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd: repo, encoding: 'utf8' }));
-  assert.deepEqual(out.themes, ['a/p:moved', 'a/p:older'], JSON.stringify(out));
+  assert.deepEqual(out.themes, ['a/p:front', 'a/p:moved', 'a/p:older'], JSON.stringify(out));
   assert.deepEqual(out.problems, [], JSON.stringify(out.problems));
-  assert.deepEqual(out['a/p:older'], { at: null, same: true, recoloured: true }, 'a pack scribe without places: the recolour alone, not the base places');
-  assert.deepEqual(out['a/p:moved'], { at: { x: 6.5, y: 9 }, same: false, recoloured: true }, 'a pack scribe with places: its own');
+  assert.deepEqual(out['a/p:older'], { at: null, front: null, same: true, recoloured: true }, 'a pack scribe without places: the recolour alone, not the base places');
+  assert.deepEqual(out['a/p:moved'], { at: { x: 6.5, y: 9 }, front: { x: 8.5, y: 8.5 }, same: false, recoloured: true }, 'a pack scribe with places: its own');
+  assert.deepEqual([out['a/p:front'].at, out['a/p:front'].front], [{ x: 3, y: 4 }, null], 'a pack that redraws only its front: the base back place, none on its own front');
 }
 
 console.log('agy: ok');
