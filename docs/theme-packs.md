@@ -87,7 +87,7 @@ the top is read from a local folder, but the installer drops it), and other file
 
 4. Quit Administratum (tray → *Quit*) and start it again. Packs are read when the app starts, never while it runs.
 
-5. Settings → Hall: in the Theme list pick *Fallout*, in the Style list *Pink Vault*. Under **Added themes**,
+5. Settings → Appearance: in the World list pick *Fallout*, in the Look list *Pink Vault*. Under Settings → Themes → **Added themes**,
    `my-pack` is listed as a local folder with its theme count. If a theme did not load, its reason is on that line.
 
 Change a number, restart, look again. That is the whole loop.
@@ -393,13 +393,13 @@ not drawn by this version. The app says the same under Settings > Themes, on the
    (Arylmera): keep its line in your licence.
 3. Run the check one last time and push.
 
-Others install it from Settings → Hall → **Added themes**: type `owner/repo`, *Install*, then *Restart to apply*. The
+Others install it from Settings → Themes → **Added themes**: type `owner/repo`, *Install*, then *Restart to apply*. The
 app downloads the repository's default branch as it is at that moment. There is no catalogue of packs: share your `owner/repo`
 yourself.
 
 When you publish a change, others get it in one of three ways, all from GitHub, all followed by a restart:
 
-- *Update* on your pack's line in Settings → Hall → **Added themes**.
+- *Update* on your pack's line in Settings → Themes → **Added themes**.
 - *Update all* under the list, for every pack installed from GitHub, one after the other. A pack that fails is
   reported; the others carry on. If one changed and none failed, the app restarts at once.
 - The startup check, on by default (*Check added themes for updates at startup*). A few seconds after start, the app
