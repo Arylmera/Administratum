@@ -82,6 +82,11 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="watch39-s"></a>`WATCH39.S` | 16×18 | WATCH39, 39° view, walking S, 3 frames. Source: `ui/art/cyber/watch39.png` | <img src="rain/WATCH39.S.png" height="144"> |
 | <a id="watch39-n"></a>`WATCH39.N` | 16×18 | WATCH39, 39° view, walking N, 3 frames. Source: `ui/art/cyber/watch39.png` | <img src="rain/WATCH39.N.png" height="144"> |
 | <a id="watch39-ring"></a>`WATCH39.ring` | 16×18 | WATCH39, ring. Source: `ui/art/cyber/watch39.png` | <img src="rain/WATCH39.ring.png" height="144"> |
+| <a id="mailbox39-mailbox"></a>`MAILBOX39.MAILBOX` | 19×22 | MAILBOX39, MAILBOX. Source: `ui/art/mailbox39.png` | <img src="rain/MAILBOX39.MAILBOX.png" height="160"> |
+| <a id="mailbox39-shelf_archive-0"></a>`MAILBOX39.SHELF_ARCHIVE.0` | 16×17.5 | MAILBOX39, SHELF_ARCHIVE.0. Source: `ui/art/mailbox39.png` | <img src="rain/MAILBOX39.SHELF_ARCHIVE.0.png" height="140"> |
+| <a id="mailbox39-shelf_archive-1"></a>`MAILBOX39.SHELF_ARCHIVE.1` | 16×17.5 | MAILBOX39, SHELF_ARCHIVE.1. Source: `ui/art/mailbox39.png` | <img src="rain/MAILBOX39.SHELF_ARCHIVE.1.png" height="140"> |
+| <a id="mailbox39-shelf_archive-2"></a>`MAILBOX39.SHELF_ARCHIVE.2` | 16×17.5 | MAILBOX39, SHELF_ARCHIVE.2. Source: `ui/art/mailbox39.png` | <img src="rain/MAILBOX39.SHELF_ARCHIVE.2.png" height="140"> |
+| <a id="mailbox39-shelf_archive-3"></a>`MAILBOX39.SHELF_ARCHIVE.3` | 16×17.5 | MAILBOX39, SHELF_ARCHIVE.3. Source: `ui/art/mailbox39.png` | <img src="rain/MAILBOX39.SHELF_ARCHIVE.3.png" height="140"> |
 
 ## Props and furniture
 
@@ -129,7 +134,7 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="scroll_held"></a>`SCROLL_HELD` | 14×7 | The finished scroll a scribe raises when a long turn is done. Source: `ui/art/cyber/petitions.png`, drawn by actors.js | <img src="rain/SCROLL_HELD.png" height="56"> |
 | <a id="brazier"></a>`BRAZIER` | 10×13 | Brazier at the gate and in the Sanctum; compaction burns here. Source: `ui/art/cyber/fire.png`, drawn by scene.js, scene39.js | <img src="rain/BRAZIER.png" height="104"> |
 | <a id="candles"></a>`CANDLES` | 12×9 | Candle cluster. Source: `ui/art/cyber/fire.png`, drawn by scene.js | <img src="rain/CANDLES.png" height="72"> |
-| <a id="commit_seal"></a>`COMMIT_SEAL` | 4×7.5 | Purity seal hung on the desk for each commit (up to 3). Source: `ui/art/cyber/commits.png`, drawn by scene.js | <img src="rain/COMMIT_SEAL.png" height="60"> |
+| <a id="commit_seal"></a>`COMMIT_SEAL` | 4×7.5 | Purity seal hung on the desk for each commit (up to 3). Source: `ui/art/cyber/commits.png`, drawn by scene.js, scene39.js | <img src="rain/COMMIT_SEAL.png" height="60"> |
 | <a id="commit_tag"></a>`COMMIT_TAG` | 4×7.5 | The seal's strips before the wax lands. Source: `ui/art/cyber/commits.png`, drawn by scene.js | <img src="rain/COMMIT_TAG.png" height="60"> |
 | <a id="commit_stamp"></a>`COMMIT_STAMP` | 4×6 | The stamp that seals a commit. Source: `ui/art/cyber/commits.png`, drawn by scene.js | <img src="rain/COMMIT_STAMP.png" height="48"> |
 | <a id="breakout_floor"></a>`BREAKOUT_FLOOR` | 8×8 | Break-out room floor tile (temp-folder sessions). Source: `ui/art/rain/breakout.png`, drawn by scene.js | <img src="rain/BREAKOUT_FLOOR.png" height="64"> |
@@ -262,9 +267,9 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 
 | Sprite | Logical size | Notes | Image |
 |---|---|---|---|
-| <a id="mailbox"></a>`MAILBOX` | 8×14 | Mailbox (Settings > Mailbox), on the south wall west of the gate: the red seal on its front, with the count, while conversations wait on you; a click opens the board. Not drawn while the feature is off, nor in the desktop strip and column. Source: `ui/art/mailbox.png` | <img src="rain/MAILBOX.png" height="112"> |
+| <a id="mailbox"></a>`MAILBOX` | 10×16 | Mailbox (Settings > Mailbox), on the south wall west of the gate: the red seal on its front, with the count, while conversations wait on you; a click opens the board. Not drawn while the feature is off, nor in the desktop strip and column. Source: `ui/art/mailbox.png` | <img src="rain/MAILBOX.png" height="128"> |
 | <a id="shelf_archive-0"></a>`SHELF_ARCHIVE.0` | 12×12 | Archive shelf beside the mailbox, no archived file yet; a click opens the archive. Source: `ui/art/mailbox.png` | <img src="rain/SHELF_ARCHIVE.0.png" height="96"> |
 | <a id="shelf_archive-1"></a>`SHELF_ARCHIVE.1` | 12×12 | Archive shelf, 1 to 4 archived files. Source: `ui/art/mailbox.png` | <img src="rain/SHELF_ARCHIVE.1.png" height="96"> |
 | <a id="shelf_archive-2"></a>`SHELF_ARCHIVE.2` | 12×12 | Archive shelf, 5 to 14 archived files. Source: `ui/art/mailbox.png` | <img src="rain/SHELF_ARCHIVE.2.png" height="96"> |
 | <a id="shelf_archive-3"></a>`SHELF_ARCHIVE.3` | 12×12 | Archive shelf, 15 archived files or more: full, a sealed scroll laid on top. Source: `ui/art/mailbox.png` | <img src="rain/SHELF_ARCHIVE.3.png" height="96"> |
-| <a id="mailbox-sealed"></a>`MAILBOX.sealed` | 8×14 | Mailbox with its red seal: conversations wait on you (the count rides above it as a tag). Source: `ui/art/mailbox.png` | <img src="rain/MAILBOX.sealed.png" height="112"> |
+| <a id="mailbox-sealed"></a>`MAILBOX.sealed` | 10×16 | Mailbox with its red seal: conversations wait on you (the count rides above it as a tag). Source: `ui/art/mailbox.png` | <img src="rain/MAILBOX.sealed.png" height="128"> |

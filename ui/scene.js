@@ -407,7 +407,7 @@ export function drawScene(g, layout, actors, fillOf, now) {
     items.push({ y: s.y, draw: g2 => blit(g2, map, x, y, LENS[s.frame]) });
     floor.push(() => footShadow(g, shadowOf(map, x, y), shade));
   }
-  // the mailbox and its archive shelf beside the gate (mailbox.js: nothing while the feature is off, nor in the strip or
+  // the mailbox and its archive shelf in the Magos's sanctum (mailbox.js: nothing while the feature is off, nor in the strip or
   // the column), the red wax seal on the mailbox's front while letters wait on you (its count: overlay.js syncMailSeal)
   for (const d of mailboxDrawn(H)) {
     const [map, x, y] = mailboxArt(d);

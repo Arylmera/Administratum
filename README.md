@@ -476,8 +476,9 @@ reads: it never comments, labels, closes or writes anything on GitHub.
 - **Whose turn.** An open issue with your label alone is *your turn*; with exactly one other `to:` label, *their
   turn* (the other side's name is that label's part after `to:`); with both labels or none, *your turn* marked
   `label?`, since a human has to fix it. An issue closed in the last 30 days is *settled*; older ones are not shown.
-- **In the hall.** A mailbox and an archive shelf stand beside the gate, west of it, in the flat and 2.5D views (not
-  in the desktop strip or column). A red seal on the mailbox counts the conversations on your turn (no seal at
+- **In the hall.** A mailbox and an archive shelf stand in the Magos's sanctum: the pillar box beside his throne, the
+  shelf against the back wall behind him on his right, in the flat and 2.5D views (drawn in 3D there; not in the
+  desktop strip or column). A red seal on the mailbox counts the conversations on your turn (no seal at
   zero); the shelf fills as files gather under the repository's `archive/` folder (empty, 1-4, 5-14, 15 and more).
   With the feature off, the hall is laid out exactly as without it.
 - **In the header.** `✉ 1 to you · 4 to Christian`: your turn, their turn, and the other side's name. A world may
