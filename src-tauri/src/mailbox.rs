@@ -1,6 +1,6 @@
 //! The Mailbox: a GitHub repo where each issue is a conversation and a `to:<side>` label says whose turn it is.
 //! Read only. The pure rules (the config, whose turn, the snapshot, what newly turned to me), then the poller that
-//! fills them from `gh api` GETs, its cache, the `mailbox` event and the toast.
+//! fills them from `gh api graphql` reads (one call per poll), its cache, the `mailbox` event and the toast.
 use crate::ci::{Gh, GhError, RealGh};
 use chrono::{DateTime, Duration, Utc};
 use serde::Serialize;
@@ -127,7 +127,6 @@ struct Cached {
     state: String,
     labels: Vec<String>,
     closed_at: Option<String>,
-    updated_at: String,
     last_by: String,
     last_at: String,
 }
@@ -243,42 +242,60 @@ impl Mailbox {
         Some(next)
     }
 
-    /// The new issue cache and archive, or why not; nothing is kept on failure.
+    /// The new issue cache and archive, or why not; nothing is kept on failure. One `gh api graphql` call brings the
+    /// open issues, the ones closed in the last 30 days, each one's last comment and the archive tree; a list longer
+    /// than a page costs one more call per page.
     fn fetch(&self, gh: &dyn Gh, repo: &str, now: DateTime<Utc>) -> Result<(BTreeMap<u64, Cached>, Vec<ArchiveFile>), GhError> {
-        let since = (now - Duration::days(30)).format("%Y-%m-%dT%H:%M:%SZ");
-        // open ones whatever their age, and the ones closed in the last 30 days
-        let mut list = paged(gh, &format!("repos/{repo}/issues?state=open&per_page=100"))?;
-        list.extend(paged(gh, &format!("repos/{repo}/issues?state=closed&since={since}&per_page=100"))?);
+        let (owner, name) = repo.split_once('/').ok_or_else(|| GhError::Other(format!("not a repo: {repo}")))?;
+        let since = (now - Duration::days(30)).format("%Y-%m-%dT%H:%M:%SZ").to_string();
         let mut issues = self.issues.clone();
-        let mut closed_now = false;
-        for it in list.iter().filter(|i| i.get("pull_request").is_none()) {
-            let Some(n) = it["number"].as_u64() else { continue };
-            let updated = text(it, "updated_at");
-            let old = issues.get(&n);
-            if old.is_some_and(|o| o.updated_at == updated) {
-                continue;
+        let mut archive = vec![];
+        // the cursor of the next page of each list; `None` once that list is done
+        let mut after: [Option<Option<String>>; 2] = [Some(None), Some(None)];
+        for page in 1..=MAX_PAGES {
+            let mut args = vec!["api".to_string(), "graphql".into(), "-f".into(), format!("query={POLL_QUERY}")];
+            for (k, v) in [("owner", owner), ("name", name), ("since", since.as_str())] {
+                args.extend(["-f".into(), format!("{k}={v}")]);
             }
-            let state = text(it, "state");
-            // closed over 30 days ago, only touched since: never shown, so no call is spent on it
-            if state.eq_ignore_ascii_case("closed") && long_closed(it["closed_at"].as_str(), now) {
-                continue;
+            for (k, a) in ["open", "closed"].iter().zip(&after) {
+                args.extend(["-F".into(), format!("{k}={}", a.is_some())]);
+                if let Some(Some(c)) = a {
+                    args.extend(["-f".into(), format!("{k}After={c}")]);
+                }
             }
-            closed_now |= state.eq_ignore_ascii_case("closed") && !old.is_some_and(|o| o.state.eq_ignore_ascii_case("closed"));
-            // the last comment is the one page of one at the comment count; none: the author
-            let count = it["comments"].as_u64().unwrap_or(0);
-            let last = if count == 0 { Value::Null } else { json_of(&gh.run(&["api", &format!("repos/{repo}/issues/{n}/comments?per_page=1&page={count}")])?)? };
-            let (last_by, last_at) = match last.as_array().and_then(|c| c.last()) {
-                Some(c) => (text(&c["user"], "login"), text(c, "created_at")),
-                None => (text(&it["user"], "login"), text(it, "created_at")),
-            };
-            let labels = it["labels"].as_array().map(|l| l.iter().map(|l| text(l, "name")).collect()).unwrap_or_default();
-            let closed_at = it["closed_at"].as_str().map(String::from);
-            issues.insert(n, Cached { title: text(it, "title"), state, labels, closed_at, updated_at: updated, last_by, last_at });
+            args.extend(["-F".into(), format!("archive={}", page == 1)]);
+            let data = graphql(gh, &args.iter().map(String::as_str).collect::<Vec<_>>())?;
+            let r = &data["repository"];
+            if page == 1 {
+                archive = archive_of(&r["archive"]);
+            }
+            for (k, a) in ["open", "closed"].iter().zip(after.iter_mut()) {
+                if a.is_none() {
+                    continue;
+                }
+                for it in r[k]["nodes"].as_array().into_iter().flatten() {
+                    let Some(n) = it["number"].as_u64() else { continue };
+                    let state = text(it, "state");
+                    // closed over 30 days ago, only touched since: never shown
+                    if state.eq_ignore_ascii_case("closed") && long_closed(it["closedAt"].as_str(), now) {
+                        continue;
+                    }
+                    // the last comment; none: the author
+                    let (last_by, last_at) = match it["comments"]["nodes"].as_array().and_then(|c| c.last()) {
+                        Some(c) => (text(&c["author"], "login"), text(c, "createdAt")),
+                        None => (text(&it["author"], "login"), text(it, "createdAt")),
+                    };
+                    let labels = it["labels"]["nodes"].as_array().map(|l| l.iter().map(|l| text(l, "name")).collect()).unwrap_or_default();
+                    let closed_at = it["closedAt"].as_str().map(String::from);
+                    issues.insert(n, Cached { title: text(it, "title"), state, labels, closed_at, last_by, last_at });
+                }
+                let more = &r[k]["pageInfo"];
+                *a = more["endCursor"].as_str().filter(|_| more["hasNextPage"] == true).map(|c| Some(c.to_string()));
+            }
+            if after.iter().all(Option::is_none) {
+                break;
+            }
         }
-        let archive = match (&self.archive, closed_now) {
-            (Some(a), false) => a.clone(),
-            _ => list_archive(gh, repo)?,
-        };
         Ok((issues, archive))
     }
 
@@ -307,39 +324,49 @@ impl Mailbox {
     }
 }
 
-/// Every item of a list endpoint: pages of 100 until a short one (pull requests count, they are dropped later).
-fn paged(gh: &dyn Gh, base: &str) -> Result<Vec<Value>, GhError> {
-    let mut all = vec![];
-    for page in 1..=MAX_PAGES {
-        let url = if page == 1 { base.to_string() } else { format!("{base}&page={page}") };
-        let got = json_of(&gh.run(&["api", &url])?)?;
-        let got = got.as_array().ok_or_else(|| GhError::Other("unexpected gh output".into()))?;
-        all.extend(got.iter().cloned());
-        if got.len() < 100 {
-            break;
-        }
-    }
-    Ok(all)
-}
-
-/// A runaway repo cannot make a poll endless.
+/// A runaway repo cannot make a poll or a thread read endless.
 const MAX_PAGES: u32 = 20;
 
-/// `archive/<year>/<nnnn>-<slug>.md` files. No `archive/` folder is an empty archive.
-fn list_archive(gh: &dyn Gh, repo: &str) -> Result<Vec<ArchiveFile>, GhError> {
-    let top = match gh.run(&["api", &format!("repos/{repo}/contents/archive")]) {
-        Ok(t) => json_of(&t)?,
-        Err(GhError::NoAccess) => return Ok(vec![]),
-        Err(e) => return Err(e),
-    };
+/// The poll's one query. `$open`/`$closed` drop a list already fully read, `$archive` asks the tree on the first page
+/// only. Pull requests are not issues here, so none comes back.
+const POLL_QUERY: &str =
+    "query($owner:String!,$name:String!,$since:DateTime!,$open:Boolean!,$closed:Boolean!,$archive:Boolean!,$openAfter:String,$closedAfter:String){repository(owner:$owner,name:$name){\
+open:issues(states:OPEN,first:100,after:$openAfter)@include(if:$open){pageInfo{hasNextPage endCursor}nodes{...I}} \
+closed:issues(states:CLOSED,first:100,after:$closedAfter,filterBy:{since:$since})@include(if:$closed){pageInfo{hasNextPage endCursor}nodes{...I}} \
+archive:object(expression:\"HEAD:archive\")@include(if:$archive){...on Tree{entries{name type object{...on Tree{entries{name type}}}}}}}} \
+fragment I on Issue{number title state closedAt createdAt author{login} labels(first:50){nodes{name}} comments(last:1){nodes{author{login} createdAt}}}";
+
+/// One thread page: the viewer, the issue and up to 100 comments after `$after`.
+const THREAD_QUERY: &str = "query($owner:String!,$name:String!,$number:Int!,$after:String){viewer{login} repository(owner:$owner,name:$name){issue(number:$number){\
+title body createdAt author{login} comments(first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{author{login} createdAt body}}}}}";
+
+/// A `gh api graphql` call's `data`. GraphQL answers a missing repo with `NOT_FOUND` (and `gh` exits non-zero, its
+/// stderr the message), not an HTTP 404: both are mapped back to the REST errors the status line knows.
+fn graphql(gh: &dyn Gh, args: &[&str]) -> Result<Value, GhError> {
+    let out = gh.run(args).map_err(|e| match e {
+        GhError::Other(m) if m.to_ascii_lowercase().contains("could not resolve to a repository") => GhError::NoAccess,
+        e => e,
+    })?;
+    let v = json_of(&out)?;
+    if let Some(e) = v["errors"].as_array().and_then(|e| e.first()) {
+        return Err(match e["type"].as_str() {
+            Some("NOT_FOUND") if e["path"] == serde_json::json!(["repository"]) => GhError::NoAccess,
+            Some("RATE_LIMITED") => GhError::RateLimit(None),
+            _ => GhError::Other(crate::registry::clip(e["message"].as_str().unwrap_or("gh failed"))),
+        });
+    }
+    Ok(v["data"].clone())
+}
+
+/// `archive/<year>/<nnnn>-<slug>.md` files, from the `HEAD:archive` tree. No `archive/` folder is an empty archive.
+fn archive_of(tree: &Value) -> Vec<ArchiveFile> {
     let mut files = vec![];
-    for year in top.as_array().into_iter().flatten().filter(|e| e["type"] == "dir").map(|e| text(e, "name")).filter(|y| !y.is_empty() && y.bytes().all(|b| b.is_ascii_digit())) {
-        let listing = match gh.run(&["api", &format!("repos/{repo}/contents/archive/{year}")]) {
-            Ok(t) => json_of(&t)?,
-            Err(GhError::NoAccess) => continue,
-            Err(e) => return Err(e),
-        };
-        for f in listing.as_array().into_iter().flatten().filter(|f| f["type"] == "file").map(|f| text(f, "name")) {
+    for dir in tree["entries"].as_array().into_iter().flatten().filter(|e| e["type"] == "tree") {
+        let year = text(dir, "name");
+        if year.is_empty() || !year.bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        for f in dir["object"]["entries"].as_array().into_iter().flatten().filter(|f| f["type"] == "blob").map(|f| text(f, "name")) {
             let digits: String = f.chars().take_while(char::is_ascii_digit).collect();
             let Ok(number) = digits.parse::<u64>() else { continue };
             // a file `mailbox_archive_file` would refuse is not offered
@@ -350,7 +377,7 @@ fn list_archive(gh: &dyn Gh, repo: &str) -> Result<Vec<ArchiveFile>, GhError> {
         }
     }
     files.sort_by(|a, b| (&a.year, a.number).cmp(&(&b.year, b.number)));
-    Ok(files)
+    files
 }
 
 /// The toast for what newly turned to me between two polls: one title, or a count.
@@ -462,19 +489,42 @@ fn repo_of(cfg: &Config) -> Result<&str, String> {
 }
 
 /// One conversation: the issue and its comments, oldest first, and the viewer's login (asked on each read: a
-/// `gh auth switch` never leaves it stale).
+/// `gh auth switch` never leaves it stale). One `gh api graphql` call, one more per 100 comments beyond the first.
 pub fn thread(cfg: &Config, gh: &dyn Gh, number: u64) -> Result<Thread, String> {
     let repo = repo_of(cfg)?;
     let fail = |e: GhError| status_of(&e, repo);
-    let issue = json_of(&gh.run(&["api", &format!("repos/{repo}/issues/{number}")]).map_err(fail)?).map_err(fail)?;
-    let mut comments: Vec<Comment> = paged(gh, &format!("repos/{repo}/issues/{number}/comments?per_page=100"))
-        .map_err(fail)?
-        .iter()
-        .map(|c| Comment { author: text(&c["user"], "login"), at: text(c, "created_at"), body: text(c, "body") })
-        .collect();
-    comments.sort_by(|a, b| a.at.cmp(&b.at));
-    let viewer = gh.run(&["api", "user"]).ok().and_then(|o| json_of(&o).ok()).map(|u| text(&u, "login")).filter(|l| !l.is_empty());
-    Ok(Thread { title: text(&issue, "title"), body: text(&issue, "body"), author: text(&issue["user"], "login"), at: text(&issue, "created_at"), comments, viewer })
+    let (owner, name) = repo.split_once('/').ok_or_else(|| format!("not a repo: {repo}"))?;
+    let mut head: Option<Thread> = None;
+    let mut after: Option<String> = None;
+    for _ in 0..MAX_PAGES {
+        let mut args = vec!["api".to_string(), "graphql".into(), "-f".into(), format!("query={THREAD_QUERY}")];
+        args.extend(["-f".into(), format!("owner={owner}"), "-f".into(), format!("name={name}"), "-F".into(), format!("number={number}")]);
+        if let Some(c) = &after {
+            args.extend(["-f".into(), format!("after={c}")]);
+        }
+        let data = graphql(gh, &args.iter().map(String::as_str).collect::<Vec<_>>()).map_err(fail)?;
+        let issue = &data["repository"]["issue"];
+        if !issue.is_object() {
+            return Err(format!("no issue #{number} in {repo}"));
+        }
+        let t = head.get_or_insert_with(|| Thread {
+            title: text(issue, "title"),
+            body: text(issue, "body"),
+            author: text(&issue["author"], "login"),
+            at: text(issue, "createdAt"),
+            comments: vec![],
+            viewer: Some(text(&data["viewer"], "login")).filter(|l| !l.is_empty()),
+        });
+        let page = &issue["comments"];
+        t.comments.extend(page["nodes"].as_array().into_iter().flatten().map(|c| Comment { author: text(&c["author"], "login"), at: text(c, "createdAt"), body: text(c, "body") }));
+        after = page["pageInfo"]["endCursor"].as_str().filter(|_| page["pageInfo"]["hasNextPage"] == true).map(String::from);
+        if after.is_none() {
+            break;
+        }
+    }
+    let mut t = head.ok_or_else(|| format!("no issue #{number} in {repo}"))?;
+    t.comments.sort_by(|a, b| a.at.cmp(&b.at));
+    Ok(t)
 }
 
 /// The most an archive file may weigh.
@@ -756,64 +806,60 @@ mod tests {
     fn at(secs: i64) -> DateTime<Utc> {
         now() + Duration::seconds(secs)
     }
-    /// One item of an issues list, with no comment.
-    fn issue(n: u64, state: &str, labels: &[&str], updated: &str) -> Value {
-        json!({"number": n, "title": format!("Issue {n}"), "state": state, "comments": 0, "labels": labels.iter().map(|l| json!({"name": l})).collect::<Vec<_>>(),
-            "user": {"login": "Bob"}, "created_at": "2026-11-01T08:00:00Z", "updated_at": updated, "closed_at": if state == "closed" { json!("2026-11-27T09:00:00Z") } else { Value::Null }})
+    /// One issue node of the poll query, with no comment.
+    fn issue(n: u64, state: &str, labels: &[&str]) -> Value {
+        json!({"number": n, "title": format!("Issue {n}"), "state": state.to_ascii_uppercase(), "createdAt": "2026-11-01T08:00:00Z",
+            "closedAt": if state == "closed" { json!("2026-11-27T09:00:00Z") } else { Value::Null }, "author": {"login": "Bob"},
+            "labels": {"nodes": labels.iter().map(|l| json!({"name": l})).collect::<Vec<_>>()}, "comments": {"nodes": []}})
     }
-    fn talked(mut v: Value, comments: u64) -> Value {
-        v["comments"] = json!(comments);
+    /// The issue with its last comment.
+    fn talked(mut v: Value, by: &str, when: &str) -> Value {
+        v["comments"]["nodes"] = json!([{"author": {"login": by}, "createdAt": when}]);
         v
     }
     fn ok(v: Value) -> Result<String, GhError> {
         Ok(v.to_string())
     }
-    /// The open list, then the closed list: the first two answers of a poll.
-    fn lists(open: Vec<Value>, closed: Vec<Value>) -> Vec<Result<String, GhError>> {
-        vec![ok(json!(open)), ok(json!(closed))]
+    fn page(nodes: Vec<Value>, next: Option<&str>) -> Value {
+        json!({"pageInfo": {"hasNextPage": next.is_some(), "endCursor": next}, "nodes": nodes})
     }
-    fn with(mut v: Vec<Result<String, GhError>>, more: Vec<Result<String, GhError>>) -> Stub {
-        v.extend(more);
-        Stub::new(v)
+    /// One answer of the poll query.
+    fn answer(open: Vec<Value>, closed: Vec<Value>, archive: Value) -> Result<String, GhError> {
+        ok(json!({"data": {"repository": {"open": page(open, None), "closed": page(closed, None), "archive": archive}}}))
     }
-    fn comment(by: &str, when: &str) -> Value {
-        json!({"user": {"login": by}, "created_at": when, "body": "x"})
+    /// A poll answered in its one call, with no archive folder.
+    fn lists(open: Vec<Value>, closed: Vec<Value>) -> Stub {
+        Stub::new(vec![answer(open, closed, Value::Null)])
     }
-    fn archive_dirs() -> Result<String, GhError> {
-        ok(json!([{"name": "2026", "type": "dir", "path": "archive/2026"}, {"name": "README.md", "type": "file", "path": "archive/README.md"}]))
+    /// An `archive/` tree of one year folder holding `files`, and a README beside it.
+    fn tree(files: &[&str]) -> Value {
+        json!({"entries": [
+            {"name": "2026", "type": "tree", "object": {"entries": files.iter().map(|f| json!({"name": f, "type": "blob"})).collect::<Vec<_>>()}},
+            {"name": "README.md", "type": "blob", "object": {}}
+        ]})
     }
-    fn archive_year() -> Result<String, GhError> {
-        ok(json!([{"name": "0007-first-letter.md", "type": "file", "path": "archive/2026/0007-first-letter.md"}, {"name": "notes.txt", "type": "file", "path": "archive/2026/notes.txt"}]))
+    /// The variables of a poll call, as `gh` gets them after the query.
+    fn vars(log: &str) -> &str {
+        log.split_once(" -f owner=").map(|(_, v)| v).unwrap_or("")
     }
-    const OPEN: &str = "api repos/Octo/Repo/issues?state=open&per_page=100";
-    const CLOSED: &str = "api repos/Octo/Repo/issues?state=closed&since=2026-10-30T12:00:00Z&per_page=100";
 
-    /// A first poll of two issues: #1 yours with two comments, #2 theirs with none, and one archived file.
+    /// A first poll of two issues: #1 yours with a last comment, #2 theirs with none, and one archived file.
     fn first_poll(mb: &mut Mailbox) -> (Snapshot, Stub) {
-        let gh = with(
-            lists(vec![talked(issue(1, "open", &["to:me"], "2026-11-28T10:00:00Z"), 2), issue(2, "open", &["to:alice"], "2026-11-28T11:00:00Z"), json!({"number": 9, "pull_request": {}})], vec![]),
-            vec![ok(json!([comment("Alice", "2026-11-28T10:00:00Z")])), archive_dirs(), archive_year()],
-        );
+        let gh =
+            Stub::new(vec![answer(vec![talked(issue(1, "open", &["to:me"]), "Alice", "2026-11-28T10:00:00Z"), issue(2, "open", &["to:alice"])], vec![], tree(&["0007-first-letter.md", "notes.txt"]))]);
         let snap = mb.poll(&cfg(), &gh, now()).expect("a first snapshot");
         (snap, gh)
     }
 
     #[test]
-    fn first_poll_builds_the_snapshot_with_the_gh_calls_of_the_brief() {
+    fn first_poll_is_one_gh_call() {
         let (s, gh) = first_poll(&mut Mailbox::default());
-        assert_eq!(
-            gh.log(),
-            vec![
-                OPEN.to_string(),
-                CLOSED.into(),
-                "api repos/Octo/Repo/issues/1/comments?per_page=1&page=2".into(),
-                "api repos/Octo/Repo/contents/archive".into(),
-                "api repos/Octo/Repo/contents/archive/2026".into(),
-            ],
-            "#2 has no comment: no call"
-        );
+        let log = gh.log();
+        assert_eq!(log.len(), 1, "issues, last comments and archive in one call: {log:#?}");
+        assert!(log[0].starts_with("api graphql -f query=query("));
+        assert_eq!(vars(&log[0]), "Octo -f name=Repo -f since=2026-10-30T12:00:00Z -F open=true -F closed=true -F archive=true");
         assert_eq!((s.repo.as_str(), s.me.as_str(), s.status.as_str()), ("Octo/Repo", "to:me", "gh ready"));
-        assert_eq!(s.conversations.len(), 2, "the pull request is dropped");
+        assert_eq!(s.conversations.len(), 2);
         let c1 = s.conversations.iter().find(|c| c.number == 1).unwrap();
         assert_eq!((c1.turn, c1.last_by.as_str(), c1.last_at.as_str()), (Turn::Yours, "Alice", "2026-11-28T10:00:00Z"));
         assert_eq!(c1.url, "https://github.com/Octo/Repo/issues/1");
@@ -824,55 +870,58 @@ mod tests {
 
     #[test]
     fn an_open_issue_quiet_for_60_days_is_in_the_snapshot() {
-        let gh = with(lists(vec![issue(5, "open", &["to:alice"], "2026-09-30T10:00:00Z")], vec![]), vec![Err(GhError::NoAccess)]);
-        let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
+        let s = Mailbox::default().poll(&cfg(), &lists(vec![issue(5, "open", &["to:alice"])], vec![]), now()).unwrap();
         assert_eq!(s.conversations.iter().map(|c| c.number).collect::<Vec<_>>(), vec![5]);
     }
 
     #[test]
-    fn the_open_list_is_paged_until_a_short_page() {
-        let page = |from: u64, n: u64| ok(json!((from..from + n).map(|i| issue(i, "open", &["to:alice"], "2026-11-28T10:00:00Z")).collect::<Vec<_>>()));
-        let gh = Stub::new(vec![page(1, 100), page(101, 5), ok(json!([])), Err(GhError::NoAccess)]);
+    fn a_long_list_is_paged_by_its_cursor_and_only_it() {
+        let nodes = |from: u64, n: u64| (from..from + n).map(|i| issue(i, "open", &["to:alice"])).collect::<Vec<_>>();
+        let first = ok(json!({"data": {"repository": {"open": page(nodes(1, 100), Some("c1")), "closed": page(vec![issue(500, "closed", &[])], None), "archive": Value::Null}}}));
+        let second = ok(json!({"data": {"repository": {"open": page(nodes(101, 5), None)}}}));
+        let gh = Stub::new(vec![first, second]);
         let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
-        assert_eq!(s.conversations.len(), 105);
-        assert_eq!(gh.log()[..3], [OPEN.to_string(), format!("{OPEN}&page=2"), CLOSED.to_string()]);
+        assert_eq!(s.conversations.len(), 106);
+        let log = gh.log();
+        assert_eq!(log.len(), 2);
+        assert_eq!(vars(&log[1]), "Octo -f name=Repo -f since=2026-10-30T12:00:00Z -F open=true -f openAfter=c1 -F closed=false -F archive=false");
     }
 
     #[test]
-    fn the_last_comment_of_a_long_thread_is_fetched_directly() {
-        let gh = with(lists(vec![talked(issue(3, "open", &["to:me"], "2026-11-28T10:00:00Z"), 150)], vec![]), vec![ok(json!([comment("Zed", "2026-11-28T09:30:00Z")])), Err(GhError::NoAccess)]);
-        let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
-        assert_eq!(gh.log()[2], "api repos/Octo/Repo/issues/3/comments?per_page=1&page=150");
-        assert_eq!((s.conversations[0].last_by.as_str(), s.conversations[0].last_at.as_str()), ("Zed", "2026-11-28T09:30:00Z"));
+    fn a_next_page_without_a_cursor_ends_the_list() {
+        let first = ok(json!({"data": {"repository": {"open": {"pageInfo": {"hasNextPage": true, "endCursor": null}, "nodes": []}, "closed": page(vec![], None)}}}));
+        let gh = Stub::new(vec![first]);
+        Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
+        assert_eq!(gh.log().len(), 1);
     }
 
     #[test]
     fn an_archive_name_the_read_would_refuse_is_not_listed() {
-        let year = ok(json!([{"name": "0001-ok.md", "type": "file"}, {"name": "0002-a b.md", "type": "file"}, {"name": "0003-\u{e9}.md", "type": "file"}]));
-        let gh = with(lists(vec![], vec![]), vec![archive_dirs(), year]);
+        let gh = Stub::new(vec![answer(vec![], vec![], tree(&["0001-ok.md", "0002-a b.md", "0003-\u{e9}.md"]))]);
         let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
         assert_eq!(s.archive.iter().map(|a| a.number).collect::<Vec<_>>(), vec![1]);
     }
 
     #[test]
     fn the_archive_title_is_the_slug_made_readable() {
-        let year = ok(json!([{"name": "0123-a-long-slug-here.md", "type": "file"}, {"name": "0124.md", "type": "file"}]));
-        let gh = with(lists(vec![], vec![]), vec![archive_dirs(), year]);
+        let gh = Stub::new(vec![answer(vec![], vec![], tree(&["0123-a-long-slug-here.md", "0124.md"]))]);
         let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
         assert_eq!(s.archive.iter().map(|a| (a.number, a.title.as_deref())).collect::<Vec<_>>(), vec![(123, Some("a long slug here")), (124, None)]);
     }
 
     #[test]
-    fn an_issue_closed_over_30_days_ago_but_touched_since_costs_no_call_after_the_lists() {
-        let mut old = talked(issue(4, "closed", &["to:alice"], "2026-11-20T10:00:00Z"), 3);
-        old["closed_at"] = json!("2026-10-01T09:00:00Z");
-        let mut mb = Mailbox::default();
-        let first = with(lists(vec![], vec![old.clone()]), vec![Err(GhError::NoAccess)]);
-        let s = mb.poll(&cfg(), &first, now()).unwrap();
-        assert_eq!((s.status.as_str(), s.conversations.len()), ("gh ready", 0), "not shown, no comment call");
-        let again = Stub::new(lists(vec![], vec![old]));
-        assert_eq!(mb.poll(&cfg(), &again, at(120)), None);
-        assert_eq!(again.log().len(), 2, "the two lists only: no comments, no archive");
+    fn only_year_folders_of_the_archive_count() {
+        let t = json!({"entries": [{"name": "drafts", "type": "tree", "object": {"entries": [{"name": "0001-x.md", "type": "blob"}]}}]});
+        let s = Mailbox::default().poll(&cfg(), &Stub::new(vec![answer(vec![], vec![], t)]), now()).unwrap();
+        assert!(s.archive.is_empty());
+    }
+
+    #[test]
+    fn an_issue_closed_over_30_days_ago_but_touched_since_is_not_shown() {
+        let mut old = talked(issue(4, "closed", &["to:alice"]), "Zed", "2026-11-20T10:00:00Z");
+        old["closedAt"] = json!("2026-10-01T09:00:00Z");
+        let s = Mailbox::default().poll(&cfg(), &lists(vec![], vec![old]), now()).unwrap();
+        assert_eq!((s.status.as_str(), s.conversations.len()), ("gh ready", 0));
     }
 
     #[test]
@@ -885,36 +934,16 @@ mod tests {
     }
 
     #[test]
-    fn comments_are_fetched_again_only_for_an_issue_whose_updated_at_moved() {
+    fn a_later_poll_is_one_call_and_takes_the_new_state() {
         let mut mb = Mailbox::default();
         first_poll(&mut mb);
-        let gh = with(
-            lists(vec![talked(issue(1, "open", &["to:me"], "2026-11-28T10:00:00Z"), 2), talked(issue(2, "open", &["to:me"], "2026-11-29T12:01:00Z"), 1)], vec![]),
-            vec![ok(json!([comment("Alice", "2026-11-29T12:01:00Z")]))],
-        );
+        let gh = lists(vec![talked(issue(2, "open", &["to:me"]), "Alice", "2026-11-29T12:01:00Z")], vec![issue(1, "closed", &["to:me"])]);
         let s = mb.poll(&cfg(), &gh, at(120)).expect("#2 turned");
-        assert_eq!(
-            gh.log(),
-            vec![OPEN.to_string(), "api repos/Octo/Repo/issues?state=closed&since=2026-10-30T12:02:00Z&per_page=100".into(), "api repos/Octo/Repo/issues/2/comments?per_page=1&page=1".into()]
-        );
+        assert_eq!(gh.log().len(), 1);
+        assert!(vars(&gh.log()[0]).contains("since=2026-10-30T12:02:00Z"));
         assert_eq!(s.conversations.iter().find(|c| c.number == 2).unwrap().turn, Turn::Yours);
-        assert_eq!(s.conversations.len(), 2, "#1 stays from the cache");
-        assert_eq!(s.archive.len(), 1, "the archive is not listed again");
-    }
-
-    #[test]
-    fn the_archive_is_listed_again_only_after_an_issue_closed() {
-        let mut mb = Mailbox::default();
-        first_poll(&mut mb);
-        let gh = with(
-            lists(vec![issue(2, "open", &["to:alice"], "2026-11-28T11:00:00Z")], vec![talked(issue(1, "closed", &["to:me"], "2026-11-29T12:01:00Z"), 3)]),
-            vec![ok(json!([comment("Alice", "2026-11-29T12:01:00Z")])), archive_dirs(), archive_year()],
-        );
-        let s = mb.poll(&cfg(), &gh, at(120)).unwrap();
-        assert_eq!(gh.log().len(), 5);
-        assert!(gh.log()[2].ends_with("/issues/1/comments?per_page=1&page=3"));
-        assert!(gh.log()[3].ends_with("/contents/archive") && gh.log()[4].ends_with("/contents/archive/2026"));
         assert_eq!(s.conversations.iter().find(|c| c.number == 1).unwrap().turn, Turn::Settled);
+        assert!(s.archive.is_empty(), "the archive is read on every poll: the folder is gone");
     }
 
     #[test]
@@ -932,6 +961,20 @@ mod tests {
     }
 
     #[test]
+    fn graphql_errors_map_to_the_rest_statuses() {
+        let err = |t: &str, path: Value, m: &str| ok(json!({"data": {"repository": null}, "errors": [{"type": t, "path": path, "message": m}]}));
+        for (answer, status) in [
+            (err("NOT_FOUND", json!(["repository"]), "Could not resolve to a Repository"), "no access to Octo/Repo"),
+            (Err(GhError::Other("gh: Could not resolve to a Repository with the name 'Octo/Repo'.".into())), "no access to Octo/Repo"),
+            (err("RATE_LIMITED", json!(null), "API rate limit exceeded"), "gh rate limited"),
+            (err("FORBIDDEN", json!(["repository", "open"]), "Resource not accessible"), "Resource not accessible"),
+        ] {
+            let s = Mailbox::default().poll(&cfg(), &Stub::new(vec![answer]), now()).unwrap();
+            assert_eq!(s.status, status);
+        }
+    }
+
+    #[test]
     fn a_failed_first_poll_gives_an_empty_snapshot_with_the_status() {
         let s = Mailbox::default().poll(&cfg(), &Stub::always(Err(GhError::NotLoggedIn)), now()).unwrap();
         assert_eq!((s.status.as_str(), s.conversations.len()), ("gh not logged in", 0));
@@ -942,11 +985,11 @@ mod tests {
         let mut mb = Mailbox::default();
         first_poll(&mut mb);
         let other = Config { repo: Some("Bob/Other".into()), ..cfg() };
-        let gh = with(lists(vec![], vec![]), vec![Err(GhError::NoAccess)]);
+        let gh = lists(vec![], vec![]);
         let s = mb.poll(&other, &gh, at(5)).expect("a new snapshot at once");
         assert_eq!(s.repo, "Bob/Other");
         assert!(s.conversations.is_empty() && s.archive.is_empty());
-        assert!(gh.log().iter().all(|c| c.contains("Bob/Other")));
+        assert!(vars(&gh.log()[0]).starts_with("Bob -f name=Other "));
         assert_eq!(mb.take_toast(), None);
     }
 
@@ -961,8 +1004,7 @@ mod tests {
 
     #[test]
     fn empty_repo_without_archive() {
-        let gh = with(lists(vec![], vec![]), vec![Err(GhError::NoAccess)]);
-        let s = Mailbox::default().poll(&cfg(), &gh, now()).unwrap();
+        let s = Mailbox::default().poll(&cfg(), &lists(vec![], vec![]), now()).unwrap();
         assert!(s.archive.is_empty() && s.conversations.is_empty());
         assert_eq!(s.status, "gh ready");
     }
@@ -971,9 +1013,9 @@ mod tests {
     fn poll_returns_none_when_nothing_changed() {
         let mut mb = Mailbox::default();
         first_poll(&mut mb);
-        let gh = Stub::new(lists(vec![talked(issue(1, "open", &["to:me"], "2026-11-28T10:00:00Z"), 2), issue(2, "open", &["to:alice"], "2026-11-28T11:00:00Z")], vec![]));
+        let gh = Stub::new(vec![answer(vec![talked(issue(1, "open", &["to:me"]), "Alice", "2026-11-28T10:00:00Z"), issue(2, "open", &["to:alice"])], vec![], tree(&["0007-first-letter.md"]))]);
         assert_eq!(mb.poll(&cfg(), &gh, at(120)), None);
-        assert_eq!(gh.log().len(), 2);
+        assert_eq!(gh.log().len(), 1);
     }
 
     #[test]
@@ -981,19 +1023,16 @@ mod tests {
         let mut mb = Mailbox::default();
         first_poll(&mut mb);
         assert_eq!(mb.take_toast(), None, "the first poll is a baseline");
-        let gh = with(
-            lists(vec![talked(issue(1, "open", &["to:me"], "2026-11-28T10:00:00Z"), 2), talked(issue(2, "open", &["to:me"], "2026-11-29T12:01:00Z"), 1)], vec![]),
-            vec![ok(json!([comment("Alice", "2026-11-29T12:01:00Z")]))],
-        );
+        let gh = lists(vec![talked(issue(1, "open", &["to:me"]), "Alice", "2026-11-28T10:00:00Z"), talked(issue(2, "open", &["to:me"]), "Alice", "2026-11-29T12:01:00Z")], vec![]);
         mb.poll(&cfg(), &gh, at(120)).unwrap();
         assert_eq!(mb.take_toast().as_deref(), Some("Issue 2 \u{2014} your turn"));
         assert_eq!(mb.take_toast(), None, "taken once");
 
         // all three theirs, then all three yours
-        let all = |side: &str, t: &str| lists((1..=3).map(|n| issue(n, "open", &[side], t)).collect(), vec![]);
-        mb.poll(&cfg(), &Stub::new(all("to:alice", "2026-11-29T12:03:00Z")), at(240)).unwrap();
+        let all = |side: &str| lists((1..=3).map(|n| issue(n, "open", &[side])).collect(), vec![]);
+        mb.poll(&cfg(), &all("to:alice"), at(240)).unwrap();
         mb.take_toast();
-        mb.poll(&cfg(), &Stub::new(all("to:me", "2026-11-29T12:05:00Z")), at(360)).unwrap();
+        mb.poll(&cfg(), &all("to:me"), at(360)).unwrap();
         assert_eq!(mb.take_toast().as_deref(), Some("3 conversations \u{2014} your turn"));
     }
 
@@ -1001,10 +1040,8 @@ mod tests {
     fn no_toast_when_the_setting_is_off() {
         let mut mb = Mailbox::default();
         let quiet = Config { toast: false, ..cfg() };
-        let first = with(lists(vec![issue(1, "open", &["to:alice"], "2026-11-28T10:00:00Z")], vec![]), vec![Err(GhError::NoAccess)]);
-        mb.poll(&quiet, &first, now()).unwrap();
-        let next = Stub::new(lists(vec![issue(1, "open", &["to:me"], "2026-11-29T12:01:00Z")], vec![]));
-        mb.poll(&quiet, &next, at(120)).unwrap();
+        mb.poll(&quiet, &lists(vec![issue(1, "open", &["to:alice"])], vec![]), now()).unwrap();
+        mb.poll(&quiet, &lists(vec![issue(1, "open", &["to:me"])], vec![]), at(120)).unwrap();
         assert_eq!(mb.take_toast(), None);
     }
 
@@ -1012,8 +1049,7 @@ mod tests {
     fn a_failed_first_poll_is_not_the_baseline() {
         let mut mb = Mailbox::default();
         mb.poll(&cfg(), &Stub::always(Err(GhError::NotLoggedIn)), now()).unwrap();
-        let gh = with(lists(vec![issue(1, "open", &["to:me"], "2026-11-28T10:00:00Z")], vec![]), vec![Err(GhError::NoAccess)]);
-        mb.poll(&cfg(), &gh, at(120)).unwrap();
+        mb.poll(&cfg(), &lists(vec![issue(1, "open", &["to:me"])], vec![]), at(120)).unwrap();
         assert_eq!(mb.take_toast(), None, "the first good poll is the baseline");
     }
 
@@ -1040,8 +1076,7 @@ mod tests {
         let s = mb.poll_guarded(&cfg(), &PanicGh, now()).expect("a status snapshot");
         assert_eq!(s.status, "mailbox poll failed");
         assert!(!mb.due(at(119)), "the failed poll is not retried before the floor");
-        let gh = with(lists(vec![issue(1, "open", &["to:alice"], "2026-11-28T10:00:00Z")], vec![]), vec![Err(GhError::NoAccess)]);
-        let s = mb.poll_guarded(&cfg(), &gh, at(120)).expect("recovered");
+        let s = mb.poll_guarded(&cfg(), &lists(vec![issue(1, "open", &["to:alice"])], vec![]), at(120)).expect("recovered");
         assert_eq!((s.status.as_str(), s.conversations.len()), ("gh ready", 1));
     }
 
@@ -1081,23 +1116,34 @@ mod tests {
         assert!(!store(&Mutex::new(Shared { cfg: None, snap: None }), &cfg(), &s));
     }
 
-    fn issue_json() -> Result<String, GhError> {
-        ok(json!({"number": 7, "title": "Hello", "body": "the **body**", "user": {"login": "Bob"}, "created_at": "2026-11-01T08:00:00Z"}))
+    /// One answer of the thread query: the viewer, the issue and a page of comments.
+    fn thread_page(viewer: Value, issue: Value, comments: Vec<Value>, next: Option<&str>) -> Result<String, GhError> {
+        let mut issue = issue;
+        if issue.is_object() {
+            issue["comments"] = page(comments, next);
+        }
+        ok(json!({"data": {"viewer": {"login": viewer}, "repository": {"issue": issue}}}))
+    }
+    fn hello() -> Value {
+        json!({"title": "Hello", "body": "the **body**", "author": {"login": "Bob"}, "createdAt": "2026-11-01T08:00:00Z"})
     }
 
     #[test]
-    fn thread_maps_body_and_comments_oldest_first() {
-        let gh = Stub::new(vec![
-            issue_json(),
-            ok(json!([
-                {"user": {"login": "Zed"}, "created_at": "2026-11-03T08:00:00Z", "body": "second"},
-                {"user": {"login": "Alice"}, "created_at": "2026-11-02T08:00:00Z", "body": "first"},
-                {"user": null, "created_at": "2026-11-04T08:00:00Z", "body": null}
-            ])),
-            ok(json!({"login": "Alice"})),
-        ]);
+    fn thread_is_one_gh_call_and_maps_body_and_comments_oldest_first() {
+        let gh = Stub::new(vec![thread_page(
+            json!("Alice"),
+            hello(),
+            vec![
+                json!({"author": {"login": "Zed"}, "createdAt": "2026-11-03T08:00:00Z", "body": "second"}),
+                json!({"author": {"login": "Alice"}, "createdAt": "2026-11-02T08:00:00Z", "body": "first"}),
+                json!({"author": null, "createdAt": "2026-11-04T08:00:00Z", "body": null}),
+            ],
+            None,
+        )]);
         let t = thread(&cfg(), &gh, 7).unwrap();
-        assert_eq!(gh.log(), vec!["api repos/Octo/Repo/issues/7".to_string(), "api repos/Octo/Repo/issues/7/comments?per_page=100".into(), "api user".into()]);
+        let log = gh.log();
+        assert_eq!(log.len(), 1, "issue, comments and viewer in one call: {log:#?}");
+        assert!(log[0].starts_with("api graphql -f query=query(") && log[0].ends_with(" -f owner=Octo -f name=Repo -F number=7"));
         assert_eq!(t.viewer.as_deref(), Some("Alice"));
         assert_eq!(serde_json::to_value(&t).unwrap()["viewer"], "Alice");
         assert_eq!((t.title.as_str(), t.body.as_str(), t.author.as_str(), t.at.as_str()), ("Hello", "the **body**", "Bob", "2026-11-01T08:00:00Z"));
@@ -1106,13 +1152,27 @@ mod tests {
     }
 
     #[test]
+    fn a_long_thread_is_paged_by_its_cursor() {
+        let c = |i: u32| json!({"author": {"login": "Zed"}, "createdAt": format!("2026-11-02T08:{:02}:{:02}Z", i / 60, i % 60), "body": i.to_string()});
+        let gh = Stub::new(vec![thread_page(json!("Alice"), hello(), (0..100).map(c).collect(), Some("k1")), thread_page(json!("Alice"), hello(), (100..103).map(c).collect(), None)]);
+        let t = thread(&cfg(), &gh, 7).unwrap();
+        assert_eq!(t.comments.len(), 103);
+        assert_eq!(gh.log().len(), 2);
+        assert!(gh.log()[1].ends_with(" -F number=7 -f after=k1"));
+    }
+
+    #[test]
     fn thread_without_body_and_errors() {
-        let gh = Stub::new(vec![ok(json!({"title": "T", "body": null, "user": {"login": "a"}, "created_at": "x"})), ok(json!([])), Err(GhError::NoAccess)]);
+        let gh = Stub::new(vec![thread_page(Value::Null, json!({"title": "T", "body": null, "author": {"login": "a"}, "createdAt": "x"}), vec![], None)]);
         let t = thread(&cfg(), &gh, 1).unwrap();
-        assert_eq!((t.body.as_str(), t.viewer), ("", None), "a failed `gh api user` still reads the thread");
-        let gh = Stub::new(vec![ok(json!({"title": "T", "user": {"login": "a"}})), ok(json!([])), ok(json!({"login": null}))]);
-        assert_eq!(thread(&cfg(), &gh, 1).unwrap().viewer, None, "no login: no viewer");
+        assert_eq!((t.body.as_str(), t.viewer), ("", None), "no login: no viewer");
         assert_eq!(thread(&cfg(), &Stub::always(Err(GhError::NoAccess)), 1).unwrap_err(), "no access to Octo/Repo");
+        let gone = ok(
+            json!({"data": {"viewer": {"login": "a"}, "repository": {"issue": null}}, "errors": [{"type": "NOT_FOUND", "path": ["repository", "issue"], "message": "Could not resolve to an Issue with the number of 9."}]}),
+        );
+        assert_eq!(thread(&cfg(), &Stub::new(vec![gone]), 9).unwrap_err(), "Could not resolve to an Issue with the number of 9.");
+        let null = ok(json!({"data": {"viewer": {"login": "a"}, "repository": {"issue": null}}}));
+        assert_eq!(thread(&cfg(), &Stub::new(vec![null]), 9).unwrap_err(), "no issue #9 in Octo/Repo");
     }
 
     #[test]
