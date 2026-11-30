@@ -1,11 +1,11 @@
 // Shared sizes and shapes for the mailbox and its archive shelf (tools/mailbox_art.mjs). Frames are rows of key.gpl
 // chars, '.' clear. Art px; the hall draws them at half that, logical (ui/mailbox.js MAILBOX_SIZE, SHELF_SIZE).
-export const MAILBOX = [16, 28], SHELF = [24, 24];
+export const MAILBOX = [20, 32], SHELF = [24, 24];
 export const NAMES = ['MAILBOX', 'SHELF_ARCHIVE.0', 'SHELF_ARCHIVE.1', 'SHELF_ARCHIVE.2', 'SHELF_ARCHIVE.3'];
 export const SIZES = Object.fromEntries(NAMES.map(n => [n, n === 'MAILBOX' ? MAILBOX : SHELF]));
 // Foot (where it stands, bottom centre); the mailbox's seal: the top-left of the red wax seal (COMMIT_SEAL, 8 x 15)
 // hung on its front under the slot while letters wait on you (scene.js).
-export const ANCHORS = { MAILBOX: { foot: [8, 28], seal: [4, 10] }, SHELF_ARCHIVE: { foot: [12, 24] } };
+export const ANCHORS = { MAILBOX: { foot: [10, 32], seal: [6, 11] }, SHELF_ARCHIVE: { foot: [12, 24] } };
 
 export const grid = (w, h, f) => Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => f(x, y) ?? '.').join(''));
 // Lays rows (a picture, '.' clear) over a frame at (x, y).
@@ -37,35 +37,39 @@ export const shelf = (n, crown = false) => {
   return rows;
 };
 
-// A pillar post box: a brass-capped dome, a letter slot (n) under its lip, a cast-iron body (l lit edge, M shade), a
-// brass band and a stepped iron plinth on the floor.
+// A pillar post box: a brass-capped dome, a letter slot (n) under its lip, a cast-iron body (l lit edge, M shade) with a
+// brass cog boss, a brass band and a stepped iron plinth on the floor. 20 x 32: the body 16 wide, outline included.
 export const mailbox = () => [
-  '.....kkkkkk.....',
-  '...kkhhhhhhkk...',
-  '..khhggggggGGk..',
-  '.kggggggggggGGk.',
-  '.kkkkkkkkkkkkkk.',
-  '..kmmmmmmmmmMk..',
-  '..klllllllllMk..',
-  '..knnnnnnnnnnk..',
-  '..kMMMMMMMMMMk..',
-  '..kmmmmmmmmmMk..',
-  '..klmmmmmmmmMk..',
-  '..klmmmmmmmmMk..',
-  '..klmmgggmmmMk..',
-  '..klmghhhGmmMk..',
-  '..klmgGhGGmmMk..',
-  '..klmmGGGmmmMk..',
-  '..klmmmmmmmmMk..',
-  '..klmmmmmmmmMk..',
-  '..klmmmmmmmmMk..',
-  '..klmmmmmmmmMk..',
-  '..klmmmmmmmmMk..',
-  '..kmmmmmmmmmMk..',
-  '.kkkkkkkkkkkkkk.',
-  '.khggggggggGGGk.',
-  '.kkkkkkkkkkkkkk.',
-  'kmlllllllllllMMk',
-  'kmmmmmmmmmmmMMMk',
-  'kkkkkkkkkkkkkkkk',
+  '......kkkkkkkk......',
+  '....kkhhhhhhhhkk....',
+  '...khhggggggggGGk...',
+  '..khgggggggggggGGk..',
+  '..kggggggggggggGGk..',
+  '.kkkkkkkkkkkkkkkkkk.',
+  '..kmmmmmmmmmmmmmMk..',
+  '..klllllllllllllMk..',
+  '..knnnnnnnnnnnnnnk..',
+  '..kMMMMMMMMMMMMMMk..',
+  '..kmmmmmmmmmmmmmMk..',
+  '..klmmmmmmmmmmmmMk..',
+  '..klmmmmmmmmmmmmMk..',
+  '..klmmmmmggmmmmmMk..',
+  '..klmmmmghhGmmmmMk..',
+  '..klmmmghkkhGmmmMk..',
+  '..klmmmgkhhkGmmmMk..',
+  '..klmmmmGhhGmmmmMk..',
+  '..klmmmmmGGmmmmmMk..',
+  '..klmmmmmmmmmmmmMk..',
+  '..klmmmmmmmmmmmmMk..',
+  '..klmmmmmmmmmmmmMk..',
+  '..klmmmmmmmmmmmmMk..',
+  '..klmmmmmmmmmmmmMk..',
+  '..klmmmmmmmmmmmmMk..',
+  '..kmmmmmmmmmmmmmMk..',
+  '.kkkkkkkkkkkkkkkkkk.',
+  '.khggggggggggggGGGk.',
+  '.kkkkkkkkkkkkkkkkkk.',
+  'kmllllllllllllllMMMk',
+  'kmmmmmmmmmmmmmmMMMMk',
+  'kkkkkkkkkkkkkkkkkkkk',
 ];

@@ -42,7 +42,7 @@ export const shelfFrame = n => `SHELF_ARCHIVE.${n >= 15 ? 3 : n >= 5 ? 2 : n >= 
 // nearly to the floor, so the shelf stands just east of it).
 // The same spots in every hall that keeps the corner; none in the desktop strip or the column, none in a hall that keeps
 // no corner for them (H.mailbox: the feature off, no repo). mailbox.test.mjs checks them against the layout's own rects.
-export const MAILBOX_SIZE = [8, 14], SHELF_SIZE = [12, 12];
+export const MAILBOX_SIZE = [10, 16], SHELF_SIZE = [12, 12];
 export function mailboxSpots(H) {
   if (!H?.entry || !H.mailbox || H.strip || H.column) return null; // no corner kept (the feature off: hallplan.js hallMailbox)
   const mailbox = { x: H.ox + 244, y: H.sd + 152 }; // west of the candles (the stack stood over their foot)

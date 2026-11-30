@@ -199,6 +199,13 @@ for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'sett
       assert.ok(sp.shelf.x > T.x && sp.shelf.x - T.x <= 40, `${tag}: the shelf east of the throne`);
     }
   }
+  // the bigger pillar box: 10 x 16 logical, its frame that size, the red seal hung inside it
+  assert.deepEqual(MAILBOX_SIZE, [10, 16]);
+  assert.deepEqual(size(MAPS.MAILBOX), MAILBOX_SIZE, 'the frame is the size the hall places');
+  {
+    const [sx, sy] = PROP_AT.MAILBOX.seal.map(v => v * RES), [fw, fh] = [MAPS.MAILBOX[0].length, MAPS.MAILBOX.length];
+    assert.ok(sx >= 0 && sy >= 0 && sx + MAPS.COMMIT_SEAL[0].length <= fw && sy + MAPS.COMMIT_SEAL.length <= fh, 'the seal inside the frame');
+  }
   // the two sanctum paper stacks make way while the corner is kept, and stand while it is not
   {
     setHallPlan('open');
