@@ -259,9 +259,10 @@ holds real colours: the theme's `px` says what colour each slot is, so the same 
   redraw `glyph agy`, in the palette slots `u` (its arms) and `+` (its core): the app colours those, not your theme.
 
 To see every sprite as the app draws it, serve a clone of the Administratum repository (`python -m http.server 8123`
-at its root) and open `http://localhost:8123/tools/sprites.html`, or browse the gallery in [`docs/sprites/`](sprites/README.md).
-`node tools/sprite_sheet.mjs --list` names every sprite and its family. The viewer shows the shipped themes only;
-your own you see in the app.
+at its root) and open `http://localhost:8123/ui/sprites.html`, or browse the gallery in [`docs/sprites/`](sprites/README.md).
+`node tools/sprite_sheet.mjs --list` names every sprite and its family. Served from source, the viewer shows the
+shipped themes only. In the app, Settings → Appearance → *Sprite gallery* shows your installed themes too, as extra
+columns after the shipped ones: the quickest way to check every sprite of your pack.
 
 **The families and their frames**, from the default art. Regenerate this table with
 `node tools/theme_pack.mjs families`. A frame you redraw keeps the size given here (width x height, in art pixels);

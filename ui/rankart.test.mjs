@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { SCRIBE, ADEPT, SCRIBE_AT, ADEPT_AT, SCRIBE39, RES, ART, marked, rankLayer, rankAnchors, anchorsOf, checkComplete39 } from './sprites.js';
 import { bodyOf, bodyOf39 } from './actors.js';
-import { catalog } from '../tools/sprite_catalog.mjs';
+import { catalog } from './spritecatalog.js';
 import { THEMES, setTheme } from './theme.js';
 import { loadAllArt } from './sprites.js';
 await loadAllArt(); // sprites.js loads the active theme's art only: these tests visit every world

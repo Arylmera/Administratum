@@ -168,7 +168,7 @@ Settings → Appearance → **World** picks the world, and **Look** picks a colo
 <b>Darwin</b>: chimpanzees at typewriters on oak lab benches, capuchin lab assistants, Charles Darwin with his magnifying glass, specimen jars, brass microscopes, gaslight and a Galapagos finch. Look: <i>Darwin</i>.</td>
 </tr>
 <tr>
-<td colspan="2">Browse every sprite across all 14 looks in the <a href="docs/sprites/README.md">sprite gallery</a> (or <code>tools/sprites.html</code> locally). The remote view keeps its own theme, so a tablet or phone can show a different world from the PC.</td>
+<td colspan="2">Browse every sprite across all 14 looks in the <a href="docs/sprites/README.md">sprite gallery</a> (or in the app: Settings → Appearance → <i>Sprite gallery</i>). The remote view keeps its own theme, so a tablet or phone can show a different world from the PC.</td>
 </tr>
 </table>
 

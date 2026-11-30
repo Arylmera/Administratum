@@ -157,6 +157,7 @@ export const TEXT = {
       notListeningNoError: 'Left on, but not listening on the network.', loopback: 'The network view is off. This PC still answers on 127.0.0.1 only, with the pairing token, for the local command-line tool.' },
     update: { percent: 'Downloading the update… {percent}%', bytes: 'Downloading the update… {size}' },
     test: { button: 'Send a test notification', sending: 'Sending…', sent: 'Test notification sent.', failed: 'Not sent: {error}' },
+    sprites: { button: 'Sprite gallery', failed: 'The gallery did not open: {error}' },
     ci: { label: 'Show the CI result after a push', hint: 'Asks GitHub, through your own gh, whether a push passes its checks. Off: nothing is asked.', none: 'gh: not checked yet' } },
   // Windows notifications (main.rs, set_toast_text): {name} the session, then the body as today
   toast: { petition: 'Petition from {name}', question: 'Question from {name}', stale: 'Petition still waiting: {name}', needed: 'input needed',

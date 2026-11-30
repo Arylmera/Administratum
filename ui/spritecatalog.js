@@ -1,21 +1,21 @@
 // Every sprite of the active theme as the hall draws it (a frame the hall never draws in that world, though the default
 // art lends it, is left out, by the hall's own gates: wallArt, halfOf, MAGOS.claw, ADEPT.marks, the flame check), for reviewing them: tools/sprite_sheet.mjs (PNG + gallery)
-// and tools/sprites.html (the live viewer) both list this. Pure: no fs, no DOM. Call setTheme() first.
+// and ui/sprites.html (the live viewer, in the app too) both list this. Pure: no fs, no DOM. Call setTheme() first.
 // -> [{ id, group, family, src, cells: [{ rows, over }], anim, note, size }]
 //    family: the art family ('walls'), as the sprite issues group them; src: its art file for this theme ('cyber/walls').
 //    cells: frames, each with its palette overrides; anim: the cells are animation frames (else variants side by side).
 import {
   MAPS, PROP_AT, SCRIBE, ADEPT, ADEPT_AT, marked, MAGOS, MAGOS_AT, WATCH, RES, RANKS, rankOf, SHEET_OF, ROOM, ROOM_SHEET_OF, ART,
   SCRIBE39, ADEPT39, ADEPT39_AT, MAGOS39, SKULL39, WATCH39, MAILBOX39, REQ39, OPT39,
-} from '../ui/sprites.js';
-import { T } from '../ui/theme.js';
-import { cellFrame, halfOf } from '../ui/room.js';
-import { wallArt } from '../ui/wallart.js';
-import { LENS } from '../ui/cilamp.js'; // the CI lamp's lens keeps its signal colours in every world
-import { sheetOf, FACES, FACE_OBJECTS } from '../ui/faces.js';
-import { ENCLAVE_SIZES } from '../ui/layout.js';
-import { bodyOf, bodyOf39 } from '../ui/actors.js';
-import { GESTURES } from '../ui/gestures.js';
+} from './sprites.js';
+import { T } from './theme.js';
+import { cellFrame, halfOf } from './room.js';
+import { wallArt } from './wallart.js';
+import { LENS } from './cilamp.js'; // the CI lamp's lens keeps its signal colours in every world
+import { sheetOf, FACES, FACE_OBJECTS } from './faces.js';
+import { ENCLAVE_SIZES } from './layout.js';
+import { bodyOf, bodyOf39 } from './actors.js';
+import { GESTURES } from './gestures.js';
 
 // What each map is in the hall (README "What it shows"), for whoever discusses it.
 const ABOUT = {
