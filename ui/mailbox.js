@@ -5,6 +5,7 @@
 // counter's click with onHeaderClick. Titles and names reach the page as text, never as HTML.
 import { invoke, listen, REMOTE } from './bridge.js';
 import { t } from './theme.js';
+import { WALL } from './layout.js';
 
 let state = null; // the last snapshot, or null
 const subs = [];
@@ -33,18 +34,23 @@ export function headerText(snapshot, say = t) {
 // The shelf's art by the number of archived files: 0, 1-4, 5-14, 15 and more.
 export const shelfFrame = n => `SHELF_ARCHIVE.${n >= 15 ? 3 : n >= 5 ? 2 : n >= 1 ? 1 : 0}`;
 
-// ---- in the hall (spec "In the hall"): the mailbox and the shelf beside the gate --------------------------------------
-// Logical px (the art is RES times that: tools/mailbox_art/kit.mjs). Both stand on the hall's south wall west of the gate's
-// west brazier, their feet on the gate's line (hall.entry.y), south of the aisle: clear of the gate, the braziers, the
-// burner over the fire, the queue (layout.js starts the aisle's west slots past the shelf) and every walk; east of the
-// gate is the Watchman's countdown post. The same spots in the open hall, the west wing's and the rooms plan's; none in
-// the desktop strip or the column, none in a hall that keeps no corner for them (H.mailbox: the feature off, no repo). mailbox.test.mjs checks them against the layout's own rects.
-export const MAILBOX_SIZE = [8, 14], SHELF_SIZE = [12, 12];
-export const MAILBOX_DX = -34, SHELF_DX = -46; // their feet (bottom centre), from the gate's entry
+// ---- in the hall (spec 2026-11-30-mailbox-39-design.md): the mailbox and the shelf in the Magos's sanctum -----------
+// Logical px (the art is RES times that: tools/mailbox_art/kit.mjs). The mailbox stands on the left paper stack's spot, just west of the candles,
+// beside the throne (scene.js PROPS.s: the stack makes way while the hall keeps the corner, propsOf), the shelf (a tall
+// bookcase, up to the top of the sanctum's wall face in the flat view; the right banner makes way for it) against
+// the sanctum's back wall east of the throne: under the right banner in the open hall and the wing (the sanctum's wall
+// foot, split + 30), beside the right hanging in the rooms plan (the hall's back wall, WALL; the hanging, magos.x + 21 .. + 34, reaches
+// nearly to the floor, so the shelf stands just east of it).
+// The same spots in every hall that keeps the corner; none in the desktop strip or the column, none in a hall that keeps
+// no corner for them (H.mailbox: the feature off, no repo). mailbox.test.mjs checks them against the layout's own rects.
+export const MAILBOX_SIZE = [10, 16], SHELF_SIZE = [16, 32];
 export function mailboxSpots(H) {
   if (!H?.entry || !H.mailbox || H.strip || H.column) return null; // no corner kept (the feature off: hallplan.js hallMailbox)
-  const { x, y } = H.entry;
-  return { mailbox: { x: x + MAILBOX_DX, y }, shelf: { x: x + SHELF_DX, y } };
+  const mailbox = { x: H.ox + 244, y: H.sd + 152 }; // west of the candles (the stack stood over their foot)
+  // the shelf 3 deep (6 art px: its 39° art) in front of the wall; in the open hall and the wing the 39° view's sanctum
+  // wall is the low slab ending at split (isohall.js), not the flat wall face down to split + 30: y39 there
+  if (H.sanct) return { mailbox: { ...mailbox, y39: mailbox.y }, shelf: { x: H.magos.x + 42, y: WALL + 3, y39: WALL + 3 } };
+  return { mailbox: { ...mailbox, y39: mailbox.y }, shelf: { x: H.ox + 312, y: H.split + 33, y39: H.split + 3 } };
 }
 // What the hall draws (scene.js, scene39.js): nothing without a snapshot (the feature off or no repo: the backend sends
 // null) or without spots; else the mailbox with its red seal's count (yours; 0: no seal) and the shelf by the number of
@@ -57,11 +63,18 @@ export function mailboxDrawn(H, snapshot = state) {
     { kind: 'shelf', tab: 'archive', frame: shelfFrame(snapshot.archive?.length ?? 0), ...sp.shelf, size: SHELF_SIZE, seal: 0 },
   ];
 }
-// The panel tab of the drawn object under the view point (px, py), logical px: its rect (its foot at `at(x, y)`, its own
-// size up from it, padded), as overlay.js lampHit; null over neither. app.js turns a click into the point.
-export function mailboxHit(drawn, px, py, at, pad = 2) {
+// The panel tab of the drawn object under the view point (px, py), logical px: its rect (its foot at `at(x, y)`, y39 in
+// the 39° view, its own size up from it, padded), as overlay.js lampHit; null over neither. app.js turns a click into
+// the point. art39 (the 39° view: scene39.js mailboxArt39): a drawn 39° frame and its top-left, hit on its drawn pixels.
+export function mailboxHit(drawn, px, py, at, pad = 2, iso = false, art39 = () => null) {
   for (const d of drawn) {
-    const [fx, fy] = at(d.x, d.y), [w, h] = d.size;
+    const own = iso && art39(d);
+    if (own) {
+      const [map, x, y] = own, c = map[Math.floor((py - y) * 2)]?.[Math.floor((px - x) * 2)]; // 2 art px a logical px (RES)
+      if (c && c !== '.') return d.tab;
+      continue;
+    }
+    const [fx, fy] = at(d.x, iso ? d.y39 : d.y), [w, h] = d.size;
     if (Math.abs(px - fx) <= w / 2 + pad && py >= fy - h - pad && py <= fy + pad) return d.tab;
   }
   return null;

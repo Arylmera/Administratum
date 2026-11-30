@@ -148,13 +148,14 @@ assert.equal(btn.hidden, true);
 
 // the wording keys exist
 for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'settled', 'empty', 'back', 'openGithub', 'filter', 'close', 'them', 'status.ready', 'status.notFound', 'status.notLoggedIn', 'status.noAccess', 'status.notSet', 'status.rateLimit', 'status.failed']) assert.notEqual(t(`mailbox.${k}`), `mailbox.${k}`, `mailbox.${k} is a wording key`);
-// ---- in the hall (Task 7): the mailbox and the shelf beside the gate, south of the aisle, west of the west brazier
+// ---- in the hall: the mailbox and the shelf in the Magos's sanctum (spec 2026-11-30-mailbox-39-design.md): the
+// mailbox on the left paper stack's spot beside the throne, the shelf against the back wall under the right banner
 {
   const { mailboxSpots, mailboxDrawn, mailboxHit, MAILBOX_SIZE, SHELF_SIZE } = await import('./mailbox.js');
-  const { hallOf, SCENE, MAX_W } = await import('./layout.js');
+  const { hallOf, SCENE, MAX_W, WALL } = await import('./layout.js');
   const { setHallPlan, setHallMailbox } = await import('./hallplan.js');
   const { propsOf } = await import('./scene.js');
-  const { MAPS, PROP_AT, RES, WATCH } = await import('./sprites.js');
+  const { MAPS, PROP_AT, RES } = await import('./sprites.js');
   // Settings > Mailbox on with a repo set: the hall keeps the mailbox's corner (layout.js). After the imports: settings.js
   // (scene.js imports it) sets the flag from the store as it loads.
   setHallMailbox(true);
@@ -162,31 +163,25 @@ for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'sett
   const box = (s, [w, h]) => ({ x: s.x - w / 2, y: s.y - h, w, h }); // a spot is a foot: bottom centre
   const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   const spans = (r, x) => r.x <= x && x <= r.x + r.w;
-  // What a rect overlaps in hall H, every obstacle built from the layout's own data: the gate's frame, every prop
-  // (the braziers among them), each queued petitioner (16 x 17 above the feet), the Watchman at his countdown post
-  // (actors.js: entry + (36, -6), his frame's size), a burner over each brazier's fire (entry.x +- 23, on the aisle),
-  // the aisle's walkers (anything north of its line), the walk north from the gate (x = entry.x) and the corridors.
+  // What a rect overlaps in hall H, every obstacle built from the layout's own data: every prop (the throne, the desk,
+  // the candles, the banners on the floor of the rooms plan's sanctum), each queued petitioner (16 x 17 above the feet),
+  // the corridors' walks, and the hall's edge.
   function blocked(r, H) {
-    const e = H.entry, out = [], A = PROP_AT.GATE, [gw, gh] = size(MAPS.GATE), [ww, wh] = size(WATCH.down);
-    if (hit(r, { x: e.x - A.entry[0], y: e.y - A.entry[1], w: gw, h: gh })) out.push('gate');
+    const out = [];
     for (const [name, x, y] of propsOf(H).props) { const [w, h] = size(MAPS[name]); if (hit(r, { x, y, w, h })) out.push(`${name} ${x},${y}`); }
     for (const q of H.queue) if (hit(r, { x: q.x - 8, y: q.y - 17, w: 16, h: 17 })) out.push(`queue ${q.x},${q.y}`);
-    if (hit(r, { x: e.x + 36 - ww / 2, y: e.y - 6 - wh, w: ww, h: wh })) out.push('watchman');
-    for (const x of [e.x - 23, e.x + 23]) if (hit(r, { x: x - 8, y: H.aisleY - 17, w: 16, h: 17 })) out.push('burner');
-    if (r.y <= H.aisleY) out.push('aisle');
-    for (const x of [e.x, H.corridorX, ...(H.corridors ?? [])]) if (spans(r, x)) out.push(`walk x ${x}`);
+    for (const x of [H.corridorX, ...(H.corridors ?? [])].filter(x => x != null)) if (spans(r, x)) out.push(`walk x ${x}`);
     if (r.x < 0 || r.x + r.w > H.w || r.y + r.h > H.h) out.push('outside');
     return out;
   }
-  // the check itself can fail: a rect on the west brazier, on the Watchman's post, on a queue slot, on the gate
+  const throne = H => { const [, x, y] = propsOf(H).props.find(p => p[0] === 'THRONE'); return { x: x + size(MAPS.THRONE)[0] / 2, y }; };
+  // the check itself can fail: a rect on the candles, on a queue slot
   {
     setHallPlan('open');
-    const H = hallOf(0), e = H.entry, w = propsOf(H).props.find(p => p[0] === 'BRAZIER' && p[1] < e.x);
-    assert.ok(blocked({ x: w[1], y: w[2], w: 4, h: 4 }, H).some(b => b.startsWith('BRAZIER')), 'a rect on the brazier is caught');
-    assert.ok(blocked({ x: e.x + 34, y: e.y - 10, w: 4, h: 4 }, H).includes('watchman'), 'a rect on the Watchman is caught');
-    const q = H.queue.at(-1);
+    const H = hallOf(0), c = propsOf(H).props.find(p => p[0] === 'CANDLES');
+    assert.ok(blocked({ x: c[1], y: c[2], w: 4, h: 4 }, H).some(b => b.startsWith('CANDLES')), 'a rect on the candles is caught');
+    const q = H.queue[0];
     assert.ok(blocked({ x: q.x - 2, y: q.y - 4, w: 4, h: 4 }, H).some(b => b.startsWith('queue')), 'a rect on a queue slot is caught');
-    assert.ok(blocked({ x: e.x - 2, y: e.y - 6, w: 4, h: 4 }, H).includes('gate'), 'a rect on the gate is caught');
   }
   const SIZES = [SCENE, { w: 960, h: 520 }, { w: MAX_W, h: 297 }, { w: MAX_W, h: SCENE.h }, { w: 346, h: 680 }, { w: 450, h: 400 }];
   const wing = [{ id: 'rA', rows: 1 }];
@@ -194,13 +189,40 @@ for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'sett
     setHallPlan(plan);
     for (const S of SIZES) for (const bays of [0, 2]) for (const wg of plan === 'open' ? [null, wing] : [null]) {
       const H = hallOf(bays, S, wg), tag = `${plan} ${S.w}x${S.h}+${bays}${wg ? ' wing' : ''}`, sp = mailboxSpots(H);
-      const M = box(sp.mailbox, MAILBOX_SIZE), Sh = box(sp.shelf, SHELF_SIZE);
+      const M = box(sp.mailbox, MAILBOX_SIZE), Sh = box(sp.shelf, SHELF_SIZE), T = throne(H);
       assert.deepEqual(blocked(M, H), [], `${tag}: the mailbox at ${JSON.stringify(M)} is clear`);
       assert.deepEqual(blocked(Sh, H), [], `${tag}: the shelf at ${JSON.stringify(Sh)} is clear`);
       assert.ok(!hit(M, Sh), `${tag}: the mailbox and the shelf apart`);
-      // beside the gate: on its wall (their feet on the braziers' line), within a brazier's reach of it
-      for (const [n, r] of [['mailbox', M], ['shelf', Sh]]) assert.ok(r.y + r.h >= H.entry.y - 1 && Math.abs(r.x + r.w / 2 - H.entry.x) <= 56, `${tag}: the ${n} beside the gate`);
+      // the mailbox beside the throne, west of it; the shelf on the sanctum's back wall, east of the throne
+      assert.ok(sp.mailbox.x < T.x && T.x - sp.mailbox.x <= 40, `${tag}: the mailbox beside the throne, west`);
+      assert.equal(sp.shelf.y, H.sanct ? WALL + 3 : H.split + 33, `${tag}: the shelf on the back wall (flat: its face down to split + 30)`);
+      assert.equal(sp.shelf.y39, H.sanct ? WALL + 3 : H.split + 3, `${tag}: the shelf on the back wall (39°: the low slab ends at split)`);
+      assert.equal(sp.mailbox.y39, sp.mailbox.y, `${tag}: the mailbox on the same floor spot in both views`);
+      assert.ok(sp.shelf.x > T.x && sp.shelf.x - T.x <= 40, `${tag}: the shelf east of the throne`);
+      if (!H.sanct) assert.ok(Sh.y <= H.split + 1, `${tag}: the flat bookcase up to the top of the sanctum's wall`);
     }
+  }
+  // the bigger pillar box: 10 x 16 logical, its frame that size, the red seal hung inside it
+  assert.deepEqual(MAILBOX_SIZE, [10, 16]);
+  // the archive, a tall bookcase: 16 x 32 logical, every fill level that size
+  assert.deepEqual(SHELF_SIZE, [16, 32]);
+  for (const n of [0, 1, 2, 3]) assert.deepEqual(size(MAPS[`SHELF_ARCHIVE.${n}`]), SHELF_SIZE, `SHELF_ARCHIVE.${n}: the size the hall places`);
+  assert.deepEqual(size(MAPS.MAILBOX), MAILBOX_SIZE, 'the frame is the size the hall places');
+  {
+    const [sx, sy] = PROP_AT.MAILBOX.seal.map(v => v * RES), [fw, fh] = [MAPS.MAILBOX[0].length, MAPS.MAILBOX.length];
+    assert.ok(sx >= 0 && sy >= 0 && sx + MAPS.COMMIT_SEAL[0].length <= fw && sy + MAPS.COMMIT_SEAL.length <= fh, 'the seal inside the frame');
+  }
+  // the two sanctum paper stacks make way while the corner is kept, and stand while it is not
+  {
+    setHallPlan('open');
+    const stacks = H => propsOf(H).props.filter(p => p[0] === 'PAPER_STACK' && ((p[1] === 246 + H.ox && p[2] === 140 + H.sd) || (p[1] === 300 + H.ox && p[2] === 142 + H.sd)));
+    const banner = H => propsOf(H).props.filter(p => p[0] === 'BANNER' && p[1] === 306 + H.ox);
+    assert.equal(stacks(hallOf(0)).length, 0, 'on: the stacks beside the throne are out');
+    assert.equal(banner(hallOf(0)).length, 0, 'on: the right banner makes way for the bookcase');
+    setHallMailbox(false);
+    assert.equal(stacks(hallOf(0)).length, 2, 'off: both stacks beside the throne');
+    assert.equal(banner(hallOf(0)).length, 1, 'off: the right banner');
+    setHallMailbox(true);
   }
   setHallPlan('open');
   // the feature off (or no repo): the hall keeps no corner, so nothing stands, draws or answers a click there, even with
@@ -230,7 +252,9 @@ for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'sett
   const flat = (x, y) => [x, y], sp = mailboxSpots(H);
   assert.equal(mailboxHit(two, sp.mailbox.x, sp.mailbox.y - 4, flat), 'board');
   assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y - 4, flat), 'archive');
-  assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y - 40, flat), null);
+  assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y - 40, flat), null, 'above the bookcase');
+  assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y39 - 20, flat, 2, true), 'archive', 'the 39° view clicks the shelf on its own spot');
+  assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y39 - 20, flat), null, 'the flat view does not (above the flat bookcase)');
   assert.equal(mailboxHit([], sp.mailbox.x, sp.mailbox.y - 4, flat), null, 'nothing drawn, nothing to click');
   const moved = (x, y) => [x + 100, y + 50];
   assert.equal(mailboxHit(two, sp.mailbox.x + 100, sp.mailbox.y + 46, moved), 'board', 'the projected foot');

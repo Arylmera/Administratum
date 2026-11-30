@@ -959,8 +959,8 @@ assert.ok(propsOf(hallOf(0, SCENE)).props.some(([name, , , alt]) => name === 'HA
 
 // The mailbox's corner (hallplan.js hallMailbox: Settings > Mailbox on with a repo set). Off, every hall's queue is
 // exactly the base branch's: ui/fixtures/queue-base.json was written by running 7973248's ui/layout.js (before the
-// mailbox), not this one. On, the open hall's west aisle slots start past the shelf (entry - 62); a switch either way
-// gives the other hall (its own cache key), never a stale one.
+// mailbox), not this one. On, the same queue: the mailbox stands in the Sanctum, clear of it; a switch either way gives
+// the other hall (its own cache key: the Sanctum's paper stacks make way), never a stale one.
 {
   const fs = await import('node:fs');
   const BASE_QUEUE = JSON.parse(fs.readFileSync(new URL('./fixtures/queue-base.json', import.meta.url), 'utf8'));
@@ -986,9 +986,7 @@ assert.ok(propsOf(hallOf(0, SCENE)).props.some(([name, , , alt]) => name === 'HA
   for (const [tag, H] of Object.entries(halls())) {
     assert.ok(H.mailbox, `${tag}: the mailbox corner kept`);
     assert.notEqual(H.key, off[tag].key, `${tag}: its own cache key`);
-    const west = H.queue.filter(q => q.y > H.aisleY && q.x < H.entry.x);
-    if (tag.startsWith('open')) assert.ok(west.every(q => q.x <= H.entry.x - 62), `${tag}: the west slots past the shelf`);
-    else assert.deepEqual(H.queue.map(q => [q.x, q.y]), BASE_QUEUE[tag], `${tag}: the rooms plan's queue is in the Sanctum, unchanged`);
+    assert.deepEqual(H.queue.map(q => [q.x, q.y]), BASE_QUEUE[tag], `${tag}: the mailbox on, the queue as before the mailbox`);
   }
   setHallMailbox(false);
   for (const [tag, H] of Object.entries(halls())) assert.deepEqual(H.queue.map(q => [q.x, q.y]), BASE_QUEUE[tag], `${tag}: switched off again, the queue as before`);

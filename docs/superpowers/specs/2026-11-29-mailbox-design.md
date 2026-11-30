@@ -89,6 +89,7 @@ issue number, zero-padded); a file starts with `# <title>`, then `**Conversation
 
 ## In the hall (user)
 
+- *Moved by `2026-11-30-mailbox-39-design.md`: both now stand in the Magos's sanctum, with their own 2.5D art.*
 - **Mailbox** by the gate, on the south wall west of the gate's west brazier, with the app's red seal and a red tag
   counting *yours*; no seal at zero.
 - **Shelf** beside it, sealed scrolls, fuller as settled conversations add up: frames by count bands 0, 1–4, 5–14,

@@ -50,6 +50,9 @@ const PROPS = {
     ['LORD_DESK', 254, 150], ['SEAL', 260, 162], ['SEAL', 286, 162], ['BOOKS', 316, 164], ['PAPER_STACK', 326, 178]],
   sb: [['SCROLL_PILE', 306, 200], ['LOOSE_A', 244, 206], ['LOOSE_B', 300, 214], ['BRAZIER', 224, 196], ['BRAZIER', 320, 196]],
 };
+// The two paper stacks beside the throne and the right banner make way for the mailbox and its bookcase while the hall
+// keeps their corner (hall.mailbox; mailbox.js mailboxSpots).
+const MAILBOX_MAKES_WAY = new Set(PROPS.s.filter(([n, x, y]) => (n === 'PAPER_STACK' && y < 150) || (n === 'BANNER' && x === 306)));
 // The scriptorium's back wall west and east of its centre group (window, banner, cogitator: 78..198 + dx) gets
 // alcoves as the hall widens, 40 px each, windows and shelves by turns, centred in each stretch.
 function alcoves(from, to) {
@@ -99,7 +102,7 @@ export function propsOf(hall) {
   const move = (list, mx, my) => list.map(([name, x, y]) => (!hung(name, y) ? [name, x + mx, y + my] : name === 'BANNER' ? asHanging(x + mx) : [name, x + mx, y]));
   const props = [...move(PROPS.w, 0, D), ...move(PROPS.c, dx, D), ...move(PROPS.e, ex, D),
     ...move(PROPS.wb, 0, hy), ...move(PROPS.cb, dx, hy), ...move(PROPS.eb, ex, hy),
-    ...move(PROPS.r, ox, D), ...move(PROPS.s, ox, sd), ...move(PROPS.sb, ox, sb)];
+    ...move(PROPS.r, ox, D), ...move(hall.mailbox ? PROPS.s.filter(p => !MAILBOX_MAKES_WAY.has(p)) : PROPS.s, ox, sd), ...move(PROPS.sb, ox, sb)];
   // Floor clutter: again every 200 px across (clear of the corridor), its second slot row's again on every further row.
   for (let i = 0; 200 * i < sw - 30; i++) for (let j = 0; j < hall.rows - 1; j++) {
     for (const [name, x, y] of PROPS.f) if ((j === 0 || y >= 120) && (i === 0 || x + 200 * i < sw - 24)) props.push([name, x + 200 * i, y + D + 64 * j]);
@@ -404,7 +407,7 @@ export function drawScene(g, layout, actors, fillOf, now) {
     items.push({ y: s.y, draw: g2 => blit(g2, map, x, y, LENS[s.frame]) });
     floor.push(() => footShadow(g, shadowOf(map, x, y), shade));
   }
-  // the mailbox and its archive shelf beside the gate (mailbox.js: nothing while the feature is off, nor in the strip or
+  // the mailbox and its archive shelf in the Magos's sanctum (mailbox.js: nothing while the feature is off, nor in the strip or
   // the column), the red wax seal on the mailbox's front while letters wait on you (its count: overlay.js syncMailSeal)
   for (const d of mailboxDrawn(H)) {
     const [map, x, y] = mailboxArt(d);

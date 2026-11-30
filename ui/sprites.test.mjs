@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   BASE, MAPS, SCRIBE, ADEPT, MAGOS, WATCH, RES, ART,
-  FAMILIES39, OPT39, SCRIBE39, SCRIBE39_AT, ADEPT39, ADEPT39_AT, MAGOS39, MAGOS39_AT, SKULL39, SKULL39_AT, WATCH39, WATCH39_AT, checkComplete39, resolve39,
+  FAMILIES39, OPT39, SCRIBE39, SCRIBE39_AT, ADEPT39, ADEPT39_AT, MAGOS39, MAGOS39_AT, SKULL39, SKULL39_AT, WATCH39, WATCH39_AT, MAILBOX39, MAILBOX39_AT, REQ39, checkComplete39, resolve39,
 } from './sprites.js';
 import { TIER_II } from './theme.js';
 
@@ -20,7 +20,7 @@ const LOW = {
   // the department's main lamp (tools/cimain_art/kit.mjs, in art px there)
   'CIMAIN.off': [7, 14], 'CIMAIN.amber': [7, 14], 'CIMAIN.amber_dim': [7, 14], 'CIMAIN.green': [7, 14], 'CIMAIN.red': [7, 14],
   // the mailbox and its archive shelf beside the gate (tools/mailbox_art/kit.mjs, in art px there)
-  MAILBOX: [8, 14], 'SHELF_ARCHIVE.0': [12, 12], 'SHELF_ARCHIVE.1': [12, 12], 'SHELF_ARCHIVE.2': [12, 12], 'SHELF_ARCHIVE.3': [12, 12],
+  MAILBOX: [10, 16], 'SHELF_ARCHIVE.0': [16, 32], 'SHELF_ARCHIVE.1': [16, 32], 'SHELF_ARCHIVE.2': [16, 32], 'SHELF_ARCHIVE.3': [16, 32],
   // the rooms plan's room computer (tools/roomcog_art/kit.mjs, in art px there)
   ROOMCOG: [16, 12], 'ROOMCOG.off': [16, 12],
   SCROLL_PILE: [18, 7], BOOKS: [10, 9], LOOSE_A: [5, 4], LOOSE_B: [4, 5], GAUGE: [6, 6], CENSER: [5, 10],
@@ -62,19 +62,20 @@ MAPS.THRONE.forEach((r, j) => assert.equal(r.replace(/[^.k]/g, '#'), flip(r).rep
 // 39° character families (wave 2): each ui/art/*39.* file (base or a world's) is either absent (the app still loads,
 // that export stays empty) or complete. At RUNTIME an incomplete file degrades instead of throwing (resolve39 below); completeness is
 // enforced by THIS TEST instead, over every file actually committed, so an incomplete one can never land.
-assert.deepEqual(FAMILIES39, ['scribe39', 'adept39', 'magos39', 'skull39', 'watch39']);
+assert.deepEqual(FAMILIES39, ['scribe39', 'adept39', 'magos39', 'skull39', 'watch39', 'mailbox39']);
+assert.ok(Object.keys(ART.base.mailbox39.frames).length, 'ui/art/mailbox39.json: the base mailbox and shelf are drawn');
 for (const f of FAMILIES39) if (Object.keys(ART.base[f].frames).length) assert.equal(checkComplete39(f, ART.base[f]), true, `ui/art/${f}.json: incomplete`);
 for (const [themeId, families] of Object.entries(ART.themed)) {
   for (const f of FAMILIES39) if (families[f] && Object.keys(families[f].frames).length) assert.equal(checkComplete39(f, families[f]), true, `ui/art/${themeId}/${f}.json: incomplete`);
 }
 // the exports (default theme) are filled exactly when the base file has frames, anchors with them
-for (const [f, obj, at] of [['scribe39', SCRIBE39, SCRIBE39_AT], ['adept39', ADEPT39, ADEPT39_AT], ['magos39', MAGOS39, MAGOS39_AT], ['skull39', SKULL39, SKULL39_AT], ['watch39', WATCH39, WATCH39_AT]]) {
+for (const [f, obj, at] of [['scribe39', SCRIBE39, SCRIBE39_AT], ['adept39', ADEPT39, ADEPT39_AT], ['magos39', MAGOS39, MAGOS39_AT], ['skull39', SKULL39, SKULL39_AT], ['watch39', WATCH39, WATCH39_AT], ['mailbox39', MAILBOX39, MAILBOX39_AT]]) {
   const has = Object.keys(ART.base[f].frames).length > 0;
   assert.equal(Object.keys(obj).length > 0, has, `${f}: exports vs file`); assert.equal(Object.keys(at).length > 0, has, `${f}: anchors vs file`);
 }
 // Any 39 family that does land (e.g. once an art agent has run) must be complete: every row still a key-palette char.
 const dirRows = (obj, name) => ['E', 'W', 'S', 'N'].flatMap(d => (obj[d] ?? []).map((rows, i) => [`${name}.${d}[${i}]`, rows]));
-for (const [name, obj, extra] of [['SCRIBE39', SCRIBE39, [...OPT39.scribe39.filter(n => SCRIBE39[n]), 'scroll']], ['ADEPT39', ADEPT39, []], ['MAGOS39', MAGOS39, ['body', 'arm']], ['SKULL39', SKULL39, ['skull']], ['WATCH39', WATCH39, ['ring']]]) {
+for (const [name, obj, extra] of [['SCRIBE39', SCRIBE39, [...OPT39.scribe39.filter(n => SCRIBE39[n]), 'scroll']], ['ADEPT39', ADEPT39, []], ['MAGOS39', MAGOS39, ['body', 'arm']], ['SKULL39', SKULL39, ['skull']], ['WATCH39', WATCH39, ['ring']], ['MAILBOX39', MAILBOX39, REQ39.mailbox39.frames]]) {
   if (!Object.keys(obj).length) continue;
   for (const [label, rows] of [...dirRows(obj, name), ...extra.map(n => [`${name}.${n}`, obj[n]])]) {
     for (const row of rows) for (const c of row) assert.ok(c === '.' || c in BASE, `${label}: bad char '${c}'`);
@@ -90,6 +91,14 @@ assert.equal(checkComplete39('skull39', { frames: {}, anchors: {} }), false);
 assert.throws(() => checkComplete39('skull39', { frames: { skull: ['k'] }, anchors: { centre: [0, 0], carry: [0, 0] } }), /anchor beam/);
 assert.throws(() => checkComplete39('magos39', { frames: { arm: ['k'] }, anchors: { arm: [0, 0], chest: [0, 0], eyeL: [0, 0], eyeR: [0, 0] } }), /body/);
 assert.equal(checkComplete39('skull39', { frames: { skull: ['k'] }, anchors: { centre: [0, 0], carry: [0, 0], beam: [0, 0] } }), true);
+assert.throws(() => checkComplete39('mailbox39', { frames: { MAILBOX: ['k'] }, anchors: { mailbox: [0, 0], seal: [0, 0], shelf: [0, 0] } }), /SHELF_ARCHIVE.0/);
+// the mailbox's 39° seal (COMMIT_SEAL) hangs inside its frame; every shelf frame is one size (one foot anchor)
+{
+  const A = MAILBOX39_AT.seal, M = MAILBOX39.MAILBOX;
+  assert.ok(A.x >= 0 && A.y >= 0 && (A.x * RES) + MAPS.COMMIT_SEAL[0].length <= M[0].length && (A.y * RES) + MAPS.COMMIT_SEAL.length <= M.length, 'MAILBOX39: the seal inside the frame');
+  const sizes = new Set([0, 1, 2, 3].map(i => `${MAILBOX39[`SHELF_ARCHIVE.${i}`][0].length}x${MAILBOX39[`SHELF_ARCHIVE.${i}`].length}`));
+  assert.equal(sizes.size, 1, 'MAILBOX39: the shelf frames one size');
+}
 
 // resolve39 (the runtime degrade seam, built from fabricated sheets, no files under ui/art touched): themed missing
 // or incomplete falls back to base; both bad falls back to empty; degrading logs console.error instead of throwing.

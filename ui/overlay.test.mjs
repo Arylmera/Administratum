@@ -361,6 +361,15 @@ console.log('overlay rooms ok');
   assert.equal(seal().length, 0, 'the feature off: removed');
   setMailbox(snap([conv(1, 'yours')])); syncMailSeal();
   assert.equal(seal().length, 1);
+  // the 2.5D view: over its own 39° art (mailbox39), above the frame's top, centred on the pillar's face (the seal's anchor)
+  {
+    const { view } = await import('./view.js'), { use, mailboxArt39 } = await import('./scene39.js'), { MAILBOX39_AT } = await import('./sprites.js');
+    use(H); view.mode = '39'; syncMailSeal();
+    const [, x, y] = mailboxArt39(mailboxDrawn(H)[0]);
+    assert.equal(seal()[0].style.left, `${(x + MAILBOX39_AT.seal.x + 2) * scale}px`, '39°: over the pillar face');
+    assert.equal(seal()[0].style.top, `${(y - 1) * scale}px`, '39°: above the drawn top');
+    view.mode = 'flat'; syncMailSeal();
+  }
   setHallMailbox(false); H = hallOf(0); syncMailSeal();
   assert.equal(seal().length, 0, 'a hall without the corner: removed');
   setHallMailbox(true); H = hallOf(0);

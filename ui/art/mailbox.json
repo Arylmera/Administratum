@@ -4,40 +4,40 @@
       "frame": {
         "x": 0,
         "y": 0,
-        "w": 16,
-        "h": 28
+        "w": 20,
+        "h": 32
       }
     },
     "SHELF_ARCHIVE.0": {
       "frame": {
-        "x": 17,
+        "x": 21,
         "y": 0,
-        "w": 24,
-        "h": 24
+        "w": 32,
+        "h": 64
       }
     },
     "SHELF_ARCHIVE.1": {
       "frame": {
-        "x": 42,
+        "x": 54,
         "y": 0,
-        "w": 24,
-        "h": 24
+        "w": 32,
+        "h": 64
       }
     },
     "SHELF_ARCHIVE.2": {
       "frame": {
-        "x": 67,
+        "x": 87,
         "y": 0,
-        "w": 24,
-        "h": 24
+        "w": 32,
+        "h": 64
       }
     },
     "SHELF_ARCHIVE.3": {
       "frame": {
-        "x": 92,
+        "x": 120,
         "y": 0,
-        "w": 24,
-        "h": 24
+        "w": 32,
+        "h": 64
       }
     }
   },
@@ -46,25 +46,25 @@
     "image": "mailbox.png",
     "format": "RGBA8888",
     "size": {
-      "w": 116,
-      "h": 28
+      "w": 152,
+      "h": 64
     },
     "palette": "key.gpl",
     "anchors": {
       "MAILBOX": {
         "foot": [
-          8,
-          28
+          10,
+          32
         ],
         "seal": [
-          4,
-          10
+          6,
+          11
         ]
       },
       "SHELF_ARCHIVE": {
         "foot": [
-          12,
-          24
+          16,
+          64
         ]
       }
     }
