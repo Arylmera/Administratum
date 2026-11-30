@@ -12,14 +12,15 @@
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-1c1d20?style=flat-square"></a>
 </p>
 
-A Windows, macOS and Linux desktop widget that shows every Claude Code session on your PC as a character in a pixel-art
-office, and calls you when one of them needs an answer. Pick your world: a tech-priest scribe in a Warhammer 40k
-scriptorium, a netrunner in a cyberpunk den, crew on an orbital station, an apprentice in a wizard's tower, a
-dweller in a Fallout vault or a chimpanzee at a typewriter in Darwin's Victorian laboratory ([Worlds and themes](#worlds-and-themes)).
+A Windows, macOS and Linux desktop widget that shows every Claude Code session on your PC (and
+[OpenCode](#opencode-sessions) and [Antigravity](#antigravity-sessions) ones) as a character in a pixel-art office,
+and calls you when one of them needs an answer. Pick your world: a tech-priest scribe in a Warhammer 40k scriptorium,
+a netrunner in a cyberpunk den, crew on an orbital station, an apprentice in a wizard's tower, a dweller in a Fallout
+vault or a chimpanzee at a typewriter in Darwin's Victorian laboratory ([Worlds and themes](#worlds-and-themes)).
 
 ![The hall: departments of scribes at their desks, adepts at their consoles, a petition queued before the Magos](docs/img/hall.png)
 
-Administratum watches Claude Code's own session files and never writes to them. A session waiting on you
+Administratum watches the agents' own session files and never writes to them. A session waiting on you
 walks to the Sanctum and queues before the Magos. You get a desktop notification and an optional chime, and for
 permission prompts in Orca terminals you can approve or deny from the widget itself.
 
@@ -50,8 +51,9 @@ the app with `--demo`.
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) (tested with 2.1.283).
 - Optional: [OpenCode](https://opencode.ai) 2.x (tested with 2.3.2). Its sessions show up beside Claude Code's, and
   their permission prompts can be answered without Orca. See [OpenCode sessions](#opencode-sessions).
-- Optional: [Antigravity](https://antigravity.google), its CLI (`agy`, tested with 1.5.19, on Linux) or its desktop
-  app (tested with 2.36.0, on Windows). Their conversations show up too, watched only. See [Antigravity sessions](#antigravity-sessions).
+- Optional: [Antigravity](https://antigravity.google), its CLI (`agy`, tested with 1.5.19 on Linux and 1.5.20 on
+  Windows) or its desktop app (tested with 2.36.0, on Windows). Their conversations show up too, and an `agy`
+  permission prompt in an Orca terminal can be answered from the widget. See [Antigravity sessions](#antigravity-sessions).
 - Optional: Orca (tested with 1.4.220), needed to jump to a session's terminal and to answer
   petitions from the widget. The `orca` CLI must be on `PATH`, or installed at
   `%LOCALAPPDATA%\Programs\orca\resources\bin\orca.exe` (Windows), or at
@@ -397,9 +399,11 @@ drag the header.
 
 ![A scribe's card with Approve, Always and Deny](docs/img/card.png)
 
-When a petition is a **permission prompt** (`approve ...`) in an **Orca** terminal, the widget can answer it.
-Use **✓ / ✗** on the queue label, or **Approve / Always / Deny** on the card. *Always* picks the prompt's first
-"Yes, ..." option (don't ask again / allow all edits). If the prompt has no such option, it returns an error.
+When a petition is a **permission prompt** (`approve ...`) in an **Orca** terminal, from Claude Code or from the
+Antigravity CLI (`agy`), the widget can answer it. Use **✓ / ✗** on the queue label, or **Approve / Always / Deny** on
+the card. *Always* picks Claude Code's first "Yes, ..." option (don't ask again / allow all edits), or Antigravity's
+"always allow in this conversation"; never Antigravity's option that persists a rule to its `settings.json`. If the
+prompt has no such option, it returns an error.
 
 The petition toast itself carries **Approve** and **Deny** for the same prompts (permission, in Orca). A click runs
 the same check below. If the petition was already answered in the terminal, nothing is typed. *Always* stays on the
@@ -411,10 +415,12 @@ What happens when you click:
 
 1. The backend runs `orca terminal read --terminal <handle> --screen --json` to read the terminal as currently
    rendered.
-2. It checks that the screen really ends with a Claude Code permission dialog. That means the last
+2. It checks that the screen really ends with that agent's permission dialog. For Claude Code: the last
    `Do you want ...` line, followed by options numbered from 1, starting with a plain `Yes` and including a
-   `No`, with nothing under them but a short footer. A dialog that has scrolled up under later output, or an
-   input box below the options, does not count.
+   `No`. For Antigravity: the last question line (`Run this command?`), followed by options numbered from 1, the
+   first a `Yes, ...` and one a `No, ...`; the digit is chosen by each option's text, never its place. Either way,
+   nothing may stand under the options but a short footer: a dialog that has scrolled up under later output, or an
+   input box below the options, does not count. Each agent's terminals are read with its own check only.
 3. Only then does it run `orca terminal send --terminal <handle> --text <digit>`, typing the **single option
    digit** for your choice.
 
@@ -441,7 +447,8 @@ Sessions of OpenCode 2.x (the `opencode` TUI) are scribes too, read from OpenCod
 ### Antigravity sessions
 
 Conversations of the Antigravity CLI (`agy`) and of the Antigravity desktop app are scribes too, read from the files
-they keep under `~/.gemini/antigravity-cli` and `~/.gemini/antigravity`. Nothing to configure, and nothing of Antigravity's is changed: no hook, no setting.
+they keep under `~/.gemini/antigravity-cli` and `~/.gemini/antigravity`. Nothing to configure, and nothing of
+Antigravity's is changed: no hook, no setting.
 
 - A conversation is shown for as long as an `agy` or the desktop app has it open, idle included, and leaves when it
   closes: Antigravity keeps a lock file per open conversation. A one-shot `agy -p` shows while it runs. A desktop
@@ -450,11 +457,16 @@ they keep under `~/.gemini/antigravity-cli` and `~/.gemini/antigravity`. Nothing
   step or a call you refused: idle). While a command it launched runs, it is at the shell, like a Claude session. A
   turn you interrupt with Esc shows idle a few seconds later. Its name is the title Antigravity gives the
   conversation, the first characters of its id until it has one.
-- A permission prompt shows as a petition with the command or the file it is about, and toasts like any other. It is
-  **answered in Antigravity's own terminal**: the card, the toast and the remote view have no ✓ / ✗ for it.
+- A permission prompt shows as a petition with the command or the file it is about, and toasts like any other. A
+  prompt appears only when Antigravity's mode asks: its *auto* mode and *turbo* preset run commands without one, and
+  on Windows the CLI's default mode asked only when its sandbox blocked a command.
 - An `agy` started in an Orca terminal has the **Open in Orca** link, and a click on its scribe goes there, as for a
-  Claude session. That terminal is only ever opened: Administratum never reads its screen nor types in it, because
-  Antigravity's dialog is not Claude Code's and its option numbers mean other things.
+  Claude session. Its permission prompt is **answered from the widget** like a Claude one (card, toast, remote view,
+  phone, with the same risk rules): Administratum reads the prompt on that terminal's screen and types one digit,
+  chosen by the option's text, never by its place. *Always* is "always allow in this conversation"; the option that
+  writes an allow rule to Antigravity's `settings.json` is never sent, and a prompt that does not read as expected is
+  not answered.
+- A desktop app conversation's prompt is drawn in the app's own window: answer it there (no ✓ / ✗ in the widget).
 - Chronicon events (tests, commits, pushes, edited files), turns and Tithe tokens are counted as for Claude Code,
   from the commands and file edits its transcript records. A command you type yourself with `!` is not in the
   transcript. Its tokens never count in the usage window, whatever the model: Antigravity bills through Google.
@@ -463,7 +475,6 @@ they keep under `~/.gemini/antigravity-cli` and `~/.gemini/antigravity`. Nothing
 - On Linux and Windows each lock is paired with the process that holds it, so two `agy` in one folder are two
   scribes. On macOS (not tested yet) the conversation is the newest one Antigravity recorded for the folder an `agy`
   runs in, and the desktop app's conversations are not seen.
-- Not verified yet: a desktop app conversation's permission prompt (it may show as working).
 - Not seen: remote agents, an agent's questions (it shows as working), subagents, and
   conversations nobody has open.
 
@@ -806,6 +817,7 @@ Orca terminal after you click, in the widget or on a toast. The safeguards:
 - The terminal handle is validated (`term_` followed by hex digits and dashes).
 - Arguments go straight to the `orca` process, never through a shell.
 - The digit is typed only after the rendered screen has been checked as described [above](#answering-petitions).
+- An option that would write a setting (Antigravity's "Persist to settings.json") is never typed.
 - Screen contents are never echoed, logged or sent.
 - Errors are fixed strings.
 - A toast's button only acts while the petition it was raised for is still open (same session, same episode).
@@ -836,7 +848,8 @@ Measured on Windows 11 with a release build at rest:
 |---|---|
 | No toasts for petitions | Notifications are off for Administratum, or Focus / Do not disturb is on. Check *Settings → System → Notifications* (macOS: *System Settings → Notifications → Administratum*) |
 | "No scribes on duty" while sessions are running | Administratum reads `%USERPROFILE%\.claude\sessions\` (macOS: `~/.claude/sessions/`). Check that folder exists and holds `<pid>.json` files while Claude Code runs. Sessions of another Windows user or on another machine are not seen |
-| No **Open in Orca** button, or ✓ / ✗ missing on a petition | The session was not started in an Orca terminal (no `ORCA_TERMINAL_HANDLE`), or the `orca` CLI is not found. Answer buttons also appear only for permission prompts, not free-text questions |
+| An Antigravity conversation is missing | It shows only while an `agy` or the desktop app has it open (a lock in `~/.gemini/antigravity-cli/presence/` or `~/.gemini/antigravity/presence/`). On macOS only the CLI's are seen, paired by the folder `agy` runs in |
+| No **Open in Orca** button, or ✓ / ✗ missing on a petition | The session was not started in an Orca terminal (no `ORCA_TERMINAL_HANDLE`), or the `orca` CLI is not found. Answer buttons also appear only for permission prompts, not free-text questions, and never for the Antigravity desktop app (answer it in its window) |
 | "No permission prompt visible — open the terminal" | The dialog is no longer at the bottom of the terminal screen (answered elsewhere, scrolled, or a different prompt). Use **Open in Orca** |
 | Settings and Chronicon history gone after reinstalling | The uninstaller was run with its *delete the application data* option, which removes `%APPDATA%\com.arylmera.administratum`. A normal uninstall or reinstall keeps them |
 | Context fill looks wrong | Set the context window for the model family in Settings (for example 200 k for a 200 k-window model) |

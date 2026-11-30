@@ -2,9 +2,9 @@
 
 // Permission petitions in an Orca terminal can be answered: the backend checks the screen really shows the
 // dialog before typing one option key. Free-text petitions are not. An OpenCode permission request is answered
-// through its service (no terminal needed). An Antigravity session is watched only, in an Orca terminal or not:
-// its dialog is not Claude's, and its option digits mean other things.
-export const answerable = s => s?.status === 'waiting' && s.source !== 'antigravity'
+// through its service (no terminal needed). An Antigravity CLI card in an Orca terminal is answered like Claude's (the
+// backend reads it with its own parser: its option numbers mean other things); the desktop app's has no terminal.
+export const answerable = s => s?.status === 'waiting'
   && (s.source === 'opencode' ? !!s.opencodeRequest : !!s.orca && /approve|permission/i.test(s.waitingFor ?? ''));
 // The backend command and its arguments for answering `s` with yes / always / no (the backend maps OpenCode's).
 export const answerCall = (s, choice) => (s.source === 'opencode'

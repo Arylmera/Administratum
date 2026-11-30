@@ -82,9 +82,105 @@ pub fn parse_permission_prompt(screen: &str) -> Option<Prompt> {
     Some(Prompt { question: crate::mask::mask(lines[q]).into_owned(), options, yes, always, no })
 }
 
+/// The Antigravity CLI's (`agy`) permission card at the bottom of a rendered terminal screen, if that's what it
+/// shows: the last line ending in "?" ("Run this command?"), followed within 3 lines by options numbered 1, 2, ...
+/// (the selected one behind a `>` cursor), then at most a 3-line footer and no rule. Mapped by each option's text,
+/// never its position (observed on 1.5.20, Windows: "1. Yes, run command", "2. Yes, and always allow in this
+/// conversation for commands that start with …", "3. … (Persist to settings.json)", "4. No, cancel"):
+/// yes is option 1 when it is a plain "Yes, …"; always is the one scoped to this conversation; no starts with "No".
+/// An option that writes Antigravity's settings ("Persist", "settings.json") is never chosen, whatever its number.
+pub fn parse_agy_prompt(screen: &str) -> Option<Prompt> {
+    let lines: Vec<&str> = screen.lines().map(str::trim).collect();
+    let option = |l: &str| -> Option<(u8, String)> {
+        let (n, label) = l.strip_prefix('>').unwrap_or(l).trim_start().split_once(". ")?;
+        let n: u8 = n.parse().ok().filter(|n| (1..=9).contains(n))?;
+        Some((n, label.trim().to_string()))
+    };
+    let starts_list = |i: usize| (i + 1..lines.len().min(i + 4)).any(|j| option(lines[j]).is_some_and(|(n, _)| n == 1));
+    let q = (0..lines.len()).rev().find(|&i| lines[i].ends_with('?') && starts_list(i))?;
+    let first = (q + 1..lines.len().min(q + 4)).find(|&i| option(lines[i]).is_some())?;
+    let mut opts: Vec<(u8, String)> = vec![];
+    let mut end = first;
+    while end < lines.len() {
+        match option(lines[end]) {
+            Some((n, label)) if n as usize == opts.len() + 1 => opts.push((n, label)),
+            Some(_) => return None, // out of sequence
+            None => break,
+        }
+        end += 1;
+    }
+    let footer: Vec<&str> = lines[end..].iter().copied().filter(|l| !l.is_empty()).collect();
+    // The input box (a "─" rule) under the options means the card is gone.
+    if footer.len() > 3 || footer.iter().any(|l| l.chars().all(|c| c == '─')) {
+        return None;
+    }
+    let writes_settings = |l: &str| l.contains("Persist") || l.contains("settings.json");
+    let find = |pred: &dyn Fn(&str) -> bool| opts.iter().find(|(_, l)| pred(l) && !writes_settings(l)).map(|(n, _)| *n);
+    let yes = find(&|l| l.starts_with("Yes") && !l.contains("always")).filter(|&n| n == 1)?;
+    let always = find(&|l| l.starts_with("Yes") && l.contains("always allow in this conversation"));
+    let no = find(&|l| l.starts_with("No"))?;
+    let options = opts.into_iter().map(|(n, l)| (n, crate::mask::mask(&l).into_owned())).collect();
+    Some(Prompt { question: crate::mask::mask(lines[q]).into_owned(), options, yes, always, no })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The agy 1.5.20 card as Orca's screen read returned it (Windows, 2026-11-30), from the prompt on.
+    const AGY_CARD: &str = "> Test for Administratum: run the shell command git status and show its output. Change nothing.\n\
+○ Thought for 7.2s (Initial command failure stemmed from sandbox restrictions on the version control directory structure. Re-evaluating exe...)\n\
+● Ran (git status) (ctrl+o to expand)\n\
+Command\n\
+────────────────────────────────────────────────────────────\n\
+Requesting permission for:\n   git status\n\
+Run this command?\n\
+> 1. Yes, run command\n\
+  2. Yes, and always allow in this conversation for commands that start with 'git status'\n\
+  3. Yes, and always allow for commands that start with 'git status' (Persist to settings.json)\n\
+  4. No, cancel\n\
+  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command\n\
+esc to cancel                                                    Gemini 4 Neon · high";
+
+    #[test]
+    fn agy_card_maps_by_text_and_never_the_persisting_option() {
+        let p = parse_agy_prompt(AGY_CARD).expect("card");
+        assert_eq!((p.yes, p.always, p.no), (1, Some(2), 4));
+        assert_eq!(p.question, "Run this command?");
+        assert_eq!(p.options.len(), 4);
+        // Reordered by a later agy: the text still decides, and option 3's kind is never picked.
+        let (conv, persist) =
+            ("Yes, and always allow in this conversation for commands that start with 'git status'", "Yes, and always allow for commands that start with 'git status' (Persist to settings.json)");
+        let moved = AGY_CARD.replace(&format!("2. {conv}\n3. {persist}"), &format!("2. {persist}\n3. {conv}"));
+        assert_ne!(moved, AGY_CARD, "the fixture swap applied");
+        let p = parse_agy_prompt(&moved).expect("reordered card");
+        assert_eq!((p.yes, p.always, p.no), (1, Some(3), 4));
+        assert!(p.options[1].1.contains("Persist"), "the fixture really moved the persisting option to 2");
+    }
+
+    #[test]
+    fn agy_card_without_a_safe_choice_is_refused() {
+        // Only persisting "always": no Always button rather than the settings write.
+        let only_persist = AGY_CARD.replace("2. Yes, and always allow in this conversation for commands that start with 'git status'\n", "").replace("3. Yes", "2. Yes").replace("4. No", "3. No");
+        let p = parse_agy_prompt(&only_persist).expect("card");
+        assert_eq!((p.yes, p.always, p.no), (1, None, 3));
+        assert!(parse_agy_prompt(&AGY_CARD.replace("4. No, cancel", "4. Skip")).is_none(), "no No option");
+        // Labels where only the settings filter stands between a choice and a settings write:
+        let p = parse_agy_prompt(&AGY_CARD.replace("start with 'git status'\n3.", "start with 'git status' (Persist to settings.json)\n3.")).expect("card");
+        assert_eq!(p.always, None, "a conversation-scoped option that persists is no Always");
+        assert!(parse_agy_prompt(&AGY_CARD.replace("1. Yes, run command", "1. Yes, run command (Persist to settings.json)")).is_none(), "option 1 persists: no Yes, no card");
+        assert!(parse_agy_prompt(&AGY_CARD.replace("4. No, cancel", "4. No, and persist the rule to settings.json")).is_none(), "a No that writes settings: no card");
+    }
+
+    #[test]
+    fn agy_card_gone_or_scrolled_is_none() {
+        let answered = format!("{AGY_CARD}\n● Ran (git status) failed\n────────────\n>\n────────────\n? for shortcuts");
+        assert_eq!(parse_agy_prompt(&answered), None, "the input box under it: the card is gone");
+        assert_eq!(parse_agy_prompt("> git status\n● Ran 2 commands\n────\n>\n────"), None);
+        assert_eq!(parse_agy_prompt(""), None);
+        assert_eq!(parse_agy_prompt(&AGY_CARD.replace("3. Yes", "5. Yes")), None, "out of sequence");
+        assert_eq!(parse_permission_prompt(AGY_CARD), None, "Claude's parser never reads an agy card");
+    }
 
     #[test]
     fn orca_handle_validator() {

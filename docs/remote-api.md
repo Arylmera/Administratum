@@ -118,7 +118,8 @@ Not exposed: `open_session`, `ci_lamps`, `ci_open`, `settings_save`, `theme_pack
 ## Action endpoint (POST)
 
 `POST /api/answer_petition`, body `{"handle": "term_...", "choice": "yes" | "always" | "no"}` for a Claude Code
-prompt in an Orca terminal (same on-screen safety check as the Tauri command), or
+or Antigravity CLI prompt in an Orca terminal (same on-screen safety check as the Tauri command, with each agent's
+own dialog check), or
 `{"session": "ses_...", "request": "per_...", "choice": "yes" | "always" | "no"}` for an OpenCode permission
 request (`answer_opencode`: only the request the session's card shows; yes / always / no reply once / always /
 reject, and a reject also refuses that session's other pending requests). Required, in this order:

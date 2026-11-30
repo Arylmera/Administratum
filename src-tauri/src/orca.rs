@@ -175,7 +175,15 @@ fn read_prompt(handle: &str) -> Result<registry::Prompt, String> {
         return Err("terminal screen unavailable".into());
     }
     let screen = term["tail"].as_array().map(|l| l.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join("\n")).unwrap_or_default();
-    registry::parse_permission_prompt(&screen).ok_or_else(|| "no permission prompt on screen".into())
+    prompt_on(handle, &screen)
+}
+
+/// The permission dialog on `screen`, read with the parser of the agent in terminal `handle`: an Antigravity CLI's
+/// card (`set_agy_terminals`), else Claude Code's dialog. Neither parser accepts the other's dialog.
+fn prompt_on(handle: &str, screen: &str) -> Result<registry::Prompt, String> {
+    let agy = AGY.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|a| a.contains(handle));
+    let prompt = if agy { registry::parse_agy_prompt(screen) } else { registry::parse_permission_prompt(screen) };
+    prompt.ok_or_else(|| "no permission prompt on screen".into())
 }
 
 #[derive(serde::Serialize)]
@@ -191,20 +199,18 @@ pub struct Peek {
 /// come from the screen (untrusted) and are only ever shown as text.
 #[tauri::command(async)]
 pub fn peek_petition(handle: String) -> Result<Peek, String> {
-    refuse_watch_only(&handle)?;
     let p = read_prompt(&handle)?;
     let label = |n: u8| p.options[n as usize - 1].1.clone(); // options are numbered 1, 2, ... by the parser
     Ok(Peek { question: p.question.clone(), yes: label(p.yes), always: p.always.map(label), no: label(p.no) })
 }
 
-/// Answer the Claude Code permission dialog in Orca terminal `handle`: "yes", "always" or "no".
-/// Types exactly one option digit, and only after the rendered screen shows that dialog at its
-/// bottom (see `registry::parse_permission_prompt`); nothing read from the screen is ever sent
-/// except that digit. Errors are fixed strings, or Orca's own failure (its stderr, masked and clipped). Runs off the
-/// main thread (async).
+/// Answer the permission dialog in Orca terminal `handle` (Claude Code's, or an Antigravity CLI's card): "yes",
+/// "always" or "no". Types exactly one option digit, and only after the rendered screen shows that dialog at its
+/// bottom (`registry::parse_permission_prompt`, `registry::parse_agy_prompt`: the digit is picked by the option's
+/// text, never one that persists a setting); nothing read from the screen is ever sent except that digit. Errors are
+/// fixed strings, or Orca's own failure (its stderr, masked and clipped). Runs off the main thread (async).
 #[tauri::command(async)]
 pub fn answer_petition(handle: String, choice: String) -> Result<(), String> {
-    refuse_watch_only(&handle)?;
     let p = read_prompt(&handle)?;
     let n = match choice.as_str() {
         "yes" => p.yes,
@@ -217,39 +223,33 @@ pub fn answer_petition(handle: String, choice: String) -> Result<(), String> {
     Ok(())
 }
 
-/// What a watch-only terminal answers to a peek or an answer.
-pub const WATCH_ONLY: &str = "this session is watched only: answer in its terminal";
+/// The Orca terminals that run an Antigravity CLI session: their screen is read with `parse_agy_prompt`, whose
+/// option numbers mean other things than Claude Code's (its 3 persists an allow rule). Set by the poll loop from the
+/// roster each tick, so the card, the toast and the remote view all go through it, whatever they send.
+static AGY: std::sync::Mutex<Option<std::collections::HashSet<String>>> = std::sync::Mutex::new(None);
 
-/// The Orca terminals of sessions whose prompts are never read or answered (Antigravity's: its dialog is not Claude
-/// Code's, and its option digits mean other things). Set by the poll loop from the roster each tick, so the card,
-/// the toast and the remote view are all refused here, whatever they send.
-static WATCHED: std::sync::Mutex<Option<std::collections::HashSet<String>>> = std::sync::Mutex::new(None);
-
-pub fn set_watch_only(handles: std::collections::HashSet<String>) {
-    *WATCHED.lock().unwrap_or_else(|e| e.into_inner()) = Some(handles);
-}
-
-fn refuse_watch_only(handle: &str) -> Result<(), String> {
-    let watched = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
-    if watched.as_ref().is_some_and(|w| w.contains(handle)) {
-        return Err(WATCH_ONLY.into());
-    }
-    Ok(())
+pub fn set_agy_terminals(handles: std::collections::HashSet<String>) {
+    *AGY.lock().unwrap_or_else(|e| e.into_inner()) = Some(handles);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// One test touches the global AGY set: the others never read it with these handles.
     #[test]
-    fn a_watch_only_terminal_is_never_read_or_answered() {
-        set_watch_only(["term_a9".to_string()].into());
-        for choice in ["yes", "always", "no"] {
-            assert_eq!(answer_petition("term_a9".into(), choice.into()), Err(WATCH_ONLY.into()), "{choice}");
-        }
-        assert_eq!(peek_petition("term_a9".into()).err().as_deref(), Some(WATCH_ONLY));
-        set_watch_only(Default::default());
-        assert_ne!(answer_petition("term_a9".into(), "yes".into()), Err(WATCH_ONLY.into()), "no longer listed: the usual path");
+    fn an_agy_terminal_is_read_with_the_agy_parser_only() {
+        let card = "Run this command?\n> 1. Yes, run command\n  2. Yes, and always allow in this conversation for commands that start with 'ls'\n  3. Yes, and always allow for commands that start with 'ls' (Persist to settings.json)\n  4. No, cancel\n  ↑/↓ Navigate\nesc to cancel";
+        let claude = "Do you want to proceed?\n❯ 1. Yes\n  2. Yes, and don't ask again for ls commands\n  3. No, and tell Claude what to do differently (esc)\n\nEsc to cancel";
+        set_agy_terminals(["term_agy1".to_string()].into());
+        let p = prompt_on("term_agy1", card).expect("an agy card");
+        assert_eq!((p.yes, p.always, p.no), (1, Some(2), 4), "deny is 4 and always is 2, never the persisting 3");
+        assert!(prompt_on("term_agy1", claude).is_err(), "a Claude dialog in an agy terminal is not answered");
+        assert!(prompt_on("term_claude1", card).is_err(), "an agy card in a Claude terminal is not answered");
+        let p = prompt_on("term_claude1", claude).expect("a Claude dialog");
+        assert_eq!((p.yes, p.always, p.no), (1, Some(2), 3));
+        set_agy_terminals(Default::default());
+        assert!(prompt_on("term_agy1", card).is_err(), "no longer an agy terminal: read as Claude's");
     }
 
     /// The test binary stands in for the Orca CLI: started with `ADM_FAKE_ORCA` set (by `fake`), this test plays a

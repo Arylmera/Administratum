@@ -107,8 +107,8 @@ pub fn has_buttons(s: &Session) -> bool {
     s.status == "waiting"
         && match s.source {
             Agent::OpenCode => s.opencode_request.is_some(),
-            Agent::Antigravity => false, // watched only: its prompt is answered in its own terminal
-            Agent::Claude => {
+            // An Antigravity CLI card in an Orca terminal (the desktop app's has no terminal: no buttons)
+            Agent::Claude | Agent::Antigravity => {
                 s.orca.is_some()
                     && s.waiting_for.as_deref().is_some_and(|w| {
                         let w = w.to_ascii_lowercase();
@@ -306,8 +306,7 @@ pub fn petition_toast(app: &AppHandle, s: &Session, title: String, body: String)
         if let Some(s) = open {
             let answered = match s.source {
                 Agent::OpenCode => opencode::answer(std::slice::from_ref(&s), &s.id, s.opencode_request.as_deref().unwrap_or_default(), choice),
-                Agent::Claude => answer_petition(s.orca.clone().unwrap_or_default(), choice.to_string()),
-                Agent::Antigravity => Err("an Antigravity prompt is answered in its terminal".into()), // never has buttons
+                Agent::Claude | Agent::Antigravity => answer_petition(s.orca.clone().unwrap_or_default(), choice.to_string()),
             };
             if let Err(e) = answered {
                 crate::status::report("toast", crate::status::State::Warn, format!("toast answer: {e}"));
@@ -374,6 +373,10 @@ mod tests {
         assert!(!has_buttons(&Session { opencode_request: None, ..oc.clone() }), "no request to answer");
         assert!(!has_buttons(&Session { source: crate::registry::Agent::Claude, ..oc.clone() }), "a Claude petition still needs Orca");
         assert_eq!(still_open(std::slice::from_ref(&oc), "s", 9), Some(&oc));
+        // Antigravity: its CLI card in an Orca terminal, as Claude's; the desktop app's has no terminal
+        let agy = Session { source: crate::registry::Agent::Antigravity, waiting_for: Some("permission".into()), ..p.clone() };
+        assert!(has_buttons(&agy), "an agy card in Orca");
+        assert!(!has_buttons(&Session { orca: None, ..agy.clone() }), "the desktop app: no terminal, no buttons");
     }
 
     #[test]

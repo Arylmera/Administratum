@@ -16,7 +16,7 @@ pub(crate) use files::slug; // only chronicle/mod.rs's tests reach it from outsi
 pub use files::{direct_transcript, file_tail, find_transcript, fork_parent, list_subagents, stat, FileStat};
 pub(crate) use helpers::helper_meta;
 pub use helpers::{active_helpers, read_helper, Completions};
-pub use prompt::{claude_desktop_link, parse_permission_prompt, valid_claude_web_url, valid_opencode_id, valid_orca_handle, Prompt};
+pub use prompt::{claude_desktop_link, parse_agy_prompt, parse_permission_prompt, valid_claude_web_url, valid_opencode_id, valid_orca_handle, Prompt};
 pub use risk::risk_of;
 pub use sessions::{adopt, dept_of, merge, scan, temp_dept, track_compaction};
 pub(crate) use tail::{clip, clip_to, iso_utc_ms};
