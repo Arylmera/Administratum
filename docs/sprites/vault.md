@@ -83,10 +83,10 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="watch39-n"></a>`WATCH39.N` | 16×18 | WATCH39, 39° view, walking N, 3 frames. Source: `ui/art/vault/watch39.png` | <img src="vault/WATCH39.N.png" height="144"> |
 | <a id="watch39-ring"></a>`WATCH39.ring` | 16×18 | WATCH39, ring. Source: `ui/art/vault/watch39.png` | <img src="vault/WATCH39.ring.png" height="144"> |
 | <a id="mailbox39-mailbox"></a>`MAILBOX39.MAILBOX` | 19×22 | MAILBOX39, MAILBOX. Source: `ui/art/mailbox39.png` | <img src="vault/MAILBOX39.MAILBOX.png" height="160"> |
-| <a id="mailbox39-shelf_archive-0"></a>`MAILBOX39.SHELF_ARCHIVE.0` | 16×17.5 | MAILBOX39, SHELF_ARCHIVE.0. Source: `ui/art/mailbox39.png` | <img src="vault/MAILBOX39.SHELF_ARCHIVE.0.png" height="140"> |
-| <a id="mailbox39-shelf_archive-1"></a>`MAILBOX39.SHELF_ARCHIVE.1` | 16×17.5 | MAILBOX39, SHELF_ARCHIVE.1. Source: `ui/art/mailbox39.png` | <img src="vault/MAILBOX39.SHELF_ARCHIVE.1.png" height="140"> |
-| <a id="mailbox39-shelf_archive-2"></a>`MAILBOX39.SHELF_ARCHIVE.2` | 16×17.5 | MAILBOX39, SHELF_ARCHIVE.2. Source: `ui/art/mailbox39.png` | <img src="vault/MAILBOX39.SHELF_ARCHIVE.2.png" height="140"> |
-| <a id="mailbox39-shelf_archive-3"></a>`MAILBOX39.SHELF_ARCHIVE.3` | 16×17.5 | MAILBOX39, SHELF_ARCHIVE.3. Source: `ui/art/mailbox39.png` | <img src="vault/MAILBOX39.SHELF_ARCHIVE.3.png" height="140"> |
+| <a id="mailbox39-shelf_archive-0"></a>`MAILBOX39.SHELF_ARCHIVE.0` | 20×39 | MAILBOX39, SHELF_ARCHIVE.0. Source: `ui/art/mailbox39.png` | <img src="vault/MAILBOX39.SHELF_ARCHIVE.0.png" height="160"> |
+| <a id="mailbox39-shelf_archive-1"></a>`MAILBOX39.SHELF_ARCHIVE.1` | 20×39 | MAILBOX39, SHELF_ARCHIVE.1. Source: `ui/art/mailbox39.png` | <img src="vault/MAILBOX39.SHELF_ARCHIVE.1.png" height="160"> |
+| <a id="mailbox39-shelf_archive-2"></a>`MAILBOX39.SHELF_ARCHIVE.2` | 20×39 | MAILBOX39, SHELF_ARCHIVE.2. Source: `ui/art/mailbox39.png` | <img src="vault/MAILBOX39.SHELF_ARCHIVE.2.png" height="160"> |
+| <a id="mailbox39-shelf_archive-3"></a>`MAILBOX39.SHELF_ARCHIVE.3` | 20×39 | MAILBOX39, SHELF_ARCHIVE.3. Source: `ui/art/mailbox39.png` | <img src="vault/MAILBOX39.SHELF_ARCHIVE.3.png" height="160"> |
 
 ## Props and furniture
 
@@ -268,8 +268,8 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | Sprite | Logical size | Notes | Image |
 |---|---|---|---|
 | <a id="mailbox"></a>`MAILBOX` | 10×16 | Mailbox (Settings > Mailbox), on the south wall west of the gate: the red seal on its front, with the count, while conversations wait on you; a click opens the board. Not drawn while the feature is off, nor in the desktop strip and column. Source: `ui/art/mailbox.png` | <img src="vault/MAILBOX.png" height="128"> |
-| <a id="shelf_archive-0"></a>`SHELF_ARCHIVE.0` | 12×12 | Archive shelf beside the mailbox, no archived file yet; a click opens the archive. Source: `ui/art/mailbox.png` | <img src="vault/SHELF_ARCHIVE.0.png" height="96"> |
-| <a id="shelf_archive-1"></a>`SHELF_ARCHIVE.1` | 12×12 | Archive shelf, 1 to 4 archived files. Source: `ui/art/mailbox.png` | <img src="vault/SHELF_ARCHIVE.1.png" height="96"> |
-| <a id="shelf_archive-2"></a>`SHELF_ARCHIVE.2` | 12×12 | Archive shelf, 5 to 14 archived files. Source: `ui/art/mailbox.png` | <img src="vault/SHELF_ARCHIVE.2.png" height="96"> |
-| <a id="shelf_archive-3"></a>`SHELF_ARCHIVE.3` | 12×12 | Archive shelf, 15 archived files or more: full, a sealed scroll laid on top. Source: `ui/art/mailbox.png` | <img src="vault/SHELF_ARCHIVE.3.png" height="96"> |
+| <a id="shelf_archive-0"></a>`SHELF_ARCHIVE.0` | 16×32 | Archive shelf beside the mailbox, no archived file yet; a click opens the archive. Source: `ui/art/mailbox.png` | <img src="vault/SHELF_ARCHIVE.0.png" height="160"> |
+| <a id="shelf_archive-1"></a>`SHELF_ARCHIVE.1` | 16×32 | Archive shelf, 1 to 4 archived files. Source: `ui/art/mailbox.png` | <img src="vault/SHELF_ARCHIVE.1.png" height="160"> |
+| <a id="shelf_archive-2"></a>`SHELF_ARCHIVE.2` | 16×32 | Archive shelf, 5 to 14 archived files. Source: `ui/art/mailbox.png` | <img src="vault/SHELF_ARCHIVE.2.png" height="160"> |
+| <a id="shelf_archive-3"></a>`SHELF_ARCHIVE.3` | 16×32 | Archive shelf, 15 archived files or more: full, a sealed scroll laid on top. Source: `ui/art/mailbox.png` | <img src="vault/SHELF_ARCHIVE.3.png" height="160"> |
 | <a id="mailbox-sealed"></a>`MAILBOX.sealed` | 10×16 | Mailbox with its red seal: conversations wait on you (the count rides above it as a tag). Source: `ui/art/mailbox.png` | <img src="vault/MAILBOX.sealed.png" height="128"> |

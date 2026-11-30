@@ -16,12 +16,17 @@ its own drawn art, not the flat frames stood upright.
   behind and to the right of the throne: in the open hall and the wing under the right banner (`BANNER` 306,112), its
   bottom centre at x 312 + ox, y `split + 33` in the flat view (3 deep, in front of the wall face that ends at
   `split + 30`) and `y39` = `split + 3` in the 39° view (there the sanctum's wall is the low slab ending at `split`);
-  in the rooms plan just east of the right hanging, `magos.x + 41`, y `WALL + 3` in both views. The mailbox's foot is
+  in the rooms plan just east of the right hanging, `magos.x + 42`, y `WALL + 3` in both views. The mailbox's foot is
   at x 244 + ox (just west of the candles), y 152 + sd. This holds in the flat view and
   in the 39° view, in every hall that keeps the corner today (open hall, west wing, rooms plan). The strip and the
   column still draw neither.
 - **A bigger mailbox.** The pillar box grows from 8×14 to 10×16 logical (art 16×28 to 20×32), in both views: the flat
-  frame is redrawn at that size, its `foot` and `seal` anchors moved with it. The shelf keeps its size (12×12).
+  frame is redrawn at that size, its `foot` and `seal` anchors moved with it.
+- **The archive, a tall bookcase.** The shelf grows from 12×12 to 16×32 logical (art 32×64): four tiers of three
+  pigeonholes, four scrolls a hole (48 at full), over a drawer, the sealed scroll on top when full. In the flat open hall
+  and wing its top reaches the top of the sanctum's wall face, and the right `BANNER` (306,112) makes way for it while
+  the corner is kept; in the 39° view it rises above the low wall. In the rooms plan it stands just east of the right
+  hanging, `magos.x + 42`.
 - **The gate goes back.** The aisle queue no longer leaves the gate's west side (`layout.js`): the slots are as they
   were before the mailbox. `hallMailbox` stays in the hall's cache key, because the background (the two stacks)
   changes with it.
@@ -46,9 +51,9 @@ its own drawn art, not the flat frames stood upright.
 
 - The generator: `tools/mailbox_art` gets the 39° frames in code (`render39.mjs` projects solids as P39 does, their
   colours from the flat frames), written by `sheet_writer.mjs` like the flat ones (`--39`).
-- The 39° frames' size: as the solids need (the pillar box 38×44, the shelf 32×35), like `magos39`'s 48×48; the flat
+- The 39° frames' size: as the solids need (the pillar box 38×44, the bookcase 40×78), like `magos39`'s 48×48; the flat
   frames keep the 32×32 limit. The depth-sort footprint is the base solids' (`scene39.js` `FOOT39`: the plinth 19×19,
-  the shelf 24×6), fixed; a 39° click hits the drawn frame's pixels.
+  the bookcase 32×6), fixed; a 39° click hits the drawn frame's pixels.
 - The mailbox's seal: `COMMIT_SEAL` at the `seal` anchor, on the drawn front face.
 - The tests: `mailbox.test.mjs` checks the new spots against the layout's own rects (clear of the desk, the throne,
   the candles' feet, the queue and every walk), `layout.test.mjs` the gate's queue as before the mailbox, `art.test` and

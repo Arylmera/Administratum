@@ -50,9 +50,9 @@ const PROPS = {
     ['LORD_DESK', 254, 150], ['SEAL', 260, 162], ['SEAL', 286, 162], ['BOOKS', 316, 164], ['PAPER_STACK', 326, 178]],
   sb: [['SCROLL_PILE', 306, 200], ['LOOSE_A', 244, 206], ['LOOSE_B', 300, 214], ['BRAZIER', 224, 196], ['BRAZIER', 320, 196]],
 };
-// The two paper stacks beside the throne make way for the mailbox and its shelf while the hall keeps their corner
-// (hall.mailbox; mailbox.js mailboxSpots).
-const MAILBOX_MAKES_WAY = new Set(PROPS.s.filter(([n, x, y]) => n === 'PAPER_STACK' && y < 150));
+// The two paper stacks beside the throne and the right banner make way for the mailbox and its bookcase while the hall
+// keeps their corner (hall.mailbox; mailbox.js mailboxSpots).
+const MAILBOX_MAKES_WAY = new Set(PROPS.s.filter(([n, x, y]) => (n === 'PAPER_STACK' && y < 150) || (n === 'BANNER' && x === 306)));
 // The scriptorium's back wall west and east of its centre group (window, banner, cogitator: 78..198 + dx) gets
 // alcoves as the hall widens, 40 px each, windows and shelves by turns, centred in each stretch.
 function alcoves(from, to) {

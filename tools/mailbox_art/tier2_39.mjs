@@ -5,7 +5,7 @@
 // each frame): mailbox (its foot: the plinth's front centre), seal (the red seal's top-left on its face), shelf (its
 // foot: its front's bottom centre).
 import { render, cylinder, dome, lying, shade, lightOf } from './render39.mjs';
-import { mailbox, shelf, HOLES_X, TOP, LOW } from './kit.mjs';
+import { mailbox, shelf, HOLES_X, HOLE_W, TIERS } from './kit.mjs';
 
 const IRON = 'lmM', BRASS = 'hgG';
 // The screen-front of an upright cylinder (where it faces the viewer most): the cog boss, the slot and the seal there.
@@ -44,33 +44,33 @@ const boxOf = (u0, u1, v0, v1, z0, z1, tex) => (put, st) => {
   for (let u = u0; u <= u1; u += st) for (let v = v0; v <= v1; v += st) put(u, v, z1, tex(u, v, z1, [0, 0, 1]));
 };
 
-// The shelf: 24 wide, 6 deep, 20 high (the flat frame's rows 4..23), its six holes cut 3 deep.
-const D = 6, BACK = 3, H = 20;
-const tiers = [[TOP[0], TOP[1]], [LOW[0], LOW[1]]]; // flat rows of each tier's hole (first, last)
-const holeAt = (fc, fr) => HOLES_X.some(x => fc >= x && fc < x + 6) && tiers.some(([a, b]) => fr >= a && fr <= b);
+// The bookcase: 32 wide, 6 deep, 60 high (the flat frame's rows 4..63), its twelve holes cut 3 deep.
+const W = 32, D = 6, BACK = 3, H = 60, FH = 64;
+const tiers = TIERS; // flat rows of each tier's hole (first, last)
+const holeAt = (fc, fr) => HOLES_X.some(x => fc >= x && fc < x + HOLE_W) && tiers.some(([a, b]) => fr >= a && fr <= b);
 function pigeonholes(n, crown) {
-  const F = shelf(n, crown), row = z => 23 - Math.floor(z), col = u => Math.min(23, Math.max(0, Math.floor(u)));
+  const F = shelf(n, crown), row = z => FH - 1 - Math.floor(z), col = u => Math.min(W - 1, Math.max(0, Math.floor(u)));
   const solids = [(put, st) => {
-    for (let u = 0; u <= 24; u += st) for (let z = 0; z <= H; z += st) {
+    for (let u = 0; u <= W; u += st) for (let z = 0; z <= H; z += st) {
       const fc = col(u), fr = row(Math.min(z, H - 0.01));
       if (!holeAt(fc, fr)) { put(u, D, z, F[fr][fc]); continue; }
       const c = F[fr][fc];
       put(u, 'pPx'.includes(c) ? D - 1 : BACK, z, c); // a scroll near the front, the hole's back behind it
     }
-    for (let v = 0; v <= D; v += st) for (let z = 0; z <= H; z += st) put(24, v, z, z > H - 0.6 ? 'k' : 'W');
-    for (let u = 0; u <= 24; u += st) for (let v = 0; v <= D; v += st) put(u, v, H, v > D - 0.6 ? 'k' : 'L');
+    for (let v = 0; v <= D; v += st) for (let z = 0; z <= H; z += st) put(W, v, z, z > H - 0.6 ? 'k' : 'W');
+    for (let u = 0; u <= W; u += st) for (let v = 0; v <= D; v += st) put(u, v, H, v > D - 0.6 ? 'k' : 'L');
     // inside each hole: its west wall (facing +u) and its floor (facing up)
     for (const x of HOLES_X) for (const [a, b] of tiers) {
-      const zf = 23 - b, zc = 24 - a;
+      const zf = FH - 1 - b, zc = FH - a;
       for (let v = BACK; v <= D; v += st) {
         for (let z = zf; z <= zc; z += st) put(x, v, z, 'W');
-        for (let u = x; u <= x + 6; u += st) put(u, v, zf, 'w');
+        for (let u = x; u <= x + HOLE_W; u += st) put(u, v, zf, 'w');
       }
     }
   }];
-  if (crown) solids.push(lying(2, 22, D / 2, H + 1.6, 1.6, (u, v, z, nn) => (u >= 11 && u < 13 ? 'x' : lightOf(nn) > 0.3 ? 'p' : 'P')));
+  if (crown) solids.push(lying(2, W - 2, D / 2, H + 1.6, 1.6, (u, v, z, nn) => (u >= W / 2 - 1 && u < W / 2 + 1 ? 'x' : lightOf(nn) > 0.3 ? 'p' : 'P')));
   const r = render(solids);
-  return { rows: r.rows, foot: r.at(12, D, 0) };
+  return { rows: r.rows, foot: r.at(W / 2, D, 0) };
 }
 
 // Frames laid on one canvas size with their feet on one point (the full shelf's crown makes it taller).
@@ -85,7 +85,7 @@ function aligned(list) {
 }
 
 export default () => {
-  const m = pillarBox(), s = aligned([pigeonholes(0), pigeonholes(2), pigeonholes(7), pigeonholes(15, true)]);
+  const m = pillarBox(), s = aligned([pigeonholes(0), pigeonholes(6), pigeonholes(20), pigeonholes(48, true)]);
   return {
     frames: { MAILBOX: m.rows, 'SHELF_ARCHIVE.0': s[0].rows, 'SHELF_ARCHIVE.1': s[1].rows, 'SHELF_ARCHIVE.2': s[2].rows, 'SHELF_ARCHIVE.3': s[3].rows },
     anchors: { mailbox: m.foot, seal: m.seal, shelf: s[0].foot },

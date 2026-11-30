@@ -36,19 +36,20 @@ export const shelfFrame = n => `SHELF_ARCHIVE.${n >= 15 ? 3 : n >= 5 ? 2 : n >= 
 
 // ---- in the hall (spec 2026-11-30-mailbox-39-design.md): the mailbox and the shelf in the Magos's sanctum -----------
 // Logical px (the art is RES times that: tools/mailbox_art/kit.mjs). The mailbox stands on the left paper stack's spot, just west of the candles,
-// beside the throne (scene.js PROPS.s: the stack makes way while the hall keeps the corner, propsOf), the shelf against
+// beside the throne (scene.js PROPS.s: the stack makes way while the hall keeps the corner, propsOf), the shelf (a tall
+// bookcase, up to the top of the sanctum's wall face in the flat view; the right banner makes way for it) against
 // the sanctum's back wall east of the throne: under the right banner in the open hall and the wing (the sanctum's wall
 // foot, split + 30), beside the right hanging in the rooms plan (the hall's back wall, WALL; the hanging, magos.x + 21 .. + 34, reaches
 // nearly to the floor, so the shelf stands just east of it).
 // The same spots in every hall that keeps the corner; none in the desktop strip or the column, none in a hall that keeps
 // no corner for them (H.mailbox: the feature off, no repo). mailbox.test.mjs checks them against the layout's own rects.
-export const MAILBOX_SIZE = [10, 16], SHELF_SIZE = [12, 12];
+export const MAILBOX_SIZE = [10, 16], SHELF_SIZE = [16, 32];
 export function mailboxSpots(H) {
   if (!H?.entry || !H.mailbox || H.strip || H.column) return null; // no corner kept (the feature off: hallplan.js hallMailbox)
   const mailbox = { x: H.ox + 244, y: H.sd + 152 }; // west of the candles (the stack stood over their foot)
   // the shelf 3 deep (6 art px: its 39° art) in front of the wall; in the open hall and the wing the 39° view's sanctum
   // wall is the low slab ending at split (isohall.js), not the flat wall face down to split + 30: y39 there
-  if (H.sanct) return { mailbox: { ...mailbox, y39: mailbox.y }, shelf: { x: H.magos.x + 41, y: WALL + 3, y39: WALL + 3 } };
+  if (H.sanct) return { mailbox: { ...mailbox, y39: mailbox.y }, shelf: { x: H.magos.x + 42, y: WALL + 3, y39: WALL + 3 } };
   return { mailbox: { ...mailbox, y39: mailbox.y }, shelf: { x: H.ox + 312, y: H.split + 33, y39: H.split + 3 } };
 }
 // What the hall draws (scene.js, scene39.js): nothing without a snapshot (the feature off or no repo: the backend sends

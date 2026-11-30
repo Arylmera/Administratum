@@ -199,10 +199,14 @@ for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'sett
       assert.equal(sp.shelf.y39, H.sanct ? WALL + 3 : H.split + 3, `${tag}: the shelf on the back wall (39°: the low slab ends at split)`);
       assert.equal(sp.mailbox.y39, sp.mailbox.y, `${tag}: the mailbox on the same floor spot in both views`);
       assert.ok(sp.shelf.x > T.x && sp.shelf.x - T.x <= 40, `${tag}: the shelf east of the throne`);
+      if (!H.sanct) assert.ok(Sh.y <= H.split + 1, `${tag}: the flat bookcase up to the top of the sanctum's wall`);
     }
   }
   // the bigger pillar box: 10 x 16 logical, its frame that size, the red seal hung inside it
   assert.deepEqual(MAILBOX_SIZE, [10, 16]);
+  // the archive, a tall bookcase: 16 x 32 logical, every fill level that size
+  assert.deepEqual(SHELF_SIZE, [16, 32]);
+  for (const n of [0, 1, 2, 3]) assert.deepEqual(size(MAPS[`SHELF_ARCHIVE.${n}`]), SHELF_SIZE, `SHELF_ARCHIVE.${n}: the size the hall places`);
   assert.deepEqual(size(MAPS.MAILBOX), MAILBOX_SIZE, 'the frame is the size the hall places');
   {
     const [sx, sy] = PROP_AT.MAILBOX.seal.map(v => v * RES), [fw, fh] = [MAPS.MAILBOX[0].length, MAPS.MAILBOX.length];
@@ -212,9 +216,12 @@ for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'sett
   {
     setHallPlan('open');
     const stacks = H => propsOf(H).props.filter(p => p[0] === 'PAPER_STACK' && ((p[1] === 246 + H.ox && p[2] === 140 + H.sd) || (p[1] === 300 + H.ox && p[2] === 142 + H.sd)));
+    const banner = H => propsOf(H).props.filter(p => p[0] === 'BANNER' && p[1] === 306 + H.ox);
     assert.equal(stacks(hallOf(0)).length, 0, 'on: the stacks beside the throne are out');
+    assert.equal(banner(hallOf(0)).length, 0, 'on: the right banner makes way for the bookcase');
     setHallMailbox(false);
     assert.equal(stacks(hallOf(0)).length, 2, 'off: both stacks beside the throne');
+    assert.equal(banner(hallOf(0)).length, 1, 'off: the right banner');
     setHallMailbox(true);
   }
   setHallPlan('open');
@@ -245,9 +252,9 @@ for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'sett
   const flat = (x, y) => [x, y], sp = mailboxSpots(H);
   assert.equal(mailboxHit(two, sp.mailbox.x, sp.mailbox.y - 4, flat), 'board');
   assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y - 4, flat), 'archive');
-  assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y - 40, flat), null);
-  assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y39 - 4, flat, 2, true), 'archive', 'the 39° view clicks the shelf on its own spot');
-  assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y39 - 4, flat), null, 'the flat view does not');
+  assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y - 40, flat), null, 'above the bookcase');
+  assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y39 - 20, flat, 2, true), 'archive', 'the 39° view clicks the shelf on its own spot');
+  assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y39 - 20, flat), null, 'the flat view does not (above the flat bookcase)');
   assert.equal(mailboxHit([], sp.mailbox.x, sp.mailbox.y - 4, flat), null, 'nothing drawn, nothing to click');
   const moved = (x, y) => [x + 100, y + 50];
   assert.equal(mailboxHit(two, sp.mailbox.x + 100, sp.mailbox.y + 46, moved), 'board', 'the projected foot');

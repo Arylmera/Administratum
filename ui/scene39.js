@@ -113,9 +113,9 @@ export const lampFoot = s => {
   return { u0: 2 * s.x - u, u1: 2 * s.x + u, v0: v - 2 - back, v1: v - back };
 };
 // The mailbox's or its shelf's floor footprint (mailbox.js mailboxDrawn) on its 39° spot (y39): as wide and as deep as
-// its 39° solid (tools/mailbox_art/tier2_39.mjs: the pillar box's 19 x 19 plinth, the shelf 24 wide and 6 deep), its
+// its 39° solid (tools/mailbox_art/tier2_39.mjs: the pillar box's 19 x 19 plinth, the bookcase 32 wide and 6 deep), its
 // front on the spot.
-const FOOT39 = { mailbox: [10, 19], shelf: [12, 6] };
+const FOOT39 = { mailbox: [10, 19], shelf: [16, 6] };
 export const mailboxFoot = d => { const v = 2 * (d.y39 - WALL), [u, dd] = FOOT39[d.kind]; return { u0: 2 * d.x - u, u1: 2 * d.x + u, v0: v - dd, v1: v }; };
 // A drawn mailbox or shelf's own 39° frame and its top-left (logical px, its anchor on the projected foot), or null
 // while the theme has no mailbox39 (then the flat frame stands upright).
