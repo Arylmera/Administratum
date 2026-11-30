@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
-      # Tauri v2's Linux build dependencies (tauri docs, Prerequisites, Debian/Ubuntu); release.yml builds no Linux leg.
+      # Tauri v2's Linux build dependencies (tauri docs, Prerequisites, Debian/Ubuntu), as release.yml's Linux leg.
       - name: Tauri system libraries
         run: |
           sudo apt-get update
@@ -35,6 +35,23 @@ jobs:
   # only here. WebView2 ships with the runner image, so no system libraries are installed.
   rust-windows:
     runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+      - run: cargo test
+        working-directory: src-tauri
+      - run: cargo clippy --all-targets -- -D warnings
+        working-directory: src-tauri
+
+  # The #[cfg(target_os = "macos")] code (strip, orca, toast) is otherwise compiled only by release.yml on a version
+  # bump. The runner matches release.yml's macOS legs; no system libraries are needed.
+  rust-macos:
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable

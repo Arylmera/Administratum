@@ -161,7 +161,7 @@ node tools/art_gate.mjs                           # from a clean tree: every art
 ```
 
 CI runs all four on every push and PR (`.github/workflows/check.yml`; `cargo fmt --check` is `fmt.yml`). The Rust tests
-and clippy run twice, on Ubuntu and on `windows-latest` (the `#[cfg(windows)]` code is only built there); the node
+and clippy run three times, on Ubuntu, `windows-latest` and `macos-15` (the `#[cfg(windows)]` and macOS code is only built there); the node
 checks and the art gate run on Ubuntu only. The art gate
 reruns every generator (each `tools/<gen>_art.mjs` that has a `tools/<gen>_art/` folder, found by listing `tools/`, so a new
 one joins the gate by existing: one run per world module in that folder) and
