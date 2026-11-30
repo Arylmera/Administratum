@@ -1,5 +1,6 @@
-//! Antigravity CLI (`agy`) conversations, a third source beside the Claude registry and OpenCode: the presence
-//! locks say which conversations a live `agy` holds open (`presence`), the JSONL transcript what each one does
+//! Antigravity conversations, a third source beside the Claude registry and OpenCode, from two data dirs of the
+//! same layout: the CLI's (`agy`, `~/.gemini/antigravity-cli`) and the desktop app's (`~/.gemini/antigravity`). The
+//! presence locks say which conversations a live CLI or app holds open (`presence`), the JSONL transcript what each one does
 //! (`transcript`), and the newest step of its database whether it waits on a permission (`steps`). Nothing of
 //! Antigravity's is ever written, created or locked, and nothing here can answer a prompt.
 pub mod presence;
@@ -10,7 +11,7 @@ use crate::registry::{self, Agent, FileStat, Session};
 use presence::Open;
 use std::{
     collections::HashMap,
-    path::PathBuf,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
@@ -44,6 +45,10 @@ struct Memo {
     wal: Option<(u64, i64)>,
     /// The Orca terminal its agy runs in (`ORCA_TERMINAL_HANDLE` of the process), to open it from the card.
     orca: Option<String>,
+    /// The folder its summary row records (`steps::workspace`), once read; `asked`: tried since the transcript last
+    /// changed.
+    folder: Option<String>,
+    asked: bool,
 }
 
 /// What the newest step's status says of a session whose transcript waits on the call `ask`: `waiting` on its
@@ -102,16 +107,27 @@ impl Memo {
 /// The title in `annotations/<id>.pbtxt`: the text between the quotes of its `title:"…"` line.
 fn title_of(text: &str) -> Option<String> {
     let rest = text.lines().find_map(|l| l.trim().strip_prefix("title:"))?.trim();
-    let inner = rest.strip_prefix('"')?.strip_suffix('"')?;
-    let title = inner.replace("\\\"", "\"").replace("\\\\", "\\");
+    // A quoted string up to its closing quote: the desktop app writes more fields after it on the same line.
+    let mut chars = rest.strip_prefix('"')?.chars();
+    let mut title = String::new();
+    loop {
+        match chars.next()? {
+            '"' => break,
+            '\\' => title.push(chars.next()?),
+            c => title.push(c),
+        }
+    }
     (!title.trim().is_empty()).then(|| registry::clip(title.trim()))
 }
 
-/// The running agy processes as (pid, cwd): every process name is refreshed, a cwd is read once per pid.
+/// The running processes that may hold a presence lock, as (pid, cwd): every process name is refreshed, a cwd is
+/// read once per pid (empty when it cannot be read: the summary row gives the folder). Where no lock table names the
+/// holder (macOS), only `agy`: the folder is all that pairs a process with its conversation there.
 fn scan_agy(sys: &mut System) -> Vec<(u32, String)> {
     sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_cwd(UpdateKind::OnlyIfNotSet));
-    let agy = sys.processes().values().filter(|p| presence::is_agy(&p.name().to_string_lossy()));
-    agy.filter_map(|p| Some((p.pid().as_u32(), p.cwd()?.to_string_lossy().into_owned()))).collect()
+    let wanted = if cfg!(any(windows, target_os = "linux")) { presence::is_holder } else { presence::is_agy };
+    let agy = sys.processes().values().filter(|p| wanted(&p.name().to_string_lossy()));
+    agy.map(|p| (p.pid().as_u32(), p.cwd().map(|c| c.to_string_lossy().into_owned()).unwrap_or_default())).collect()
 }
 
 /// The Orca terminal a process was started in: `ORCA_TERMINAL_HANDLE` in its environment (as the poller reads it
@@ -128,8 +144,10 @@ fn orca_handle(sys: &mut System, pid: u32) -> Option<String> {
 /// has no result, and no longer once that call's step has said nothing for QUIET_TICKS (an interrupted turn), until
 /// its `-wal` changes (only stat'ed meanwhile).
 pub struct Source {
-    /// `~/.gemini/antigravity-cli`.
-    root: PathBuf,
+    /// `~/.gemini/antigravity-cli`, `~/.gemini/antigravity`.
+    roots: Vec<PathBuf>,
+    /// Each root's lock holders from the Restart Manager (Windows), listed with the processes.
+    held: Vec<Option<Holders>>,
     /// `/proc/locks`.
     locks: PathBuf,
     memos: HashMap<String, Memo>,
@@ -144,22 +162,56 @@ pub struct Source {
     /// Each shown agy's Orca terminal, read once per process (`orca_handle`, a fixed answer in tests).
     handles: HashMap<u32, Option<String>>,
     handle_of: fn(&mut System, u32) -> Option<String>,
+    /// The platform's own lock table where `/proc/locks` is not readable (`os_holders`, none in tests).
+    holders_of: HoldersOf,
+}
+
+/// Each lock file's holder: conversation id -> pid.
+type Holders = HashMap<String, u32>;
+/// Asks the platform for the holders of a presence dir's lock files (`list`).
+type HoldersOf = fn(&Path, &[(String, u64)]) -> Option<Holders>;
+
+/// Each lock's holder from the platform: the Restart Manager on Windows; None elsewhere (no lock table to ask).
+fn os_holders(dir: &Path, list: &[(String, u64)]) -> Option<Holders> {
+    #[cfg(windows)]
+    return Some(presence::held_windows(dir, list));
+    #[cfg(not(windows))]
+    {
+        let _ = (dir, list);
+        None
+    }
 }
 
 impl Source {
     pub fn new() -> Self {
-        Source::at(std::env::home_dir().unwrap_or_default().join(".gemini").join("antigravity-cli"), PathBuf::from("/proc/locks"))
+        let gemini = std::env::home_dir().unwrap_or_default().join(".gemini");
+        Source::at(vec![gemini.join("antigravity-cli"), gemini.join("antigravity")], PathBuf::from("/proc/locks"))
     }
 
-    fn at(root: PathBuf, locks: PathBuf) -> Self {
-        Source { root, locks, memos: HashMap::new(), waiting: HashMap::new(), shown: vec![], procs: None, sys: System::new(), lister: scan_agy, handles: HashMap::new(), handle_of: orca_handle }
+    fn at(roots: Vec<PathBuf>, locks: PathBuf) -> Self {
+        Source {
+            held: vec![None; roots.len()],
+            roots,
+            locks,
+            memos: HashMap::new(),
+            waiting: HashMap::new(),
+            shown: vec![],
+            procs: None,
+            sys: System::new(),
+            lister: scan_agy,
+            handles: HashMap::new(),
+            handle_of: orca_handle,
+            holders_of: os_holders,
+        }
     }
 
-    fn agy(&mut self) -> &[(u32, String)] {
-        if self.procs.as_ref().is_none_or(|(at, _)| at.elapsed() >= PROCS_EVERY) {
+    /// The holder processes, listed at most every PROCS_EVERY; true when listed now.
+    fn agy(&mut self) -> (Vec<(u32, String)>, bool) {
+        let stale = self.procs.as_ref().is_none_or(|(at, _)| at.elapsed() >= PROCS_EVERY);
+        if stale {
             self.procs = Some((Instant::now(), (self.lister)(&mut self.sys)));
         }
-        &self.procs.as_ref().expect("just listed").1
+        (self.procs.as_ref().expect("just listed").1.clone(), stale)
     }
 
     fn clear(&mut self) -> Vec<Session> {
@@ -171,24 +223,41 @@ impl Source {
     }
 
     pub fn roster(&mut self, now_ms: i64) -> Vec<Session> {
-        let dir = self.root.join("presence");
-        if !dir.is_dir() {
+        if !self.roots.iter().any(|r| r.join("presence").is_dir()) {
             self.procs = None;
             return self.clear();
         }
-        let procs = self.agy().to_vec();
+        let (procs, listed) = self.agy();
         if procs.is_empty() {
             return self.clear();
         }
         let locks = std::fs::read_to_string(&self.locks).ok();
-        let last = std::fs::read_to_string(self.root.join("cache").join("last_conversations.json")).unwrap_or_default();
-        let open = presence::open(&presence::list(&dir), locks.as_deref(), &procs, &last);
-        self.memos.retain(|id, _| open.iter().any(|o| o.id == *id));
-        self.handles.retain(|pid, _| open.iter().any(|o| o.pid == *pid));
-        self.waiting.retain(|id, _| open.iter().any(|o| o.id == *id));
+        // (root index, conversation): a conversation id is a uuid, unique across both roots.
+        let mut open: Vec<(usize, Open)> = vec![];
+        for (i, root) in self.roots.iter().enumerate() {
+            let dir = root.join("presence");
+            if !dir.is_dir() {
+                continue;
+            }
+            let list = presence::list(&dir);
+            // The platform's table (Windows' Restart Manager) is asked with the process listing, not every tick.
+            if locks.is_none() && (listed || self.held[i].is_none()) {
+                self.held[i] = (self.holders_of)(&dir, &list);
+            }
+            let held = match &locks {
+                Some(text) => Some(presence::held_linux(&list, text)),
+                None => self.held[i].clone(),
+            };
+            let last = std::fs::read_to_string(root.join("cache").join("last_conversations.json")).unwrap_or_default();
+            open.extend(presence::open(&list, held.as_ref(), &procs, &last).into_iter().map(|o| (i, o)));
+        }
+        self.memos.retain(|id, _| open.iter().any(|(_, o)| o.id == *id));
+        self.handles.retain(|pid, _| open.iter().any(|(_, o)| o.pid == *pid));
+        self.waiting.retain(|id, _| open.iter().any(|(_, o)| o.id == *id));
         self.shown.clear();
-        for o in &open {
-            let file = self.root.join("brain").join(&o.id).join(".system_generated").join("logs").join("transcript.jsonl");
+        for (i, o) in &mut open {
+            let root = &self.roots[*i];
+            let file = root.join("brain").join(&o.id).join(".system_generated").join("logs").join("transcript.jsonl");
             let stat = registry::stat(&file);
             let stamp = stat.as_ref().map(|f| (f.len, f.mtime_ms));
             let memo = self.memos.entry(o.id.clone()).or_insert_with(Memo::fresh);
@@ -200,15 +269,15 @@ impl Source {
                     read.task = std::mem::take(&mut memo.read.task);
                 }
                 read.context = read.context.or(memo.read.context.take());
-                *memo = Memo { stamp, status: read.status, read, title: memo.title.take(), quiet: 0, wal: None, orca: None };
+                *memo = Memo { stamp, status: read.status, read, title: memo.title.take(), folder: memo.folder.take(), ..Default::default() };
             }
             // The title comes a little after the first prompt: only its small file is tried again until then.
             if changed || (stamp.is_some() && memo.title.is_none()) {
-                let title = std::fs::read_to_string(self.root.join("annotations").join(format!("{}.pbtxt", o.id))).ok().and_then(|t| title_of(&t));
+                let title = std::fs::read_to_string(root.join("annotations").join(format!("{}.pbtxt", o.id))).ok().and_then(|t| title_of(&t));
                 memo.title = title.or(memo.title.take());
             }
             if let Some(ask) = memo.read.pending.as_deref() {
-                let db = self.root.join("conversations").join(format!("{}.db", o.id));
+                let db = root.join("conversations").join(format!("{}.db", o.id));
                 let wal = registry::stat(&steps::wal_of(&db)).map(|f| (f.len, f.mtime_ms));
                 // Settled, but agy wrote its database since: asked once more (one tick, so a step that still says
                 // nothing settles again at once, with no flicker back to busy).
@@ -233,8 +302,18 @@ impl Source {
             } else {
                 self.waiting.remove(&o.id);
             }
+            // The folder the summary row records wins over the process cwd (the desktop app's holder runs elsewhere).
+            // Asked once, and again each time the transcript changes until it answers.
+            if memo.folder.is_none() && !memo.asked {
+                memo.folder = steps::workspace(&root.join("conversation_summaries.db"), &o.id);
+                memo.asked = true;
+            }
+            if let Some(folder) = &memo.folder {
+                o.cwd.clone_from(folder);
+            }
             self.shown.extend(stat.map(|f| (o.id.clone(), f)));
         }
+        let open: Vec<Open> = open.into_iter().map(|(_, o)| o).collect();
         build(&open, &self.memos, &self.waiting)
     }
 
@@ -265,7 +344,7 @@ mod tests {
             context: Some(Context { tokens: 12284, model: "gemini-4-neon-high".into() }),
             pending: Some("command: ls -la".into()),
         };
-        HashMap::from([(A.to_string(), Memo { stamp: Some((1, 1)), read, title: title.map(str::to_string), status: "busy", quiet: 0, wal: None, orca: None })])
+        HashMap::from([(A.to_string(), Memo { stamp: Some((1, 1)), read, title: title.map(str::to_string), status: "busy", ..Default::default() })])
     }
 
     #[test]
@@ -304,6 +383,10 @@ mod tests {
         assert_eq!(title_of("title:\"General Greeting\"").as_deref(), Some("General Greeting"));
         assert_eq!(title_of("x: 1\n  title: \"A \\\"quoted\\\" one\"\n").as_deref(), Some("A \"quoted\" one"));
         assert_eq!((title_of(""), title_of("title:\"\""), title_of("title: unquoted")), (None, None, None));
+        assert_eq!(title_of("title:\"Unclosed"), None);
+        // the desktop app's line (2.36.0): more fields after the title
+        let app = "title:\"Project Review Request\"  last_user_view_time:{seconds:1796028743  nanos:425000000}";
+        assert_eq!(title_of(app).as_deref(), Some("Project Review Request"));
     }
 
     // ---- the source over a data dir laid out like Antigravity's ----
@@ -337,7 +420,8 @@ mod tests {
         let ino = presence::list(&d.join("presence"))[0].1;
         std::fs::write(d.join("locks"), format!("1: FLOCK  ADVISORY  WRITE 42 00:1e:{ino} 0 EOF\n")).unwrap();
         std::fs::write(d.join("cache").join("last_conversations.json"), json!({"/w/Terra": A}).to_string()).unwrap();
-        let mut s = Source::at(d.to_path_buf(), d.join("locks"));
+        let mut s = Source::at(vec![d.to_path_buf()], d.join("locks"));
+        s.holders_of = |_, _| None;
         s.lister = lister;
         s.handle_of = no_handle;
         s
@@ -499,9 +583,42 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    /// The desktop app's data dir, beside an empty CLI one: no `last_conversations.json`, a holder the platform's
+    /// table names (its `language_server`, cwd unknown), and the folder only in the summary row.
+    #[test]
+    fn a_desktop_app_conversation_takes_its_folder_from_its_summary_row() {
+        let cli = data_dir("app-cli");
+        std::fs::remove_dir_all(cli.join("presence")).unwrap(); // the CLI never ran here
+        let app = data_dir("app");
+        std::fs::write(app.join("presence").join(format!("{A}.lock")), "").unwrap();
+        write_lines(&transcript(&app), &[prompt(), call()]);
+        let summaries = app.join("conversation_summaries.db");
+        let w = rusqlite::Connection::open(&summaries).unwrap(); // the app holds it open: its -wal exists
+        w.pragma_update(None, "journal_mode", "WAL").unwrap();
+        w.execute_batch("CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, workspace_uris TEXT);").unwrap();
+        w.execute("INSERT INTO conversation_summaries VALUES (?1, ?2)", [A, r#"["file:///w/Administratum"]"#]).unwrap();
+
+        let mut src = Source::at(vec![cli.clone(), app.clone()], app.join("no-lock-table"));
+        src.holders_of = |_, list| Some(list.iter().map(|(id, _)| (id.clone(), 66972)).collect());
+        src.lister = |_| vec![(66972, String::new())];
+        src.handle_of = no_handle;
+        let r = src.roster(100);
+        assert_eq!(r.len(), 1);
+        assert_eq!((r[0].pid, r[0].cwd.as_str(), r[0].dept.as_str(), r[0].status.as_str()), (66972, "/w/Administratum", "Administratum", "busy"));
+        drop(w);
+        assert_eq!(src.roster(200)[0].cwd, "/w/Administratum", "kept once read, even after the database closes");
+
+        src.holders_of = |_, _| Some(HashMap::new());
+        src.procs = None;
+        assert!(src.roster(300).is_empty(), "the platform's table names no holder: the app closed it");
+        for d in [cli, app] {
+            let _ = std::fs::remove_dir_all(&d);
+        }
+    }
+
     #[test]
     fn nothing_is_read_without_a_data_dir() {
-        let mut src = Source::at(std::env::temp_dir().join("adm-agy-source-missing"), PathBuf::from("/nonexistent/locks"));
+        let mut src = Source::at(vec![std::env::temp_dir().join("adm-agy-source-missing")], PathBuf::from("/nonexistent/locks"));
         src.lister = never;
         assert!(src.roster(100).is_empty());
     }

@@ -50,8 +50,8 @@ the app with `--demo`.
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) (tested with 2.1.283).
 - Optional: [OpenCode](https://opencode.ai) 2.x (tested with 2.3.2). Its sessions show up beside Claude Code's, and
   their permission prompts can be answered without Orca. See [OpenCode sessions](#opencode-sessions).
-- Optional: the [Antigravity](https://antigravity.google) CLI (`agy`, tested with 1.5.19, on Linux). Its conversations
-  show up too, watched only. See [Antigravity sessions](#antigravity-sessions).
+- Optional: [Antigravity](https://antigravity.google), its CLI (`agy`, tested with 1.5.19, on Linux) or its desktop
+  app (tested with 2.36.0, on Windows). Their conversations show up too, watched only. See [Antigravity sessions](#antigravity-sessions).
 - Optional: Orca (tested with 1.4.220), needed to jump to a session's terminal and to answer
   petitions from the widget. The `orca` CLI must be on `PATH`, or installed at
   `%LOCALAPPDATA%\Programs\orca\resources\bin\orca.exe` (Windows), or at
@@ -440,11 +440,12 @@ Sessions of OpenCode 2.x (the `opencode` TUI) are scribes too, read from OpenCod
 
 ### Antigravity sessions
 
-Conversations of the Antigravity CLI (`agy`) are scribes too, read from the files it keeps under
-`~/.gemini/antigravity-cli`. Nothing to configure, and nothing of Antigravity's is changed: no hook, no setting.
+Conversations of the Antigravity CLI (`agy`) and of the Antigravity desktop app are scribes too, read from the files
+they keep under `~/.gemini/antigravity-cli` and `~/.gemini/antigravity`. Nothing to configure, and nothing of Antigravity's is changed: no hook, no setting.
 
-- A conversation is shown for as long as an `agy` has it open, idle included, and leaves when that `agy` quits:
-  Antigravity keeps a lock file per open conversation. A one-shot `agy -p` shows while it runs.
+- A conversation is shown for as long as an `agy` or the desktop app has it open, idle included, and leaves when it
+  closes: Antigravity keeps a lock file per open conversation. A one-shot `agy -p` shows while it runs. A desktop
+  app conversation sits in the department of the folder Antigravity records for it.
 - Its status comes from its transcript (a prompt, a tool call or a tool result: working; a final answer, a cancelled
   step or a call you refused: idle). While a command it launched runs, it is at the shell, like a Claude session. A
   turn you interrupt with Esc shows idle a few seconds later. Its name is the title Antigravity gives the
@@ -459,10 +460,11 @@ Conversations of the Antigravity CLI (`agy`) are scribes too, read from the file
   transcript. Its tokens never count in the usage window, whatever the model: Antigravity bills through Google.
 - Its scribe's rank follows Google's order of the Gemini 4 families: Carbon (and the Orchestrator) high, Neon
   standard, Hydrogen novice. A Claude model run through Antigravity keeps its own rank.
-- On Linux each lock is paired with the process that holds it, so two `agy` in one folder are two scribes. On macOS
-  and Windows (not tested yet) the conversation is the newest one Antigravity recorded for the folder an `agy` runs
-  in.
-- Not seen: the Antigravity desktop IDE, remote agents, an agent's questions (it shows as working), subagents, and
+- On Linux and Windows each lock is paired with the process that holds it, so two `agy` in one folder are two
+  scribes. On macOS (not tested yet) the conversation is the newest one Antigravity recorded for the folder an `agy`
+  runs in, and the desktop app's conversations are not seen.
+- Not verified yet: a desktop app conversation's permission prompt (it may show as working).
+- Not seen: remote agents, an agent's questions (it shows as working), subagents, and
   conversations nobody has open.
 
 ### Mailbox
@@ -737,7 +739,8 @@ configuration, and installs no hooks. It reads:
 | `ORCA_TERMINAL_HANDLE` in the environment of running `claude.exe` processes | Which Orca terminal a session lives in. Read once per process |
 | Process name and start time of each session's pid | Whether the session is still alive (guards against pid reuse) |
 | `~/.local/share/opencode/opencode.db` (OpenCode 2.x), read-only, only while OpenCode has it open | OpenCode sessions, their prompts, context, subagents, Chronicon events and tokens |
-| `~/.gemini/antigravity-cli/presence/*.lock`, and on Linux `/proc/locks` | Which Antigravity conversations an `agy` holds open, and which process. The lock files are listed, never opened, locked or tested |
+| `~/.gemini/antigravity-cli/presence/*.lock` and `~/.gemini/antigravity/presence/*.lock`; on Linux `/proc/locks`, on Windows the Restart Manager | Which Antigravity conversations an `agy` or the desktop app holds open, and which process. The lock files are listed, never opened, locked or tested; the Restart Manager only lists the processes that have a file open |
+| `~/.gemini/antigravity/conversation_summaries.db` (and the CLI's), read-only, once per conversation | The folder a conversation works in (`workspace_uris`). While Antigravity has it closed it is opened `immutable`, which creates no file beside it |
 | `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl`, `annotations/<id>.pbtxt`, `cache/last_conversations.json` | An Antigravity conversation's status, task, model and context, its Chronicon events and tokens, its title, its folder |
 | `~/.gemini/antigravity-cli/conversations/<id>.db`, read-only, only while `agy` has it open and a tool call of its transcript has no result | Whether that call waits on a permission prompt or runs: one number, the status of its newest step |
 | `~/.local/state/opencode/service.json` | OpenCode's local service: its address (accepted only on `127.0.0.1` / `localhost` / `::1`) and password, used to ask which sessions run and wait, and to send an answer you clicked. The password is never stored, logged or shown |

@@ -30,7 +30,68 @@ pub fn newest(db: &Path) -> Option<i64> {
     newest().ok().flatten()
 }
 
-/// The `-wal` file beside the database at `db`: it exists while agy has the database open, and grows as it writes.
+/// The folder the conversation `id` works in, from `conversation_summaries.db` (`summaries`): the first of its
+/// `workspace_uris`, a JSON list of `file:` URIs. The desktop app records it nowhere else, and keeps the database
+/// closed between writes (no `-wal`, unlike the CLI's). With a `-wal`: read as `newest` reads. Without one: opened
+/// `immutable`, which creates no `-wal` or `-shm` (nothing is pending in a log then); a write that starts meanwhile
+/// can only fail this read (None, asked again when the transcript changes), never touch Antigravity's file.
+pub fn workspace(summaries: &Path, id: &str) -> Option<String> {
+    if !summaries.is_file() {
+        return None;
+    }
+    let live = wal_of(summaries).is_file();
+    let uris = || -> rusqlite::Result<Option<String>> {
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        let conn = if live { Connection::open_with_flags(summaries, flags)? } else { Connection::open_with_flags(immutable_uri(summaries), flags | OpenFlags::SQLITE_OPEN_URI)? };
+        conn.busy_timeout(Duration::from_millis(200))?;
+        conn.query_row("SELECT workspace_uris FROM conversation_summaries WHERE conversation_id = ?1", [id], |r| r.get(0)).optional()
+    };
+    let list: Vec<String> = serde_json::from_str(&uris().ok().flatten()?).ok()?;
+    list.iter().find_map(|u| folder_of_uri(u))
+}
+
+/// The `file:` URI that opens `db` as an immutable database: `/` separators, a drive path behind a `/`, and the
+/// characters a URI gives a meaning (`%`, `?`, `#`) or SQLite would trip on escaped.
+fn immutable_uri(db: &Path) -> String {
+    let path = db.to_string_lossy().replace('\\', "/");
+    let mut out = String::from("file:");
+    if !path.starts_with('/') {
+        out.push('/');
+    }
+    for c in path.chars() {
+        match c {
+            '%' | '?' | '#' | ' ' => out.push_str(&format!("%{:02X}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out + "?immutable=1"
+}
+
+/// A `file:` URI as a path:`file:///c%3A/Users/x` -> `c:/Users/x`, `file:///home/x` -> `/home/x`. None for another
+/// scheme or a bad escape.
+fn folder_of_uri(uri: &str) -> Option<String> {
+    let rest = uri.strip_prefix("file://")?;
+    let bytes = rest.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            let hex = std::str::from_utf8(bytes.get(i + 1..i + 3)?).ok()?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    let path = String::from_utf8(out).ok()?;
+    // `/c:/x` is a Windows drive path: its leading slash goes.
+    let drive = path.len() >= 3 && path.as_bytes()[0] == b'/' && path.as_bytes()[1].is_ascii_alphabetic() && path.as_bytes()[2] == b':';
+    let path = if drive { path[1..].to_string() } else { path };
+    (!path.is_empty() && path != "/").then_some(path)
+}
+
+/// The `-wal` file beside the database at `db`:it exists while agy has the database open, and grows as it writes.
 pub fn wal_of(db: &Path) -> PathBuf {
     let mut wal = db.as_os_str().to_owned();
     wal.push("-wal");
@@ -108,6 +169,47 @@ mod tests {
         assert_eq!(before, ["c.db"], "no sidecar left by the writer");
         assert_eq!(newest(&db), None, "not read without its -wal");
         assert_eq!(listing(&d), before, "and nothing created in Antigravity's folder");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    // The columns read, of the observed `conversation_summaries` table (desktop app 2.36.0).
+    const SUMMARIES: &str = "CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, title TEXT, workspace_uris TEXT, status TEXT);";
+    const ID: &str = "24f5e20f-5612-4b8f-ad16-1251f5aa66e4";
+
+    #[test]
+    fn the_workspace_comes_from_the_summary_row() {
+        let d = dir("workspace");
+        let db = d.join("conversation_summaries.db");
+        let w = writer(&db, SUMMARIES);
+        let row = |uris: &str| w.execute("INSERT OR REPLACE INTO conversation_summaries VALUES (?1, 't', ?2, 'CASCADE_RUN_STATUS_RUNNING')", [ID, uris]).unwrap();
+        row(r#"["file:///c%3A/Users/guill/Documents/git/Administratum"]"#);
+        assert_eq!(workspace(&db, ID).as_deref(), Some("c:/Users/guill/Documents/git/Administratum"));
+        row(r#"["file:///home/x/git/My%20Repo"]"#);
+        assert_eq!(workspace(&db, ID).as_deref(), Some("/home/x/git/My Repo"));
+        row(r#"["vscode-remote://x/y", "file:///C:/w"]"#);
+        assert_eq!(workspace(&db, ID).as_deref(), Some("C:/w"), "the first file: URI");
+        for bad in ["[]", "not json", r#"["file:///%zz"]"#, r#"["file:///"]"#] {
+            row(bad);
+            assert_eq!(workspace(&db, ID), None, "{bad}");
+        }
+        assert_eq!(workspace(&db, "00000000-0000-0000-0000-000000000000"), None, "no row");
+        row(r#"["file:///c%3A/w%20x"]"#);
+        drop(w);
+        assert_eq!(listing(&d), ["conversation_summaries.db"], "the app closed it: no -wal");
+        assert_eq!(workspace(&db, ID).as_deref(), Some("c:/w x"), "still read, as an immutable database");
+        assert_eq!(listing(&d), ["conversation_summaries.db"], "and nothing created in Antigravity's folder");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn an_immutable_uri_survives_odd_folders() {
+        let d = dir("odd #1 50%");
+        let db = d.join("conversation_summaries.db");
+        let w = writer(&db, SUMMARIES);
+        w.execute("INSERT INTO conversation_summaries VALUES (?1, 't', ?2, 'x')", [ID, r#"["file:///w"]"#]).unwrap();
+        drop(w);
+        assert_eq!(workspace(&db, ID).as_deref(), Some("/w"));
+        assert_eq!(listing(&d), ["conversation_summaries.db"]);
         let _ = std::fs::remove_dir_all(&d);
     }
 }

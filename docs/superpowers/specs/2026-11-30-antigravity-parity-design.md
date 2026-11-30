@@ -1,0 +1,124 @@
+# Antigravity at parity with Claude Code — design
+
+**Status: decided** (2026-11-30, Q1–Q4 answered below; "Observed live" supersedes F3). Follows `2026-11-28-antigravity-design.md` (watch-only CLI
+source, verified on Linux only).
+
+Goal (Guillaume, 2026-11-30): an Antigravity session gets the same integration as a Claude Code one, and its
+scribe gets its own character set, derived from the Claude one but distinct enough to tell apart at a glance.
+
+## Findings on this machine (Windows 11, 2026-11-30)
+
+- **F1** `presence.rs` `is_agy` accepts `antigravity` / `antigravity.exe`. On Windows the desktop IDE's process is
+  `Antigravity.exe`: with the IDE open, it can pass for a live CLI process and pair with a CLI lock by cwd. A bug
+  today, independent of the rest.
+- **F2** `~/.gemini/antigravity-cli/` has the documented layout (`presence/*.lock`, `brain/`, `cache/`,
+  `conversations/`, `conversation_summaries.db`): the CLI source should find it. Not yet seen with a live `agy`:
+  none runs now, and `~/.gemini/antigravity-cli/bin/` holds only `agentapi.bat` (the PATH entry
+  `%LOCALAPPDATA%\agy\bin` does not exist).
+- **F3** The desktop IDE keeps its agents in `~/.gemini/antigravity/` with the same `brain/*/…/transcript.jsonl`
+  format, `annotations/`, `conversations/` and `conversation_summaries.db`, but **no `presence/`**: the CLI's
+  liveness rule cannot see them.
+
+## Parity table
+
+| Claude Code feature | Antigravity CLI today | Proposed |
+|---|---|---|
+| Scribe, status, task, title, model, context | yes (Linux) | verify on Windows (U1) |
+| Petition: what it asks, risk, toast | yes, watched | unchanged |
+| Answer from card / toast / remote / phone | no | through Orca (U2) |
+| Open in Orca | yes | unchanged |
+| Chronicon, Tithe tokens | yes | unchanged |
+| Stuck detection | yes | unchanged |
+| Usage window (5 h / weekly) | no | **never**: Google bills it, nothing to read |
+| Answer outside Orca | no | **never**: `agy` has no service that takes an answer |
+| Subagents as helpers (adepts) | no | open (Q3) |
+| Own character | no | U4 |
+| Desktop IDE agents | no | open (Q1) |
+
+## Units (one PR each, in this order)
+
+- **U1 Windows verification and F1.** Restrict `is_agy` to the CLI's real image name on Windows (measured, not
+  guessed). With a live `agy` in an Orca terminal, default permission mode, scratch folder: check that held locks
+  can be listed and stat'ed, that `sysinfo` returns the cwd, that a command prompt and a file-write diff review
+  both show step status 9. Needs Guillaume to start the session (it calls Google).
+- **U2 Answering through Orca.** Never reuse Claude's digit map: Antigravity's option 3 is "always allow, persist
+  to settings.json", where Claude's 3 is "No". At answer time, peek the terminal, parse the numbered list, pick
+  the digit by the option's text ("Yes, run command" / "No, cancel"); if the list does not parse, or the wanted
+  option is missing, refuse and leave the petition to the user. `set_watch_only` lifts only for terminals that
+  pass this check. Gate test: a deny that would send 2 or 3 turns red, on the card, toast, remote and phone paths.
+  Whether "always allow in this conversation" (option 2) is offered: Q2.
+- **U3 Desktop IDE agents** (D5): the second data dir, holder `language_server`, folder from `workspace_uris`.
+  Can land before U2: it touches the roster, not the answer path.
+- **U4 Subagents as scribes** (D7).
+- **U5 Characters** (D8). See below.
+
+U1's Windows half no longer waits on a live `agy`: the IDE's lock gave the pairing method; one `agy` run in an Orca
+terminal is still needed for U2 (the prompt's text on Windows).
+
+## Characters (U5)
+
+- **D1** Supersedes the 2026-11-28 decision "the model line is enough, no mark on the scribe" (Christian):
+  Antigravity scribes get their own look.
+- **D2 (proposed)** Derived, not redrawn per world: the agent picks a palette remap of the scribe's robe slots plus
+  one overlay frame (a small mark: a Gemini twin-star on the hood or chest), drawn once per family in the key
+  palette. Every one of the 14 worlds gets it, including the 9 that draw the base scribe; a world that redraws its
+  scribe (cyber, darwin, orbital, tower, vault) may also redraw the mark. Rank stays readable (the rank sash is
+  unchanged).
+- **D3 (proposed)** Families: `scribe` and `scribe39` (flat and 2.5D). `adept` / `adept39` only if subagents land
+  (Q3).
+- **D4 (proposed)** The new frames are optional in a theme pack: a pack without them falls back to the Claude
+  scribe, so `checkTheme` / `LOCKED` reject no existing pack.
+- Art workflow per `CLAUDE.md`: sprite viewer open, `node ui/art.test.mjs`, `node ui/sprites.test.mjs`, galleries
+  regenerated, one issue on the Sprite board.
+
+Alternative set aside: a fully redrawn character per world (24 sheets). Distinct, but 5–10× the art, and every
+future world owes two characters.
+
+## Observed live (2026-11-30, desktop IDE 2.36.0, a review of this repo)
+
+| Fact | How seen |
+|---|---|
+| The IDE **does** keep `~/.gemini/antigravity/presence/<uuid>.lock` (the folder appears with the first conversation; F3 saw a machine where none had run yet). | listing |
+| The lock is held by `resources\bin\language_server.exe` (`--app_data_dir antigravity`), **not** by `Antigravity.exe`. | Windows Restart Manager (`RmGetList`), which names the processes holding a file open without opening or locking it |
+| A held lock can be listed and opened for read with share read-write: Windows locks do not hide it. | `File.Open` |
+| Same transcript format and step database as the CLI; `cache/last_conversations.json` does not exist. New tool `update_focus` (`focus`). A `GENERIC` step can be `RUNNING`. | transcript, `conversations/` |
+| The workspace is only in `conversation_summaries.db` `workspace_uris` (`file:///c%3A/…`), not in the transcript or the process arguments. Its `-wal` exists while the IDE runs. | a copy of the database |
+| Subagents (`agent_name` `reader` / `writer`, `parent_conversation_id`) are summary rows with their own `conversations/<uuid>.db`, but **no lock and no transcript**. | a copy of the database, `presence/`, `brain/` |
+
+Consequences:
+
+- **Pairing on Windows** uses Restart Manager for every lock of both data dirs: exact, like `/proc/locks` on Linux,
+  and it never takes the lock. The cwd pairing stays as macOS's only path.
+- **F1 fix**: only `agy` and the CLI's / IDE's `language_server` holders count; `Antigravity.exe` never does.
+- **The IDE's folder** comes from `workspace_uris`, read with the `steps.rs` rules (read-only, only while `-wal`
+  exists, `busy_timeout` 200 ms, short transaction). This is the database the 2026-11-28 design left unread; the
+  `-wal` guard keeps D5 (nothing created in Antigravity's folder).
+
+## Decisions (2026-11-30, Guillaume)
+
+- **Q1 → D5** Desktop IDE agents are in scope: a second data dir under the same source (`antigravity` beside
+  `antigravity-cli`). An IDE agent has no terminal, so it cannot be answered (no Orca, no service): watched only.
+  This is the one parity row the IDE cannot reach.
+- **Q2 → D6** Same answers as Claude: Approve / Always / Deny, with the same risk and phone rules
+  (`ui/petition.js` `allowed`). Mapped by the option's **text**: Approve → "Yes, …", Always → "Yes, and always
+  allow in this conversation …" (scoped to the conversation, like Claude's session-scoped always), Deny → "No, …".
+  The "Persist to settings.json" option is never sent.
+- **Q3 → D7** Subagents show as ordinary scribes, not helpers. A subagent has no lock and no transcript: it is on
+  the roster while its parent is, and its summary row says `RUNNING` or `not_fully_idle`; status from its step
+  database. Name: the parent's title + `agent_name`. Chronicon and Tithe for subagents: none until their token
+  figures are found in plain columns (no protobuf decoding). A "helper" presentation is a later step.
+- **Q4 → D8** Recoloured scribe (D2), with the mark.
+
+## As built — U1 + U3
+
+- Windows pairing: `presence::held_windows`, one Restart Manager query over every lock of a data dir (nobody holds
+  any: done), then one per lock; asked with the 5 s process listing. Behind `Source::holders_of`, so the source tests
+  run on every platform. Measured: 336 ms for the first tick with 46 CLI locks and 1 desktop lock.
+- The desktop app **closes its databases between writes**: at idle neither `conversation_summaries.db` nor
+  `conversations/<id>.db` has a `-wal`. So `workspace` reads the summary row `immutable` when no `-wal` exists (no
+  log pending; creates nothing, tested), and normally when one does.
+- **R2 (open)**: `steps::newest` still reads only while a `-wal` exists. For the desktop app that may miss a
+  permission prompt (a pending step shows as working). Verify with a prompt in the app before U2; the same
+  `immutable` read is the likely fix.
+- The desktop app's annotation line carries more fields after the title (`last_user_view_time:{…}`): `title_of`
+  reads the quoted string up to its closing quote.
