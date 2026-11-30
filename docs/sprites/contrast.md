@@ -27,6 +27,9 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="scribe-up-think"></a>`SCRIBE.up.think` | 16×17 | Gesture at the desk, seen from behind (`up think`, instead of `up 0`): thinking, now and then while it works; high, standard, novice. Source: `ui/art/scribe.png` | <img src="contrast/SCRIBE.up.think.png" height="136"> |
 | <a id="scribe-up-wonder"></a>`SCRIBE.up.wonder` | 16×17 | Gesture at the desk, seen from behind (`up wonder`, instead of `up 0`): puzzled, once after a tool error, or now and then while its question waits; high, standard, novice. Source: `ui/art/scribe.png` | <img src="contrast/SCRIBE.up.wonder.png" height="136"> |
 | <a id="scribe-up-stretch"></a>`SCRIBE.up.stretch` | 16×17 | Gesture at the desk, seen from behind (`up stretch`, instead of `up 0`): stretching, once, as its turn ends and it dozes off; high, standard, novice. Source: `ui/art/scribe.png` | <img src="contrast/SCRIBE.up.stretch.png" height="136"> |
+| <a id="scribe-agy-high"></a>`SCRIBE.agy.high` | 16×17 | Antigravity scribe, Magos: Claude, then Antigravity, from behind, from the front, from the side. Source: `ui/art/scribe.png` | <img src="contrast/SCRIBE.agy.high.png" height="136"> |
+| <a id="scribe-agy-standard"></a>`SCRIBE.agy.standard` | 16×17 | Antigravity scribe, Tech-priest: Claude, then Antigravity, from behind, from the front, from the side. Source: `ui/art/scribe.png` | <img src="contrast/SCRIBE.agy.standard.png" height="136"> |
+| <a id="scribe-agy-novice"></a>`SCRIBE.agy.novice` | 16×17 | Antigravity scribe, Novice: Claude, then Antigravity, from behind, from the front, from the side. Source: `ui/art/scribe.png` | <img src="contrast/SCRIBE.agy.novice.png" height="136"> |
 
 ## Adept (one per subagent)
 
@@ -112,6 +115,9 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="adept39-novice-w"></a>`ADEPT39.novice.W` | 12×14 | ADEPT39, Novice, 39° view, walking W, 3 frames. Source: `ui/art/adept39.png` | <img src="contrast/ADEPT39.novice.W.png" height="112"> |
 | <a id="adept39-novice-s"></a>`ADEPT39.novice.S` | 12×14 | ADEPT39, Novice, 39° view, walking S, 3 frames. Source: `ui/art/adept39.png` | <img src="contrast/ADEPT39.novice.S.png" height="112"> |
 | <a id="adept39-novice-n"></a>`ADEPT39.novice.N` | 12×14 | ADEPT39, Novice, 39° view, walking N, 3 frames. Source: `ui/art/adept39.png` | <img src="contrast/ADEPT39.novice.N.png" height="112"> |
+| <a id="scribe39-agy-high"></a>`SCRIBE39.agy.high` | 16×17 | Antigravity scribe, 39° view, Magos: Claude, then Antigravity, facing N, S, E. Source: `ui/art/scribe39.png` | <img src="contrast/SCRIBE39.agy.high.png" height="136"> |
+| <a id="scribe39-agy-standard"></a>`SCRIBE39.agy.standard` | 16×17 | Antigravity scribe, 39° view, Tech-priest: Claude, then Antigravity, facing N, S, E. Source: `ui/art/scribe39.png` | <img src="contrast/SCRIBE39.agy.standard.png" height="136"> |
+| <a id="scribe39-agy-novice"></a>`SCRIBE39.agy.novice` | 16×17 | Antigravity scribe, 39° view, Novice: Claude, then Antigravity, facing N, S, E. Source: `ui/art/scribe39.png` | <img src="contrast/SCRIBE39.agy.novice.png" height="136"> |
 
 ## Props and furniture
 

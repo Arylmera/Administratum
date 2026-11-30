@@ -24,6 +24,9 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="scribe-novice-right"></a>`SCRIBE.novice.right` | 16×17 | Script kiddie (haiku), walking right, 3 frames. Source: `ui/art/cyber/scribe.png` | <img src="matrix/SCRIBE.novice.right.png" height="136"> |
 | <a id="scribe-novice-left"></a>`SCRIBE.novice.left` | 16×17 | Script kiddie (haiku), walking left, 3 frames. Source: `ui/art/cyber/scribe.png` | <img src="matrix/SCRIBE.novice.left.png" height="136"> |
 | <a id="scribe-sashes"></a>`SCRIBE.sashes` | 16×17 | Department colours (theme sash), one per project. Source: `ui/art/cyber/scribe.png` | <img src="matrix/SCRIBE.sashes.png" height="136"> |
+| <a id="scribe-agy-high"></a>`SCRIBE.agy.high` | 16×17 | Antigravity scribe, Netrunner: Claude, then Antigravity, from behind, from the front, from the side. Source: `ui/art/cyber/scribe.png` | <img src="matrix/SCRIBE.agy.high.png" height="136"> |
+| <a id="scribe-agy-standard"></a>`SCRIBE.agy.standard` | 16×17 | Antigravity scribe, Hacker: Claude, then Antigravity, from behind, from the front, from the side. Source: `ui/art/cyber/scribe.png` | <img src="matrix/SCRIBE.agy.standard.png" height="136"> |
+| <a id="scribe-agy-novice"></a>`SCRIBE.agy.novice` | 16×17 | Antigravity scribe, Script kiddie: Claude, then Antigravity, from behind, from the front, from the side. Source: `ui/art/cyber/scribe.png` | <img src="matrix/SCRIBE.agy.novice.png" height="136"> |
 
 ## Adept (one per subagent)
 
@@ -87,6 +90,9 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="mailbox39-shelf_archive-1"></a>`MAILBOX39.SHELF_ARCHIVE.1` | 20×39 | MAILBOX39, SHELF_ARCHIVE.1. Source: `ui/art/mailbox39.png` | <img src="matrix/MAILBOX39.SHELF_ARCHIVE.1.png" height="160"> |
 | <a id="mailbox39-shelf_archive-2"></a>`MAILBOX39.SHELF_ARCHIVE.2` | 20×39 | MAILBOX39, SHELF_ARCHIVE.2. Source: `ui/art/mailbox39.png` | <img src="matrix/MAILBOX39.SHELF_ARCHIVE.2.png" height="160"> |
 | <a id="mailbox39-shelf_archive-3"></a>`MAILBOX39.SHELF_ARCHIVE.3` | 20×39 | MAILBOX39, SHELF_ARCHIVE.3. Source: `ui/art/mailbox39.png` | <img src="matrix/MAILBOX39.SHELF_ARCHIVE.3.png" height="160"> |
+| <a id="scribe39-agy-high"></a>`SCRIBE39.agy.high` | 16×17 | Antigravity scribe, 39° view, Netrunner: Claude, then Antigravity, facing N, S, E. Source: `ui/art/cyber/scribe39.png` | <img src="matrix/SCRIBE39.agy.high.png" height="136"> |
+| <a id="scribe39-agy-standard"></a>`SCRIBE39.agy.standard` | 16×17 | Antigravity scribe, 39° view, Hacker: Claude, then Antigravity, facing N, S, E. Source: `ui/art/cyber/scribe39.png` | <img src="matrix/SCRIBE39.agy.standard.png" height="136"> |
+| <a id="scribe39-agy-novice"></a>`SCRIBE39.agy.novice` | 16×17 | Antigravity scribe, 39° view, Script kiddie: Claude, then Antigravity, facing N, S, E. Source: `ui/art/cyber/scribe39.png` | <img src="matrix/SCRIBE39.agy.novice.png" height="136"> |
 
 ## Props and furniture
 

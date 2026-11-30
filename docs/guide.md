@@ -151,6 +151,7 @@ Conversations of the Antigravity CLI (`agy`) and the Antigravity desktop app are
 - An `agy` started in an Orca terminal gets **Open in Orca** and click-to-focus, and its permission prompt is **answered from the widget** like a Claude one (card, toast, remote view, phone, with the same risk rules). Administratum reads the prompt on that terminal's screen with Antigravity's own parser and types one digit, chosen by the option's text, never by its place. *Always* is "always allow in this conversation"; the option that writes an allow rule to Antigravity's `settings.json` is never sent, and a prompt that does not read as expected is not answered.
 - A desktop app conversation's prompt is drawn in the app's own window: answer it there (no ✓ / ✗ in the widget).
 - Commands typed directly by the user with `!` are not in Antigravity's transcript.
+- An Antigravity scribe looks like the world's Claude scribe of the same rank, with its robe in another colour and a small twin-star on its back (seated) and front. The colour comes from the world's own robe, so it differs in every world: blue over a red or green robe, rose or violet where the robe is already blue. Vault 111 shows the star only from the front, because its back carries the 111.
 - Model rank follows Google's Gemini 4 capability tiers: **Carbon** (and **Orchestrator** without Neon) = high (*Magos*), **Neon** (and other models) = standard (*Tech-priest*), **Hydrogen** = novice (*Novice*). A Claude model run through Antigravity keeps its Claude rank and context window.
 
 ---

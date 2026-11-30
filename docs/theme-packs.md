@@ -251,6 +251,12 @@ holds real colours: the theme's `px` says what colour each slot is, so the same 
   start is the default's own file: `ui/art/<family>.json`, or the same family in a world's folder.
 - The 2.5D view's furniture is cut from the flat frames by `faces.json` / `faces.png`. A world copied from
   `ui/art/<id>/` brings its own; a new world uses the default ones.
+- An Antigravity session's scribe is your scribe with its robe (`r R d`) recoloured, worked out from your colours, and
+  a small twin-star, the `glyph agy` frame, laid on the robe. The star goes where your `scribe` / `scribe39` sheet
+  puts the anchors `glyph up` and `glyph down` (`glyph N` and `glyph S` in 2.5D): its top-left, in art pixels, on a
+  patch of robe. It shows only on robe pixels, so an arm or a sash in front of it hides that part. A sheet that
+  redraws the scribe without these anchors gets the recolour alone, never the default body's places. You may also
+  redraw `glyph agy`, in the palette slots `u` (its arms) and `+` (its core): the app colours those, not your theme.
 
 To see every sprite as the app draws it, serve a clone of the Administratum repository (`python -m http.server 8123`
 at its root) and open `http://localhost:8123/tools/sprites.html`, or browse the gallery in [`docs/sprites/`](sprites/README.md).
@@ -264,7 +270,7 @@ gestures (below): the default art draws them for its own scribe, never for yours
 
 | Family | Frames (name width x height, in art pixels) |
 |---|---|
-| `scribe` | `down 0` 32x34, `down 1` 32x34, `down 2` 32x34, `up 0` 32x34, `up 1` 32x34, `up 2` 32x34, `right 0` 32x34, `right 1` 32x34, `right 2` 32x34, `arm` 8x16; optional: `up think` 32x34, `up wonder` 32x34, `up stretch` 32x34; ranks: `<rank> <frame>` at its frame size (see Ranks) |
+| `scribe` | `down 0` 32x34, `down 1` 32x34, `down 2` 32x34, `up 0` 32x34, `up 1` 32x34, `up 2` 32x34, `right 0` 32x34, `right 1` 32x34, `right 2` 32x34, `arm` 8x16, `glyph agy` 7x6; optional: `up think` 32x34, `up wonder` 32x34, `up stretch` 32x34; ranks: `<rank> <frame>` at its frame size (see Ranks) |
 | `adept` | `down 0` 24x28, `down 1` 24x28, `down 2` 24x28, `up 0` 24x28, `up 1` 24x28, `up 2` 24x28, `right 0` 24x28, `right 1` 24x28, `right 2` 24x28, `glyph explore` 10x5, `glyph plan` 10x5, `glyph general` 10x5, `glyph custom` 10x5; ranks: `<rank> <frame>` at its frame size (see Ranks) |
 | `magos` | `body` 48x48, `arm` 10x48, `claw` 6x3 |
 | `watch` | `down 0` 32x36, `down 1` 32x36, `down 2` 32x36, `up 0` 32x36, `up 1` 32x36, `up 2` 32x36, `right 0` 32x36, `right 1` 32x36, `right 2` 32x36, `ring` 32x36 |

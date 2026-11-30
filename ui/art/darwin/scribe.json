@@ -82,6 +82,15 @@
       "h": 34
     },
     "palette": "key.gpl",
-    "anchors": {}
+    "anchors": {
+      "glyph up": [
+        8,
+        7
+      ],
+      "glyph down": [
+        19,
+        19
+      ]
+    }
   }
 }

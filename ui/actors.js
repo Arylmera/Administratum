@@ -1,4 +1,5 @@
 import { SCRIBE, SCRIBE_AT, ADEPT, ADEPT_AT, SCRIBE39, SCRIBE39_AT, ADEPT39, ADEPT39_AT, WATCH, WATCH_AT, WATCH39, WATCH39_AT, MAPS, RES, rankOf, blit, sprite, marked, half } from './sprites.js';
+import { agyRobe } from './agy.js';
 import { T, onTheme, hexA } from './theme.js';
 import { route, roomOf, hallOf, SLOT_H } from './layout.js';
 import { settings, questions } from './settings.js';
@@ -345,13 +346,19 @@ export class Cast {
   }
 }
 
-// Scribe palette per (rank, department sash), kept so the sprite cache finds it by identity; per theme.
-const robes = new Map(); // rank -> sash -> palette
+// Scribe palette per (rank, department sash, Antigravity or not), kept so the sprite cache finds it by identity; per
+// theme. An Antigravity scribe's robe is recoloured (agy.js), its sash the same.
+const robes = new Map(); // rank -> sash (+ ' agy') -> palette
 onTheme(() => robes.clear());
-const robeOf = (rank, sash) => {
-  const by = robes.get(rank) ?? robes.set(rank, new Map()).get(rank);
-  return by.get(sash) ?? by.set(sash, { ...T.rank[rank].robe, y: sash }).get(sash);
+const robeOf = (rank, sash, agy = false) => {
+  const by = robes.get(rank) ?? robes.set(rank, new Map()).get(rank), key = agy ? `${sash} agy` : sash;
+  return by.get(key) ?? by.set(key, { ...T.rank[rank].robe, ...(agy && agyRobe({ ...T.px, ...T.rank[rank].robe })), y: sash }).get(key);
 };
+// An Antigravity session's scribe (spec 2026-11-30-antigravity-parity-design D8): its recoloured robe, and the Gemini
+// mark laid on the robe (only there: an arm or the sash in front of it hides that part) from behind and from the front.
+const isAgy = a => a.s?.source === 'antigravity';
+const ROBE = new Set(['r', 'R', 'd']);
+const agyMarked = (map, A, face) => marked(map, SCRIBE, A, face, 'agy', ROBE);
 
 // An adept's glyph by its subagent kind (a.h.kind, the agent type: open-ended), drawn by sprites.js marked: the built-in
 // kinds' own, any other kind (a custom agent) the generic one. Exact names in any case, so 'code-explorer' is custom.
@@ -412,10 +419,12 @@ export function bodyOf(a) {
     return { map: marked(RF[face][walk ? i : 0], ADEPT, RA, face, markOf(a.h.kind)), over, x: Math.round(a.x) - RA.feet.x, y: Math.round(a.y) - RA.feet.y, step: walk ? i : -1 };
   }
   const still = a.wait > 0 || a.still || a.ride === 'in'; // paused at the recaff, in the lift's line, riding the car
-  const r = rankOf(a.s.context?.model), i = still ? 0 : Math.floor((a.walked ?? 0) / STRIDE) % 3, over = robeOf(r, a.sash);
+  const r = rankOf(a.s.context?.model), i = still ? 0 : Math.floor((a.walked ?? 0) / STRIDE) % 3, agy = isAgy(a), over = robeOf(r, a.sash, agy);
   const RF = SCRIBE.rank?.[r] ?? SCRIBE, RA = SCRIBE_AT.rank?.[r] ?? SCRIBE_AT, G = RF.gesture ?? SCRIBE.gesture; // its rank's frames, anchors, gestures (rankLayer)
   const gesture = gestureNow(a, n => !!G?.[n]);
-  const map = a.pose === 'burn' || a.ride === 'in' ? RF.down[0] : walk ? RF[a.dir][i] : gesture ? G[gesture] : RF.up[0];
+  const front = a.pose === 'burn' || a.ride === 'in', face = front ? 'down' : walk ? a.dir : 'up';
+  const plain = front ? RF.down[0] : walk ? RF[a.dir][i] : gesture ? G[gesture] : RF.up[0];
+  const map = agy ? agyMarked(plain, RA, face) : plain;
   return { map, over, x: Math.round(a.x) - RA.feet.x, y: Math.round(a.y) - RA.feet.y, step: walk && !still ? i : -1, gesture };
 }
 
@@ -438,8 +447,8 @@ export function bodyOf39(a) {
   }
   const face = walk ? face39(a.dir) : a.pose === 'burn' ? 'S' : a.h ? face39(a.target?.dir) : 'N';
   if (a.h) return { map: marked(F[face][walk ? i : 0], B, A, face, markOf(a.h.kind)), over: b.over, dx: -A.feet.x, dy: -A.feet.y, step: b.step, face };
-  const G = F.gesture ?? B.gesture, gesture = gestureNow(a, n => !!G?.[n]);
-  return { map: gesture ? G[gesture] : F[face][walk ? i : 0], over: b.over, dx: -A.feet.x, dy: -A.feet.y, step: b.step, face, gesture };
+  const G = F.gesture ?? B.gesture, gesture = gestureNow(a, n => !!G?.[n]), plain = gesture ? G[gesture] : F[face][walk ? i : 0];
+  return { map: isAgy(a) ? agyMarked(plain, A, face) : plain, over: b.over, dx: -A.feet.x, dy: -A.feet.y, step: b.step, face, gesture };
 }
 
 // The Watchman's lantern in the flat view (floor coords): WATCH_AT.light, mirrored with the frame when he faces left.
