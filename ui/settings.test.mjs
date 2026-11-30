@@ -794,5 +794,18 @@ console.log('packs ok');
   btn.click(); await flush();
   assert.equal(invoked('test_notification').length, 2);
   assert.equal(line.textContent, 'Not sent: notifications are blocked');
+
+  // The sprite gallery button (Appearance, host only) opens the gallery's window, and says so when it cannot
+  const gallery = document.querySelector('#prefs .open-sprites'), galleryLine = document.querySelector('#prefs .sprites-line');
+  assert.ok(gallery.closest('.host-only'), 'the remote view cannot open a desktop window: host only');
+  assert.equal(gallery.textContent, 'Sprite gallery');
+  replies.open_sprites = null;
+  gallery.click(); await flush();
+  assert.equal(invoked('open_sprites').length, 1);
+  assert.equal(galleryLine.textContent, '');
+  replies.open_sprites = new Error('no display');
+  gallery.click(); await flush();
+  assert.equal(invoked('open_sprites').length, 2);
+  assert.equal(galleryLine.textContent, 'The gallery did not open: no display');
 }
 console.log('status ok');

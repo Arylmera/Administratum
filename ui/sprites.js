@@ -194,7 +194,7 @@ const DIRS39 = ['E', 'W', 'S', 'N'];
 const WALK39 = DIRS39.flatMap(d => [0, 1, 2].map(i => `${d} ${i}`));
 const walk39 = (sheet, d) => [0, 1, 2].map(i => sheet.frames[`${d} ${i}`]);
 // The frame and anchor names each 39° family's art file must carry once it exists (step 2 of the brief: the contract
-// the art agents follow; also the shape tools/sprite_catalog.mjs builds its listing from). Checked by
+// the art agents follow; also the shape ui/spritecatalog.js builds its listing from). Checked by
 // checkComplete39 below.
 export const REQ39 = {
   scribe39: { frames: [...WALK39, 'scroll'], anchors: ['feet', 'scroll'] },
@@ -206,7 +206,7 @@ export const REQ39 = {
   // the red seal's top-left on the pillar box's face
   mailbox39: { frames: ['MAILBOX', 'SHELF_ARCHIVE.0', 'SHELF_ARCHIVE.1', 'SHELF_ARCHIVE.2', 'SHELF_ARCHIVE.3'], anchors: ['mailbox', 'seal', 'shelf'] },
 };
-// Frames a 39° family may carry, listed before its required extras (tools/sprite_catalog.mjs): the arms of a body
+// Frames a 39° family may carry, listed before its required extras (ui/spritecatalog.js): the arms of a body
 // without arms of its own (the 40k robe), at the arm and armL anchors.
 export const OPT39 = { scribe39: ['arm', 'armL'] };
 // A 39° family's sheet is either wholly absent (no frames: not drawn yet) or complete (every frame and anchor the

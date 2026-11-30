@@ -1,9 +1,9 @@
-//! The main webview can call every app command, so it loads only the app's own pages: `on_navigation` allows the
+//! The main webview (and the sprite gallery's, `open_sprites`, the same guards) can call every app command, so it loads only the app's own pages: `on_navigation` allows the
 //! app's origin alone, `on_new_window` refuses every window, and in release builds the default context menu is
 //! suppressed except where text is selected or edited. A link the UI shows (the mailbox, the CI lamps) opens only
 //! through its own command, which checks the URL. Proof on Windows: docs/superpowers/notes/2026-11-29-main-webview-guards.md.
 
-use tauri::{webview::NewWindowResponse, AppHandle, Url, WebviewWindow, WebviewWindowBuilder};
+use tauri::{webview::NewWindowResponse, AppHandle, Manager, Runtime, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// The window this module builds: tauri.conf.json declares it with `create: false`.
 pub const MAIN: &str = "main";
@@ -48,9 +48,42 @@ fn origins(app: &AppHandle, https: bool) -> Vec<Url> {
 /// Build the main window as tauri.conf.json describes it, guarded. Called at setup and when the Linux strip hands
 /// back to the hall (strip/linux.rs).
 pub fn main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
-    let config = app.config().app.windows.iter().find(|w| w.label == MAIN).cloned().ok_or_else(|| tauri::Error::WindowNotFound)?;
-    let ok = origins(app, config.use_https_scheme);
-    let builder = WebviewWindowBuilder::from_config(app, &config)?
+    let config = main_config(app)?;
+    guard(WebviewWindowBuilder::from_config(app, &config)?, origins(app, config.use_https_scheme)).build()
+}
+
+fn main_config(app: &AppHandle) -> tauri::Result<tauri::utils::config::WindowConfig> {
+    app.config().app.windows.iter().find(|w| w.label == MAIN).cloned().ok_or(tauri::Error::WindowNotFound)
+}
+
+/// The sprite gallery's window (ui/sprites.html): every sprite of every theme, in a window of its own so the hall's
+/// theme stays as it is while the gallery switches through every world.
+pub const SPRITES: &str = "sprites";
+
+/// Open the sprite gallery, or bring it forward when it is open. Every app command answers any window on the app's
+/// origin (no app manifest narrows them), so this window gets the main window's guards. Async: a window built from a
+/// synchronous command deadlocks on Windows.
+#[tauri::command]
+pub async fn open_sprites(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window(SPRITES) {
+        let _ = w.unminimize();
+        let _ = w.show();
+        return w.set_focus().map_err(|e| e.to_string());
+    }
+    // The main window's scheme, so the gallery shares its origin (and its saved viewer choices).
+    let https = main_config(&app).map_err(|e| e.to_string())?.use_https_scheme;
+    let builder = WebviewWindowBuilder::new(&app, SPRITES, WebviewUrl::App("sprites.html".into()))
+        .title("Administratum — Sprites")
+        .inner_size(1100.0, 800.0)
+        .min_inner_size(480.0, 360.0)
+        .use_https_scheme(https);
+    guard(builder, origins(&app, https)).build().map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// The guards every window of the app's pages gets: navigation to `ok` only, no new window, and in release builds no
+/// default context menu.
+fn guard<'a, R: Runtime, M: Manager<R>>(builder: WebviewWindowBuilder<'a, R, M>, ok: Vec<Url>) -> WebviewWindowBuilder<'a, R, M> {
+    let builder = builder
         .on_navigation(move |to| {
             let pass = allowed(to, &ok);
             if !pass {
@@ -64,7 +97,7 @@ pub fn main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         });
     #[cfg(not(debug_assertions))]
     let builder = builder.initialization_script(MENU_GUARD);
-    builder.build()
+    builder
 }
 
 #[cfg(test)]

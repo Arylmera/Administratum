@@ -1,0 +1,70 @@
+<!--
+  Sprite viewer: every sprite, every theme side by side, live from ui/art/ (no generation step), walk cycles animated.
+  In the app: Settings > Appearance > Sprite gallery opens it in its own window (open_sprites, src-tauri/src/webguard.rs),
+  with the added themes (theme packs) after the shipped ones. From source, serve the repo root and open this page:
+    python -m http.server 8123      then   http://localhost:8123/ui/sprites.html
+  Edit an art file, press R (or Reload) to see it. From source, each family links to its GitHub discussion issue and
+  each sprite can open a new prefilled Sprite issue (not in the app, which opens no web page). The static gallery for
+  issues is still tools/sprite_sheet.mjs. No inline script (the app's CSP): spriteboot.js, then spriteview.js.
+  Cells are named like a spreadsheet: column = theme (A Ordo Administratum ... F Neon Grid), row = sprite number, so "C12" is
+  one sprite in one theme; #C12 in the URL jumps to it. Rows follow column A's list in every column (then what only other worlds draw, such as a scribe's
+  optional gestures); a sprite the hall never draws in a world (the default art lends it, the world's own art has none) shows there as "not in this world". The same key in a terminal: node tools/sprite_sheet.mjs --list
+-->
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administratum — Sprites</title>
+<style>
+  :root { --bg: #121315; --panel: #1b1c1f; --edge: #2c2e33; --ink: #d8d4cc; --dim: #8a8780; --accent: #e0a64a; --z: 4px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+    padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--edge); }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; }
+  header label { display: inline-flex; gap: 6px; align-items: center; color: var(--dim); }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { border: 1px solid var(--edge); border-radius: 12px; padding: 2px 10px; cursor: pointer; color: var(--dim); background: none; font: inherit; }
+  .chip[aria-pressed="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  input[type=search] { background: var(--bg); color: var(--ink); border: 1px solid var(--edge); border-radius: 4px; padding: 4px 8px; width: 14em; }
+  main { padding: 8px 16px 64px; }
+  section > h2 { font-size: 14px; margin: 28px 0 8px; display: flex; gap: 12px; align-items: baseline; }
+  section > h2 a, .row a { color: var(--accent); font-weight: normal; font-size: 12px; text-decoration: none; }
+  .row { display: grid; grid-template-columns: 15em 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--edge); }
+  .meta code { font-size: 13px; color: var(--ink); }
+  .meta p { margin: 4px 0; color: var(--dim); font-size: 12px; }
+  .themes { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+  figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+  figcaption { color: var(--dim); font-size: 11px; }
+  figure.absent .stage { color: var(--dim); font-size: 11px; font-style: italic; border: 1px dashed var(--edge); background: none; }
+  .stage { position: relative; display: inline-block; padding: var(--z); border-radius: 3px; overflow-x: auto; max-width: 100%; }
+  .stage canvas { display: block; image-rendering: pixelated; }
+  .bg-dark .stage { background: #0a0a0b; }
+  .bg-light .stage { background: #e9e4da; }
+  .bg-check .stage { background: repeating-conic-gradient(#3a3a3e 0 25%, #26262a 0 50%) 0 0 / 16px 16px; }
+  .strip-mode .stage.cell-light { background: #e8e8e8; }
+  .strip-mode .stage.cell-dark { background: #202020; }
+  .grid .stage canvas + i { position: absolute; inset: var(--z); pointer-events: none;
+    background: linear-gradient(to right, #fff2 1px, transparent 1px) 0 0 / var(--z) var(--z),
+                linear-gradient(to bottom, #fff2 1px, transparent 1px) 0 0 / var(--z) var(--z); }
+  .same { opacity: .45; }
+  .ref { color: var(--accent); font-weight: 600; margin-right: 4px; }
+  figure:target .stage { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .err { color: #ff7a6a; white-space: pre-wrap; }
+  @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
+</style>
+
+<header>
+  <h1>Sprites</h1>
+  <div class="chips" id="themes"></div>
+  <label>Zoom <input type="range" id="zoom" min="1" max="10" value="4"><span id="zv"></span></label>
+  <label>Background <select id="bg"><option value="dark">dark</option><option value="check">checker</option><option value="light">light</option></select></label>
+  <label><input type="checkbox" id="grid"> pixel grid</label>
+  <label><input type="checkbox" id="diff"> dim same-as-default art</label>
+  <label title="Each sprite over the contact shadow the Depth setting draws (ui/depth.js)"><input type="checkbox" id="depth"> depth</label>
+  <label title="Outline every sprite (as the Desktop strip draws it) over alternating light/dark cells"><input type="checkbox" id="strip"> strip</label>
+  <input type="search" id="q" placeholder="Filter: id, family, note">
+  <button class="chip" id="reload" title="Reload the art (R)">Reload</button>
+</header>
+<main id="out">Loading art…</main>
+<script src="spriteboot.js"></script>
+<script type="module" src="spriteview.js"></script>

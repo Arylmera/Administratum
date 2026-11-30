@@ -8,7 +8,7 @@ import { SCRIBE, SCRIBE_AT, ADEPT, ADEPT_AT, ADEPT39, ADEPT39_AT, marked, MAGOS,
 import { THEMES, setTheme, t } from './theme.js';
 import { BREAKOUT_SIZES, ENCLAVE_SIZES } from './layout.js';
 import { markOf, bodyOf, bodyOf39, liftOf } from './actors.js';
-import { catalog } from '../tools/sprite_catalog.mjs';
+import { catalog } from './spritecatalog.js';
 import { checkSheet } from './artcheck.js';
 import { loadAllArt } from './sprites.js';
 await loadAllArt(); // sprites.js loads the active theme's art only: these tests visit every world

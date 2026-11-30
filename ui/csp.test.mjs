@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const page = f => fs.readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
-for (const f of ['index.html', 'mobile.html']) {
+for (const f of ['index.html', 'mobile.html', 'sprites.html']) {
   const scripts = [...page(f).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
   assert.ok(scripts.length > 0, `${f} has scripts`);
   for (const [tag, attrs, body] of scripts) {

@@ -565,6 +565,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             orca::open_session,
             open_folder,
+            webguard::open_sprites,
             orca::peek_petition,
             orca::answer_petition,
             opencode::answer_opencode,

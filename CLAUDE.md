@@ -8,7 +8,7 @@ Whenever a task touches the art (sprites, room tiles, characters, animations, a 
 open the live sprite viewer first and keep it open, so the discussion is about what is actually drawn:
 
 1. Serve the repo root in the background: `python -m http.server 8123` (skip if port 8123 already answers).
-2. Open `http://localhost:8123/tools/sprites.html` in the browser (Claude in Chrome); filter, zoom, screenshot.
+2. Open `http://localhost:8123/ui/sprites.html` in the browser (Claude in Chrome); filter, zoom, screenshot.
 3. After editing an art file, reload the page and look again before calling it done.
 
 References the user may give:
@@ -27,7 +27,7 @@ Where things live:
 - Theme packs (themes from outside, `docs/theme-packs.md`): loaded by `ui/themes.js` `loadPacks`, scoped and checked
   by `ui/themepack.js` (`scoped`, `checkTheme` with `LOCKED`), their sheets' shape by `ui/artcheck.js`; the author's
   check `node tools/theme_pack.mjs check <folder>`; the backend side `src-tauri/src/packs.rs`.
-- Sprite list shared by the viewer and the gallery: `tools/sprite_catalog.mjs`.
+- Sprite list shared by the viewer and the gallery: `ui/spritecatalog.js`. The viewer `ui/sprites.html` ships with the app too (Settings > Appearance > Sprite gallery).
 - To read a sprite as text rows: `node -e "import('./ui/sprites.js').then(m => console.log(m.MAPS.SHELF.join('\n')))"`.
 - After an art change: run `node ui/art.test.mjs` and `node ui/sprites.test.mjs`, then regenerate the committed
   galleries with `node tools/sprite_sheet.mjs` (and `--theme <id>` for each theme with its own art: every theme under `ui/art/<theme>/`, see `docs/sprites/`).

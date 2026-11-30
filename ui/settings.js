@@ -399,6 +399,16 @@ function initNotify(form) {
   };
 }
 
+// Settings > Appearance (host only): the sprite gallery, every sprite of every theme, in a window of its own
+// (webguard.rs open_sprites, ui/sprites.html). A second click brings that window forward.
+function initSprites(form) {
+  const btn = form.querySelector('.open-sprites'), line = form.querySelector('.sprites-line');
+  btn.onclick = () => {
+    line.textContent = '';
+    invoke('open_sprites').catch(err => { line.textContent = t('prefs.sprites.failed', { error: String(err?.message ?? err) }); });
+  };
+}
+
 // A repository as the backend takes it (packs.rs repo_ok), from what was typed or pasted: owner/repo, or its GitHub
 // address (a trailing / or .git dropped, also from owner/repo.git). null: not one. The owner `local` is the id of a pack dropped by hand.
 const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
@@ -695,6 +705,7 @@ export function initSettings(hooks) {
   const readFw = initFirewall(form, field, () => isWin);
   const { read: readStatus } = initStatus(form, root);
   initNotify(form);
+  initSprites(form);
 
   initUpdates(form, opener);
 

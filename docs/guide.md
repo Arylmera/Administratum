@@ -214,6 +214,7 @@ Open Settings with the gear icon in the header. Changes apply immediately. The p
 | World | Warhammer 40k | Warhammer 40k, Cyberpunk, Space, Fantasy, Fallout, Darwin (plus any worlds added by theme packs). Each world outside 40k has its own art |
 | Look | Ordo Administratum | A style within the selected world (colours and wording). **Warhammer 40k:** Ordo Administratum, Machinum, Xenos, Malleus, Hereticus. **Cyberpunk:** Neon Grid, Corpo Tower, Rain City, Green Code, Sunset Drive. **Space:** Orbital Station. **Fantasy:** Arcane Tower. **Fallout:** Vault 111. **Darwin:** Darwin |
 | Lighting | Auto | Auto / Full light / Candles (see [Space, lighting, depth and liveliness](#space-lighting-depth-and-liveliness)) |
+| Sprite gallery *(PC only)* | | A button that opens every sprite of every world side by side in a window of its own: animated, zoomable, with a filter, a pixel grid and the backgrounds. Themes added by theme packs show as extra columns after the shipped ones. A second click brings the window forward |
 | Latitude / Longitude *(PC only)* | empty | Coordinates where *Auto* lighting computes civil dawn, sunrise, sunset and dusk (south and west are negative). *Clear* resets both. Empty = fixed clock hours |
 | View | Flat | Flat / 2.5D (39°) / Desktop strip *(PC only)* / Desktop column *(PC only)* (on Linux, strip and column require a Wayland compositor with `wlr-layer-shell`) |
 | Column side *(column only)* | Right | Left / Right screen edge for the desktop column |
