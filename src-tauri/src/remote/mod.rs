@@ -503,6 +503,10 @@ fn answer_call(body: &[u8]) -> Result<Call, u16> {
 
 const TEXT: &str = "text/plain; charset=utf-8";
 const COMMON: &str = "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\nX-Adm-Remote: 1\r\nConnection: close\r\n";
+/// The remote view's Content-Security-Policy, on every response: the desktop one (`tauri.conf.json`) without Tauri's
+/// IPC sources. No inline script (`redirect.js` and `watchdog.js` are files); inline styles stay (the hall's markup
+/// and the 401 page use `style` attributes).
+const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 
 fn respond_status(w: &mut impl Write, code: u16) {
     respond(w, code, TEXT, status_text(code).as_bytes(), &[]);
@@ -513,7 +517,7 @@ fn body_of(r: &mut impl Read, head: &Head) -> Result<Vec<u8>, u16> {
 }
 
 fn respond(w: &mut impl Write, status: u16, ctype: &str, body: &[u8], extra: &[(&str, &str)]) {
-    let mut head = format!("HTTP/1.1 {status} {}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\n{COMMON}", status_text(status), body.len());
+    let mut head = format!("HTTP/1.1 {status} {}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\n{COMMON}Content-Security-Policy: {CSP}\r\n", status_text(status), body.len());
     for (k, v) in extra {
         head.push_str(&format!("{k}: {v}\r\n"));
     }
@@ -578,6 +582,15 @@ mod tests {
 
     fn h(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
         pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    /// The remote view's CSP is the desktop one without Tauri's IPC sources: one policy, read from its writer.
+    #[test]
+    fn the_remote_csp_is_the_desktop_one_without_ipc() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        let desktop = conf["app"]["security"]["csp"].as_str().expect("a CSP string in tauri.conf.json");
+        assert_eq!(desktop.replace(" ipc: http://ipc.localhost", ""), CSP);
+        assert!(desktop.contains("connect-src 'self' ipc: http://ipc.localhost"), "Tauri's invoke needs its IPC sources");
     }
 
     fn get(url: &str, headers: &[(String, String)]) -> Route {
@@ -856,6 +869,7 @@ mod tests {
         // the loopback listener (what the LAN view being off leaves) pairs like any other: no token, no answer
         assert!(!lan_on(), "a loopback bind is not the LAN view");
         assert!(get("/", false).starts_with("HTTP/1.1 401"));
+        assert!(get("/", false).contains(&format!("\r\nContent-Security-Policy: {CSP}\r\n")), "every response carries the CSP");
         assert!(get("/api/chronicle_days", false).starts_with("HTTP/1.1 401"), "no token: no data");
         assert!(get("/events", false).starts_with("HTTP/1.1 401"));
         assert!(get("/api/chronicle_days", false).contains("Not paired") && !get("/api/chronicle_days", false).contains("ChronicleDays"));
