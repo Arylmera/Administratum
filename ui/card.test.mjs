@@ -166,10 +166,12 @@ assert.deepEqual(watchLines({}), []);
   }
 }
 
-// Antigravity: watched only. Its petition has no Orca terminal and no request to answer.
+// Antigravity: its CLI card in an Orca terminal is answered (the backend reads it with its own parser); the desktop
+// app's petition has no terminal and no request to answer.
 const agy = { id: '10944192-aad7-4bc0-a136-e5cec942218d', status: 'waiting', source: 'antigravity', orca: null, opencodeRequest: null, waitingFor: 'permission', asks: 'command: ls -la' };
-assert.ok(!answerable(agy), 'answered in its own terminal');
-assert.ok(!answerable({ ...agy, orca: 'term_ab' }), 'in an Orca terminal it can be opened, never answered: its dialog is not Claude\'s');
+assert.ok(!answerable(agy), 'the desktop app: answered in its own window');
+assert.ok(answerable({ ...agy, orca: 'term_ab' }), 'an agy card in an Orca terminal');
+assert.deepEqual(answerCall({ ...agy, orca: 'term_ab' }, 'no'), ['answer_petition', { handle: 'term_ab', choice: 'no' }], 'through the Orca path, never OpenCode\'s');
 // Its models' ranks (spec 2026-11-28-antigravity-design): Carbon high, Neon standard, Hydrogen novice.
 {
   const { rankOf } = await import('./ranks.js');

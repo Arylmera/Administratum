@@ -51,7 +51,7 @@ the app with `--demo`.
 - Optional: [OpenCode](https://opencode.ai) 2.x (tested with 2.3.2). Its sessions show up beside Claude Code's, and
   their permission prompts can be answered without Orca. See [OpenCode sessions](#opencode-sessions).
 - Optional: [Antigravity](https://antigravity.google), its CLI (`agy`, tested with 1.5.19, on Linux) or its desktop
-  app (tested with 2.36.0, on Windows). Their conversations show up too, watched only. See [Antigravity sessions](#antigravity-sessions).
+  app (tested with 2.36.0, on Windows). Their conversations show up too; an `agy` permission prompt in an Orca terminal can be answered from the widget. See [Antigravity sessions](#antigravity-sessions).
 - Optional: Orca (tested with 1.4.220), needed to jump to a session's terminal and to answer
   petitions from the widget. The `orca` CLI must be on `PATH`, or installed at
   `%LOCALAPPDATA%\Programs\orca\resources\bin\orca.exe` (Windows), or at
@@ -450,11 +450,14 @@ they keep under `~/.gemini/antigravity-cli` and `~/.gemini/antigravity`. Nothing
   step or a call you refused: idle). While a command it launched runs, it is at the shell, like a Claude session. A
   turn you interrupt with Esc shows idle a few seconds later. Its name is the title Antigravity gives the
   conversation, the first characters of its id until it has one.
-- A permission prompt shows as a petition with the command or the file it is about, and toasts like any other. It is
-  **answered in Antigravity's own terminal**: the card, the toast and the remote view have no ✓ / ✗ for it.
+- A permission prompt shows as a petition with the command or the file it is about, and toasts like any other.
 - An `agy` started in an Orca terminal has the **Open in Orca** link, and a click on its scribe goes there, as for a
-  Claude session. That terminal is only ever opened: Administratum never reads its screen nor types in it, because
-  Antigravity's dialog is not Claude Code's and its option numbers mean other things.
+  Claude session. Its permission prompt is **answered from the widget** like a Claude one (card, toast, remote view,
+  phone, with the same risk rules): Administratum reads the prompt on that terminal's screen and types one digit,
+  chosen by the option's text, never by its place. *Always* is "always allow in this conversation"; the option that
+  writes an allow rule to Antigravity's `settings.json` is never sent, and a prompt that does not read as expected is
+  not answered.
+- A desktop app conversation's prompt is drawn in the app's own window: answer it there (no ✓ / ✗ in the widget).
 - Chronicon events (tests, commits, pushes, edited files), turns and Tithe tokens are counted as for Claude Code,
   from the commands and file edits its transcript records. A command you type yourself with `!` is not in the
   transcript. Its tokens never count in the usage window, whatever the model: Antigravity bills through Google.
@@ -463,7 +466,6 @@ they keep under `~/.gemini/antigravity-cli` and `~/.gemini/antigravity`. Nothing
 - On Linux and Windows each lock is paired with the process that holds it, so two `agy` in one folder are two
   scribes. On macOS (not tested yet) the conversation is the newest one Antigravity recorded for the folder an `agy`
   runs in, and the desktop app's conversations are not seen.
-- Not verified yet: a desktop app conversation's permission prompt (it may show as working).
 - Not seen: remote agents, an agent's questions (it shows as working), subagents, and
   conversations nobody has open.
 

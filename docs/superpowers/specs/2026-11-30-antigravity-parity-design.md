@@ -122,3 +122,25 @@ Consequences:
   `immutable` read is the likely fix.
 - The desktop app's annotation line carries more fields after the title (`last_user_view_time:{…}`): `title_of`
   reads the quoted string up to its closing quote.
+
+## R2 resolved, U2 as built
+
+- **R2**: the desktop app's permission prompt (request-review preset, 2026-11-30) leaves its newest step at
+  `(132, 9)` with the `-wal` present for as long as the card is up; a deny turns it to `(132, 7)` with a `GENERIC`
+  `ERROR` "user denied permission". The existing rule shows it waiting, then idle. Its card is in the app's own
+  window, so it stays unanswered from the widget (D5).
+- **The CLI card on Windows** (agy 1.5.20): "Run this command?", `> 1. Yes, run command`, `2. Yes, and always allow
+  in this conversation for commands that start with '…'`, `3. … (Persist to settings.json)`, `4. No, cancel`; one digit
+  answers it without Enter (4: step 9 -> 7, transcript "user denied permission"). The TUI's modes cycle with
+  shift+tab: auto -> plan -> default (no label) -> accept-edits. On Windows, default mode ran `git status`,
+  `git ls-remote`, a listing outside the workspace and a file write **without** a card; the one card seen came from a
+  sandbox escalation (git in a worktree whose `.git` points outside the sandbox). So a card is rarer than in the
+  Linux note.
+- **U2**: `registry::parse_agy_prompt` reads that card, by text (D6); `orca.rs` reads the terminals the poll loop
+  names (`set_agy_terminals`, which replaces `set_watch_only`) with it, and every other terminal with Claude's parser;
+  neither parser accepts the other's dialog. The UI, the toast and the remote view treat an `agy` card in Orca as
+  answerable, under the same risk and phone rules.
+- **Not verified live**: the whole widget path against a live card (the card could not be made to appear again in
+  three tries). Covered instead: the parser on the captured screen (and on reordered and persisting variants: the
+  settings filter is proven to be what refuses them), the per-terminal parser choice, the Orca read and one-digit
+  answer that the Claude path already uses, and a deny typed through Orca's `terminal send` on the live card.
