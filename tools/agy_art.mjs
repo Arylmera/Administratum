@@ -6,10 +6,13 @@
 //   that draws its own scribe: from behind (up / N: the seated scribe) and from the front (down / S). Each was chosen
 //   where the mark lies on the robe (r R d) of every walk frame of every rank and every gesture of that sheet; the mark
 //   is clipped to the robe (sprites.js marked), so an arm or the sash in front of it hides that part, never the reverse.
-// Reruns give the same sheets. tools/map_to_art.mjs drops the frame (it repacks the plain frames): rerun this after it.
-// rank_art.mjs and gesture_art.mjs keep it.
+// Reruns give the same sheets: it ends with rank_art.mjs scribe, which lays the sheet out as the art gate expects.
+// tools/map_to_art.mjs drops the frame (it repacks the plain frames): rerun this after it. rank_art.mjs and
+// gesture_art.mjs keep it.
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { writeSheet, artDir } from './sheet_writer.mjs';
 import { loadSheet } from '../ui/art.js';
 
@@ -51,3 +54,5 @@ for (const [family, places] of Object.entries(PLACES)) {
   }
   console.log(`ui/art/${family}: ${Object.keys(places).join(', ')}${family === 'scribe' ? ', glyph agy' : ''}`);
 }
+// the scribe sheet in its generator's layout (the art gate reruns rank_art.mjs, which repacks it and keeps the mark)
+execFileSync(process.execPath, [fileURLToPath(new URL('./rank_art.mjs', import.meta.url)), 'scribe'], { stdio: 'inherit' });
