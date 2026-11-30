@@ -49,8 +49,8 @@ its own drawn art, not the flat frames stood upright.
 
 ## The builder's calls
 
-- The generator: `tools/mailbox_art` gets the 39° frames in code (`render39.mjs` projects solids as P39 does, their
-  colours from the flat frames), written by `sheet_writer.mjs` like the flat ones (`--39`).
+- The generator: `tools/mailbox_art` gets the 39° frames in code (`tools/render39.mjs` projects solids as P39 does, their
+  colours from the flat frames), written by `sheet_writer.mjs` like the flat ones (`node tools/mailbox_art.mjs tier2_39`).
 - The 39° frames' size: as the solids need (the pillar box 38×44, the bookcase 40×78), like `magos39`'s 48×48; the flat
   frames keep the 32×32 limit. The depth-sort footprint is the base solids' (`scene39.js` `FOOT39`: the plinth 19×19,
   the bookcase 32×6), fixed; a 39° click hits the drawn frame's pixels.

@@ -1,9 +1,9 @@
-// Draws the mailbox's 39° frames (tools/mailbox_art.mjs --39): small solids sampled point by point, projected as the 39°
+// Draws 39° frames from solids (tools/mailbox_art/tier2_39.mjs, the mailbox and its bookcase): small solids sampled point by point, projected as the 39°
 // view projects the hall (ui/iso.js P39: X = u - v tan39, Y = u / 3 + v tan39 / 2 - z), kept nearest-first, then outlined
 // in 'k'. World art px: u along the back wall (right), v toward the viewer, z up. A solid paints each point with a key
 // char from its own rule (a flat frame's texture, or a shade by the point's normal), so the 39° frame keeps the flat
 // art's palette and details. The result: rows of key chars, '.' clear, and where a world point lands in them (at).
-import { TAN39 as K } from '../../ui/iso.js';
+import { TAN39 as K } from '../ui/iso.js';
 
 const VIEW = [1, 1 / K, 5 / 6]; // the direction a point moves toward the viewer and stays on the same screen pixel
 const L = (() => { const l = [-0.35, 0.75, 0.55], n = Math.hypot(...l); return l.map(c => c / n); })(); // light: front-left, above

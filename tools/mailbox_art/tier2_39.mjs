@@ -1,10 +1,10 @@
 // The base 39° mailbox and shelf (ui/art/mailbox39.*): the flat frames' pillar box and pigeonhole shelf (tier2.mjs) as
-// solids, seen as the 39° view sees the hall (render39.mjs). Their colours and details come from the flat frames: the
+// solids, seen as the 39° view sees the hall (tools/render39.mjs). Their colours and details come from the flat frames: the
 // pillar box's slot and cog boss face the viewer, the shelf's front is the flat front with its holes cut 3 px deep and
 // its scrolls lying in them. Every world recolours it by its palette. Returns the frames and the anchors (art px in
 // each frame): mailbox (its foot: the plinth's front centre), seal (the red seal's top-left on its face), shelf (its
 // foot: its front's bottom centre).
-import { render, cylinder, dome, lying, shade, lightOf } from './render39.mjs';
+import { render, cylinder, dome, lying, shade, lightOf } from '../render39.mjs';
 import { mailbox, shelf, HOLES_X, HOLE_W, TIERS } from './kit.mjs';
 
 const IRON = 'lmM', BRASS = 'hgG';
