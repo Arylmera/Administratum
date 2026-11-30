@@ -774,7 +774,8 @@ turned off) and when you click *Check now*, and a theme pack's download from Git
 (the default), the app also downloads each added pack from its GitHub repository at start, to compare it with the
 installed one; nothing is installed unless you click *Update* on the toast. Each of these requests goes to GitHub
 like any download, so GitHub sees your IP address and the app's user agent, and it names the repository; no session
-data is sent.
+data is sent. The app's window and the remote view run under a Content-Security-Policy that loads scripts, styles,
+images and connections from the app itself only: no inline script, and no page can reach another host.
 **CI after a push is a separate case: opt-in, off by default.** Only while *Show the CI result after a push* is on, the
 app runs your own `gh` CLI: `gh auth status` once when you turn it on, then `gh api repos/<owner>/<repo>/commits/<sha>/check-runs`
 and `.../status` for the commit a session just pushed, and `.../commits/<default branch>/status` and `.../commits/<sha>/check-runs` for each department's default branch (when `refs/remotes/<remote>/HEAD` is missing, one `gh api repos/<owner>/<repo>` for its name), one `gh` process at a time.
