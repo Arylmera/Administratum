@@ -19,7 +19,8 @@ and palette are the starting art for the app.
 ## Goal and scope
 
 - Show all local Claude Code sessions (Orca panes, plain terminals, IDE), independent of Orca, and the sessions of
-  OpenCode 2.x (design: `docs/superpowers/specs/2026-10-16-opencode-design.md`).
+  OpenCode 2.x (design: `docs/superpowers/specs/2026-10-16-opencode-design.md`) and Antigravity, its CLI and its
+  desktop app (designs: `2026-11-28-antigravity-design.md`, `2026-11-30-antigravity-parity-design.md`).
 - Show where each one works (project) and what it is doing (state + last task line).
 - Make a session that is blocked on the operator impossible to miss: queue at the operator's
   office, Windows toast, optional chime.
@@ -47,6 +48,8 @@ end of the file only. Unreadable → `—`.
 
 The registry is the only source of truth. Read-only. No hooks, no Claude Code config change. OpenCode's database and
 service registration are only read; its local service is written to only when the operator answers a petition.
+Antigravity's files (`~/.gemini/antigravity-cli`, `~/.gemini/antigravity`) are only read: no lock is taken, no hook
+or setting changed; an `agy` prompt is answered only by one digit typed in its Orca terminal.
 
 ## Architecture
 
