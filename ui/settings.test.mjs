@@ -5,7 +5,8 @@ import { install, replies, calls, invoked, tick, flush, emit, parse } from './te
 // The host app (not the remote view: bridge.js reads REMOTE once per process). Saved values come from settings.json.
 install();
 Object.assign(replies, {
-  settings_load: { 'adm.settings': JSON.stringify({ staleMin: 999, onTop: false, stripSize: 'XL' }), 'adm.scale': '2' },
+  settings_load: { 'adm.settings': JSON.stringify({ staleMin: 999, onTop: false, stripSize: 'XL' }), 'adm.scale': '2',
+    'adm.rooms': JSON.stringify([{ id: 'seed', name: 'Seed', pattern: '**/Seed/**', color: '#123456' }]) },
   platform: 'windows', strip_supported: true, on_top_supported: true, start_at_login: true,
   check_update: { current: '0.6.5', available: '0.7.0' },
   remote_status: { enabled: false, actions_allowed: false, port: 8765, urls: [], qr_svg: null },
@@ -516,6 +517,15 @@ assert.equal(field('mailboxToast').checked, true);
   hooks.roomsChanged = () => changed.push(rooms.list.map(r => r.id).join());
   const sec = form.querySelector('section[data-cat="hall"]'), add = sec.querySelector('.room-add');
   const rowsNow = () => sec.querySelectorAll('.room-row');
+  // a rule saved before start: its row's buttons are its own, not the Scale − / + (both are .step), and Auto scale leaves them on
+  change('scaleAuto', true);
+  const seeded = rowsNow()[0], scaleNow = view.scale;
+  assert.equal(seeded.querySelector('.room-pattern').value, '**/Seed/**');
+  assert.equal(seeded.querySelector('.room-del').disabled, false, 'Auto scale does not grey the room buttons');
+  seeded.querySelector('.room-del').click();
+  assert.equal(view.scale, scaleNow, 'a room button does not step the scale');
+  assert.deepEqual(rooms.list, [], 'the saved rule deleted from its row');
+  assert.equal(rowsNow().length, 0);
   const before = store.get('adm.rooms', '[]');
   add.click();
   let row = rowsNow()[0];
