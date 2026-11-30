@@ -108,3 +108,17 @@ Consequences:
   database. Name: the parent's title + `agent_name`. Chronicon and Tithe for subagents: none until their token
   figures are found in plain columns (no protobuf decoding). A "helper" presentation is a later step.
 - **Q4 → D8** Recoloured scribe (D2), with the mark.
+
+## As built — U1 + U3
+
+- Windows pairing: `presence::held_windows`, one Restart Manager query over every lock of a data dir (nobody holds
+  any: done), then one per lock; asked with the 5 s process listing. Behind `Source::holders_of`, so the source tests
+  run on every platform. Measured: 336 ms for the first tick with 46 CLI locks and 1 desktop lock.
+- The desktop app **closes its databases between writes**: at idle neither `conversation_summaries.db` nor
+  `conversations/<id>.db` has a `-wal`. So `workspace` reads the summary row `immutable` when no `-wal` exists (no
+  log pending; creates nothing, tested), and normally when one does.
+- **R2 (open)**: `steps::newest` still reads only while a `-wal` exists. For the desktop app that may miss a
+  permission prompt (a pending step shows as working). Verify with a prompt in the app before U2; the same
+  `immutable` read is the likely fix.
+- The desktop app's annotation line carries more fields after the title (`last_user_view_time:{…}`): `title_of`
+  reads the quoted string up to its closing quote.
