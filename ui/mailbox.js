@@ -5,6 +5,7 @@
 // counter's click with onHeaderClick. Titles and names reach the page as text, never as HTML.
 import { invoke, listen, REMOTE } from './bridge.js';
 import { t } from './theme.js';
+import { WALL } from './layout.js';
 
 let state = null; // the last snapshot, or null
 const subs = [];
@@ -33,18 +34,19 @@ export function headerText(snapshot, say = t) {
 // The shelf's art by the number of archived files: 0, 1-4, 5-14, 15 and more.
 export const shelfFrame = n => `SHELF_ARCHIVE.${n >= 15 ? 3 : n >= 5 ? 2 : n >= 1 ? 1 : 0}`;
 
-// ---- in the hall (spec "In the hall"): the mailbox and the shelf beside the gate --------------------------------------
-// Logical px (the art is RES times that: tools/mailbox_art/kit.mjs). Both stand on the hall's south wall west of the gate's
-// west brazier, their feet on the gate's line (hall.entry.y), south of the aisle: clear of the gate, the braziers, the
-// burner over the fire, the queue (layout.js starts the aisle's west slots past the shelf) and every walk; east of the
-// gate is the Watchman's countdown post. The same spots in the open hall, the west wing's and the rooms plan's; none in
-// the desktop strip or the column, none in a hall that keeps no corner for them (H.mailbox: the feature off, no repo). mailbox.test.mjs checks them against the layout's own rects.
+// ---- in the hall (spec 2026-11-30-mailbox-39-design.md): the mailbox and the shelf in the Magos's sanctum -----------
+// Logical px (the art is RES times that: tools/mailbox_art/kit.mjs). The mailbox stands on the left paper stack's spot, just west of the candles,
+// beside the throne (scene.js PROPS.s: the stack makes way while the hall keeps the corner, propsOf), the shelf against
+// the sanctum's back wall east of the throne: under the right banner in the open hall and the wing (the sanctum's wall
+// foot, split + 30), beside the right hanging in the rooms plan (the hall's back wall, WALL; the hanging, magos.x + 21 .. + 34, reaches
+// nearly to the floor, so the shelf stands just east of it).
+// The same spots in every hall that keeps the corner; none in the desktop strip or the column, none in a hall that keeps
+// no corner for them (H.mailbox: the feature off, no repo). mailbox.test.mjs checks them against the layout's own rects.
 export const MAILBOX_SIZE = [8, 14], SHELF_SIZE = [12, 12];
-export const MAILBOX_DX = -34, SHELF_DX = -46; // their feet (bottom centre), from the gate's entry
 export function mailboxSpots(H) {
   if (!H?.entry || !H.mailbox || H.strip || H.column) return null; // no corner kept (the feature off: hallplan.js hallMailbox)
-  const { x, y } = H.entry;
-  return { mailbox: { x: x + MAILBOX_DX, y }, shelf: { x: x + SHELF_DX, y } };
+  const mailbox = { x: H.ox + 244, y: H.sd + 152 }; // west of the candles (the stack stood over their foot)
+  return { mailbox, shelf: H.sanct ? { x: H.magos.x + 41, y: WALL + 1 } : { x: H.ox + 312, y: H.split + 31 } };
 }
 // What the hall draws (scene.js, scene39.js): nothing without a snapshot (the feature off or no repo: the backend sends
 // null) or without spots; else the mailbox with its red seal's count (yours; 0: no seal) and the shelf by the number of

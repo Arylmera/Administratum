@@ -167,9 +167,9 @@ for (const plan of ['open', 'rooms']) {
   assert.ok(fronts.some(f => f.p.name === 'BRAZIER' && f.p.x > hall.entry.x), `${plan}: the east brazier is redrawn over the gate`);
   assert.ok(!fronts.some(f => f.p.name === 'BRAZIER' && f.p.x < hall.entry.x), `${plan}: the west brazier stays behind it`);
 }
-// the mailbox and its shelf (mailbox.js), upright billboards on their feet: each foot clear of the gate's back and frame
-// and of every standing prop's (the braziers), so the depth sort never weighs them against the gate; an actor on the
-// aisle north of them drawn before them, one on the gate's line south of them after
+// the mailbox and its shelf (mailbox.js) in the Magos's sanctum, upright on their feet: each foot clear of every standing
+// prop's (the throne, the desk, the candles), so the depth sort never weighs them against those; the first petitioner
+// before the desk drawn after both (in front)
 {
   const { mailboxDrawn } = await import('./mailbox.js'), { placeProps } = await import('./isohall.js'), { STANDING } = await import('./scene.js');
   const snap = { repo: 'o/r', me: 'to:me', at: '', status: 'ok', conversations: [{ number: 1, turn: 'yours', lastAt: 'a' }], archive: [] };
@@ -179,15 +179,13 @@ for (const plan of ['open', 'rooms']) {
     (await import('./hallplan.js')).setHallMailbox(true); // the feature on with a repo: the hall keeps the corner
     const hall = n ? hallOf(2, { w: MAX_W, h: 420 }) : hallOf(0);
     use(hall);
-    const { back, frame } = gateFeet(hall), drawn = mailboxDrawn(hall, snap), tag = `${plan} ${hall.w}x${hall.h}`;
+    const drawn = mailboxDrawn(hall, snap), tag = `${plan} ${hall.w}x${hall.h}`;
     assert.equal(drawn.length, 2, `${tag}: both drawn`);
     for (const d of drawn) {
       const f = mailboxFoot(d);
-      assert.ok(f.u1 <= frame.u0 || f.u0 >= frame.u1, `${tag}: ${d.kind} foot ${JSON.stringify(f)} beside the gate, never in front of it`);
-      assert.ok(apart(f, back) && apart(f, frame), `${tag}: ${d.kind} foot clear of the gate`);
       for (const p of placeProps(hall)) if (p.on === 'floor' && STANDING.has(p.name)) assert.ok(apart(f, p.foot), `${tag}: ${d.kind} clear of ${p.name} at ${p.x}`);
-      const ks = depthSort([{ k: 'm', foot: f }, { k: 'n', foot: actorFoot({ x: d.x, y: hall.aisleY }) }]).map(i => i.k).join('');
-      assert.equal(ks, 'nm', `${tag}: a walker on the aisle passes behind the ${d.kind}`);
+      const ks = depthSort([{ k: 'p', foot: actorFoot(hall.queue[0]) }, { k: 'm', foot: f }]).map(i => i.k).join('');
+      assert.equal(ks, 'mp', `${tag}: the first petitioner stands in front of the ${d.kind}`);
     }
   }
 }

@@ -44,7 +44,7 @@ export function hallOf(bays = 0, size = SCENE, wing = null) {
   const pairs = Math.floor((split - D - 84) / 26) + 1;
   const refectory = Array.from({ length: pairs }, (_, k) => [271, 285, 299].map(x => ({ x: x + ox, y: 70 + D + 26 * k }))).flat();
   // The petition line: before the Magos's desk, then rows snaking down the sanctum, then the hall's bottom aisle
-  // (round the gate) when the sanctum is full; west of the gate past the mailbox and its shelf while they stand (hallMailbox).
+  // (round the gate) when the sanctum is full.
   const queue = [{ x: 276, y: 187 }, { x: 248, y: 189 }, { x: 220, y: 189 }].map(q => ({ x: q.x + ox, y: q.y + sd }));
   for (let r = 1; r <= Math.floor((baseH - split - 112) / 22); r++) {
     const xs = [220, 248, 276, 304];
@@ -52,7 +52,7 @@ export function hallOf(bays = 0, size = SCENE, wing = null) {
   }
   queue.push({ x: corridorX - 4, y: 213 + hy });
   for (let x = corridorX - 28; x - entry.x >= 36; x -= 22) queue.push({ x, y: 217 + hy });
-  for (let x = entry.x - (mb ? 62 : 40); x >= 38; x -= 22) queue.push({ x, y: 217 + hy }); // with the mailbox on, west of it and its shelf (mailbox.js mailboxSpots)
+  for (let x = entry.x - 40; x >= 38; x -= 22) queue.push({ x, y: 217 + hy });
   H = {
     key, wx: 0, rooms: NO_ROOMS, bays, dy, w, h, baseH, sw, rx, ox, dx, split, sd, sb, hy, rows, mailbox: mb,
     x0, x1, y0, y1, aisleY, corridorX, entry,
