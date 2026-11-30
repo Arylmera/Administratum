@@ -14,6 +14,7 @@ import { wallArt } from '../ui/wallart.js';
 import { LENS } from '../ui/cilamp.js'; // the CI lamp's lens keeps its signal colours in every world
 import { sheetOf, FACES, FACE_OBJECTS } from '../ui/faces.js';
 import { ENCLAVE_SIZES } from '../ui/layout.js';
+import { bodyOf, bodyOf39 } from '../ui/actors.js';
 import { GESTURES } from '../ui/gestures.js';
 
 // What each map is in the hall (README "What it shows"), for whoever discusses it.
@@ -207,5 +208,12 @@ export function catalog() {
     const rows = MAPS.MAILBOX.map((r, j) => [...r].map((c, i) => { const s = seal[j - sy]?.[i - sx]; return s && s !== '.' ? s : c; }).join(''));
     add('MAILBOX.sealed', 'Mailbox', SHEET_OF.MAILBOX, [{ rows, over: {} }], false, 'Mailbox with its red seal: conversations wait on you (the count rides above it as a tag)');
   }
+  // The Antigravity scribe (ui/agy.js), after the mailbox so every earlier cell ref keeps its row: drawn as the hall draws
+  // it (actors.js bodyOf, bodyOf39), each pose the Claude scribe of that rank then the Antigravity one: its robe
+  // recoloured, the Gemini mark on its back (queued: as seated, without a gesture) and front, none from the side.
+  const actor = (r, source, pose, dir) => ({ id: 'catalog', s: { status: 'busy', source, context: { model: ['opus', 'sonnet', 'haiku'].find(m => rankOf(m) === r) } }, sash, pose, dir, x: 0, y: 0, wait: 0, walked: 0, fx: [], t: 0 });
+  const pair = (body, r, pose, dir) => ['claude', 'antigravity'].map(src => { const b = body(actor(r, src, pose, dir)); return { rows: b.map, over: b.over }; });
+  for (const r of RANKS) add(`SCRIBE.agy.${r}`, 'Scribe (one per session)', srcOf('scribe'), [['queue', 'up'], ['walk', 'down'], ['walk', 'right']].flatMap(([p, d]) => pair(bodyOf, r, p, d)), false, `Antigravity scribe, ${theme.text.rank[r]}: Claude, then Antigravity, from behind, from the front, from the side`);
+  if (SCRIBE39.N) for (const r of RANKS) add(`SCRIBE39.agy.${r}`, '39° characters', srcOf('scribe39'), [['queue', 'up'], ['walk', 'down'], ['walk', 'right']].flatMap(([p, d]) => pair(bodyOf39, r, p, d)), false, `Antigravity scribe, 39° view, ${theme.text.rank[r]}: Claude, then Antigravity, facing N, S, E`);
   return out;
 }

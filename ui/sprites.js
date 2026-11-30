@@ -57,13 +57,14 @@ export function blit(g, map, x, y, over) {
 // An adept frame with the glyph of its subagent kind ('explore', 'plan', 'general', 'custom': actors.js markOf) laid in
 // at the facing's anchor: the chest screen from the front, a plate over the back cog from behind (its back is what shows
 // at its console). As is where the art has none (side views, a world's own adept). F, A: ADEPT/ADEPT_AT or the 39° pair.
-// Cached per frame and glyph, so the sprite cache finds the result by identity.
+// Cached per frame and glyph, so the sprite cache finds the result by identity. onto: the palette chars the glyph may
+// cover (a Set), the rest of the body showing through it (the agy mark is clipped to the robe: actors.js); all by default.
 const laid = new WeakMap();
-export function marked(map, F, A, face, mark) {
+export function marked(map, F, A, face, mark, onto) {
   const part = F.marks?.[`glyph ${mark}`], at = A[`glyph ${face}`];
   if (!part || !at) return map;
   const x = at.x * RES, y = at.y * RES, by = laid.get(map) ?? laid.set(map, new WeakMap()).get(map);
-  if (!by.has(part)) by.set(part, map.map((row, j) => [...row].map((c, i) => { const o = part[j - y]?.[i - x]; return o && o !== '.' ? o : c; }).join('')));
+  if (!by.has(part)) by.set(part, map.map((row, j) => [...row].map((c, i) => { const o = part[j - y]?.[i - x]; return o && o !== '.' && (!onto || onto.has(c)) ? o : c; }).join('')));
   return by.get(part);
 }
 
@@ -237,7 +238,9 @@ export function resolve39(family, themedSheet, baseSheet, where) {
 // The exports below are the same objects for the app's life, refilled for the active theme's art (the drawing code
 // reads them at draw time; the sprite cache is per theme too).
 // Scribe (one per session): 16x17 logical, 3 walk frames a direction (left mirrors right), and the arm drawn over the
-// desk. gesture: the optional gesture frames its world draws, by gesture ({ think, wonder, stretch }, actors.js bodyOf). SCRIBE_AT: its anchor points, logical px from the frame's top-left (feet: the actor's position).
+// desk. gesture: the optional gesture frames its world draws, by gesture ({ think, wonder, stretch }, actors.js bodyOf).
+// marks: the Antigravity scribe's mark ('glyph agy', agy.js), laid on both views at SCRIBE_AT / SCRIBE39_AT
+// ['glyph up'], ['glyph down'] / ['glyph N'], ['glyph S'] (marked). SCRIBE_AT: its anchor points, logical px from the frame's top-left (feet: the actor's position).
 export const SCRIBE = {}, SCRIBE_AT = {};
 // Adept (one per subagent): 12x14 logical, bone robe with red hem trim, one green optic, data-slate. marks: its
 // subagent kind's glyphs ('glyph <kind>'), only those drawn with the body, so a world's own adept stays unmarked;
@@ -295,7 +298,11 @@ function useArt(id) {
     const from = src(f, body) === f ? base[f] : themed[id]?.[f] ?? themed[dir]?.[f], own = Object.fromEntries(RANKS.filter(r => from?.anchors?.[r]).map(r => [r, from.anchors[r]]));
     return rankAnchors({ anchors: { ...Object.fromEntries(Object.entries(S[f].anchors).filter(([k]) => !RANKS.includes(k))), ...own } });
   };
-  refill(SCRIBE, { ...walker(S.scribe), gesture: gesturesOf('scribe', S.scribe.frames, n => own('scribe', n, 'up 0')), rank: rankLayer('scribe', S.scribe.frames, same('scribe')) }); refill(SCRIBE_AT, { ...anchorsOf(S.scribe), rank: rankAt('scribe', 'up 0') });
+  refill(SCRIBE, { ...walker(S.scribe), gesture: gesturesOf('scribe', S.scribe.frames, n => own('scribe', n, 'up 0')), rank: rankLayer('scribe', S.scribe.frames, same('scribe')), marks: marksOf(S.scribe.frames) }); refill(SCRIBE_AT, { ...anchorsOf(S.scribe), rank: rankAt('scribe', 'up 0') });
+  // the Antigravity mark ('glyph agy', any world's, both views: agy.js) is laid at the places of the sheet that draws the
+  // body: a world's (a pack's) own scribe without places of its own wears none, never the base body's
+  const body = src('scribe', 'up 0'), places = body === 'scribe' ? base.scribe.anchors : (themed[id]?.scribe?.frames['up 0'] ? themed[id] : themed[dir]).scribe.anchors;
+  for (const [r, at] of [[null, SCRIBE_AT], ...Object.entries(SCRIBE_AT.rank)]) for (const k of Object.keys(at)) if (k.startsWith('glyph ') && !places[k] && !(r && places[r]?.[k])) delete at[k];
   refill(ADEPT, { ...walker(S.adept), marks: marksOf(S.adept.frames, n => own('adept', n, 'down 0')), rank: rankLayer('adept', S.adept.frames, same('adept')) }); refill(ADEPT_AT, { ...anchorsOf(S.adept), rank: rankAt('adept', 'down 0') });
   refill(MAGOS, { body: S.magos.frames.body, arm: S.magos.frames.arm, claw: own('magos', 'claw', 'body') ? S.magos.frames.claw : undefined }); refill(MAGOS_AT, anchorsOf(S.magos));
   refill(WATCH, { ...walker(S.watch), ring: S.watch.frames.ring }); refill(WATCH_AT, anchorsOf(S.watch));

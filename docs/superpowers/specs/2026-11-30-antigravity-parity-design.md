@@ -50,7 +50,7 @@ scribe gets its own character set, derived from the Claude one but distinct enou
 - **U3 Desktop IDE agents** (D5): the second data dir, holder `language_server`, folder from `workspace_uris`.
   Can land before U2: it touches the roster, not the answer path.
 - **U4 Subagents as scribes** (D7).
-- **U5 Characters** (D8). See below.
+- **U5 Characters** (D8). Built: see "U5 as built" below.
 
 U1's Windows half no longer waits on a live `agy`: the IDE's lock gave the pairing method; one `agy` run in an Orca
 terminal is still needed for U2 (the prompt's text on Windows).
@@ -141,6 +141,37 @@ Consequences:
   neither parser accepts the other's dialog. The UI, the toast and the remote view treat an `agy` card in Orca as
   answerable, under the same risk and phone rules.
 - **Not verified live**: the whole widget path against a live card (the card could not be made to appear again in
-  three tries). Covered instead: the parser on the captured screen (and on reordered and persisting variants: the
+  three tries).
+
+## U5 as built — the Antigravity scribe (D8)
+
+- **Recolour** (`ui/agy.js` `agyRobe`), worked out from each world's rank robe, never stored per world:
+  - The hue is the first of Gemini's blue 217°, violet 275°, rose 330° and cyan 190° that is at least 60° from the
+    robe's own hue. A grey robe takes blue.
+  - Saturation is at least 0.55. Lightness maps into [0.22, 1] the same way for every slot, so near-black robes show
+    colour, and the shading and the rank order hold.
+  - A rank marker (`t T z`) follows the robe when it is close in hue, saturation and lightness. Example: Contrast
+    keeps the Tier II red cog on a brighter red robe. A gilded marker stays, such as gold on ivory, or gold on
+    Darwin's orange. The hub `j` goes with its cog. The sash `y` is never touched.
+  - Claude to agy is at least ΔE 20 in every world and rank.
+- **Mark**: `glyph agy`, a 7x6 twin-star drawn only in the base `scribe` sheet, in its own slots `u` and `+`. Their
+  colours are fixed: pale on a dark robe, deep blue on a light one. It is laid at `glyph up` / `glyph down`
+  (`glyph N` / `glyph S`), clipped to the robe (`sprites.js` `marked`, `onto`), so an arm or the sash covers it as
+  it would in front of the robe. There is no mark from the side.
+- **Placement** (`tools/agy_art.mjs`): searched per sheet for the most visible spot on every rank's walk frames and
+  every gesture. All backs are 100% visible, except vault, and fronts are 93–100%. This departs from D2's "hood or
+  chest": the seated scribe shows its back, and the back of the hood carries the rank cog, so the mark goes on the
+  upper back. From the front it is on the hood side (40k), on the hat (Arcane Tower), on the head (Darwin 2.5D) or
+  on the chest.
+- **Exceptions**:
+  - Vault 111 has no mark from behind: its one robe patch on the back is the 111.
+  - Darwin's "robe" is the ape's fur, so the agy ape is blue.
+  - Where two ranks of a world already share near-identical robes (Corpo, Rain, Green Code, Xenos standard and
+    novice), their agy robes do too; the rank body frames and markers still tell them apart.
+- **Packs (D4)**: the places come only from the sheet that draws the body. A pack scribe without them gets the
+  recolour alone and is never refused (`agy.test.mjs`, a pack fixture). The places are base anchor names, so a
+  pack may set them, and it may redraw `glyph agy`.
+- **Seen in**: the viewer and gallery rows `SCRIBE.agy.<rank>` and `SCRIBE39.agy.<rank>`, each with Claude and then
+  Antigravity from behind, the front and the side. Covered instead: the parser on the captured screen (and on reordered and persisting variants: the
   settings filter is proven to be what refuses them), the per-terminal parser choice, the Orca read and one-digit
   answer that the Claude path already uses, and a deny typed through Orca's `terminal send` on the live card.
