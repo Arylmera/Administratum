@@ -152,7 +152,10 @@ the other side's name, filled by name), `mailbox.reading` (the counter while the
 `mailbox.back`, `mailbox.openGithub`, `mailbox.filter` and `mailbox.close` (the panel), and the Settings card's status
 line under `mailbox.status` (`notSet`, `reading`, `ready`, `notFound`, `notLoggedIn`, `noAccess` with `{repo}`, `rateLimit`,
 `failed`). None of them is locked. The mailbox's toast is not theme text yet: it is written by the backend in English.
-The art is the `mailbox` family (below): `MAILBOX` and the shelf's four fill levels `SHELF_ARCHIVE.0` to `.3`.
+The art is the `mailbox` family (below): `MAILBOX` and the shelf's four fill levels `SHELF_ARCHIVE.0` to `.3`; in the 2.5D
+view the `mailbox39` family, the same five frames drawn in 3D, with the anchors `mailbox` and `shelf` (each one's foot,
+the front's bottom centre) and `seal` (the red seal's top-left on the pillar box's face). Without it, the flat frames stand
+upright.
 
 **A style** (the template's `vault-pink/theme.json`):
 
@@ -293,6 +296,7 @@ gestures (below): the default art draws them for its own scribe, never for yours
 | `magos39` (2.5D) | `body` 48x48, `arm` 10x48, `claw` 6x3 |
 | `skull39` (2.5D) | `skull` 20x20 |
 | `watch39` (2.5D) | `E 0` 32x36, `E 1` 32x36, `E 2` 32x36, `W 0` 32x36, `W 1` 32x36, `W 2` 32x36, `S 0` 32x36, `S 1` 32x36, `S 2` 32x36, `N 0` 32x36, `N 1` 32x36, `N 2` 32x36, `ring` 32x36 |
+| `mailbox39` (2.5D) | `MAILBOX` 38x44, `SHELF_ARCHIVE.0` 32x35, `SHELF_ARCHIVE.1` 32x35, `SHELF_ARCHIVE.2` 32x35, `SHELF_ARCHIVE.3` 32x35 |
 
 ### Gestures
 

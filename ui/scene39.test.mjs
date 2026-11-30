@@ -4,7 +4,7 @@ import { hallOf, MAX_W, WALL, layoutDepartments, mainSpots } from './layout.js';
 import { LAMP_SIZE, MAIN_SIZE } from './cilamp.js';
 import { setView, sceneSize, toScreen, toFloor } from './view.js';
 import { Cast, face39, pipeOf } from './actors.js';
-import { use, pin, placeOf, lampFoot, actorFoot, actorAt39, frontShift, sitLevel, spriteOf, feetOf, actorShadow, gateFeet, frontProps, mailboxFoot } from './scene39.js';
+import { use, pin, placeOf, lampFoot, actorFoot, actorAt39, frontShift, sitLevel, spriteOf, feetOf, actorShadow, gateFeet, frontProps, mailboxFoot, mailboxArt39 } from './scene39.js';
 import { setTheme } from './theme.js';
 import { beginFrame, stepGate, stepAlarm, sceneBusy, deskFill, reactionLights, KIND, flameOf, doorFrame } from './scene.js';
 import { SCRIBE, SCRIBE39 } from './sprites.js';
@@ -188,6 +188,26 @@ for (const plan of ['open', 'rooms']) {
       assert.equal(ks, 'mp', `${tag}: the first petitioner stands in front of the ${d.kind}`);
     }
   }
+}
+// their own 39° frames (mailbox39): the frame's anchor on the projected foot (y39); none drawn, the flat fallback (null);
+// a 39° click hits the drawn pixels, not the clear ones
+{
+  const { mailboxDrawn, mailboxHit } = await import('./mailbox.js'), { MAILBOX39, MAILBOX39_AT, RES } = await import('./sprites.js');
+  const snap = { repo: 'o/r', me: 'to:me', at: '', status: 'ok', conversations: [], archive: [] };
+  (await import('./hallplan.js')).setHallPlan('open'); (await import('./hallplan.js')).setHallMailbox(true);
+  const hall = hallOf(0); use(hall);
+  for (const d of mailboxDrawn(hall, snap)) {
+    const [map, x, y] = mailboxArt39(d), [px, py] = pin(d.x, d.y39), A = MAILBOX39_AT[d.kind];
+    assert.equal(map, MAILBOX39[d.frame], `${d.kind}: its own 39° frame`);
+    assert.deepEqual([x, y], [px - A.x, py - A.y], `${d.kind}: its anchor on the projected foot`);
+    const row = map.findIndex(r => /[^.]/.test(r)), col = map[row].search(/[^.]/);
+    assert.equal(mailboxHit([d], x + (col + 0.5) / RES, y + (row + 0.5) / RES, () => [0, 0], 2, true, mailboxArt39), d.tab, `${d.kind}: a click on a drawn pixel`);
+    assert.equal(mailboxHit([d], x + 0.25, y + 0.25, () => [0, 0], 2, true, mailboxArt39), null, `${d.kind}: a click on the frame's clear corner`);
+  }
+  const keep = { ...MAILBOX39 };
+  for (const k of Object.keys(MAILBOX39)) delete MAILBOX39[k];
+  assert.equal(mailboxArt39(mailboxDrawn(hall, snap)[0]), null, 'no mailbox39: the flat frame upright');
+  Object.assign(MAILBOX39, keep);
 }
 (await import('./hallplan.js')).setHallMailbox(false);
 (await import('./hallplan.js')).setHallPlan('open');

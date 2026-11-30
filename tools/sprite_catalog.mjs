@@ -6,7 +6,7 @@
 //    cells: frames, each with its palette overrides; anim: the cells are animation frames (else variants side by side).
 import {
   MAPS, PROP_AT, SCRIBE, ADEPT, ADEPT_AT, marked, MAGOS, MAGOS_AT, WATCH, RES, RANKS, rankOf, SHEET_OF, ROOM, ROOM_SHEET_OF, ART,
-  SCRIBE39, ADEPT39, ADEPT39_AT, MAGOS39, SKULL39, WATCH39, REQ39, OPT39,
+  SCRIBE39, ADEPT39, ADEPT39_AT, MAGOS39, SKULL39, WATCH39, MAILBOX39, REQ39, OPT39,
 } from '../ui/sprites.js';
 import { T } from '../ui/theme.js';
 import { cellFrame, halfOf } from '../ui/room.js';
@@ -110,6 +110,7 @@ export function catalog() {
     { name: 'MAGOS39', family: 'magos39', obj: MAGOS39 },
     { name: 'SKULL39', family: 'skull39', obj: SKULL39 },
     { name: 'WATCH39', family: 'watch39', obj: WATCH39 },
+    { name: 'MAILBOX39', family: 'mailbox39', obj: MAILBOX39 },
   ];
   for (const { name, family, obj } of CH39) {
     if (!Object.keys(obj).length) continue;

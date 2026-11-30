@@ -1,0 +1,68 @@
+{
+  "frames": {
+    "MAILBOX": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 38,
+        "h": 44
+      }
+    },
+    "SHELF_ARCHIVE.0": {
+      "frame": {
+        "x": 39,
+        "y": 0,
+        "w": 32,
+        "h": 35
+      }
+    },
+    "SHELF_ARCHIVE.1": {
+      "frame": {
+        "x": 72,
+        "y": 0,
+        "w": 32,
+        "h": 35
+      }
+    },
+    "SHELF_ARCHIVE.2": {
+      "frame": {
+        "x": 105,
+        "y": 0,
+        "w": 32,
+        "h": 35
+      }
+    },
+    "SHELF_ARCHIVE.3": {
+      "frame": {
+        "x": 138,
+        "y": 0,
+        "w": 32,
+        "h": 35
+      }
+    }
+  },
+  "meta": {
+    "app": "tools/sheet_writer.mjs",
+    "image": "mailbox39.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 170,
+      "h": 44
+    },
+    "palette": "key.gpl",
+    "anchors": {
+      "mailbox": [
+        11,
+        38
+      ],
+      "seal": [
+        15,
+        18
+      ],
+      "shelf": [
+        13,
+        29
+      ]
+    }
+  }
+}

@@ -46,7 +46,10 @@ export const MAILBOX_SIZE = [10, 16], SHELF_SIZE = [12, 12];
 export function mailboxSpots(H) {
   if (!H?.entry || !H.mailbox || H.strip || H.column) return null; // no corner kept (the feature off: hallplan.js hallMailbox)
   const mailbox = { x: H.ox + 244, y: H.sd + 152 }; // west of the candles (the stack stood over their foot)
-  return { mailbox, shelf: H.sanct ? { x: H.magos.x + 41, y: WALL + 1 } : { x: H.ox + 312, y: H.split + 31 } };
+  // the shelf 3 deep (6 art px: its 39° art) in front of the wall; in the open hall and the wing the 39° view's sanctum
+  // wall is the low slab ending at split (isohall.js), not the flat wall face down to split + 30: y39 there
+  if (H.sanct) return { mailbox: { ...mailbox, y39: mailbox.y }, shelf: { x: H.magos.x + 41, y: WALL + 3, y39: WALL + 3 } };
+  return { mailbox: { ...mailbox, y39: mailbox.y }, shelf: { x: H.ox + 312, y: H.split + 33, y39: H.split + 3 } };
 }
 // What the hall draws (scene.js, scene39.js): nothing without a snapshot (the feature off or no repo: the backend sends
 // null) or without spots; else the mailbox with its red seal's count (yours; 0: no seal) and the shelf by the number of
@@ -59,11 +62,18 @@ export function mailboxDrawn(H, snapshot = state) {
     { kind: 'shelf', tab: 'archive', frame: shelfFrame(snapshot.archive?.length ?? 0), ...sp.shelf, size: SHELF_SIZE, seal: 0 },
   ];
 }
-// The panel tab of the drawn object under the view point (px, py), logical px: its rect (its foot at `at(x, y)`, its own
-// size up from it, padded), as overlay.js lampHit; null over neither. app.js turns a click into the point.
-export function mailboxHit(drawn, px, py, at, pad = 2) {
+// The panel tab of the drawn object under the view point (px, py), logical px: its rect (its foot at `at(x, y)`, y39 in
+// the 39° view, its own size up from it, padded), as overlay.js lampHit; null over neither. app.js turns a click into
+// the point. art39 (the 39° view: scene39.js mailboxArt39): a drawn 39° frame and its top-left, hit on its drawn pixels.
+export function mailboxHit(drawn, px, py, at, pad = 2, iso = false, art39 = () => null) {
   for (const d of drawn) {
-    const [fx, fy] = at(d.x, d.y), [w, h] = d.size;
+    const own = iso && art39(d);
+    if (own) {
+      const [map, x, y] = own, c = map[Math.floor((py - y) * 2)]?.[Math.floor((px - x) * 2)]; // 2 art px a logical px (RES)
+      if (c && c !== '.') return d.tab;
+      continue;
+    }
+    const [fx, fy] = at(d.x, iso ? d.y39 : d.y), [w, h] = d.size;
     if (Math.abs(px - fx) <= w / 2 + pad && py >= fy - h - pad && py <= fy + pad) return d.tab;
   }
   return null;

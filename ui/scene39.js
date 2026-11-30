@@ -13,7 +13,7 @@ import { mailboxDrawn } from './mailbox.js';
 import { toFloor } from './view.js';
 import { bounds, placeProps, gateOf, fx, fy } from './isohall.js';
 import { build39, sheetOf } from './faces.js';
-import { MAPS, PROP_AT, ROOM, RES, MAGOS, MAGOS_AT, MAGOS39, MAGOS39_AT, SKULL39, SKULL39_AT, blit, sprite, half, rect } from './sprites.js';
+import { MAPS, PROP_AT, ROOM, RES, MAGOS, MAGOS_AT, MAGOS39, MAGOS39_AT, SKULL39, SKULL39_AT, MAILBOX39, MAILBOX39_AT, blit, sprite, half, rect } from './sprites.js';
 import { T, onTheme, rgb, blendInto } from './theme.js';
 import { drawActor, drawCarried, CARRIED39, bodyOf, bodyOf39, bobOf, pipe, pipeOf, BURN_S, PUFF_S, FX_S, PICK_S } from './actors.js';
 import { shadowOf, contactShadow, castShadow, casterOf, FLY_H } from './depth.js';
@@ -112,9 +112,19 @@ export const lampFoot = s => {
   const v = 2 * (s.y - WALL), u = (s.size[0] + 1) / 2, back = s.frame?.startsWith('CIMAIN') ? 4 : 0;
   return { u0: 2 * s.x - u, u1: 2 * s.x + u, v0: v - 2 - back, v1: v - back };
 };
-// The mailbox's or its shelf's floor footprint (mailbox.js mailboxDrawn), a thin box at its foot as wide as its frame:
-// south of the aisle and west of the west brazier, so the depth sort draws a walker on the aisle behind it.
-export const mailboxFoot = d => { const v = 2 * (d.y - WALL), u = d.size[0]; return { u0: 2 * d.x - u, u1: 2 * d.x + u, v0: v - 4, v1: v }; };
+// The mailbox's or its shelf's floor footprint (mailbox.js mailboxDrawn) on its 39° spot (y39): as wide and as deep as
+// its 39° solid (tools/mailbox_art/tier2_39.mjs: the pillar box's 19 x 19 plinth, the shelf 24 wide and 6 deep), its
+// front on the spot.
+const FOOT39 = { mailbox: [10, 19], shelf: [12, 6] };
+export const mailboxFoot = d => { const v = 2 * (d.y39 - WALL), [u, dd] = FOOT39[d.kind]; return { u0: 2 * d.x - u, u1: 2 * d.x + u, v0: v - dd, v1: v }; };
+// A drawn mailbox or shelf's own 39° frame and its top-left (logical px, its anchor on the projected foot), or null
+// while the theme has no mailbox39 (then the flat frame stands upright).
+export function mailboxArt39(d) {
+  const map = MAILBOX39[d.frame], A = MAILBOX39_AT[d.kind];
+  if (!map || !A) return null;
+  const [sx, sy] = pin(d.x, d.y39);
+  return [map, sx - A.x, sy - A.y];
+}
 // An actor's floor footprint: a small box at its feet.
 export const actorFoot = a => { const x = Math.round(a.x), v = 2 * (Math.round(a.y) - WALL); return { u0: 2 * x - 4, u1: 2 * x + 4, v0: v - 3, v1: v + 1 }; };
 
@@ -288,11 +298,18 @@ export function drawScene39(g, layout, actors, fillOf, now) {
     floor.push(g2 => contactShadow(g2, shadowOf(map, x, y), shade));
   }
 
-  // the mailbox and its archive shelf beside the gate (mailbox.js: nothing while the feature is off), upright on their
-  // projected feet like the lamps (the flat frames as billboards), the seal on the mailbox's front while yours > 0
+  // the mailbox and its archive shelf in the Magos's sanctum (mailbox.js: nothing while the feature is off), on their
+  // 39° spots (y39): their own 39° frames (mailbox39), else the flat frames upright on the projected feet; the seal on
+  // the pillar box's face while yours > 0
   for (const d of mailboxDrawn(H)) {
+    const own = mailboxArt39(d);
+    if (own) {
+      const [map, x, y] = own, A = MAILBOX39_AT.seal;
+      items.push({ foot: mailboxFoot(d), draw: g2 => { blit(g2, map, x, y); if (d.seal) blit(g2, MAPS.COMMIT_SEAL, x + A.x, y + A.y); } });
+      continue;
+    }
     const [map, x, y] = S.mailboxArt(d);
-    items.push({ foot: mailboxFoot(d), draw: g2 => save(g2, g3 => upright(g3, d.x, d.y, pin(d.x, d.y)), g3 => S.drawMailbox(g3, d, map, x, y)) });
+    items.push({ foot: mailboxFoot(d), draw: g2 => save(g2, g3 => upright(g3, d.x, d.y, pin(d.x, d.y39)), g3 => S.drawMailbox(g3, d, map, x, y)) });
     floor.push(g2 => contactShadow(g2, shadowOf(map, x, y), shade));
   }
 

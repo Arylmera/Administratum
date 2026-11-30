@@ -16,7 +16,7 @@ import { initMailboxPanel, openMailbox } from './mailboxpanel.js';
 import { settings, store, place, perf, quiet, initSettings, renderSettings } from './settings.js';
 import { view as viewMode, setView, onView, sceneSize, toScreen, toFloor, hallView, stripKind } from './view.js';
 import { buildHall39, floorMask } from './isohall.js';
-import { drawScene39, actorAt39, spriteOf, feetOf, zoneFloors39 } from './scene39.js';
+import { drawScene39, actorAt39, spriteOf, feetOf, zoneFloors39, mailboxArt39 } from './scene39.js';
 import { quietAt, hhmmOf, pad2 } from './quiet.js';
 import { sunTimes, sunPhase } from './sun.js';
 import { invoke, listen, tauri, REMOTE } from './bridge.js';
@@ -424,7 +424,7 @@ function actorRects() {
 // as the lamps; nothing while the feature is off.
 function mailAt(e) {
   const r = canvas.getBoundingClientRect();
-  return mailboxHit(mailboxDrawn(hall), (e.clientX - r.left) / scale, (e.clientY - r.top) / scale, at, lampPad());
+  return mailboxHit(mailboxDrawn(hall), (e.clientX - r.left) / scale, (e.clientY - r.top) / scale, at, lampPad(), iso(), mailboxArt39);
 }
 canvas.onclick = e => {
   if (dragged) { setDragged(false); return; } // the end of a pan, not a click

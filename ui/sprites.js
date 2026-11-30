@@ -76,7 +76,7 @@ const ROOM_SHEETS = ['room-floor', 'room-walls', 'room-pipes', 'room-doors'];
 // The 39° character families (wave 2): optional, drawn by separate art agents one world at a time. A missing base
 // or theme file is absence, not an error (the exports stay empty and callers fall back); any other load error
 // (a bad palette colour, a corrupt JSON) still throws, as loadSheet already does.
-export const FAMILIES39 = ['scribe39', 'adept39', 'magos39', 'skull39', 'watch39'];
+export const FAMILIES39 = ['scribe39', 'adept39', 'magos39', 'skull39', 'watch39', 'mailbox39'];
 const missing = e => e.code === 'ENOENT' || /HTTP 404/.test(e.message);
 const EMPTY_SHEET = { frames: {}, anchors: {}, tiles: {}, meta: {} };
 const loadOptional = f => loadSheet(f).catch(e => { if (missing(e)) return EMPTY_SHEET; throw e; });
@@ -201,6 +201,9 @@ export const REQ39 = {
   magos39: { frames: ['body', 'arm'], anchors: ['arm', 'chest', 'eyeL', 'eyeR'] },
   skull39: { frames: ['skull'], anchors: ['centre', 'carry', 'beam'] },
   watch39: { frames: [...WALK39, 'ring'], anchors: ['feet', 'light'] },
+  // the mailbox and its shelf (mailbox.js, spec 2026-11-30-mailbox-39-design.md): mailbox, shelf each frame's foot, seal
+  // the red seal's top-left on the pillar box's face
+  mailbox39: { frames: ['MAILBOX', 'SHELF_ARCHIVE.0', 'SHELF_ARCHIVE.1', 'SHELF_ARCHIVE.2', 'SHELF_ARCHIVE.3'], anchors: ['mailbox', 'seal', 'shelf'] },
 };
 // Frames a 39° family may carry, listed before its required extras (tools/sprite_catalog.mjs): the arms of a body
 // without arms of its own (the 40k robe), at the arm and armL anchors.
@@ -265,6 +268,7 @@ export const ADEPT39 = {}, ADEPT39_AT = {};
 export const MAGOS39 = {}, MAGOS39_AT = {};
 export const SKULL39 = {}, SKULL39_AT = {};
 export const WATCH39 = {}, WATCH39_AT = {};
+export const MAILBOX39 = {}, MAILBOX39_AT = {};
 const walker39 = sheet => Object.fromEntries(DIRS39.map(d => [d, walk39(sheet, d)]));
 // How to build each family's export object from its (complete) sheet, and which [obj, at] pair to refill.
 const BUILD39 = {
@@ -273,8 +277,9 @@ const BUILD39 = {
   magos39: sheet => ({ body: sheet.frames.body, arm: sheet.frames.arm, claw: sheet.frames.claw }), // claw: optional, as MAGOS.claw
   skull39: sheet => ({ skull: sheet.frames.skull }),
   watch39: sheet => ({ ...walker39(sheet), ring: sheet.frames.ring }),
+  mailbox39: sheet => ({ ...sheet.frames }),
 };
-const EXPORT39 = { scribe39: [SCRIBE39, SCRIBE39_AT], adept39: [ADEPT39, ADEPT39_AT], magos39: [MAGOS39, MAGOS39_AT], skull39: [SKULL39, SKULL39_AT], watch39: [WATCH39, WATCH39_AT] };
+const EXPORT39 = { scribe39: [SCRIBE39, SCRIBE39_AT], adept39: [ADEPT39, ADEPT39_AT], magos39: [MAGOS39, MAGOS39_AT], skull39: [SKULL39, SKULL39_AT], watch39: [WATCH39, WATCH39_AT], mailbox39: [MAILBOX39, MAILBOX39_AT] };
 
 function useArt(id) {
   const S = Object.fromEntries(FAMILIES.map(f => [f, sheetOf(id, f)]));

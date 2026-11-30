@@ -195,7 +195,9 @@ for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'sett
       assert.ok(!hit(M, Sh), `${tag}: the mailbox and the shelf apart`);
       // the mailbox beside the throne, west of it; the shelf on the sanctum's back wall, east of the throne
       assert.ok(sp.mailbox.x < T.x && T.x - sp.mailbox.x <= 40, `${tag}: the mailbox beside the throne, west`);
-      assert.equal(sp.shelf.y, H.sanct ? WALL + 1 : H.split + 31, `${tag}: the shelf on the back wall`);
+      assert.equal(sp.shelf.y, H.sanct ? WALL + 3 : H.split + 33, `${tag}: the shelf on the back wall (flat: its face down to split + 30)`);
+      assert.equal(sp.shelf.y39, H.sanct ? WALL + 3 : H.split + 3, `${tag}: the shelf on the back wall (39°: the low slab ends at split)`);
+      assert.equal(sp.mailbox.y39, sp.mailbox.y, `${tag}: the mailbox on the same floor spot in both views`);
       assert.ok(sp.shelf.x > T.x && sp.shelf.x - T.x <= 40, `${tag}: the shelf east of the throne`);
     }
   }
@@ -244,6 +246,8 @@ for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'sett
   assert.equal(mailboxHit(two, sp.mailbox.x, sp.mailbox.y - 4, flat), 'board');
   assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y - 4, flat), 'archive');
   assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y - 40, flat), null);
+  assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y39 - 4, flat, 2, true), 'archive', 'the 39° view clicks the shelf on its own spot');
+  assert.equal(mailboxHit(two, sp.shelf.x, sp.shelf.y39 - 4, flat), null, 'the flat view does not');
   assert.equal(mailboxHit([], sp.mailbox.x, sp.mailbox.y - 4, flat), null, 'nothing drawn, nothing to click');
   const moved = (x, y) => [x + 100, y + 50];
   assert.equal(mailboxHit(two, sp.mailbox.x + 100, sp.mailbox.y + 46, moved), 'board', 'the projected foot');
