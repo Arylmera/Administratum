@@ -138,9 +138,13 @@ Files: create `orca-plugin/orca-plugin.json`, `orca-plugin/src/worker.ts`, `orca
   each gate shown red by a mutation); the wiring in `src/worker.test.ts` with `mountWorker`, a throwaway
   `settings.json` and a throwaway listener (local only, shown red twice: the agent handler unwired, a capability
   removed).
-- [ ] **P2.5 Live check.** `orca plugin dev load orca-plugin` (approval by the user, D10), Administratum running from
+- [x] **P2.5 Live check.** `orca plugin dev load orca-plugin` (approval by the user, D10), Administratum running from
   `tauri dev`: events from a throwaway terminal agent appear in `OrcaState` (a debug line, removed before commit, or
   the status entry's counter).
+  Done 2026-12-05 with the status entry's counter (`connected: plugin 0.1.0, Orca api 1.10; N agents, M worktrees`):
+  the dev build held 127.0.0.1:7771; after the approval the plugin connected in 18 s; a rebuild restarted the app and
+  the plugin reconnected 12 s later by its back-off, with a snapshot of 2 agents; a throwaway `claude` terminal
+  raised the count to 3 within seconds. The plugin logged one line, during the restart.
 
 ## P3 — roster merge
 

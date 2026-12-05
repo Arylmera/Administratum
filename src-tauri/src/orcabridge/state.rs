@@ -139,7 +139,6 @@ impl Bridge {
     }
 
     /// (agents, worktree workspaces) known.
-    #[cfg(test)]
     pub fn counts(&self) -> (usize, usize) {
         (self.agents.len(), self.workspaces.len())
     }

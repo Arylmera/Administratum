@@ -64,7 +64,10 @@ pub fn tick(now: i64) {
 fn describe(b: &Bridge, now: i64, port: u16) -> (status::State, String) {
     let v = |s: &Option<String>| s.clone().unwrap_or_else(|| "?".into());
     match b.hello_info() {
-        Some(h) if b.connected(now) => (status::State::Ok, format!("connected: plugin {}, Orca {}", v(&h.plugin), v(&h.orca))),
+        Some(h) if b.connected(now) => {
+            let (agents, worktrees) = b.counts();
+            (status::State::Ok, format!("connected: plugin {}, Orca {}; {agents} agents, {worktrees} worktrees", v(&h.plugin), v(&h.orca)))
+        }
         Some(h) if h.protocol != protocol::PROTOCOL => (status::State::Warn, format!("the Orca plugin speaks protocol {}, this app speaks {}: update the older one", h.protocol, protocol::PROTOCOL)),
         _ => (status::State::Ok, format!("listening on 127.0.0.1:{port}; the Orca plugin is not connected")),
     }
@@ -99,6 +102,9 @@ mod tests {
         assert_eq!(describe(&b, 0, 7771).0, status::State::Warn);
         b.hello(Hello { protocol: protocol::PROTOCOL, plugin: Some("0.1.0".into()), orca: Some("1.4.291".into()) });
         b.poll_started();
-        assert_eq!(describe(&b, 0, 7771), (status::State::Ok, "connected: plugin 0.1.0, Orca 1.4.291".into()));
+        assert_eq!(describe(&b, 0, 7771), (status::State::Ok, "connected: plugin 0.1.0, Orca 1.4.291; 0 agents, 0 worktrees".into()));
+        let created = protocol::Event::WorkspaceCreated { workspace_list_id: "w1".into(), path: "/p".into(), branch: None };
+        b.apply(created, 0);
+        assert!(describe(&b, 0, 7771).1.ends_with("; 0 agents, 1 worktrees"), "what the plugin sent is counted");
     }
 }
