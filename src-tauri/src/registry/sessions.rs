@@ -175,6 +175,7 @@ pub fn scan(dir: &Path, alive: impl Fn(u32, Option<&str>) -> bool, mut details: 
             stuck: None,
             room: None,
             same_file: None,
+            orca_outcome: None,
             cache,
             risk,
             ci: None,

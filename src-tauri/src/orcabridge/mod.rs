@@ -7,7 +7,7 @@ pub mod protocol;
 pub mod server;
 pub mod state;
 
-use crate::{remote, settings, status};
+use crate::{registry, remote, settings, status};
 use serde_json::Value;
 use state::Bridge;
 use std::{
@@ -61,6 +61,24 @@ pub fn tick(now: i64) {
     status::report_change(STATUS, state, message);
 }
 
+/// What the Orca plugin adds to the roster (P3, D17: the files alone decide every status). A session is joined by its
+/// id, then by its terminal handle. Joined by id, a session the process environment gave no handle gets the plugin's
+/// terminal; a `done` agent gives its outcome.
+pub fn merge(roster: &mut [registry::Session]) {
+    merge_from(&crate::lock(&STATE), roster);
+}
+
+fn merge_from(b: &Bridge, roster: &mut [registry::Session]) {
+    for s in roster.iter_mut() {
+        let Some(a) = b.agent(Some(&s.id), None).or_else(|| s.orca.as_deref().and_then(|t| b.agent(None, Some(t)))) else { continue };
+        s.orca_outcome = a.outcome.clone().filter(|_| a.state == protocol::AgentState::Done);
+        // Without a handle the join can only have been by id.
+        if s.orca.is_none() {
+            s.orca = a.terminal_id.clone().filter(|t| registry::valid_orca_handle(t));
+        }
+    }
+}
+
 fn describe(b: &Bridge, now: i64, port: u16) -> (status::State, String) {
     let v = |s: &Option<String>| s.clone().unwrap_or_else(|| "?".into());
     match b.hello_info() {
@@ -78,6 +96,61 @@ mod tests {
     use super::*;
     use protocol::Hello;
     use serde_json::json;
+
+    fn session(id: &str, orca: Option<&str>) -> registry::Session {
+        registry::Session { id: id.into(), status: "idle".into(), orca: orca.map(Into::into), ..Default::default() }
+    }
+
+    fn agent(session: Option<&str>, terminal: Option<&str>, state: protocol::AgentState, outcome: Option<&str>) -> protocol::Event {
+        protocol::Event::Agent(protocol::Agent {
+            session_id: session.map(Into::into),
+            terminal_id: terminal.map(Into::into),
+            workspace_list_id: None,
+            title: None,
+            state,
+            outcome: outcome.map(Into::into),
+            state_started_at: 1,
+            received_at: 1,
+        })
+    }
+
+    const T1: &str = "term_00000000-0000-4000-8000-000000000001";
+    const T2: &str = "term_00000000-0000-4000-8000-000000000002";
+
+    #[test]
+    fn the_plugin_adds_outcome_and_terminal_never_status() {
+        use protocol::AgentState::*;
+        let mut b = Bridge::default();
+        b.apply(agent(Some("chat"), None, Done, Some("success")), 0);
+        b.apply(agent(Some("term"), Some(T1), Waiting, None), 0);
+        b.apply(agent(None, Some(T2), Done, Some("failure")), 0);
+        let mut roster = vec![session("chat", None), session("term", None), session("agy", Some(T2)), session("own", Some(T1)), session("none", None)];
+        merge_from(&b, &mut roster);
+        assert_eq!(roster[0].orca_outcome.as_deref(), Some("success"), "joined by session id");
+        assert_eq!(roster[1].orca.as_deref(), Some(T1), "terminal filled when the process gave none");
+        assert_eq!(roster[1].orca_outcome, None, "no outcome unless done");
+        assert_eq!(roster[2].orca_outcome.as_deref(), Some("failure"), "joined by terminal handle");
+        assert_eq!(roster[4], session("none", None), "unknown to the plugin: untouched");
+        assert!(roster.iter().all(|s| s.status == "idle"), "the plugin's waiting never reaches the status (D17)");
+        // A handle the process gave is never replaced.
+        let mut b2 = Bridge::default();
+        b2.apply(agent(Some("own"), Some(T2), Working, None), 0);
+        let mut r2 = vec![session("own", Some(T1))];
+        merge_from(&b2, &mut r2);
+        assert_eq!(r2[0].orca.as_deref(), Some(T1));
+        // An outcome without `done` is not shown, and a malformed handle never fills the terminal.
+        let mut b4 = Bridge::default();
+        b4.apply(agent(Some("x"), Some("term_; rm -rf /"), Working, Some("success")), 0);
+        let mut r4 = vec![session("x", None)];
+        merge_from(&b4, &mut r4);
+        assert_eq!((r4[0].orca_outcome.as_deref(), r4[0].orca.as_deref()), (None, None));
+        // The outcome goes once the agent works again.
+        b.apply(agent(Some("chat"), None, Working, None), 0);
+        let mut r3 = vec![session("chat", None)];
+        r3[0].orca_outcome = Some("success".into());
+        merge_from(&b, &mut r3);
+        assert_eq!(r3[0].orca_outcome, None);
+    }
 
     #[test]
     fn conf_creates_the_secret_once_and_keeps_it() {

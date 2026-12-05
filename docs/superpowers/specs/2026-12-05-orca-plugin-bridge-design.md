@@ -5,7 +5,7 @@ workspace events to Administratum over a loopback-only listener. It also runs tw
 `src-tauri/src/orca.rs` runs today through the Orca CLI: focus a terminal and read its screen. Answering a
 permission dialog stays on the CLI (D13). Without the plugin, the CLI path stays as it is.
 
-**Status: P1 built (listener, protocol, state); P2 built and checked live (the plugin v1, events only); P3–P5 to come.** Plan: `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`.
+**Status: P1 built (listener, protocol, state); P2 built and checked live (the plugin v1, events only); P3 built (outcome and terminal on the roster, D17); P4–P5 to come.** Plan: `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`.
 Spike done on 2026-12-05 against Orca 1.4.291 (host API 1.10), Windows 11. The findings below are observed, not
 documented, unless marked otherwise.
 
@@ -39,6 +39,7 @@ Orca already knows things the files cannot say, or say late:
 | **D10** | Administratum never installs or approves the plugin. The user installs it once and approves it in Orca. |
 | **D11** | The plugin has its own version, bumped only when the plugin changes (F20: each version needs a new approval). Compatibility rides on the protocol number in `hello`, not on the app version. |
 | **D12** | The bridge keys are backend keys: `settings::public` and `merge_ui` treat them as they treat `remote.*` (F19). |
+| **D17** | The files decide every status, waiting included, as before the plugin (user, 2026-12-05, Q19 a; F32–F34). The plugin only adds what the files lack: the outcome of a turn and a missing terminal handle. When it is off, nothing changes. |
 | **D13** | Answers stay on the Orca CLI (user, 2026-12-05). The plugin does events, focus and screen read, and has no `terminal:send` (F26: the worker cannot type outside the focused workspace; bringing it to the front would steal the user's focus). |
 
 D8 follows from D7. The remote server binds `0.0.0.0` while the LAN view is on (`docs/remote-api.md`), so a route
@@ -108,6 +109,16 @@ that has not read `settings.json`, and a web page (see "Listener").
 - **F29** (P2, from the host API typings) `agents.list` answers for the focused workspace, or for the one
   `workspaceId` names, never for all of them. The snapshot therefore asks it once per local workspace from
   `workspace.list`, which is also how the snapshot keeps to `hostId: local` (D5).
+- **F32** (P3.0) Claude Code's waiting is no heuristic: Claude Code writes `status: waiting` and `waitingFor`
+  (`permission prompt`, `input needed`) into its own session record, `~/.claude/sessions/<pid>.json`, which
+  `registry/sessions.rs` reads. Antigravity (its step database) and OpenCode (its server's permission request) have
+  direct signals too.
+- **F33** (P3.0) Orca's chat sessions have a record as well (`entrypoint: orca`), and it reports their waits: the
+  Chronicon of 2026-12-05 holds three petitions of this very chat session, at the times of its questions. Orca
+  reports none of them (F14).
+- **F34** (P3.0) A terminal Claude Code at a permission prompt: its record said `waiting` 19 ms before Orca did.
+  Both are read on the same 1 s poll tick, so the plugin makes no wait show sooner.
+- **F35** (P3.3) There is no `turn-end` Chronicon event; the outcome goes on the session only.
 - **F25** (P0.3) A worker held a 25 s `fetch` to a loopback listener in a loop for 10 minutes: 24 long-polls, each
   answered in 24 994–25 027 ms, no error, no timeout imposed by Orca.
 
@@ -213,17 +224,12 @@ parser of `registry/prompt.rs` on the screen just read (by either port), the epi
 - Join on `sessionId`, then on `terminalId` = `Session.orca` (F16) for an agent whose Orca `sessionId` is null or
   is not the id of its files (Antigravity, OpenCode). An Orca event that joins no session is kept in `OrcaState`
   but makes no scribe in v1 (D5: remote sessions have no local files).
-- **Waiting (open decision, settled in P3).** First rule: a session is waiting when its files say so **or** the
-  plugin's fresh state is `waiting` or `blocked` (F15 makes this instant for terminal agents). With this rule, a
-  fresh plugin `working` can never clear a wait the files inferred wrongly. P3 reads how `registry/tail.rs`
-  separates "a tool runs long" from "waits on a permission". If that is a heuristic, the rule becomes per session
-  kind: for a terminal agent the fresh plugin state decides; for a chat-native session the files decide (F14). The
-  petition's text and options still come from the transcript and the screen read, as today.
-- **Antigravity.** Answers stay on the CLI (D13), so `agy` answers keep working whatever Orca reports for an `agy`
-  terminal (F21). The second join key (`terminalId`) gives `agy` sessions the plugin's `working` and `done`.
-- **Outcome.** The plugin's `outcome` on a `done` goes on the session (`Session.orcaOutcome`) and into the
-  Chronicon as a `turn-end` detail. The UI may use it (a later phase).
-- **Terminal.** The plugin's `terminalId` fills `Session.orca` when the process environment gave none.
+- **Status (D17).** The files decide every status, waiting included (F32–F34): the plugin's state never reaches
+  it, for any agent. `orcabridge::merge` runs in the poll loop after the roster is built.
+- **Outcome.** The plugin's `outcome` while it reports the agent `done` goes on the session
+  (`Session.orcaOutcome`); no Chronicon event (F35). The UI may use it later.
+- **Terminal.** Joined by session id, the plugin's `terminalId` fills `Session.orca` when the process environment
+  gave none (shape checked by `valid_orca_handle`). A handle the process gave is never replaced.
 - **Staleness.** When the plugin disconnects, its states older than 35 s are dropped. The files decide alone.
 
 ### The plugin: `orca-plugin/`

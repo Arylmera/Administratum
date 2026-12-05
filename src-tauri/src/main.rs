@@ -755,6 +755,7 @@ fn poll_loop(app: AppHandle, demo: bool) {
                 theirs.extend(antigravity.roster(now));
                 registry::track_compaction(&prev, &mut theirs, now); // the poller ran it on Claude's sessions
                 roster.extend(theirs);
+                orcabridge::merge(&mut roster); // outcome and terminal from the Orca plugin; never a status
                 roster
             };
             rooms::assign(&mut roster, &rooms::get()); // before anything reads the roster: toasts, the remote view, prev

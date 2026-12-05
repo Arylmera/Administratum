@@ -151,18 +151,22 @@ Files: create `orca-plugin/orca-plugin.json`, `orca-plugin/src/worker.ts`, `orca
 Files: modify `src-tauri/src/main.rs` (poll loop merge), `src-tauri/src/registry/mod.rs` or the `Session` type
 (`orcaOutcome`), `src-tauri/src/chronicle/` (outcome detail on `turn-end`).
 
-- [ ] **P3.0 Settle the waiting rule.** Read how `registry/tail.rs` tells "a tool runs long" from "waits on a
+Settled by P3.0 (D17, F32–F35): the files decide every status, so P3.1's waiting half and P3.2 were dropped, and the
+outcome has no Chronicon event to join. Done 2026-12-05: `orcabridge::merge`, `Session.orcaOutcome`, the terminal
+fill; each guard shown red by a mutation; live, a chat session going idle showed `orcaOutcome: success`.
+
+- [x] **P3.0 Settle the waiting rule.** Read how `registry/tail.rs` tells "a tool runs long" from "waits on a
   permission". Choose between the "files or plugin" rule and the per-kind rule (spec, "Merge into the roster"), and
   write the choice into the spec.
-- [ ] **P3.1 Waiting.** Implement the rule of P3.0. Join on `sessionId`, then `terminalId` = `Session.orca`.
+- [x] **P3.1 Join** (waiting dropped, D17). Implement the rule of P3.0. Join on `sessionId`, then `terminalId` = `Session.orca`.
   Tests: each source alone, both, a stale plugin state ignored, the second join key. The petition text still comes
   from the files.
-- [ ] **P3.2 Episode rule.** The tracker's one-notification-per-episode rule holds when the plugin raises waiting
+- [-] **P3.2 Episode rule.** Dropped: the plugin raises no wait (D17). The tracker's one-notification-per-episode rule holds when the plugin raises waiting
   before the files do, and when the files confirm it a tick later: one toast, not two. Test.
-- [ ] **P3.3 Outcome.** `Session.orcaOutcome` and the Chronicon `turn-end` detail. Older day files still load
+- [x] **P3.3 Outcome** (session only, F35). `Session.orcaOutcome` and the Chronicon `turn-end` detail. Older day files still load
   (`serde(default)`). Test.
-- [ ] **P3.4 Terminal fill.** `Session.orca` from the plugin's `terminalId` when the process gave none. Test.
-- [ ] **P3.5 UI contract.** `ui/` reads the roster unchanged; `node` UI tests stay green. No visual change in P3.
+- [x] **P3.4 Terminal fill.** `Session.orca` from the plugin's `terminalId` when the process gave none. Test.
+- [x] **P3.5 UI contract.** `ui/` reads the roster unchanged; `node` UI tests stay green. No visual change in P3.
 
 ## P4 — commands through the plugin
 

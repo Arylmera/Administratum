@@ -9,7 +9,7 @@ use std::collections::HashMap;
 pub const GRACE_MS: i64 = 35_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[allow(dead_code)] // its fields are read by the roster merge (plan P3)
+#[allow(dead_code)] // workspace and title: kept for later use, not read by the roster merge (D17)
 pub struct AgentRec {
     pub session_id: Option<String>,
     pub terminal_id: Option<String>,
@@ -22,7 +22,7 @@ pub struct AgentRec {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-#[allow(dead_code)] // read by the roster merge (plan P3)
+#[allow(dead_code)] // the focused workspace is recorded but not read yet
 pub struct Focus {
     pub workspace: Option<String>,
     pub path: Option<String>,
@@ -144,12 +144,11 @@ impl Bridge {
     }
 
     /// The agent Orca reports for a session, else for a terminal.
-    #[allow(dead_code)] // read by the roster merge (plan P3)
     pub fn agent(&self, session: Option<&str>, terminal: Option<&str>) -> Option<&AgentRec> {
         session.and_then(|s| self.agents.get(s)).or_else(|| terminal.and_then(|t| self.agents.values().find(|a| a.terminal_id.as_deref() == Some(t))))
     }
 
-    #[allow(dead_code)] // read by the roster merge (plan P3)
+    #[allow(dead_code)] // the focused workspace is recorded but not read yet
     pub fn focus(&self) -> Option<&Focus> {
         self.focus.as_ref()
     }
