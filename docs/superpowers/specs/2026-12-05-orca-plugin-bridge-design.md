@@ -5,7 +5,7 @@ workspace events to Administratum over a loopback-only listener. It also runs tw
 `src-tauri/src/orca.rs` runs today through the Orca CLI: focus a terminal and read its screen. Answering a
 permission dialog stays on the CLI (D13). Without the plugin, the CLI path stays as it is.
 
-**Status: P1 built (listener, protocol, state); P2 built and checked live (the plugin v1, events only); P3 built (outcome and terminal on the roster, D17); P4 built (focus and screen read through the plugin); P5 to come.** Plan: `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`.
+**Status: P1 built (listener, protocol, state); P2 built and checked live (the plugin v1, events only); P3 built (outcome and terminal on the roster, D17); P4 built and checked live (focus and screen read through the plugin); P5 to come.** Plan: `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`.
 Spike done on 2026-12-05 against Orca 1.4.291 (host API 1.10), Windows 11. The findings below are observed, not
 documented, unless marked otherwise.
 

@@ -191,7 +191,7 @@ D13 is settled: answers stay on the CLI. The plugin runs `focus` and `read` only
 - [x] **P4.4 Screen parity.** The `terminal.read` fixture of P0.7 goes through `registry/prompt.rs` (and
   `parse_agy_prompt` if P0.5 captured one) and gives the same `Prompt` as the CLI's `--screen` fixture of the same
   dialog. Test.
-- [ ] **P4.5 Live answer check.** Screen read checked live 2026-12-05 by an A/B on the app's child processes: with
+- [x] **P4.5 Live answer check.** The user answered **No** from the dev widget on a throwaway Write dialog with the\n  plugin connected (2026-12-05): the dialog closed, no file was written, the Chronicon logged `petition-answered`.\n  The plugin-off half was covered by the B peek below (the CLI fallback, live). Screen read checked live 2026-12-05 by an A/B on the app's child processes: with
   the plugin connected, two peeks of a throwaway dialog took 40 and 31 ms and started no `orca.exe`; a peek of an
   unknown terminal got the plugin's `not_found`, fell back to the CLI and started one (532 ms). On a throwaway agent's harmless dialog, answer **No** from the widget with the plugin
   connected (screen read by the plugin, digit by the CLI); then disable the plugin and answer **No** again (both
