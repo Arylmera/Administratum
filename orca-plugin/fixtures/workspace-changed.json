@@ -1,0 +1,13 @@
+{
+  "context": {
+    "workspaceId": "identity:wt2:local:00000000-0000-4000-8000-000000000017",
+    "branch": "main",
+    "displayName": "main",
+    "terminals": [
+      {
+        "id": "term_00000000-0000-4000-8000-000000000018",
+        "title": "Lancement de Qwen 4 sur LM Studio"
+      }
+    ]
+  }
+}

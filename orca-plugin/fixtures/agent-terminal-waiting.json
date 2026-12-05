@@ -1,0 +1,15 @@
+{
+  "workspaceId": "00000000-0000-4000-8000-000000000001::C:/Users/user/Documents/git/Administratum",
+  "workspaceListId": "identity:wt2:local:00000000-0000-4000-8000-000000000002",
+  "paneKey": "00000000-0000-4000-8000-000000000003:00000000-0000-4000-8000-000000000004",
+  "terminalId": "term_00000000-0000-4000-8000-000000000005",
+  "title": "Probe4.txt scratchpad file",
+  "state": "waiting",
+  "receivedAt": 1796494365728,
+  "mainAgent": {
+    "state": "waiting",
+    "stateStartedAt": 1796494365728
+  },
+  "sessionId": "00000000-0000-4000-8000-000000000006",
+  "worktreeId": "00000000-0000-4000-8000-000000000001::C:/Users/user/Documents/git/Administratum"
+}

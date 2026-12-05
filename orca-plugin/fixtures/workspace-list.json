@@ -1,0 +1,22 @@
+{
+  "workspaces": [
+    {
+      "id": "identity:wt2:local:00000000-0000-4000-8000-000000000017",
+      "kind": "worktree",
+      "name": "main",
+      "project": "project-a",
+      "projectId": "00000000-0000-4000-8000-000000000019",
+      "path": "C:/Users/user/git/project-a",
+      "branch": "main",
+      "hostId": "local",
+      "status": {
+        "state": "inactive",
+        "unread": true,
+        "terminalCount": 0,
+        "lastActivityAt": 1796489224175
+      }
+    }
+  ],
+  "truncated": false,
+  "statusTruncated": false
+}

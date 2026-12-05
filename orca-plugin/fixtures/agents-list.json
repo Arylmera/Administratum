@@ -1,0 +1,13 @@
+{
+  "agents": [
+    {
+      "terminalId": null,
+      "title": null,
+      "agent": "claude",
+      "state": "working",
+      "stateStartedAt": 1796488746353,
+      "sessionId": "00000000-0000-4000-8000-000000000012",
+      "task": null
+    }
+  ]
+}
