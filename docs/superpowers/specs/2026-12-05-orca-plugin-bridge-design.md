@@ -5,7 +5,7 @@ workspace events to Administratum over a loopback-only listener. It also runs tw
 `src-tauri/src/orca.rs` runs today through the Orca CLI: focus a terminal and read its screen. Answering a
 permission dialog stays on the CLI (D13). Without the plugin, the CLI path stays as it is.
 
-**Status: P1 built (listener, protocol, state); P2 built and checked live (the plugin v1, events only); P3 built (outcome and terminal on the roster, D17); P4–P5 to come.** Plan: `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`.
+**Status: P1 built (listener, protocol, state); P2 built and checked live (the plugin v1, events only); P3 built (outcome and terminal on the roster, D17); P4 built (focus and screen read through the plugin); P5 to come.** Plan: `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`.
 Spike done on 2026-12-05 against Orca 1.4.291 (host API 1.10), Windows 11. The findings below are observed, not
 documented, unless marked otherwise.
 
@@ -194,7 +194,7 @@ not started yet).
 | `POST /orca/hello` | `{ protocol, plugin, orca }` (`orca`: the worker API gives only the host API version, sent as `api <major>.<minor>`) | `{ protocol, accepted }`. A protocol mismatch is `accepted: false`; the plugin then stays idle and says so in its status-bar item. |
 | `POST /orca/events` | `{ events: Event[] }`, at most 50 | 204 |
 | `GET /orca/next` | — | Holds up to 25 s. 200 with one `Command`, or 204 on timeout. |
-| `POST /orca/result` | `{ id, ok, data? , error? }` | 204 |
+| `POST /orca/result` | `{ id, ok, lines?, error? }`: `lines` for a `read` (its newest, at most 200, each at most 1000 characters, under 64 KiB), `error` a fixed string or Orca's error code | 204; a result nobody waits for any more is dropped |
 
 `Event` is one of `agent` (the fields of `agent.status.changed`, with the effective state already chosen by
 F12), `workspace.created`, `workspace.removed`, `workspace.focus` (the focused workspace with its path, which the

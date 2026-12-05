@@ -175,22 +175,25 @@ results), `orca-plugin/src/worker.ts` (command loop).
 
 D13 is settled: answers stay on the CLI. The plugin runs `focus` and `read` only and has no `terminal:send`.
 
-- [ ] **P4.1 Port.** `trait OrcaPort { focus, read_screen }`; `Cli` holds today's code, moved without change; its
+- [x] **P4.1 Port.** Built as two functions, not a trait: `orcabridge::focus` and `orcabridge::screen` answer
+  None when the plugin cannot, and `orca.rs` then runs today's CLI code, unchanged. `trait OrcaPort { focus, read_screen }`; `Cli` holds today's code, moved without change; its
   tests stay green. `peek_petition` and `open_session` call the port chosen per call: `Plugin` when connected,
   else `Cli`. `answer_petition` reads the screen through the port, then types the digit through the CLI, as today.
-- [ ] **P4.2a Orphan polls.** A worker that dies or restarts leaves its held poll counted for up to 25 s, then
+- [x] **P4.2a Orphan polls.** A worker that dies or restarts leaves its held poll counted for up to 25 s, then
   the 35 s grace: about a minute of "connected" with nobody there, and restarts stack held polls toward the 8
   connections. Make the newest poll replace the older ones (the older ones answer 204 at once), and test it.
-- [ ] **P4.2 Long-poll and queue.** `GET /orca/next` holds up to 25 s; one command per answer; a result matched by
+- [x] **P4.2 Long-poll and queue.** (`orcabridge/commands.rs`; a plugin error falls back to the CLI too.) `GET /orca/next` holds up to 25 s; one command per answer; a result matched by
   `id`; 3 s without a result fails that action, which then runs once through `Cli`. Tests with an injected clock and
   a recording `Cli` stub: delivery, timeout, fallback, a second long-poll replacing the first.
-- [ ] **P4.3 Plugin command runner.** Validation by `protocol.mjs` (kinds `focus` and `read` only, `terminalId`
+- [x] **P4.3 Plugin command runner.** Validation by `protocol.mjs` (kinds `focus` and `read` only, `terminalId`
   shape), then `terminal.focus`, `terminal.read`. Node tests for the validator (each refusal shown red once, an
   `answer` kind among them), `orca plugin test` for the runner.
-- [ ] **P4.4 Screen parity.** The `terminal.read` fixture of P0.7 goes through `registry/prompt.rs` (and
+- [x] **P4.4 Screen parity.** The `terminal.read` fixture of P0.7 goes through `registry/prompt.rs` (and
   `parse_agy_prompt` if P0.5 captured one) and gives the same `Prompt` as the CLI's `--screen` fixture of the same
   dialog. Test.
-- [ ] **P4.5 Live answer check.** On a throwaway agent's harmless dialog, answer **No** from the widget with the plugin
+- [ ] **P4.5 Live answer check.** Screen read checked live 2026-12-05 by an A/B on the app's child processes: with
+  the plugin connected, two peeks of a throwaway dialog took 40 and 31 ms and started no `orca.exe`; a peek of an
+  unknown terminal got the plugin's `not_found`, fell back to the CLI and started one (532 ms). On a throwaway agent's harmless dialog, answer **No** from the widget with the plugin
   connected (screen read by the plugin, digit by the CLI); then disable the plugin and answer **No** again (both
   by the CLI). Both close the dialog. Never approve a real petition on the user's behalf.
 
