@@ -76,7 +76,7 @@ jobs:
       - name: Node checks
         run: |
           fail=0
-          for t in ui/*.test.mjs; do node "$t" || { echo "::error::FAIL $t"; fail=1; }; done
+          for t in ui/*.test.mjs orca-plugin/*.test.mjs; do node "$t" || { echo "::error::FAIL $t"; fail=1; }; done
           exit $fail
       # Every generator and gallery rerun; fails if a committed sheet or gallery is stale.
       - run: node tools/art_gate.mjs

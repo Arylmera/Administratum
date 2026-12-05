@@ -1,18 +1,22 @@
 //! UI settings file (`settings.json` in the app config dir): survives a reinstall that wipes the
 //! WebView's localStorage. The UI owns the keys; this side only checks shape and size. Keys under
-//! `remote.` (remote view: enabled, port, actions, token) belong to the backend: the UI never sees
-//! them (`public`) and never overwrites them (`merge_ui`).
+//! `remote.` (remote view: enabled, port, actions, token) and `bridge.` (the Orca plugin's listener: port, secret)
+//! belong to the backend: the UI never sees them (`public`) and never overwrites them (`merge_ui`).
 
 use serde_json::{Map, Value};
 use std::{fs, path::Path, sync::Mutex};
 
 pub const MAX_BYTES: usize = 16 * 1024;
-const BACKEND: &str = "remote.";
+const BACKEND: [&str; 2] = ["remote.", "bridge."];
+
+fn backend_key(k: &str) -> bool {
+    BACKEND.iter().any(|p| k.starts_with(p))
+}
 
 /// The settings as the UI (local or remote) may see them: without the backend's keys.
 pub fn public(mut v: Value) -> Value {
     if let Some(o) = v.as_object_mut() {
-        o.retain(|k, _| !k.starts_with(BACKEND));
+        o.retain(|k, _| !backend_key(k));
     }
     v
 }
@@ -21,7 +25,7 @@ pub fn public(mut v: Value) -> Value {
 pub fn merge_ui(old: &Value, new: &Value) -> Value {
     let mut out = public(new.clone());
     if let (Some(o), Some(old)) = (out.as_object_mut(), old.as_object()) {
-        o.extend(old.iter().filter(|(k, _)| k.starts_with(BACKEND)).map(|(k, v)| (k.clone(), v.clone())));
+        o.extend(old.iter().filter(|(k, _)| backend_key(k)).map(|(k, v)| (k.clone(), v.clone())));
     }
     out
 }
@@ -174,6 +178,14 @@ mod tests {
         .unwrap();
         assert_eq!(load(&path), json!({"a": 1, "remote.port": 8000}));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn bridge_keys_are_backend_keys() {
+        let file = json!({"adm.muted": "1", "bridge.secret": "s3cr3t", "bridge.port": 7771, "bridgework": "ui"});
+        assert_eq!(public(file.clone()), json!({"adm.muted": "1", "bridgework": "ui"}), "the UI and the LAN view never see bridge.*");
+        let ui = json!({"adm.muted": "0", "bridge.secret": "forged", "bridgework": "ui"});
+        assert_eq!(merge_ui(&file, &ui), json!({"adm.muted": "0", "bridge.secret": "s3cr3t", "bridge.port": 7771, "bridgework": "ui"}), "a UI save neither drops nor forges them");
     }
 
     #[test]

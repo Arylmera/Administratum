@@ -12,6 +12,7 @@ mod mask;
 mod monitor;
 mod opencode;
 mod orca;
+mod orcabridge;
 mod packs;
 mod poller;
 mod quiet;
@@ -670,6 +671,13 @@ fn main() {
             let handle = app.handle().clone();
             thread::spawn(move || poll_loop(handle, demo));
             remote::app::start_saved(app.handle());
+            // the Orca plugin's loopback listener (orcabridge/): never in demo mode, where a real instance may hold its port
+            if !demo {
+                match settings_path(app.handle()) {
+                    Ok(path) => orcabridge::start_saved(&path),
+                    Err(e) => status::report(orcabridge::STATUS, status::State::Error, format!("settings: {e}")),
+                }
+            }
             // theme packs changed on GitHub: asked about in a toast, a few seconds after start (check_packs)
             if !demo && saved["adm.packCheck"].as_str() != Some("0") {
                 let handle = app.handle().clone();
@@ -834,6 +842,7 @@ fn poll_loop(app: AppHandle, demo: bool) {
             emit(&app, "roster", &roster);
             // the same for the departments' CI lamps: a remote client that connects late has them within a second
             emit(&app, "ci-lamps", hub.lamps());
+            orcabridge::tick(now);
             let waiting = window::waiting_count(&roster);
             if tip != Some(waiting) {
                 tip = Some(waiting);

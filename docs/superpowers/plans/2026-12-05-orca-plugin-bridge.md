@@ -88,31 +88,37 @@ F21–F25) and the fixtures. Done on 2026-12-05. P0.4 ended on F26: `sendText` r
 
 ## P1 — listener, discovery, protocol (backend only)
 
+Done on branch `orca-bridge-p1`. As built: the secret is `remote::new_token` (128 bits); the long-poll is already
+held 25 s (P4 adds the command queue); the listener ends each connection with a write shutdown and a drain (F27);
+the docs rows (`DEVELOPMENT.md`, `privacy.md`) came with the code, not in P5.
+
 Files: create `src-tauri/src/orcabridge/{mod,protocol,server,state}.rs`, `orca-plugin/src/protocol.mjs`,
 `orca-plugin/fixtures/`; modify `src-tauri/src/main.rs` (start, wiring), `src-tauri/src/settings.rs` (the two
 keys), `src-tauri/src/status.rs` (entry `orca plugin`).
 
-- [ ] **P1.1 Protocol.** `protocol.mjs`: `PROTOCOL = 1`, builders for `hello`, `events`, `result`, the validator
+- [x] **P1.1 Protocol.** `protocol.mjs`: `PROTOCOL = 1`, builders for `hello`, `events`, `result`, the validator
   for `Command` (spec, "Command checks"). Node test `orca-plugin/protocol.test.mjs` over the fixtures, included in
   CI's node loop. `protocol.rs`: the same shapes, `deny_unknown_fields`, length caps; Rust test that parses every
   fixture and reads `PROTOCOL` from `protocol.mjs`.
-- [ ] **P1.2 Discovery keys.** `bridge.port` (default 7771) and `bridge.secret` (32 random bytes hex,
-  reuse the generator behind `remote::new_token` if it fits). Written once if absent, kept on every later start.
+- [x] **P1.2 Discovery keys.** `bridge.port` (default 7771) and `bridge.secret` (`remote::new_token`:
+  128 bits, 32 hex characters). Written once if absent, kept on every later start.
   `settings.rs`: the backend-key prefix becomes a list, `remote.` and `bridge.` (D12, F19). Tests: absent →
   written; present → unchanged; a UI save keeps both and cannot forge them; `settings_load` and
   `GET /api/settings_load` never return `bridge.secret` (show red once by removing `bridge.` from the list).
-- [ ] **P1.3 Listener.** Bound to `127.0.0.1:<port>`. Peer, `Host`, `Origin`, secret, size and connection limits
+- [x] **P1.3 Listener.** Bound to `127.0.0.1:<port>`. Peer, `Host`, `Origin`, secret, size and connection limits
   as the spec says. Reuse `remote/mod.rs` parsing only if it moves without a behaviour change there (its tests
   stay green untouched); otherwise its own parser. Tests: each refusal (non-loopback peer, `Origin` present, bad
   `Host`, wrong secret, body over 64 KiB, unknown field) with its status code; a valid `hello` accepted; a
   protocol mismatch answered `accepted: false`.
-- [ ] **P1.4 State.** `state.rs`, pure: apply events (effective state per F12, dedup per F13), keep the last per
+- [x] **P1.4 State.** `state.rs`, pure: apply events (effective state per F12, dedup per F13), keep the last per
   `sessionId`, connection clock (connected while a long-poll is held or ended < 35 s ago). Tests over the fixtures
   with an injected clock.
-- [ ] **P1.5 Port in use.** If the port is taken, the listener is absent and the `orca plugin` status entry says
-  why. Test with a pre-bound port.
-- [ ] **P1.6 Secret hygiene gate.** A test runs a request with the secret through the server with logging on, then
-  asserts the secret appears in no log line and in no status message. Show it failing once by logging the header.
+- [x] **P1.5 Port in use.** `Server::start` on a taken port fails with an error naming `127.0.0.1:<port>`
+  (`a_taken_port_is_an_error_naming_it`); `start_saved` reports it as the `orca plugin` status entry's error.
+- [x] **P1.6 Secret hygiene gate.** As built: no response ever echoes what a request carried (`the_secret_is_never_echoed`,
+  shown red once by echoing the headers), the status messages hold no secret (`describe`, and the port error), and
+  `bridge.*` never reaches the UI or the LAN view (`bridge_keys_are_backend_keys`, shown red once). The bridge logs
+  no request at all, so there is no log line to check.
 
 ## P2 — the plugin v1 (events only)
 

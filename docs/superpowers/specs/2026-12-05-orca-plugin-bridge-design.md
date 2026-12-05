@@ -5,7 +5,7 @@ workspace events to Administratum over a loopback-only listener. It also runs tw
 `src-tauri/src/orca.rs` runs today through the Orca CLI: focus a terminal and read its screen. Answering a
 permission dialog stays on the CLI (D13). Without the plugin, the CLI path stays as it is.
 
-**Status: designed, not built.** Plan: `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`.
+**Status: P1 built (listener, protocol, state); P2–P5 to come.** Plan: `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`.
 Spike done on 2026-12-05 against Orca 1.4.291 (host API 1.10), Windows 11. The findings below are observed, not
 documented, unless marked otherwise.
 
@@ -98,6 +98,10 @@ that has not read `settings.json`, and a web page (see "Listener").
   `{ focused: true }`. The one retry (focus, wait 1 s, send) did not run: the dialog had already been answered from
   elsewhere (by the user). Expected, not verified: `sendText` only reaches terminals of the focused workspace, as
   `terminal.close` does. The CLI's `orca terminal send` has no such limit. Hence D13.
+- **F27** (P1) On Windows, a server that closes a connection right after its answer can make the client get a
+  reset instead of the answer, under load. Seen in the full test suite (3 runs of 3); a write shutdown then a short
+  drain of what the peer still sends fixed it (4 runs of 4). The remote view's own test ignores read errors for
+  this reason.
 - **F25** (P0.3) A worker held a 25 s `fetch` to a loopback listener in a loop for 10 minutes: 24 long-polls, each
   answered in 24 994–25 027 ms, no error, no timeout imposed by Orca.
 
@@ -134,8 +138,8 @@ that has not read `settings.json`, and a web page (see "Listener").
   version `1`.
 - `server.rs`: the listener. It binds `127.0.0.1:<bridge.port>` only. It reuses the request parsing of
   `remote/mod.rs` where that code can be shared without a behaviour change there; otherwise it keeps its own small
-  parser. Limits: head 8 KiB, body 64 KiB, 8 connections, one long-poll held at a time (a second one replaces the
-  first).
+  parser. Limits: head 8 KiB, body 64 KiB, 8 connections. Each connection ends with a write shutdown and a short
+  drain (F27).
 - `state.rs`: pure. The `OrcaState` per `sessionId` (effective state, outcome, `stateStartedAt`, `terminalId`,
   `workspaceListId`, title, last seen), the dedup (F13), the connection state, the command queue.
 - `mod.rs`: wiring, and the `integration_status` entry `orca plugin` (connected, version, last error).
@@ -155,7 +159,8 @@ that has not read `settings.json`, and a web page (see "Listener").
 `settings.json` in the app config folder, read by the plugin the way `tools/adm.mjs` reads `remote.port`:
 
 - `bridge.port`: default `7771`.
-- `bridge.secret`: 32 random bytes, hex. Written once, at the first start that finds it absent (D7).
+- `bridge.secret`: 128 random bits as 32 hex characters (the remote view's `new_token`). Written once, at the
+  first start that finds it absent or malformed (D7).
 
 `settings.rs` gets the `bridge.` prefix beside `remote.` in its backend-key list (D12), so neither key reaches the
 webview or the LAN view, and a UI save keeps them. A test proves `settings_load` and `GET /api/settings_load` never

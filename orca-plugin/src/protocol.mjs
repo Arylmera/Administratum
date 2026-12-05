@@ -1,0 +1,113 @@
+// The wire protocol between this plugin and Administratum's loopback listener (spec:
+// docs/superpowers/specs/2026-12-05-orca-plugin-bridge-design.md). Plain JavaScript, no build step: the worker
+// imports it, and `node orca-plugin/protocol.test.mjs` checks it in CI without Orca. The Rust side
+// (src-tauri/src/orcabridge/protocol.rs) reads PROTOCOL from this file in a test, and both sides parse the
+// fixtures in orca-plugin/fixtures/protocol/.
+
+/** The protocol version, sent in `hello`. This file is its only writer. */
+export const PROTOCOL = 1;
+/** At most this many events in one `POST /orca/events`. */
+export const MAX_EVENTS = 50;
+/** Caps on the strings sent, in characters. The Rust side refuses longer ones. */
+export const MAX_ID = 128;
+export const MAX_TITLE = 200;
+export const MAX_PATH = 1024;
+
+const STATES = new Set(['working', 'blocked', 'waiting', 'done']);
+const TERMINAL = /^term_[0-9a-f-]{36}$/;
+
+const str = (v, max) => (typeof v === 'string' && v.length > 0 ? v.slice(0, max) : null);
+const num = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
+
+/** The agent's state that counts: `mainAgent.state` first (F12: a chat session's top-level state stays `working`). */
+export function effectiveState(p) {
+  const s = p?.mainAgent?.state ?? p?.state;
+  return STATES.has(s) ? s : null;
+}
+
+/** An `agent.status.changed` payload as the protocol's `agent` event, or null when it has no valid state. */
+export function agentEvent(p) {
+  const state = effectiveState(p);
+  const receivedAt = num(p?.receivedAt);
+  if (!state || receivedAt === null) return null;
+  return {
+    type: 'agent',
+    sessionId: str(p.sessionId, MAX_ID),
+    terminalId: str(p.terminalId, MAX_ID),
+    workspaceListId: str(p.workspaceListId, MAX_ID),
+    title: str(p.title, MAX_TITLE),
+    state,
+    outcome: str(p.mainAgent?.outcome, MAX_ID),
+    stateStartedAt: num(p.mainAgent?.stateStartedAt) ?? receivedAt,
+    receivedAt,
+  };
+}
+
+/** Same agent, same state, same start: Orca repeats these (F13). */
+export function dedupKey(e) {
+  return `${e.sessionId ?? e.terminalId ?? ''}|${e.state}|${e.stateStartedAt}`;
+}
+
+/** The result of `agents.list` as a `snapshot` event (sent after `hello` and after each reconnect). */
+export function snapshotEvent(list) {
+  const agents = (Array.isArray(list?.agents) ? list.agents : [])
+    .map((a) => {
+      const state = STATES.has(a?.state) ? a.state : null;
+      return state && {
+        sessionId: str(a.sessionId, MAX_ID),
+        terminalId: str(a.terminalId, MAX_ID),
+        title: str(a.title, MAX_TITLE),
+        state,
+        stateStartedAt: num(a.stateStartedAt),
+      };
+    })
+    .filter(Boolean);
+  return { type: 'snapshot', agents };
+}
+
+export function workspaceCreated(p) {
+  const id = str(p?.workspaceListId, MAX_ID), path = str(p?.path, MAX_PATH);
+  return id && path ? { type: 'workspaceCreated', workspaceListId: id, path, branch: str(p.branch, MAX_ID) } : null;
+}
+
+export function workspaceRemoved(p) {
+  const id = str(p?.workspaceListId, MAX_ID), path = str(p?.path, MAX_PATH);
+  return id && path ? { type: 'workspaceRemoved', workspaceListId: id, path } : null;
+}
+
+/** The focused workspace (`workspace.changed`), with the path the worker looked up in `workspace.list`. */
+export function workspaceFocus(context, path) {
+  return {
+    type: 'workspaceFocus',
+    workspaceListId: str(context?.workspaceId, MAX_ID),
+    path: str(path, MAX_PATH),
+    branch: str(context?.branch, MAX_ID),
+  };
+}
+
+export function hello(pluginVersion, orcaVersion) {
+  return { protocol: PROTOCOL, plugin: str(pluginVersion, MAX_ID), orca: str(orcaVersion, MAX_ID) };
+}
+
+/** A batch of events for `POST /orca/events`: nulls dropped, at most MAX_EVENTS. */
+export function eventsBody(events) {
+  return { events: events.filter(Boolean).slice(0, MAX_EVENTS) };
+}
+
+/** A command from `GET /orca/next`, checked before anything runs (D13: `focus` and `read` only). */
+export function parseCommand(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return { ok: false, error: 'not an object' };
+  const keys = Object.keys(c).sort().join(',');
+  if (keys !== 'id,kind,terminalId') return { ok: false, error: 'unexpected fields' };
+  if (typeof c.id !== 'string' || c.id.length === 0 || c.id.length > MAX_ID) return { ok: false, error: 'bad id' };
+  if (c.kind !== 'focus' && c.kind !== 'read') return { ok: false, error: 'unknown kind' };
+  if (typeof c.terminalId !== 'string' || !TERMINAL.test(c.terminalId)) return { ok: false, error: 'bad terminal' };
+  return { ok: true, command: { id: c.id, kind: c.kind, terminalId: c.terminalId } };
+}
+
+/** The body of `POST /orca/result`. */
+export function result(id, outcome) {
+  return outcome.ok
+    ? { id, ok: true, ...(outcome.lines ? { lines: outcome.lines.map((l) => String(l)) } : {}) }
+    : { id, ok: false, error: str(outcome.error, MAX_TITLE) ?? 'failed' };
+}
