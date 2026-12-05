@@ -12,7 +12,7 @@ env:
 
 jobs:
   rust:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04 # release.yml's Linux leg
     steps:
       - uses: actions/checkout@v5
       # Tauri v2's Linux build dependencies (tauri docs, Prerequisites, Debian/Ubuntu), as release.yml's Linux leg.

@@ -75,8 +75,10 @@ jobs:
               src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg
               src-tauri/target/x86_64-apple-darwin/release/bundle/macos/*.app.tar.gz
               src-tauri/target/x86_64-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
-          # On the CI's Ubuntu: the AppImage and the .deb need a glibc and a WebKitGTK at least as old as the users'.
-          - os: ubuntu-22.04
+          # On the CI's Ubuntu: the AppImage carries that Ubuntu's WebKitGTK, and needs a glibc at least as old as
+          # the users'. 24.04, not 22.04: 22.04's WebKitGTK stopped at 2.50.4, which crashes on a recent desktop
+          # (a division by zero when the screens wake, the web process killed by its own checks: a black window).
+          - os: ubuntu-24.04
             label: linux
             artifact_glob: |
               src-tauri/target/release/bundle/appimage/*.AppImage
