@@ -1,0 +1,288 @@
+// The plugin's client (src/bridge.mjs) against a fake listener, fake Orca host and fake clock: discovery, the 401
+// re-read, the back-off, hello and the protocol refusal, the snapshot, dedup, batching and the local-host filter.
+// Plain node, no Orca needed.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
+import * as B from './src/bridge.mjs';
+import { MAX_EVENTS, PROTOCOL } from './src/protocol.mjs';
+
+const here = new URL('.', import.meta.url);
+const read = (rel) => JSON.parse(readFileSync(new URL(rel, here), 'utf8'));
+const settle = () => new Promise((r) => setImmediate(r));
+
+const SECRET = 'a'.repeat(32);
+const LOCAL = 'identity:wt2:local:00000000-0000-4000-8000-000000000002';
+const REMOTE = 'identity:wt2:ssh:00000000-0000-4000-8000-000000000003';
+const WORKSPACES = {
+  workspaces: [
+    { id: LOCAL, kind: 'worktree', path: 'C:/Users/user/git/project-a', branch: 'main', hostId: 'local' },
+    { id: REMOTE, kind: 'worktree', path: '/home/user/project-b', branch: 'main', hostId: 'ssh:box' },
+  ],
+};
+const settings = (secret = SECRET, port = 7771) => JSON.stringify({ 'bridge.port': port, 'bridge.secret': secret });
+
+/**
+ * A fake world. `listener(method, path, headers, body)` answers each request ({status, body?}); `GET /orca/next`
+ * is held until `release()` (or the bridge's stop aborts it). Timers fire only on `fire()`. `sleep` records its
+ * waits and stops the bridge after `maxSleeps`.
+ */
+function world({ listener, settingsText = [settings()], host = {}, maxSleeps = 10 } = {}) {
+  const w = { clock: 1_000_000, requests: [], calls: [], logs: [], statuses: [], sleeps: [], timers: [], holds: [], reads: 0 };
+  const respond = (status, body) => ({ status, ok: status >= 200 && status < 300, json: async () => body, text: async () => JSON.stringify(body ?? '') });
+  w.listen = listener ?? ((m, path) => {
+    if (path === '/orca/hello') return { status: 200, body: { protocol: PROTOCOL, accepted: true } };
+    if (path === '/orca/events') return { status: 204 };
+    return null; // /orca/next: held
+  });
+  w.deps = {
+    fetch: (url, init) => {
+      const u = new URL(url);
+      const req = { method: init.method, path: u.pathname, port: Number(u.port), headers: init.headers, body: init.body ? JSON.parse(init.body) : null };
+      w.requests.push(req);
+      const a = w.listen(req.method, req.path, req.headers, req.body);
+      if (a) return Promise.resolve(respond(a.status, a.body));
+      return new Promise((resolve, reject) => {
+        w.holds.push(() => resolve(respond(204)));
+        init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    },
+    readSettings: () => {
+      const t = settingsText[Math.min(w.reads++, settingsText.length - 1)];
+      if (t === null) throw new Error('ENOENT');
+      return t;
+    },
+    call: async (method, params) => {
+      w.calls.push({ method, params });
+      const h = host[method];
+      if (typeof h === 'function') return h(params);
+      if (h !== undefined) return h;
+      if (method === 'workspace.list') return WORKSPACES;
+      if (method === 'agents.list') return { agents: [] };
+      throw Object.assign(new Error('unknown'), { code: 'unknown_method' });
+    },
+    status: (s) => w.statuses.push(s),
+    log: (m) => w.logs.push(m),
+    sleep: async (ms) => {
+      w.sleeps.push(ms);
+      if (w.sleeps.length >= maxSleeps) w.bridge.stop();
+    },
+    setTimeout: (fn) => { w.timers.push(fn); return w.timers.length; },
+    clearTimeout: () => {},
+    now: () => (w.clock += 10_000),
+    orcaVersion: 'api 1.10',
+  };
+  w.bridge = B.createBridge(w.deps);
+  w.fire = async () => {
+    while (w.timers.length) { w.timers.shift()(); await settle(); await w.bridge.idle(); }
+  };
+  w.release = () => w.holds.shift()?.();
+  w.sent = () => w.requests.filter((r) => r.path === '/orca/events').flatMap((r) => r.body.events);
+  return w;
+}
+
+// The plugin version has one writer per file and they agree (D11): the manifest and bridge.mjs.
+assert.equal(read('orca-plugin.json').version, B.PLUGIN_VERSION);
+
+// The config folder: tools/adm.mjs's rule.
+{
+  const p = (platform, env) => B.settingsPath(platform, env, '/home/u', posix.join);
+  assert.equal(p('win32', { APPDATA: 'C:/Users/u/AppData/Roaming' }), 'C:/Users/u/AppData/Roaming/com.arylmera.administratum/settings.json');
+  assert.equal(p('win32', {}), null, 'no APPDATA: no path, not a guess');
+  assert.equal(p('darwin', {}), '/home/u/Library/Application Support/com.arylmera.administratum/settings.json');
+  assert.equal(p('linux', {}), '/home/u/.config/com.arylmera.administratum/settings.json');
+  assert.equal(p('linux', { XDG_CONFIG_HOME: '/x' }), '/x/com.arylmera.administratum/settings.json');
+  assert.ok(B.settingsPath('linux', {}, '/h', join).endsWith('settings.json'));
+}
+
+// settings.json: the Rust side's port rule; no secret yet means not ready.
+{
+  assert.deepEqual(B.readConf(settings()), { port: 7771, secret: SECRET });
+  assert.deepEqual(B.readConf(settings(SECRET, 9000)), { port: 9000, secret: SECRET });
+  assert.equal(B.readConf(settings(SECRET, 80)).port, B.DEFAULT_PORT, 'a privileged port falls back');
+  assert.equal(B.readConf(settings(SECRET, '9000')).port, B.DEFAULT_PORT);
+  assert.equal(B.readConf(JSON.stringify({ 'bridge.secret': SECRET })).port, B.DEFAULT_PORT);
+  assert.equal(B.readConf(JSON.stringify({ 'bridge.port': 9000 })), null, 'no secret: Administratum has not started yet');
+  assert.equal(B.readConf(settings('')), null);
+  assert.equal(B.readConf('{not json'), null);
+}
+
+// No settings file: status off, one log line, waits 1, 2, 5, then 15 s and again 15 s.
+{
+  const w = world({ settingsText: [null], maxSleeps: 6 });
+  await w.bridge.run();
+  assert.deepEqual(w.sleeps, [1000, 2000, 5000, 15000, 15000, 15000]);
+  assert.deepEqual(w.statuses, ['off'], 'the status bar is told once');
+  assert.equal(w.logs.length, 1, 'one log line for one cause');
+  assert.equal(w.requests.length, 0);
+}
+
+// A 401 re-reads settings.json: the second hello carries the new secret, and connects.
+{
+  const NEW = 'b'.repeat(32);
+  const w = world({
+    settingsText: [settings(), settings(NEW, 7790)],
+    listener: (m, path, h) => {
+      if (h[B.HEADER] !== NEW) return { status: 401 };
+      if (path === '/orca/hello') return { status: 200, body: { protocol: PROTOCOL, accepted: true } };
+      return path === '/orca/events' ? { status: 204 } : null;
+    },
+  });
+  const run = w.bridge.run();
+  await settle(); await settle(); await settle();
+  assert.equal(w.reads, 2, 'read again after the 401');
+  assert.deepEqual(w.requests.filter((r) => r.path !== '/orca/events').map((r) => [r.method, r.path, r.port]), [['POST', '/orca/hello', 7771], ['POST', '/orca/hello', 7790], ['GET', '/orca/next', 7790]]);
+  assert.deepEqual(w.statuses, ['off', 'on']);
+  assert.deepEqual(w.requests[1].body, { protocol: PROTOCOL, plugin: B.PLUGIN_VERSION, orca: 'api 1.10' });
+  for (const l of w.logs) assert.ok(!l.includes(SECRET) && !l.includes(NEW), 'a secret is never logged');
+  w.bridge.stop();
+  await run;
+}
+
+// A refused protocol: status `protocol?`, no long-poll, retried at the slow pace.
+{
+  const w = world({ maxSleeps: 3, listener: () => ({ status: 200, body: { protocol: PROTOCOL + 1, accepted: false } }) });
+  await w.bridge.run();
+  assert.deepEqual(w.statuses, ['protocol']);
+  assert.ok(w.requests.every((r) => r.path === '/orca/hello'));
+  assert.equal(w.sleeps.length, 3);
+}
+
+// Listener down (fetch throws): off, back-off grows; after a connection the back-off starts over.
+{
+  let up = false;
+  const w = world({ maxSleeps: 5 });
+  const inner = w.deps.fetch;
+  w.deps.fetch = (url, init) => (up ? inner(url, init) : Promise.reject(new Error('ECONNREFUSED')));
+  w.bridge = B.createBridge(w.deps);
+  w.deps.sleep = async (ms) => {
+    w.sleeps.push(ms);
+    if (w.sleeps.length === 2) up = true;
+    if (w.sleeps.length === 3) up = false;
+    if (w.sleeps.length >= 4) w.bridge.stop();
+  };
+  const run = w.bridge.run();
+  for (let i = 0; i < 10; i++) await settle();
+  // Connected now, the poll is held: drop the connection.
+  up = false;
+  w.release();
+  w.listen = () => { throw new Error('ECONNREFUSED'); };
+  await run;
+  assert.deepEqual(w.sleeps.slice(0, 2), [1000, 2000]);
+  assert.equal(w.sleeps[2], 1000, 'a connection resets the back-off');
+  assert.deepEqual(w.statuses, ['off', 'on', 'off']);
+}
+
+// Connected: the snapshot asks agents.list for each local workspace only, and is sent in the first batch.
+{
+  const agent = { terminalId: null, title: null, agent: 'claude', state: 'working', stateStartedAt: 5, sessionId: 's1' };
+  const w = world({ host: { 'agents.list': (p) => ({ agents: p.workspaceId === LOCAL ? [agent] : [{ ...agent, sessionId: 'remote' }] }) } });
+  const run = w.bridge.run();
+  for (let i = 0; i < 5; i++) await settle();
+  assert.deepEqual(w.calls.filter((c) => c.method === 'agents.list').map((c) => c.params), [{ workspaceId: LOCAL }]);
+  await w.fire();
+  assert.deepEqual(w.sent(), [{ type: 'snapshot', agents: [{ sessionId: 's1', terminalId: null, title: null, state: 'working', stateStartedAt: 5 }] }]);
+  w.bridge.stop();
+  await run;
+}
+
+const payload = (over = {}) => ({ ...read('fixtures/agent-terminal-waiting.json'), workspaceListId: LOCAL, ...over });
+
+/** A connected bridge with the snapshot already sent. */
+async function connected(opts) {
+  const w = world(opts);
+  w.run = w.bridge.run();
+  for (let i = 0; i < 5; i++) await settle();
+  await w.fire();
+  w.requests.length = 0;
+  w.calls.length = 0;
+  return w;
+}
+
+// Dedup (F13): Orca repeats one state; one event goes out. A new start is a new event.
+{
+  const w = await connected();
+  for (let i = 0; i < 4; i++) w.bridge.onAgent(payload());
+  w.bridge.onAgent(payload({ mainAgent: { state: 'waiting', stateStartedAt: 99 } }));
+  await w.bridge.idle();
+  await w.fire();
+  assert.deepEqual(w.sent().map((e) => e.stateStartedAt), [payload().mainAgent.stateStartedAt, 99]);
+  w.bridge.stop();
+  await w.run;
+}
+
+// The local-host filter (D5): a remote workspace's agents stay out; an unknown workspace is looked up once more,
+// then left out.
+{
+  const w = await connected();
+  w.bridge.onAgent(payload({ workspaceListId: REMOTE, sessionId: 'r1' }));
+  w.bridge.onAgent(payload({ workspaceListId: 'identity:wt2:local:unknown', sessionId: 'u1' }));
+  w.bridge.onAgent(payload({ sessionId: 'l1' }));
+  await w.bridge.idle();
+  await w.fire();
+  assert.deepEqual(w.sent().map((e) => e.sessionId), ['l1']);
+  assert.ok(w.calls.some((c) => c.method === 'workspace.list'), 'the unknown workspace was asked for');
+  w.bridge.stop();
+  await w.run;
+}
+
+// Batching: at most MAX_EVENTS per POST, sent on the timer, in order.
+{
+  const w = await connected();
+  const n = MAX_EVENTS * 2 + 7;
+  for (let i = 0; i < n; i++) w.bridge.onAgent(payload({ sessionId: `s${i}` }));
+  await w.bridge.idle();
+  assert.equal(w.requests.filter((r) => r.path === '/orca/events').length, 0, 'nothing before the timer');
+  await w.fire();
+  const posts = w.requests.filter((r) => r.path === '/orca/events');
+  assert.deepEqual(posts.map((r) => r.body.events.length), [MAX_EVENTS, MAX_EVENTS, 7]);
+  assert.deepEqual(w.sent().map((e) => e.sessionId), Array.from({ length: n }, (_, i) => `s${i}`));
+  w.bridge.stop();
+  await w.run;
+}
+
+// Workspace events: created and focus only for local workspaces, with the path from workspace.list; a remote
+// focus is sent as "no local focus".
+{
+  const w = await connected();
+  w.bridge.onWorkspaceCreated({ workspaceId: 'x', workspaceListId: LOCAL, kind: 'worktree', path: 'C:/Users/user/git/project-a', branch: 'main' });
+  w.bridge.onWorkspaceCreated({ workspaceId: 'y', workspaceListId: REMOTE, kind: 'worktree', path: '/home/user/project-b', branch: 'main' });
+  w.bridge.onWorkspaceChanged({ context: { workspaceId: LOCAL, branch: 'main', displayName: 'main', terminals: [] } });
+  w.bridge.onWorkspaceChanged({ context: { workspaceId: REMOTE, branch: 'main', displayName: 'main', terminals: [] } });
+  w.bridge.onWorkspaceRemoved({ workspaceId: 'y', workspaceListId: REMOTE, kind: 'worktree', path: '/home/user/project-b' });
+  w.bridge.onWorkspaceRemoved({ workspaceId: 'x', workspaceListId: LOCAL, kind: 'worktree', path: 'C:/Users/user/git/project-a' });
+  await w.bridge.idle();
+  await w.fire();
+  assert.deepEqual(w.sent(), [
+    { type: 'workspaceCreated', workspaceListId: LOCAL, path: 'C:/Users/user/git/project-a', branch: 'main' },
+    { type: 'workspaceFocus', workspaceListId: LOCAL, path: 'C:/Users/user/git/project-a', branch: 'main' },
+    { type: 'workspaceFocus', workspaceListId: null, path: null, branch: null },
+    { type: 'workspaceRemoved', workspaceListId: LOCAL, path: 'C:/Users/user/git/project-a' },
+  ]);
+  w.bridge.stop();
+  await w.run;
+}
+
+// Events that arrive while Administratum is away wait (bounded) and go before the next snapshot.
+{
+  const w = world({ settingsText: [null, settings()], maxSleeps: 3 });
+  w.bridge.onAgent(payload({ sessionId: 'early' }));
+  await w.bridge.idle();
+  assert.equal(w.bridge.pending().length, 1, 'queued, not sent: not connected');
+  const run = w.bridge.run();
+  for (let i = 0; i < 8; i++) await settle();
+  await w.fire();
+  assert.deepEqual(w.sent().map((e) => e.type), ['agent', 'snapshot']);
+  w.bridge.stop();
+  await run;
+}
+
+// stop() ends a held long-poll at once.
+{
+  const w = await connected();
+  assert.equal(w.holds.length, 1, 'a poll is held');
+  w.bridge.stop();
+  await w.run;
+}
+
+console.log('bridge: ok');

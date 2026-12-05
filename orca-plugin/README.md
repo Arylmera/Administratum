@@ -1,0 +1,47 @@
+# Administratum plugin for Orca
+
+An Orca worker plugin that sends Orca's agent and workspace states to Administratum, live, over Administratum's
+loopback listener. Design: `docs/superpowers/specs/2026-12-05-orca-plugin-bridge-design.md`; plan:
+`docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`. Paths here are relative to the repository root.
+
+Status: v1, events only. Focus and screen read through the plugin come in plan P4; answers to permission prompts
+always stay on the Orca CLI.
+
+## What it does
+
+- Finds Administratum through `bridge.port` and `bridge.secret` in Administratum's `settings.json`. Administratum
+  writes both on its first start; nothing is set up by hand. Until they exist, or while Administratum is not
+  running, the plugin waits and tries again after 1 s, 2 s, 5 s, then every 15 s.
+- Sends `hello` with its protocol version, then a snapshot of the agents, then every agent state change (the
+  effective state, repeats dropped, in batches of at most 50 every 100 ms), worktree creation and removal, and the
+  focused workspace.
+- Keeps to workspaces on this machine (`hostId: local`). Agents on SSH hosts or paired Orca servers are left out.
+- Holds a long-poll on the listener, so Administratum knows the plugin is there.
+- Shows its state in one status-bar item: `Administratum ✓` (connected), `Administratum · off` (Administratum not
+  running or its settings not found yet), `Administratum · protocol?` (this plugin and Administratum speak
+  different protocol versions: update the older one).
+
+It talks only to `127.0.0.1`. Its capabilities: `agent:read`, `workspace:read`, `workspace:write` (to focus a
+terminal, P4), `terminal:read` (to read a screen, P4). It has no `terminal:send`: it cannot type into a terminal.
+
+## Files
+
+| File | Role |
+|---|---|
+| `orca-plugin/orca-plugin.json` | The manifest. Its `version` is the plugin's own (D11), equal to `PLUGIN_VERSION` in `src/bridge.mjs` (a test checks it). |
+| `orca-plugin/src/protocol.mjs` | The wire protocol: message builders and the command check. Its `PROTOCOL` is read by the Rust side's test. |
+| `orca-plugin/src/bridge.mjs` | The client: discovery, hello, the forwarder, the long-poll loop. Every effect is passed in. |
+| `orca-plugin/src/worker.ts` | Wires `bridge.mjs` to Orca's worker API. |
+| `orca-plugin/fixtures/` | Observed Orca payloads (anonymised) and the protocol fixtures both sides parse. |
+
+## Develop
+
+```sh
+orca plugin validate orca-plugin
+node orca-plugin/protocol.test.mjs     # CI runs these two
+node orca-plugin/bridge.test.mjs
+orca plugin test orca-plugin           # also src/worker.test.ts, with Orca's test kit; local only
+orca plugin dev load orca-plugin       # loads the folder into Orca; Orca asks you to approve its access
+```
+
+Administratum never installs, enables or approves the plugin for you: approving its access is yours to do in Orca.

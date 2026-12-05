@@ -1,0 +1,34 @@
+{
+  "manifestVersion": 2,
+  "id": "administratum",
+  "name": "Administratum",
+  "version": "0.1.0",
+  "description": "Sends Orca's agent and workspace states to Administratum, the desktop agent roster, over its local loopback listener.",
+  "engines": {
+    "orca": ">=1.4.291"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "capabilities": [
+    { "kind": "agent:read" },
+    { "kind": "workspace:read" },
+    { "kind": "workspace:write" },
+    { "kind": "terminal:read" }
+  ],
+  "contributes": {
+    "events": [
+      { "on": "agent.status.changed" },
+      { "on": "workspace.created" },
+      { "on": "workspace.removed" },
+      { "on": "workspace.changed" }
+    ],
+    "statusBarItems": [
+      {
+        "id": "adm",
+        "text": "Administratum · off",
+        "icon": "bot"
+      }
+    ]
+  }
+}

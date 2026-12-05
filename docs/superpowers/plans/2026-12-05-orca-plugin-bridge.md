@@ -125,15 +125,19 @@ keys), `src-tauri/src/status.rs` (entry `orca plugin`).
 Files: create `orca-plugin/orca-plugin.json`, `orca-plugin/src/worker.ts`, `orca-plugin/README.md`,
 `orca-plugin/src/worker.test.ts` (run by `orca plugin test`, local only).
 
-- [ ] **P2.1 Manifest.** Capabilities, events and the status-bar item `adm` from the spec. `orca plugin validate
+- [x] **P2.1 Manifest.** Capabilities, events and the status-bar item `adm` from the spec. `orca plugin validate
   orca-plugin` is green. Plugin version `0.1.0`, its own (D11).
-- [ ] **P2.2 Discovery and hello.** Read `settings.json` from the config folder (same rule as `tools/adm.mjs`);
+- [x] **P2.2 Discovery and hello.** Read `settings.json` from the config folder (same rule as `tools/adm.mjs`);
   retry with back-off when it or the keys are absent; re-read on 401. Status-bar text per state.
-- [ ] **P2.3 Forwarder.** `agent.status.changed` → effective state (F12) → dedup (F13) → batch (at most 50, sent
+- [x] **P2.3 Forwarder.** `agent.status.changed` → effective state (F12) → dedup (F13) → batch (at most 50, sent
   at most every 100 ms). Only `hostId: local` workspaces (D5). `snapshot` after `hello` and each reconnect.
   `workspace.created`, `workspace.removed`, `workspace.focus` (with path from `workspace.list`).
-- [ ] **P2.4 Worker tests.** `mountWorker` with a mock host: dedup, batching, the local-host filter, the 401
+- [x] **P2.4 Worker tests.** `mountWorker` with a mock host: dedup, batching, the local-host filter, the 401
   re-read, the back-off. Run with `orca plugin test orca-plugin`, output kept in the PR.
+  Done as two layers: the logic in `src/bridge.mjs`, tested by `orca-plugin/bridge.test.mjs` in plain node (CI,
+  each gate shown red by a mutation); the wiring in `src/worker.test.ts` with `mountWorker`, a throwaway
+  `settings.json` and a throwaway listener (local only, shown red twice: the agent handler unwired, a capability
+  removed).
 - [ ] **P2.5 Live check.** `orca plugin dev load orca-plugin` (approval by the user, D10), Administratum running from
   `tauri dev`: events from a throwaway terminal agent appear in `OrcaState` (a debug line, removed before commit, or
   the status entry's counter).

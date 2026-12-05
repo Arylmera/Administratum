@@ -5,7 +5,7 @@ workspace events to Administratum over a loopback-only listener. It also runs tw
 `src-tauri/src/orca.rs` runs today through the Orca CLI: focus a terminal and read its screen. Answering a
 permission dialog stays on the CLI (D13). Without the plugin, the CLI path stays as it is.
 
-**Status: P1 built (listener, protocol, state); P2–P5 to come.** Plan: `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`.
+**Status: P1 built (listener, protocol, state); P2 built (the plugin v1, events only), its live check pending; P3–P5 to come.** Plan: `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`.
 Spike done on 2026-12-05 against Orca 1.4.291 (host API 1.10), Windows 11. The findings below are observed, not
 documented, unless marked otherwise.
 
@@ -105,6 +105,9 @@ that has not read `settings.json`, and a web page (see "Listener").
 - **F28** (P1) The real worker's `fetch` sends no `Origin` and the Host `127.0.0.1:<port>`, so the listener's two
   strictest rules let it through (one POST logged from a worker with no capabilities). It sends `Connection:
   keep-alive`; the listener answers one request per connection with `Connection: close`.
+- **F29** (P2, from the host API typings) `agents.list` answers for the focused workspace, or for the one
+  `workspaceId` names, never for all of them. The snapshot therefore asks it once per local workspace from
+  `workspace.list`, which is also how the snapshot keeps to `hostId: local` (D5).
 - **F25** (P0.3) A worker held a 25 s `fetch` to a loopback listener in a loop for 10 minutes: 24 long-polls, each
   answered in 24 994–25 027 ms, no error, no timeout imposed by Orca.
 
@@ -177,7 +180,7 @@ not started yet).
 
 | Route | Body | Answer |
 |---|---|---|
-| `POST /orca/hello` | `{ protocol, pluginVersion, orcaVersion }` | `{ protocol, accepted }`. A protocol mismatch is `accepted: false`; the plugin then stays idle and says so in its status-bar item. |
+| `POST /orca/hello` | `{ protocol, plugin, orca }` (`orca`: the worker API gives only the host API version, sent as `api <major>.<minor>`) | `{ protocol, accepted }`. A protocol mismatch is `accepted: false`; the plugin then stays idle and says so in its status-bar item. |
 | `POST /orca/events` | `{ events: Event[] }`, at most 50 | 204 |
 | `GET /orca/next` | — | Holds up to 25 s. 200 with one `Command`, or 204 on timeout. |
 | `POST /orca/result` | `{ id, ok, data? , error? }` | 204 |
@@ -231,9 +234,12 @@ parser of `registry/prompt.rs` on the screen just read (by either port), the epi
   `adm` (keep-alive, F17, and the connection state: `Administratum ✓`, `Administratum · off`, `protocol?`).
 - `src/protocol.mjs`: plain JavaScript, no build step. It builds outgoing messages and validates incoming
   commands. The worker imports it; `node` runs its test in CI without Orca.
-- `src/worker.ts`: discovery, `hello`, the event forwarder with dedup (F13) and batching, the long-poll loop with
-  back-off (1 s, 2 s, 5 s, then 15 s), the command runner.
-- The plugin forwards only agents whose workspace has `hostId: local` (D5).
+- `src/bridge.mjs`: plain JavaScript with every effect passed in: discovery, `hello`, the event forwarder with
+  dedup (F13) and batching, the long-poll loop with back-off (1 s, 2 s, 5 s, then 15 s), the command runner (P4).
+  `node` runs its test in CI. `src/worker.ts` only wires it to the worker API.
+- The plugin forwards only agents whose workspace has `hostId: local` (D5). An unknown workspace is looked up in
+  `workspace.list` once more, then left out. A focused workspace that is not local is sent as a `workspace.focus`
+  with no id and no path. A refused protocol is tried again every 15 s, so updating either side reconnects.
 
 **Command checks in the plugin.** A command is run only when all of these hold; otherwise the result is
 `ok: false` with a fixed error string:
