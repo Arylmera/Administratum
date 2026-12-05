@@ -218,6 +218,40 @@ export function createBridge(deps) {
     return P.snapshotEvents({ agents });
   }
 
+  /** One command from `GET /orca/next` (P4): checked by `parseCommand` before anything runs (D13: `focus` and
+   *  `read` only, a terminal handle of the right shape), run on the host, and its result posted back by id. A
+   *  refusal or a failure is an error result with a fixed string or the host's error code, never its message. */
+  async function runCommand(text) {
+    let raw;
+    try { raw = JSON.parse(text); } catch { return; } // no id to answer: the app's wait runs out and it uses the CLI
+    const checked = P.parseCommand(raw);
+    const id = typeof raw?.id === 'string' && raw.id.length > 0 && raw.id.length <= P.MAX_ID ? raw.id : null;
+    if (!id) return;
+    let outcome;
+    if (!checked.ok) {
+      outcome = { ok: false, error: checked.error };
+    } else {
+      const { kind, terminalId } = checked.command;
+      try {
+        if (kind === 'focus') {
+          const r = await deps.call('terminal.focus', { terminalId });
+          outcome = r?.focused ? { ok: true } : { ok: false, error: 'not focused' };
+        } else {
+          const r = await deps.call('terminal.read', { terminalId, maxLines: P.MAX_LINES });
+          outcome = { ok: true, lines: Array.isArray(r?.lines) ? r.lines : [] };
+        }
+      } catch (e) {
+        outcome = { ok: false, error: typeof e?.code === 'string' ? e.code : 'host error' };
+      }
+    }
+    try {
+      const r = await request('POST', '/orca/result', P.result(id, outcome));
+      if (!r.ok) logOnce(`result refused: HTTP ${r.status}`);
+    } catch (e) {
+      logOnce(`result not sent: ${e?.message ?? e}`);
+    }
+  }
+
   /** One connection: hello, then queued events and a snapshot, then long-polls until something breaks.
    *  Returns 'auth' (re-read settings), 'protocol' (refused) or 'down'. */
   async function session() {
@@ -238,8 +272,7 @@ export function createBridge(deps) {
       if (n.status === 401) return 'auth';
       if (n.status === 204) continue;
       if (n.status === 200) {
-        // Commands (`focus`, `read`) arrive in P4; until then a command is read and left unanswered.
-        await n.text();
+        await runCommand(await n.text());
         continue;
       }
       throw new Error(`next: HTTP ${n.status}`);

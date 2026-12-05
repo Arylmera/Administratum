@@ -3,6 +3,7 @@
 //! UI and the LAN view never see them) and pushes Orca's agent and workspace events to it. `tick`, once a second from
 //! the poll loop, drops stale states and keeps the `orca plugin` status entry current.
 
+pub mod commands;
 pub mod protocol;
 pub mod server;
 pub mod state;
@@ -19,6 +20,7 @@ pub const STATUS: &str = "orca plugin";
 
 static STATE: LazyLock<Arc<Mutex<Bridge>>> = LazyLock::new(Default::default);
 static SERVER: Mutex<Option<server::Server>> = Mutex::new(None);
+static COMMANDS: LazyLock<Arc<commands::Commands>> = LazyLock::new(Default::default);
 
 /// Port and secret from the settings; the secret is created once when absent or malformed (D7: it never rotates by
 /// itself), the port falls back to the default when absent or under 1024.
@@ -41,7 +43,7 @@ pub fn start_saved(path: &Path) {
     }
     let Some((port, secret)) = found else { return };
     let config = server::Config { port, secret, long_poll: server::LONG_POLL, clock: crate::now_ms };
-    match server::Server::start(config, STATE.clone()) {
+    match server::Server::start(config, STATE.clone(), COMMANDS.clone()) {
         Ok(s) => {
             *crate::lock(&SERVER) = Some(s);
             tick(crate::now_ms());
@@ -77,6 +79,26 @@ fn merge_from(b: &Bridge, roster: &mut [registry::Session]) {
             s.orca = a.terminal_id.clone().filter(|t| registry::valid_orca_handle(t));
         }
     }
+}
+
+/// Runs one command through the plugin while it is connected (D4). None: not connected, no result within
+/// `ANSWER_WAIT`, or the plugin's error; the caller then runs it through the CLI.
+fn through_plugin(kind: commands::Kind, terminal: &str) -> Option<Vec<String>> {
+    if !crate::lock(&STATE).connected(crate::now_ms()) {
+        return None;
+    }
+    COMMANDS.call(kind, terminal, commands::ANSWER_WAIT)?.ok()
+}
+
+/// Shows terminal `handle`'s workspace and focuses it through the plugin; false: use the CLI.
+pub fn focus(handle: &str) -> bool {
+    through_plugin(commands::Kind::Focus, handle).is_some()
+}
+
+/// Terminal `handle`'s screen as the plugin reads it (`terminal.read`, F18: the same text as the CLI's
+/// `--screen`); None: use the CLI.
+pub fn screen(handle: &str) -> Option<String> {
+    through_plugin(commands::Kind::Read, handle).map(|l| l.join("\n"))
 }
 
 fn describe(b: &Bridge, now: i64, port: u16) -> (status::State, String) {

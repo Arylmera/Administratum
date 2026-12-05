@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import * as B from './src/bridge.mjs';
-import { MAX_BODY, MAX_EVENTS, MAX_PATH, PROTOCOL } from './src/protocol.mjs';
+import { MAX_BODY, MAX_EVENTS, MAX_LINES, MAX_PATH, PROTOCOL } from './src/protocol.mjs';
 
 const here = new URL('.', import.meta.url);
 const read = (rel) => JSON.parse(readFileSync(new URL(rel, here), 'utf8'));
@@ -29,7 +29,7 @@ const settings = (secret = SECRET, port = 7771) => JSON.stringify({ 'bridge.port
  */
 function world({ listener, settingsText = [settings()], host = {}, maxSleeps = 10 } = {}) {
   const w = { clock: 1_000_000, requests: [], calls: [], logs: [], statuses: [], sleeps: [], timers: [], holds: [], reads: 0 };
-  const respond = (status, body) => ({ status, ok: status >= 200 && status < 300, json: async () => body, text: async () => JSON.stringify(body ?? '') });
+  const respond = (status, body, raw) => ({ status, ok: status >= 200 && status < 300, json: async () => (raw === undefined ? body : JSON.parse(raw)), text: async () => raw ?? JSON.stringify(body ?? '') });
   w.listen = listener ?? ((m, path) => {
     if (path === '/orca/hello') return { status: 200, body: { protocol: PROTOCOL, accepted: true } };
     if (path === '/orca/events') return { status: 204 };
@@ -41,7 +41,7 @@ function world({ listener, settingsText = [settings()], host = {}, maxSleeps = 1
       const req = { method: init.method, path: u.pathname, port: Number(u.port), headers: init.headers, body: init.body ? JSON.parse(init.body) : null };
       w.requests.push(req);
       const a = w.listen(req.method, req.path, req.headers, req.body);
-      if (a) return Promise.resolve(respond(a.status, a.body));
+      if (a) return Promise.resolve(respond(a.status, a.body, a.raw));
       return new Promise((resolve, reject) => {
         w.holds.push(() => resolve(respond(204)));
         init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
@@ -313,6 +313,71 @@ async function connected(opts) {
   assert.ok(posts.length > 1, 'split by size');
   for (const r of posts) assert.ok(Buffer.byteLength(JSON.stringify(r.body)) <= MAX_BODY, 'each body fits');
   assert.equal(w.sent().length, MAX_EVENTS, 'nothing lost');
+  w.bridge.stop();
+  await w.run;
+}
+
+// Commands (P4): a checked `focus` or `read` runs on the host and its result goes back by id; anything else is
+// refused without a host call (D13: never an answer).
+{
+  const T = 'term_00000000-0000-4000-8000-000000000005';
+  const queue = [
+    { id: 'c1', kind: 'focus', terminalId: T },
+    { id: 'c2', kind: 'read', terminalId: T },
+    { id: 'c3', kind: 'answer', terminalId: T, text: '1' },
+    { id: 'c4', kind: 'read', terminalId: 'term_x; rm -rf /' },
+    'not json',
+  ];
+  let host = 0;
+  const posted = [];
+  const w = await connected({
+    host: {
+      'terminal.focus': () => { host++; return { focused: true }; },
+      'terminal.read': (p) => { host++; assert.equal(p.maxLines, MAX_LINES); return { lines: ['a', 'Do you want to proceed?'], truncated: false }; },
+    },
+    listener: (m, path, h, body) => {
+      if (path === '/orca/hello') return { status: 200, body: { protocol: PROTOCOL, accepted: true } };
+      if (path === '/orca/result') posted.push(body);
+      if (path === '/orca/events' || path === '/orca/result') return { status: 204 };
+      if (queue.length) { const c = queue.shift(); return { status: 200, raw: typeof c === 'string' ? c : JSON.stringify(c) }; }
+      return null;
+    },
+  });
+  for (let i = 0; i < 20 && posted.length < 4; i++) await settle();
+  assert.deepEqual(posted, [
+    { id: 'c1', ok: true },
+    { id: 'c2', ok: true, lines: ['a', 'Do you want to proceed?'] },
+    { id: 'c3', ok: false, error: 'unexpected fields' },
+    { id: 'c4', ok: false, error: 'bad terminal' },
+  ]);
+  assert.equal(host, 2, 'only the two valid commands reached the host');
+  assert.ok(!w.calls.some((c) => c.method === 'terminal.send'), 'never types');
+  w.bridge.stop();
+  await w.run;
+}
+
+// A focus Orca did not carry out, or a host error, is an error result (the app then uses the CLI).
+{
+  const T = 'term_00000000-0000-4000-8000-000000000005';
+  const queue = [{ id: 'c1', kind: 'focus', terminalId: T }, { id: 'c2', kind: 'read', terminalId: T }];
+  const posted = [];
+  const w = await connected({
+    host: {
+      'terminal.focus': { focused: false },
+      'terminal.read': () => { throw Object.assign(new Error('Terminal term_… of user x not found'), { code: 'not_found' }); },
+    },
+    listener: (m, path, h, body) => {
+      if (path === '/orca/hello') return { status: 200, body: { protocol: PROTOCOL, accepted: true } };
+      if (path === '/orca/result') posted.push(body);
+      if (path === '/orca/events' || path === '/orca/result') return { status: 204 };
+      return queue.length ? { status: 200, raw: JSON.stringify(queue.shift()) } : null;
+    },
+  });
+  for (let i = 0; i < 20 && posted.length < 2; i++) await settle();
+  assert.deepEqual(posted, [
+    { id: 'c1', ok: false, error: 'not focused' },
+    { id: 'c2', ok: false, error: 'not_found' },
+  ], 'the code, never the host message');
   w.bridge.stop();
   await w.run;
 }

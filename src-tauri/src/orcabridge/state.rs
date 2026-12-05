@@ -138,6 +138,11 @@ impl Bridge {
         }
     }
 
+    #[cfg(test)]
+    pub fn polls_open(&self) -> usize {
+        self.polls_open
+    }
+
     /// (agents, worktree workspaces) known.
     pub fn counts(&self) -> (usize, usize) {
         (self.agents.len(), self.workspaces.len())

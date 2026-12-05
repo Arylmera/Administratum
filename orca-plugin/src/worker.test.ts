@@ -22,13 +22,19 @@ const until = async (cond: () => boolean, ms = 5000) => {
 
 test('events reach the listener; the status bar says connected', async () => {
   const seen: { path: string; secret: string | undefined; body: string }[] = []
+  let command: string | null = null
   const server = createServer((req: IncomingMessage, res) => {
     let body = ''
     req.on('data', (c) => (body += c))
     req.on('end', () => {
       seen.push({ path: req.url ?? '', secret: req.headers['x-adm-bridge'] as string | undefined, body })
       if (req.url === '/orca/hello') return res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"protocol":1,"accepted":true}')
-      if (req.url === '/orca/events') return res.writeHead(204).end()
+      if (req.url === '/orca/events' || req.url === '/orca/result') return res.writeHead(204).end()
+      if (command) {
+        const c = command
+        command = null
+        return res.writeHead(200, { 'Content-Type': 'application/json' }).end(c)
+      }
       setTimeout(() => res.writeHead(204).end(), 200) // /orca/next: a short hold
     })
   })
@@ -58,6 +64,12 @@ test('events reach the listener; the status bar says connected', async () => {
       sessionId: 's1',
     })
     await until(() => seen.some((s) => s.path === '/orca/events' && s.body.includes('"s1"')))
+    // A screen read (P4): the command reaches the host, the result comes back by id.
+    w.host.respond('terminal.read', { lines: ['Do you want to proceed?'], truncated: false })
+    command = JSON.stringify({ id: 'c1', kind: 'read', terminalId: 'term_00000000-0000-4000-8000-000000000005' })
+    await until(() => seen.some((s) => s.path === '/orca/result'))
+    assert.deepEqual(JSON.parse(seen.find((s) => s.path === '/orca/result')!.body), { id: 'c1', ok: true, lines: ['Do you want to proceed?'] })
+    assert.equal((w.host.callsOf('terminal.read')[0] as { terminalId: string }).terminalId, 'term_00000000-0000-4000-8000-000000000005')
     assert.ok(seen.every((s) => s.secret === SECRET), 'every request carries the secret')
     const bar = w.host.callsOf('statusBar.update') as { id: string; text?: string }[]
     assert.equal(bar.at(-1)?.text, 'Administratum ✓')

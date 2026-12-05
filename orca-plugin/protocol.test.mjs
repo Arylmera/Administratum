@@ -115,6 +115,18 @@ assert.deepEqual(wire('hello'), { protocol: p.PROTOCOL, plugin: '0.1.0', orca: '
 }
 
 // Results: the read result carries the lines; an error is capped and never empty.
+// A result keeps the newest lines within MAX_LINES, each capped, and its body within MAX_BODY.
+{
+  const many = p.result('c9', { ok: true, lines: Array.from({ length: p.MAX_LINES + 50 }, (_, i) => `line ${i}`) });
+  assert.equal(many.lines.length, p.MAX_LINES);
+  assert.equal(many.lines.at(-1), `line ${p.MAX_LINES + 49}`, 'the newest lines are kept: the dialog sits at the bottom');
+  const wide = p.result('c9', { ok: true, lines: ['\u{1F600}'.repeat(p.MAX_LINE + 9)] });
+  assert.equal(Array.from(wide.lines[0]).length, p.MAX_LINE);
+  const heavy = p.result('c9', { ok: true, lines: Array.from({ length: p.MAX_LINES }, () => 'é'.repeat(p.MAX_LINE)) });
+  assert.ok(new TextEncoder().encode(JSON.stringify(heavy)).length <= p.MAX_BODY, 'fits one POST');
+  assert.ok(heavy.lines.length > 0);
+}
+
 assert.deepEqual(wire('result-read'), p.result('c2', { ok: true, lines: orca('terminal-read-dialog').lines }));
 assert.deepEqual(wire('result-error'), { id: 'c1', ok: false, error: 'terminal not found' });
 assert.deepEqual(p.result('c3', { ok: false }), { id: 'c3', ok: false, error: 'failed' });

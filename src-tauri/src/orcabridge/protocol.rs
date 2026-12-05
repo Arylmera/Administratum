@@ -134,6 +134,8 @@ mod tests {
         has(format!("export const MAX_ID = {MAX_ID};"));
         has(format!("export const MAX_TITLE = {MAX_TITLE};"));
         has(format!("export const MAX_PATH = {MAX_PATH};"));
+        has(format!("export const MAX_LINES = {};", super::super::commands::MAX_LINES));
+        has(format!("export const MAX_LINE = {};", super::super::commands::MAX_LINE));
     }
 
     #[test]

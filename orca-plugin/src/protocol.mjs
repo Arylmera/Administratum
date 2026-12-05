@@ -18,6 +18,11 @@ export const MAX_SNAPSHOT = 200;
 export const SNAPSHOT_CHUNK = 25;
 /** The listener's body limit in bytes; a batch is cut to stay under it. */
 export const MAX_BODY = 65536;
+/** A screen read sends at most this many lines, each at most MAX_LINE code points. */
+export const MAX_LINES = 200;
+export const MAX_LINE = 1000;
+
+const utf8 = new TextEncoder();
 
 const STATES = new Set(['working', 'blocked', 'waiting', 'done']);
 const TERMINAL = /^term_[0-9a-f-]{36}$/;
@@ -125,9 +130,18 @@ export function parseCommand(c) {
   return { ok: true, command: { id: c.id, kind: c.kind, terminalId: c.terminalId } };
 }
 
-/** The body of `POST /orca/result`. */
+/** The body of `POST /orca/result`. A screen keeps its newest lines (the dialog sits at the bottom): at most
+ *  MAX_LINES, each capped at MAX_LINE code points, and no more than fit under MAX_BODY. */
 export function result(id, outcome) {
-  return outcome.ok
-    ? { id, ok: true, ...(outcome.lines ? { lines: outcome.lines.map((l) => String(l)) } : {}) }
-    : { id, ok: false, error: str(outcome.error, MAX_TITLE) ?? 'failed' };
+  if (!outcome.ok) return { id, ok: false, error: str(outcome.error, MAX_TITLE) ?? 'failed' };
+  if (!outcome.lines) return { id, ok: true };
+  const lines = [];
+  let bytes = 256; // the envelope
+  for (const raw of outcome.lines.slice(-MAX_LINES).reverse()) {
+    const l = str(String(raw), MAX_LINE) ?? '';
+    bytes += utf8.encode(JSON.stringify(l)).length + 1;
+    if (bytes > MAX_BODY) break;
+    lines.unshift(l);
+  }
+  return { id, ok: true, lines };
 }

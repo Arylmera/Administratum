@@ -146,7 +146,10 @@ pub fn open_session(target: String) -> Result<(), String> {
         if !registry::valid_orca_handle(handle) {
             return Err("invalid orca handle".into());
         }
-        orca(&["terminal", "switch", "--terminal", handle])?;
+        // Through the Orca plugin while it is connected (`terminal.focus`, as a click); else the CLI (D4).
+        if !crate::orcabridge::focus(handle) {
+            orca(&["terminal", "switch", "--terminal", handle])?;
+        }
         Ok(())
     } else if let Some(url) = target.strip_prefix("web:") {
         if !registry::valid_claude_web_url(url) {
@@ -163,19 +166,27 @@ pub fn open_session(target: String) -> Result<(), String> {
     }
 }
 
-/// The Claude Code permission dialog on Orca terminal `handle`'s rendered screen (read only).
+/// The Claude Code permission dialog on Orca terminal `handle`'s rendered screen (read only): read by the Orca
+/// plugin while it is connected, else by the CLI (D4). The parsing and every check after it are the same.
 fn read_prompt(handle: &str) -> Result<registry::Prompt, String> {
     if !registry::valid_orca_handle(handle) {
         return Err("invalid orca handle".into());
     }
+    let screen = match crate::orcabridge::screen(handle) {
+        Some(s) => s,
+        None => cli_screen(handle)?,
+    };
+    prompt_on(handle, &screen)
+}
+
+fn cli_screen(handle: &str) -> Result<String, String> {
     let out = orca(&["terminal", "read", "--terminal", handle, "--screen", "--json"])?;
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|_| "unreadable terminal".to_string())?;
     let term = &v["result"]["terminal"];
     if v["ok"] != true || term["source"] != "screen" {
         return Err("terminal screen unavailable".into());
     }
-    let screen = term["tail"].as_array().map(|l| l.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join("\n")).unwrap_or_default();
-    prompt_on(handle, &screen)
+    Ok(term["tail"].as_array().map(|l| l.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join("\n")).unwrap_or_default())
 }
 
 /// The permission dialog on `screen`, read with the parser of the agent in terminal `handle`: an Antigravity CLI's
@@ -250,6 +261,19 @@ mod tests {
         assert_eq!((p.yes, p.always, p.no), (1, Some(2), 3));
         set_agy_terminals(Default::default());
         assert!(prompt_on("term_agy1", card).is_err(), "no longer an agy terminal: read as Claude's");
+    }
+
+    /// P4.4: the same dialog read by the plugin (`terminal.read` lines) and by the CLI (`--screen` tail) gives the
+    /// same prompt, so the answer types the same digit whichever port read it.
+    #[test]
+    fn the_plugins_screen_and_the_clis_give_the_same_prompt() {
+        let fx = |n: &str| -> serde_json::Value {
+            serde_json::from_str(&std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../orca-plugin/fixtures").join(n)).unwrap()).unwrap()
+        };
+        let join = |v: &serde_json::Value| v.as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect::<Vec<_>>().join("\n");
+        let plugin = registry::parse_permission_prompt(&join(&fx("terminal-read-dialog.json")["lines"])).expect("the plugin's screen holds the dialog");
+        let cli = registry::parse_permission_prompt(&join(&fx("cli-screen-dialog.json")["tail"])).expect("the CLI's screen holds it");
+        assert_eq!(plugin, cli);
     }
 
     /// The test binary stands in for the Orca CLI: started with `ADM_FAKE_ORCA` set (by `fake`), this test plays a
