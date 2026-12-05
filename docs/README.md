@@ -12,6 +12,7 @@ Kept in step with the code.
 | [privacy.md](privacy.md) | Privacy and security reference: read-only guarantees, every file read and written across Windows, macOS and Linux, CSP and webview guards, opt-in network calls, and action safeguards |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Developer guide: architecture, backend and UI modules, running, testing, sprites and themes, building and releasing |
 | [theme-packs.md](theme-packs.md) | Making a theme pack: format, key palette, art families, checking and publishing a pack; [a template](theme-pack-template/) to copy |
+| [orca-plugin.md](orca-plugin.md) | The optional Orca plugin: what it adds and does not change, install and approval, update, removal, privacy, troubleshooting |
 | [remote-api.md](remote-api.md) | The remote view's HTTP API: server limits, pairing and auth, endpoints, SSE events |
 | [backlog.md](backlog.md) | What was done recently, known limits, what is next, unscheduled ideas |
 | [sprites/](sprites/README.md) | Generated sprite gallery, one page per theme with its own art (`node tools/sprite_sheet.mjs`) |

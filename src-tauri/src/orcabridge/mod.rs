@@ -21,6 +21,15 @@ pub const STATUS: &str = "orca plugin";
 static STATE: LazyLock<Arc<Mutex<Bridge>>> = LazyLock::new(Default::default);
 static SERVER: Mutex<Option<server::Server>> = Mutex::new(None);
 static COMMANDS: LazyLock<Arc<commands::Commands>> = LazyLock::new(Default::default);
+/// The plugin folder shipped in the bundle (Q22 a), for the install command the status shows; None when absent.
+static PLUGIN_DIR: Mutex<Option<String>> = Mutex::new(None);
+
+/// Records the bundled plugin folder when it holds a manifest (at setup).
+pub fn set_plugin_dir(dir: &Path) {
+    if dir.join("orca-plugin.json").is_file() {
+        *crate::lock(&PLUGIN_DIR) = Some(dir.to_string_lossy().trim_start_matches(r"\\?\").to_string());
+    }
+}
 
 /// Port and secret from the settings; the secret is created once when absent or malformed (D7: it never rotates by
 /// itself), the port falls back to the default when absent or under 1024.
@@ -58,7 +67,7 @@ pub fn tick(now: i64) {
     let (state, message) = {
         let mut b = crate::lock(&STATE);
         b.prune(now);
-        describe(&b, now, port)
+        describe(&b, now, port, crate::lock(&PLUGIN_DIR).as_deref())
     };
     status::report_change(STATUS, state, message);
 }
@@ -101,7 +110,7 @@ pub fn screen(handle: &str) -> Option<String> {
     through_plugin(commands::Kind::Read, handle).map(|l| l.join("\n"))
 }
 
-fn describe(b: &Bridge, now: i64, port: u16) -> (status::State, String) {
+fn describe(b: &Bridge, now: i64, port: u16, plugin_dir: Option<&str>) -> (status::State, String) {
     let v = |s: &Option<String>| s.clone().unwrap_or_else(|| "?".into());
     match b.hello_info() {
         Some(h) if b.connected(now) => {
@@ -109,7 +118,11 @@ fn describe(b: &Bridge, now: i64, port: u16) -> (status::State, String) {
             (status::State::Ok, format!("connected: plugin {}, Orca {}; {agents} agents, {worktrees} worktrees", v(&h.plugin), v(&h.orca)))
         }
         Some(h) if h.protocol != protocol::PROTOCOL => (status::State::Warn, format!("the Orca plugin speaks protocol {}, this app speaks {}: update the older one", h.protocol, protocol::PROTOCOL)),
-        _ => (status::State::Ok, format!("listening on 127.0.0.1:{port}; the Orca plugin is not connected")),
+        // Administratum never installs or approves the plugin (D10): it shows the command, the user runs it.
+        _ => match plugin_dir {
+            Some(dir) => (status::State::Ok, format!("listening on 127.0.0.1:{port}; the Orca plugin is not connected. To install it: orca plugin install \"{dir}\"")),
+            None => (status::State::Ok, format!("listening on 127.0.0.1:{port}; the Orca plugin is not connected")),
+        },
     }
 }
 
@@ -174,6 +187,35 @@ mod tests {
         assert_eq!(r3[0].orca_outcome, None);
     }
 
+    /// Q22 a: the bundle ships the plugin folder. Every file a shipped source imports (`./x`) is shipped too, and so
+    /// is the manifest's `main`, so the installed folder loads.
+    #[test]
+    fn the_bundle_ships_a_whole_plugin() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let conf: Value = serde_json::from_str(&std::fs::read_to_string(root.join("tauri.conf.json")).unwrap()).unwrap();
+        let shipped: std::collections::HashMap<String, String> =
+            conf["bundle"]["resources"].as_object().unwrap().iter().filter_map(|(src, dst)| Some((dst.as_str()?.strip_prefix("orca-plugin/")?.to_string(), src.clone()))).collect();
+        for (dst, src) in &shipped {
+            assert_eq!(src, &format!("../orca-plugin/{dst}"), "shipped at its own path");
+        }
+        let manifest: Value = serde_json::from_str(&std::fs::read_to_string(root.join("../orca-plugin/orca-plugin.json")).unwrap()).unwrap();
+        assert!(shipped.contains_key("orca-plugin.json"));
+        let main = manifest["main"].as_str().unwrap();
+        assert!(shipped.contains_key(main), "the worker entry {main}");
+        let mut checked = 0;
+        for file in shipped.keys().filter(|f| f.ends_with(".ts") || f.ends_with(".mjs")) {
+            let text = std::fs::read_to_string(root.join("../orca-plugin").join(file)).unwrap();
+            let dir = std::path::Path::new(file).parent().unwrap();
+            for import in text.lines().filter_map(|l| l.split(" from './").nth(1)).map(|r| r.trim_end_matches([';', '\'', ' '])) {
+                let target = dir.join(import).to_string_lossy().replace('\\', "/");
+                assert!(shipped.contains_key(&target), "{file} imports {target}, which the bundle does not ship");
+                checked += 1;
+            }
+        }
+        assert!(checked >= 2, "the imports were found ({checked})");
+        assert!(!shipped.keys().any(|f| f.contains("test") || f.starts_with("fixtures")), "no tests or fixtures in the bundle");
+    }
+
     #[test]
     fn conf_creates_the_secret_once_and_keeps_it() {
         let mut v = json!({});
@@ -192,14 +234,19 @@ mod tests {
     #[test]
     fn the_status_says_what_the_user_can_act_on_and_never_the_secret() {
         let mut b = Bridge::default();
-        assert_eq!(describe(&b, 0, 7771), (status::State::Ok, "listening on 127.0.0.1:7771; the Orca plugin is not connected".into()));
+        assert_eq!(describe(&b, 0, 7771, None), (status::State::Ok, "listening on 127.0.0.1:7771; the Orca plugin is not connected".into()));
+        assert_eq!(
+            describe(&b, 0, 7771, Some(r"C:\Program Files\Administratum\orca-plugin")).1,
+            r#"listening on 127.0.0.1:7771; the Orca plugin is not connected. To install it: orca plugin install "C:\Program Files\Administratum\orca-plugin""#,
+            "the install command, when the bundle holds the plugin"
+        );
         b.hello(Hello { protocol: protocol::PROTOCOL + 1, plugin: Some("9.0.0".into()), orca: None });
-        assert_eq!(describe(&b, 0, 7771).0, status::State::Warn);
+        assert_eq!(describe(&b, 0, 7771, None).0, status::State::Warn);
         b.hello(Hello { protocol: protocol::PROTOCOL, plugin: Some("0.1.0".into()), orca: Some("1.4.291".into()) });
         b.poll_started();
-        assert_eq!(describe(&b, 0, 7771), (status::State::Ok, "connected: plugin 0.1.0, Orca 1.4.291; 0 agents, 0 worktrees".into()));
+        assert_eq!(describe(&b, 0, 7771, Some("x")), (status::State::Ok, "connected: plugin 0.1.0, Orca 1.4.291; 0 agents, 0 worktrees".into()), "connected: no install command");
         let created = protocol::Event::WorkspaceCreated { workspace_list_id: "w1".into(), path: "/p".into(), branch: None };
         b.apply(created, 0);
-        assert!(describe(&b, 0, 7771).1.ends_with("; 0 agents, 1 worktrees"), "what the plugin sent is counted");
+        assert!(describe(&b, 0, 7771, None).1.ends_with("; 0 agents, 1 worktrees"), "what the plugin sent is counted");
     }
 }

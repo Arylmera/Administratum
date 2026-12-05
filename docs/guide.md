@@ -288,7 +288,7 @@ Open Settings with the gear icon in the header. Changes apply immediately. The p
 ### Remote view & Status *(PC only)*
 
 - **Remote view:** controls *Serve on the local network*, *Allow remote actions*, *Port* (default `7770`), Windows Firewall *Allow this port* / *Remove rule*, pairing URLs, QR code, and *Regenerate token* (see [Remote view](#remote-view)).
-- **Status:** live health table for each watched subsystem (notifications, remote view, `gh`, theme packs, strip, Night Vigil), showing an `OK` / `Warning` / `Error` badge, the last masked message and its age, refreshed every 4 s while open.
+- **Status:** live health table for each watched subsystem (notifications, remote view, `gh`, theme packs, strip, Night Vigil, the [Orca plugin](orca-plugin.md): connected or not, with its install command when it is not), showing an `OK` / `Warning` / `Error` badge, the last masked message and its age, refreshed every 4 s while open.
 - **Reset to defaults** (bottom of the tab list): restores all settings except *Start at login* and custom rooms. Requires two clicks within 4 seconds.
 
 ---

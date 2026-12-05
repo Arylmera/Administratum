@@ -674,7 +674,12 @@ fn main() {
             // the Orca plugin's loopback listener (orcabridge/): never in demo mode, where a real instance may hold its port
             if !demo {
                 match settings_path(app.handle()) {
-                    Ok(path) => orcabridge::start_saved(&path),
+                    Ok(path) => {
+                        if let Ok(dir) = app.path().resolve("orca-plugin", tauri::path::BaseDirectory::Resource) {
+                            orcabridge::set_plugin_dir(&dir);
+                        }
+                        orcabridge::start_saved(&path)
+                    }
                     Err(e) => status::report(orcabridge::STATUS, status::State::Error, format!("settings: {e}")),
                 }
             }
