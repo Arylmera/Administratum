@@ -6,7 +6,7 @@
 > commands) in this file, then run them.
 
 **Goal:** An Orca plugin in `orca-plugin/` pushes Orca's agent and workspace events to Administratum and runs
-focus, screen read and answer for it, over a loopback-only listener. Without the plugin, nothing changes.
+focus and screen read for it (answers stay on the CLI, D13), over a loopback-only listener. Without the plugin, nothing changes.
 
 **Architecture:** A new backend module `src-tauri/src/orcabridge/` (listener on `127.0.0.1`, protocol, pure state),
 a port in `orca.rs` with two implementations (`Cli`, today's code, and `Plugin`), and a trusted-worker Orca
@@ -44,7 +44,7 @@ findings F7–F18 are the reference for every value below.
 | P1 | Loopback listener, discovery keys, protocol, events stored (no UI change) | P0 |
 | P2 | Plugin v1: forwarder, status bar, reconnect; events reach `OrcaState` live | P1 |
 | P3 | Roster merge: instant waiting, outcome, terminal fill, staleness | P2 |
-| P4 | Commands: `OrcaPort`, long-poll, focus/read/answer through the plugin, CLI fallback | P3 |
+| P4 | Commands: `OrcaPort`, long-poll, focus and read through the plugin, CLI fallback | P3 |
 | P5 | Settings > Integrations, docs, live end-to-end check, release | P4 |
 | P6 | Later: chat-session answers (D6), SSH hosts (D5), outcome animations, workspace scribes | P5 |
 
@@ -56,7 +56,7 @@ P1–P5 ship as one PR, or one PR per phase if a phase grows large; the decision
 ## P0 — close the spike
 
 Scratch plugin: the session scratchpad `adm-spike/` (not in the repo). P0 commits the spec's findings (F16, F18,
-F21–F25) and the fixtures. Done on 2026-12-05. P0.4 ended on F26: `sendText` refused outside the active worktree; D13 is open.
+F21–F25) and the fixtures. Done on 2026-12-05. P0.4 ended on F26: `sendText` refused outside the active worktree; D13 settled: answers stay on the CLI.
 
 - [x] **P0.1 Handle equality (F16).** Start a throwaway `claude` in an Orca terminal; compare the plugin's
   `terminalId`, `orca terminal list --json`, and the process's `ORCA_TERMINAL_HANDLE` (read as `poller.rs` reads
@@ -155,25 +155,23 @@ Files: modify `src-tauri/src/main.rs` (poll loop merge), `src-tauri/src/registry
 Files: modify `src-tauri/src/orca.rs` (port), `src-tauri/src/orcabridge/{server,state}.rs` (queue, long-poll,
 results), `orca-plugin/src/worker.ts` (command loop).
 
-- [ ] **P4.0 Settle D13** (spec, F26): one more `sendText` test with the terminal's workspace focused first; then
-  choose whether `answer` goes through the plugin or stays on the CLI.
-- [ ] **P4.1 Port.** `trait OrcaPort { focus, read_screen, send_key }`; `Cli` holds today's code, moved without
-  change; its tests stay green. `peek_petition`, `answer_petition`, `open_session` call the port chosen per call:
-  `Plugin` when connected, else `Cli`.
+D13 is settled: answers stay on the CLI. The plugin runs `focus` and `read` only and has no `terminal:send`.
+
+- [ ] **P4.1 Port.** `trait OrcaPort { focus, read_screen }`; `Cli` holds today's code, moved without change; its
+  tests stay green. `peek_petition` and `open_session` call the port chosen per call: `Plugin` when connected,
+  else `Cli`. `answer_petition` reads the screen through the port, then types the digit through the CLI, as today.
 - [ ] **P4.2 Long-poll and queue.** `GET /orca/next` holds up to 25 s; one command per answer; a result matched by
-  `id`; 3 s without a result fails that action. `focus` and `read` then run once through `Cli`. `answer` falls back
-  only while still queued; once taken, a timeout is a surfaced failure, never a retry (spec). Tests with an
-  injected clock and a recording `Cli` stub: delivery, timeout, fallback of a queued command, **a taken `answer`
-  with no result makes no CLI call**, a second long-poll replacing the first.
-- [ ] **P4.3 Plugin command runner.** Validation by `protocol.mjs` (kinds, `terminalId` shape, one digit, answer
-  only on a terminal last seen `waiting`/`blocked`), then `terminal.focus`, `terminal.read`, `terminal.sendText`.
-  Node tests for the validator (each refusal shown red once), `orca plugin test` for the runner.
+  `id`; 3 s without a result fails that action, which then runs once through `Cli`. Tests with an injected clock and
+  a recording `Cli` stub: delivery, timeout, fallback, a second long-poll replacing the first.
+- [ ] **P4.3 Plugin command runner.** Validation by `protocol.mjs` (kinds `focus` and `read` only, `terminalId`
+  shape), then `terminal.focus`, `terminal.read`. Node tests for the validator (each refusal shown red once, an
+  `answer` kind among them), `orca plugin test` for the runner.
 - [ ] **P4.4 Screen parity.** The `terminal.read` fixture of P0.7 goes through `registry/prompt.rs` (and
   `parse_agy_prompt` if P0.5 captured one) and gives the same `Prompt` as the CLI's `--screen` fixture of the same
   dialog. Test.
 - [ ] **P4.5 Live answer check.** On a throwaway agent's harmless dialog, answer **No** from the widget with the plugin
-  connected; then disable the plugin and answer **No** again through the CLI fallback. Both close the dialog. Never
-  approve a real petition on the user's behalf.
+  connected (screen read by the plugin, digit by the CLI); then disable the plugin and answer **No** again (both
+  by the CLI). Both close the dialog. Never approve a real petition on the user's behalf.
 
 ## P5 — settings, docs, release
 
