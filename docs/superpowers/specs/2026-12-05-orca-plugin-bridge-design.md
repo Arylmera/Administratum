@@ -1,0 +1,259 @@
+# Orca plugin bridge — design
+
+An Orca plugin, shipped in this repo, becomes Administratum's adapter to Orca. It pushes Orca's own agent and
+workspace events to Administratum over a loopback-only listener. It also runs the terminal actions that
+`src-tauri/src/orca.rs` runs today through the Orca CLI: focus a terminal, read its screen, answer a permission
+dialog. Without the plugin, the CLI path stays as it is.
+
+**Status: designed, not built.** Plan: `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`.
+Spike done on 2026-12-05 against Orca 1.4.291 (host API 1.10), Windows 11. The findings below are observed, not
+documented, unless marked otherwise.
+
+## Why
+
+Today Administratum learns everything from the agents' own files, and reaches Orca only through its CLI:
+
+- `poller.rs` reads `ORCA_TERMINAL_HANDLE` from each `claude` and `agy` process.
+- `orca.rs` runs `orca terminal switch | read --screen | send`. Each call takes up to 3 s, and the card peeks
+  every 3 s.
+
+Orca already knows things the files cannot say, or say late:
+
+- the exact moment an agent in a terminal starts to wait for a person (F15: about 0.2 s after the tool call);
+- the outcome of a turn (`success`, `failure`, `cancellation`, `interruption`…);
+- when a worktree workspace is created or removed, and which workspace has the focus.
+
+## Decisions
+
+| Code | Decision |
+|---|---|
+| **D1** | Full adapter: the plugin sends events in, and runs focus, read and answer for Administratum. |
+| **D2** | The plugin lives in this repo, under `orca-plugin/`, versioned and released with the app. |
+| **D3** | Transport: HTTP on loopback. The plugin is the client; Administratum is the server. |
+| **D4** | Without the plugin (absent, disabled, disconnected), Administratum uses today's CLI path, unchanged. |
+| **D5** | v1 is local only: sessions on SSH hosts or paired Orca servers are out of scope. |
+| **D6** | Investigate how to answer a chat-native Orca session (no terminal). v1 shows it, without answer buttons. |
+| **D7** | A fixed shared secret, generated once. Rotation only if the endpoint ever leaves loopback. |
+| **D8** | Its own listener, bound to `127.0.0.1` only, whatever the LAN remote view setting is. |
+| **D9** | Commands reach the plugin by long-poll: the worker holds `GET /orca/next` open. |
+| **D10** | Administratum never installs or approves the plugin. The user installs it once and approves it in Orca. |
+| **D11** | The plugin has its own version, bumped only when the plugin changes (F20: each version needs a new approval). Compatibility rides on the protocol number in `hello`, not on the app version. |
+| **D12** | The bridge keys are backend keys: `settings::public` and `merge_ui` treat them as they treat `remote.*` (F19). |
+
+D8 follows from D7. The remote server binds `0.0.0.0` while the LAN view is on (`docs/remote-api.md`), so a route
+added there would be reachable from the LAN with a fixed secret. A second listener on `127.0.0.1` keeps
+"loopback only" true by construction.
+
+Limit of D7: loopback stops the network, not other processes of the same user. The secret stops a local process
+that has not read `settings.json`, and a web page (see "Listener").
+
+## What Orca gives a plugin (spike, Orca 1.4.291)
+
+- **F7** A `trusted-worker` worker can write files (`node:fs`). Node v24.
+- **F8** A worker can call `http://127.0.0.1:<port>` with `fetch`. A panel cannot: panels have no network.
+- **F9** `agents.list` gives each agent's `sessionId`. For Claude Code it is the Claude session id, the same id as in
+  `~/.claude/sessions/*.json`. This is the join key.
+- **F10** `workspace.list` with `includeStatus` gives every workspace on every host: id, project, path, branch,
+  `hostId` (`local`, `ssh:…`, `runtime:…`).
+- **F11** A chat-native session (Orca's own chat view) has `terminalId: null`.
+- **F12** For a chat-native session, the top-level `state` stays `working` while `mainAgent.state` goes to `done`
+  with `outcome: "success"`. Read `mainAgent` first.
+- **F13** Orca sends the same state 2 to 4 times in a row. Deduplicate on
+  (`sessionId`, effective state, `stateStartedAt`).
+- **F14** A chat-native session waiting on the user (a question dialog) did not report `waiting`.
+- **F15** A Claude Code agent in an Orca terminal reports `waiting` about 0.2 s after a tool call that needs
+  permission. The top-level `state` and `mainAgent.state` agree there.
+- **F16** The `terminalId` in events and in `terminal.list` is the CLI's terminal handle (`term_<uuid>`). It is
+  expected to equal `ORCA_TERMINAL_HANDLE`; the plan checks it (P0).
+- **F17** A worker whose plugin has a `contributes.statusBarItems` entry started again by itself after a restart.
+  The host API says such a worker is "kept running while it stays enabled". This keeps the long-poll alive.
+- **F18** `terminal.read` while the permission dialog is up returns `{ lines: string[], truncated: false }`. Its
+  last lines are the rendered dialog: `Do you want to create probe2.txt?`, `❯ 1. Yes`, `2. Yes, and …`, `3. No`,
+  `Esc to cancel · Tab to amend`. Expected, not yet verified: the same content `orca terminal read --screen` gives
+  the parser in `registry/prompt.rs`. The two reads were taken on two different dialogs; P0.7 takes both on one.
+- **F19** `settings::public` hides only the keys that start with `remote.` from the UI and the LAN view
+  (`settings_load`, `GET /api/settings_load`), and `settings::merge_ui` keeps only those keys from a UI save. A key
+  with another prefix goes to the webview and to paired LAN clients, and a UI save can drop or forge it.
+- **F20** An Orca approval is bound to the plugin's version, files and access (`orca plugin install --help`). A new
+  plugin version needs a new approval, even with the same capabilities.
+- The first event of a new terminal agent can carry `sessionId: null`. Later events carry it.
+
+### Event payload (shape observed, ids replaced)
+
+```json
+{
+  "workspaceId": "<repo-id>::<path>",
+  "workspaceListId": "identity:wt2:local:<uuid>",
+  "paneKey": "<uuid>:<uuid>",
+  "terminalId": "term_<uuid>",
+  "title": "Echo adm-spike command",
+  "state": "waiting",
+  "receivedAt": 1796492344270,
+  "mainAgent": { "state": "waiting", "stateStartedAt": 1796492344262 },
+  "sessionId": "<claude session uuid>"
+}
+```
+
+## Architecture
+
+```
+ Orca ── events ──▶ orca-plugin worker ── POST /orca/events ─────▶ ┐
+                     │  ▲                                          │ orcabridge/ (127.0.0.1 listener)
+                     │  └── GET /orca/next (long-poll) ◀── command ┤        │
+                     └───── POST /orca/result ───────────────────▶ ┘        ▼
+                                                              poll loop merges OrcaState into the roster
+                                                              orca.rs: Port = Plugin | Cli (D4)
+```
+
+### Backend: `src-tauri/src/orcabridge/`
+
+- `protocol.rs`: the message types, `serde`, `deny_unknown_fields` on what Administratum receives. Protocol
+  version `1`.
+- `server.rs`: the listener. It binds `127.0.0.1:<bridge.port>` only. It reuses the request parsing of
+  `remote/mod.rs` where that code can be shared without a behaviour change there; otherwise it keeps its own small
+  parser. Limits: head 8 KiB, body 64 KiB, 8 connections, one long-poll held at a time (a second one replaces the
+  first).
+- `state.rs`: pure. The `OrcaState` per `sessionId` (effective state, outcome, `stateStartedAt`, `terminalId`,
+  `workspaceListId`, title, last seen), the dedup (F13), the connection state, the command queue.
+- `mod.rs`: wiring, and the `integration_status` entry `orca plugin` (connected, version, last error).
+
+### Listener rules
+
+- Bound to `127.0.0.1` only. The peer must be `127.0.0.1`; anything else is closed unanswered.
+- Each request carries `X-Adm-Bridge: <secret>`, compared in constant time. Wrong or missing: 401.
+- A request with an `Origin` header is refused (403). A browser always sends `Origin` on a cross-origin `fetch`,
+  so a web page cannot drive the listener even if it guesses the port. The Node worker sends no `Origin`.
+- `Host` must be `127.0.0.1:<port>` or `localhost:<port>` (DNS rebinding).
+- JSON only; unknown fields refused; every string length-capped.
+- The secret is never logged. `mask.rs` already masks values that look like secrets; the status entry never holds it.
+
+### Discovery
+
+`settings.json` in the app config folder, read by the plugin the way `tools/adm.mjs` reads `remote.port`:
+
+- `bridge.port`: default `7771`.
+- `bridge.secret`: 32 random bytes, hex. Written once, at the first start that finds it absent (D7).
+
+`settings.rs` gets the `bridge.` prefix beside `remote.` in its backend-key list (D12), so neither key reaches the
+webview or the LAN view, and a UI save keeps them. A test proves `settings_load` and `GET /api/settings_load` never
+return `bridge.secret`.
+
+The plugin reads both on each connect and after each 401, so a port change or a manual reset of the secret needs
+no step in Orca. If the file or the keys are absent, the plugin waits and retries (Administratum not installed or
+not started yet).
+
+### Routes
+
+| Route | Body | Answer |
+|---|---|---|
+| `POST /orca/hello` | `{ protocol, pluginVersion, orcaVersion }` | `{ protocol, accepted }`. A protocol mismatch is `accepted: false`; the plugin then stays idle and says so in its status-bar item. |
+| `POST /orca/events` | `{ events: Event[] }`, at most 50 | 204 |
+| `GET /orca/next` | — | Holds up to 25 s. 200 with one `Command`, or 204 on timeout. |
+| `POST /orca/result` | `{ id, ok, data? , error? }` | 204 |
+
+`Event` is one of `agent` (the fields of `agent.status.changed`, with the effective state already chosen by
+F12), `workspace.created`, `workspace.removed`, `workspace.focus` (the focused workspace with its path, which the
+plugin adds through `workspace.list`), and `snapshot` (the `agents.list` result, sent after `hello` and after each
+reconnect).
+
+`Command` is one of:
+
+- `focus { id, terminalId }`, run with `terminal.focus`;
+- `read { id, terminalId }`, run with `terminal.read`, which returns `lines`;
+- `answer { id, terminalId, key }`, run with `terminal.sendText`, `key` one digit `1`–`9`, no Enter (the
+  dialog takes the digit, as the CLI path does today).
+
+### Connection and fallback (D4)
+
+The plugin is **connected** while a `GET /orca/next` is held, or ended less than 35 s ago. Then `orca.rs` sends
+its three actions through the plugin. A command that gets no result within 3 s (today's CLI timeout) fails.
+Then:
+
+- `focus` and `read` run once more through the CLI: they change nothing, so a second run is harmless.
+- `answer` falls back to the CLI **only while it is still queued**, before a long-poll has taken it. Once the plugin
+  has taken it, the key may already be typed, with only the result late or lost. A timeout is then a surfaced
+  failure ("answer not confirmed: check the terminal"), never a retry. A second digit could land in the input box
+  or answer the next dialog.
+
+Not connected: the CLI path, exactly as today.
+
+`orca.rs` gets a small port, `trait OrcaPort { focus, read_screen, send_key }`, with `Cli` (today's code) and
+`Plugin` (the bridge). The safety checks stay in Rust and stay the same for both: the handle shape, the parser of
+`registry/prompt.rs` on the screen just read, the episode check of the toast buttons. The plugin adds its own
+checks (below), never fewer.
+
+### Merge into the roster
+
+- Join on `sessionId`, then on `terminalId` = `Session.orca` (F16) for an agent whose Orca `sessionId` is null or
+  is not the id of its files (Antigravity, OpenCode). An Orca event that joins no session is kept in `OrcaState`
+  but makes no scribe in v1 (D5: remote sessions have no local files).
+- **Waiting (open decision, settled in P3).** First rule: a session is waiting when its files say so **or** the
+  plugin's fresh state is `waiting` or `blocked` (F15 makes this instant for terminal agents). With this rule, a
+  fresh plugin `working` can never clear a wait the files inferred wrongly. P3 reads how `registry/tail.rs`
+  separates "a tool runs long" from "waits on a permission". If that is a heuristic, the rule becomes per session
+  kind: for a terminal agent the fresh plugin state decides; for a chat-native session the files decide (F14). The
+  petition's text and options still come from the transcript and the screen read, as today.
+- **Antigravity.** The plugin answers only a terminal it last saw `waiting` or `blocked`. If Orca never reports that
+  state for an `agy` terminal (checked in P0.5), plugin answers for `agy` would stop working. Then the
+  `answer` check in the plugin accepts a terminal that Administratum names as an `agy` petition, and the Rust
+  parser stays the guard, as today.
+- **Outcome.** The plugin's `outcome` on a `done` goes on the session (`Session.orcaOutcome`) and into the
+  Chronicon as a `turn-end` detail. The UI may use it (a later phase).
+- **Terminal.** The plugin's `terminalId` fills `Session.orca` when the process environment gave none.
+- **Staleness.** When the plugin disconnects, its states older than 35 s are dropped. The files decide alone.
+
+### The plugin: `orca-plugin/`
+
+- `orca-plugin.json`: `execution: trusted-worker`, `main: src/worker.ts`; capabilities `agent:read`,
+  `workspace:read`, `workspace:write` (for `terminal.focus`), `terminal:read`, `terminal:send`; events
+  `agent.status.changed`, `workspace.created`, `workspace.removed`, `workspace.changed`; one status-bar item
+  `adm` (keep-alive, F17, and the connection state: `Administratum ✓`, `Administratum · off`, `protocol?`).
+- `src/protocol.mjs`: plain JavaScript, no build step. It builds outgoing messages and validates incoming
+  commands. The worker imports it; `node` runs its test in CI without Orca.
+- `src/worker.ts`: discovery, `hello`, the event forwarder with dedup (F13) and batching, the long-poll loop with
+  back-off (1 s, 2 s, 5 s, then 15 s), the command runner.
+- The plugin forwards only agents whose workspace has `hostId: local` (D5).
+
+**Command checks in the plugin.** A command is run only when all of these hold; otherwise the result is
+`ok: false` with a fixed error string:
+
+- the kind is `focus`, `read` or `answer`, with no other field;
+- `terminalId` matches `^term_[0-9a-f-]{36}$`;
+- `key` is exactly one digit `1`–`9`;
+- for `answer`, the plugin's own last state for that terminal is `waiting` or `blocked`.
+
+A forged command still has to pass the Rust-side checks first, since only Administratum issues commands.
+
+### Install and approval (D10)
+
+The user installs the plugin once: `orca plugin install` from this repo's `orca-plugin/` folder, a Git URL or a
+GitHub tree page, then approves its access in Orca. Whether `orca plugin install` takes a subfolder of a repo is not
+verified (P0.9); if it does not, the release ships the plugin folder as its own artifact. Each new plugin version
+needs a new approval (F20), so the plugin changes version rarely (D11). Settings > Integrations shows whether the plugin is connected, and the install command
+when it is not. Administratum never runs `orca plugin install`, `enable` or `--approve`. A new capability in a
+later version needs a new approval in Orca; the release notes say so.
+
+### Chat-native sessions (D6)
+
+No terminal means `terminal.sendText` cannot answer. Neither host API 1.10 nor the CLI answers a permission dialog of
+a chat (`orca agent send` sends a message, not an answer). v1: the scribe shows the petition with "answer in Orca"
+and the card's open button calls `workspace.open`. The plan's P0 checks the host API again; if nothing exists, the
+way out is a feature request to Orca (asked to the user first).
+
+## Docs to change with the code
+
+- `README.md`: the supported-agents table (a row for the Orca plugin), "never writes to them or installs hooks"
+  (the plugin runs inside Orca, installed and approved by the user; Administratum still writes nothing into any
+  agent's folder).
+- `docs/privacy.md`: the new loopback listener, the secret in `settings.json`, what the plugin reads and sends,
+  the answer path through the plugin.
+- `docs/DEVELOPMENT.md`: the `orcabridge/` row, the `orca.rs` row (the port), the tests.
+- A new `docs/orca-plugin.md`: install, approval, the protocol, troubleshooting.
+
+## Out of scope (v1)
+
+- Sessions on SSH hosts and paired Orca servers (D5).
+- Answering chat-native sessions (D6, investigation only).
+- A sidebar panel in Orca showing the hall.
+- `orca reference list` (tickets and PRs on a workspace): CLI only, no host API; a later phase.
+- Publishing to an Orca plugin catalog.
