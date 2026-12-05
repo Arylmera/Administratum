@@ -199,15 +199,19 @@ D13 is settled: answers stay on the CLI. The plugin runs `focus` and `read` only
 
 ## P5 — settings, docs, release
 
-- [ ] **P5.1 Settings > Integrations.** The `orca plugin` entry: connected / not connected / protocol mismatch, the
-  plugin version, and the install command when absent. UI test on `ui/testdom.mjs`.
-- [ ] **P5.2 Docs (same change).** `README.md` (supported-agents row, the "installs no hooks" sentence),
+- [x] **P5.1 Settings > Integrations.** The `orca plugin` entry: connected / not connected / protocol mismatch, the
+  plugin version, and the install command when absent. Done in Settings > Status (legend *Integrations*): the entry
+  already said connected / not connected / protocol mismatch; it now adds the install command with the bundled
+  folder (Q22 a). Backend text, tested in `orcabridge`; the UI renders entries unchanged, its tests green.
+- [x] **P5.2 Docs (same change).** `README.md` (supported-agents row, the "installs no hooks" sentence),
   `docs/privacy.md` (listener, secret, what the plugin reads and sends, the answer path), `docs/DEVELOPMENT.md`
   (`orcabridge/` row, `orca.rs` row, tests table), new `docs/orca-plugin.md` (install, approval, protocol,
   troubleshooting), `docs/README.md` index.
-- [ ] **P5.3 Release.** The plugin keeps its own version (D11); the install source follows P0.9. Release notes say
+- [x] **P5.3 Release.** The plugin keeps its own version (D11); the install source follows P0.9. Release notes say
   the plugin is optional, how to install it, and that a new plugin version needs a new approval in Orca (F20).
-- [ ] **P5.4 Whole suite.** `cargo test`, `cargo clippy --all-targets -D warnings`, every `ui/*.test.mjs`,
+  Install source (user, Q22 a): the app's bundle ships the plugin's runtime files. The release notes are generated
+  from PR titles at release time; their text is drafted in PR #83's description.
+- [x] **P5.4 Whole suite.** `cargo test`, `cargo clippy --all-targets -D warnings`, every `ui/*.test.mjs`,
   `orca-plugin/protocol.test.mjs`, `node tools/art_gate.mjs`, and `orca plugin test orca-plugin` locally. Output
   in the PR.
 

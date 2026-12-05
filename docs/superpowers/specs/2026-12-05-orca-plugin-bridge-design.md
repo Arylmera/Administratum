@@ -5,7 +5,7 @@ workspace events to Administratum over a loopback-only listener. It also runs tw
 `src-tauri/src/orca.rs` runs today through the Orca CLI: focus a terminal and read its screen. Answering a
 permission dialog stays on the CLI (D13). Without the plugin, the CLI path stays as it is.
 
-**Status: P1 built (listener, protocol, state); P2 built and checked live (the plugin v1, events only); P3 built (outcome and terminal on the roster, D17); P4 built and checked live (focus and screen read through the plugin); P5 to come.** Plan: `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`.
+**Status: P1 built (listener, protocol, state); P2 built and checked live (the plugin v1, events only); P3 built (outcome and terminal on the roster, D17); P4 built and checked live (focus and screen read through the plugin); P5 built (bundled plugin, install command, docs: `docs/orca-plugin.md`).** Plan: `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`.
 Spike done on 2026-12-05 against Orca 1.4.291 (host API 1.10), Windows 11. The findings below are observed, not
 documented, unless marked otherwise.
 
@@ -263,11 +263,11 @@ Without `terminal:send`, the plugin cannot type into a terminal at all, even wit
 ### Install and approval (D10)
 
 The user installs the plugin once: `orca plugin install` from this repo's `orca-plugin/` folder, a Git URL or a
-GitHub tree page, then approves its access in Orca. A repo subfolder does not install by URL (F23). Two ways,
-chosen in P5: the app ships `orca-plugin/` in its bundle and Settings shows `orca plugin install "<that folder>"`;
-or this repo carries an `orca-catalog.json` with a `source.path` entry that the user adds once. Each new plugin version
-needs a new approval (F20), so the plugin changes version rarely (D11). Settings > Integrations shows whether the plugin is connected, and the install command
-when it is not. Administratum never runs `orca plugin install`, `enable` or `--approve`. A new capability in a
+GitHub tree page, then approves its access in Orca. A repo subfolder does not install by URL (F23). Chosen in P5 (Q22 a): the app ships the
+plugin's runtime files in its bundle, and Settings shows `orca plugin install "<that folder>"`. The other way, an
+`orca-catalog.json` with a `source.path` entry that the user adds once, was set aside. Each new plugin version needs a
+new approval (F20), so the plugin changes version rarely (D11). Settings > Integrations shows whether the plugin is
+connected, and the install command when it is not. Administratum never runs `orca plugin install`, `enable` or `--approve`. A new capability in a
 later version needs a new approval in Orca; the release notes say so.
 
 ### Chat-native sessions (D6)
