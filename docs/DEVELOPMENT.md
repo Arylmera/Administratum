@@ -365,8 +365,8 @@ with its `.sig`.
 Bump `version` in `src-tauri/Cargo.toml` and push to `main`. The `release` workflow tags `v<version>` and builds
 four legs: the signed NSIS installer on Windows, on macOS a DMG plus a signed updater archive for each arch
 (`Administratum_<version>_aarch64.dmg`, `Administratum_<version>_x64.dmg`, `Administratum_aarch64.app.tar.gz`,
-`Administratum_x64.app.tar.gz`), and on Linux (Ubuntu 22.04, so the bundles run on systems as old as it) the signed
-AppImage and .deb. It then publishes a GitHub Release with `latest.json` (`windows-x86_64`, `darwin-aarch64`,
+`Administratum_x64.app.tar.gz`), and on Linux (Ubuntu 24.04, so the bundles run on systems as old as it; not 22.04, whose WebKitGTK stopped at 2.50.4 and crashes on a recent
+desktop) the signed AppImage and .deb. It then publishes a GitHub Release with `latest.json` (`windows-x86_64`, `darwin-aarch64`,
 `darwin-x86_64`, `linux-x86_64` and `linux-x86_64-appimage` for the AppImage, `linux-x86_64-deb`), which installed
 copies read to offer the update. Every leg must succeed: a
 missing artifact or `.sig` fails the release, Windows included. A version with a `-` (`0.3.0-rc1`) becomes a
