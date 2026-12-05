@@ -88,67 +88,85 @@ F21–F25) and the fixtures. Done on 2026-12-05. P0.4 ended on F26: `sendText` r
 
 ## P1 — listener, discovery, protocol (backend only)
 
+Done on branch `orca-bridge-p1`. As built: the secret is `remote::new_token` (128 bits); the long-poll is already
+held 25 s (P4 adds the command queue); the listener ends each connection with a write shutdown and a drain (F27);
+the docs rows (`DEVELOPMENT.md`, `privacy.md`) came with the code, not in P5.
+
 Files: create `src-tauri/src/orcabridge/{mod,protocol,server,state}.rs`, `orca-plugin/src/protocol.mjs`,
 `orca-plugin/fixtures/`; modify `src-tauri/src/main.rs` (start, wiring), `src-tauri/src/settings.rs` (the two
 keys), `src-tauri/src/status.rs` (entry `orca plugin`).
 
-- [ ] **P1.1 Protocol.** `protocol.mjs`: `PROTOCOL = 1`, builders for `hello`, `events`, `result`, the validator
+- [x] **P1.1 Protocol.** `protocol.mjs`: `PROTOCOL = 1`, builders for `hello`, `events`, `result`, the validator
   for `Command` (spec, "Command checks"). Node test `orca-plugin/protocol.test.mjs` over the fixtures, included in
   CI's node loop. `protocol.rs`: the same shapes, `deny_unknown_fields`, length caps; Rust test that parses every
   fixture and reads `PROTOCOL` from `protocol.mjs`.
-- [ ] **P1.2 Discovery keys.** `bridge.port` (default 7771) and `bridge.secret` (32 random bytes hex,
-  reuse the generator behind `remote::new_token` if it fits). Written once if absent, kept on every later start.
+- [x] **P1.2 Discovery keys.** `bridge.port` (default 7771) and `bridge.secret` (`remote::new_token`:
+  128 bits, 32 hex characters). Written once if absent, kept on every later start.
   `settings.rs`: the backend-key prefix becomes a list, `remote.` and `bridge.` (D12, F19). Tests: absent →
   written; present → unchanged; a UI save keeps both and cannot forge them; `settings_load` and
   `GET /api/settings_load` never return `bridge.secret` (show red once by removing `bridge.` from the list).
-- [ ] **P1.3 Listener.** Bound to `127.0.0.1:<port>`. Peer, `Host`, `Origin`, secret, size and connection limits
+- [x] **P1.3 Listener.** Bound to `127.0.0.1:<port>`. Peer, `Host`, `Origin`, secret, size and connection limits
   as the spec says. Reuse `remote/mod.rs` parsing only if it moves without a behaviour change there (its tests
   stay green untouched); otherwise its own parser. Tests: each refusal (non-loopback peer, `Origin` present, bad
   `Host`, wrong secret, body over 64 KiB, unknown field) with its status code; a valid `hello` accepted; a
   protocol mismatch answered `accepted: false`.
-- [ ] **P1.4 State.** `state.rs`, pure: apply events (effective state per F12, dedup per F13), keep the last per
+- [x] **P1.4 State.** `state.rs`, pure: apply events (effective state per F12, dedup per F13), keep the last per
   `sessionId`, connection clock (connected while a long-poll is held or ended < 35 s ago). Tests over the fixtures
   with an injected clock.
-- [ ] **P1.5 Port in use.** If the port is taken, the listener is absent and the `orca plugin` status entry says
-  why. Test with a pre-bound port.
-- [ ] **P1.6 Secret hygiene gate.** A test runs a request with the secret through the server with logging on, then
-  asserts the secret appears in no log line and in no status message. Show it failing once by logging the header.
+- [x] **P1.5 Port in use.** `Server::start` on a taken port fails with an error naming `127.0.0.1:<port>`
+  (`a_taken_port_is_an_error_naming_it`); `start_saved` reports it as the `orca plugin` status entry's error.
+- [x] **P1.6 Secret hygiene gate.** As built: no response ever echoes what a request carried (`the_secret_is_never_echoed`,
+  shown red once by echoing the headers), the status messages hold no secret (`describe`, and the port error), and
+  `bridge.*` never reaches the UI or the LAN view (`bridge_keys_are_backend_keys`, shown red once). The bridge logs
+  no request at all, so there is no log line to check.
 
 ## P2 — the plugin v1 (events only)
 
 Files: create `orca-plugin/orca-plugin.json`, `orca-plugin/src/worker.ts`, `orca-plugin/README.md`,
 `orca-plugin/src/worker.test.ts` (run by `orca plugin test`, local only).
 
-- [ ] **P2.1 Manifest.** Capabilities, events and the status-bar item `adm` from the spec. `orca plugin validate
+- [x] **P2.1 Manifest.** Capabilities, events and the status-bar item `adm` from the spec. `orca plugin validate
   orca-plugin` is green. Plugin version `0.1.0`, its own (D11).
-- [ ] **P2.2 Discovery and hello.** Read `settings.json` from the config folder (same rule as `tools/adm.mjs`);
+- [x] **P2.2 Discovery and hello.** Read `settings.json` from the config folder (same rule as `tools/adm.mjs`);
   retry with back-off when it or the keys are absent; re-read on 401. Status-bar text per state.
-- [ ] **P2.3 Forwarder.** `agent.status.changed` → effective state (F12) → dedup (F13) → batch (at most 50, sent
+- [x] **P2.3 Forwarder.** `agent.status.changed` → effective state (F12) → dedup (F13) → batch (at most 50, sent
   at most every 100 ms). Only `hostId: local` workspaces (D5). `snapshot` after `hello` and each reconnect.
   `workspace.created`, `workspace.removed`, `workspace.focus` (with path from `workspace.list`).
-- [ ] **P2.4 Worker tests.** `mountWorker` with a mock host: dedup, batching, the local-host filter, the 401
+- [x] **P2.4 Worker tests.** `mountWorker` with a mock host: dedup, batching, the local-host filter, the 401
   re-read, the back-off. Run with `orca plugin test orca-plugin`, output kept in the PR.
-- [ ] **P2.5 Live check.** `orca plugin dev load orca-plugin` (approval by the user, D10), Administratum running from
+  Done as two layers: the logic in `src/bridge.mjs`, tested by `orca-plugin/bridge.test.mjs` in plain node (CI,
+  each gate shown red by a mutation); the wiring in `src/worker.test.ts` with `mountWorker`, a throwaway
+  `settings.json` and a throwaway listener (local only, shown red twice: the agent handler unwired, a capability
+  removed).
+- [x] **P2.5 Live check.** `orca plugin dev load orca-plugin` (approval by the user, D10), Administratum running from
   `tauri dev`: events from a throwaway terminal agent appear in `OrcaState` (a debug line, removed before commit, or
   the status entry's counter).
+  Done 2026-12-05 with the status entry's counter (`connected: plugin 0.1.0, Orca api 1.10; N agents, M worktrees`):
+  the dev build held 127.0.0.1:7771; after the approval the plugin connected in 18 s; a rebuild restarted the app and
+  the plugin reconnected 12 s later by its back-off, with a snapshot of 2 agents; a throwaway `claude` terminal
+  raised the count to 3 within seconds. The plugin logged one line, during the restart.
 
 ## P3 — roster merge
 
 Files: modify `src-tauri/src/main.rs` (poll loop merge), `src-tauri/src/registry/mod.rs` or the `Session` type
 (`orcaOutcome`), `src-tauri/src/chronicle/` (outcome detail on `turn-end`).
 
-- [ ] **P3.0 Settle the waiting rule.** Read how `registry/tail.rs` tells "a tool runs long" from "waits on a
+Settled by P3.0 (D17, F32–F35): the files decide every status, so P3.1's waiting half and P3.2 were dropped, and the
+outcome has no Chronicon event to join. Done 2026-12-05: `orcabridge::merge`, `Session.orcaOutcome`, the terminal
+fill; each guard shown red by a mutation; live, a chat session going idle showed `orcaOutcome: success`.
+
+- [x] **P3.0 Settle the waiting rule.** Read how `registry/tail.rs` tells "a tool runs long" from "waits on a
   permission". Choose between the "files or plugin" rule and the per-kind rule (spec, "Merge into the roster"), and
   write the choice into the spec.
-- [ ] **P3.1 Waiting.** Implement the rule of P3.0. Join on `sessionId`, then `terminalId` = `Session.orca`.
+- [x] **P3.1 Join** (waiting dropped, D17). Implement the rule of P3.0. Join on `sessionId`, then `terminalId` = `Session.orca`.
   Tests: each source alone, both, a stale plugin state ignored, the second join key. The petition text still comes
   from the files.
-- [ ] **P3.2 Episode rule.** The tracker's one-notification-per-episode rule holds when the plugin raises waiting
+- [-] **P3.2 Episode rule.** Dropped: the plugin raises no wait (D17). The tracker's one-notification-per-episode rule holds when the plugin raises waiting
   before the files do, and when the files confirm it a tick later: one toast, not two. Test.
-- [ ] **P3.3 Outcome.** `Session.orcaOutcome` and the Chronicon `turn-end` detail. Older day files still load
+- [x] **P3.3 Outcome** (session only, F35). `Session.orcaOutcome` and the Chronicon `turn-end` detail. Older day files still load
   (`serde(default)`). Test.
-- [ ] **P3.4 Terminal fill.** `Session.orca` from the plugin's `terminalId` when the process gave none. Test.
-- [ ] **P3.5 UI contract.** `ui/` reads the roster unchanged; `node` UI tests stay green. No visual change in P3.
+- [x] **P3.4 Terminal fill.** `Session.orca` from the plugin's `terminalId` when the process gave none. Test.
+- [x] **P3.5 UI contract.** `ui/` reads the roster unchanged; `node` UI tests stay green. No visual change in P3.
 
 ## P4 — commands through the plugin
 
@@ -157,33 +175,43 @@ results), `orca-plugin/src/worker.ts` (command loop).
 
 D13 is settled: answers stay on the CLI. The plugin runs `focus` and `read` only and has no `terminal:send`.
 
-- [ ] **P4.1 Port.** `trait OrcaPort { focus, read_screen }`; `Cli` holds today's code, moved without change; its
+- [x] **P4.1 Port.** Built as two functions, not a trait: `orcabridge::focus` and `orcabridge::screen` answer
+  None when the plugin cannot, and `orca.rs` then runs today's CLI code, unchanged. `trait OrcaPort { focus, read_screen }`; `Cli` holds today's code, moved without change; its
   tests stay green. `peek_petition` and `open_session` call the port chosen per call: `Plugin` when connected,
   else `Cli`. `answer_petition` reads the screen through the port, then types the digit through the CLI, as today.
-- [ ] **P4.2 Long-poll and queue.** `GET /orca/next` holds up to 25 s; one command per answer; a result matched by
+- [x] **P4.2a Orphan polls.** A worker that dies or restarts leaves its held poll counted for up to 25 s, then
+  the 35 s grace: about a minute of "connected" with nobody there, and restarts stack held polls toward the 8
+  connections. Make the newest poll replace the older ones (the older ones answer 204 at once), and test it.
+- [x] **P4.2 Long-poll and queue.** (`orcabridge/commands.rs`; a plugin error falls back to the CLI too.) `GET /orca/next` holds up to 25 s; one command per answer; a result matched by
   `id`; 3 s without a result fails that action, which then runs once through `Cli`. Tests with an injected clock and
   a recording `Cli` stub: delivery, timeout, fallback, a second long-poll replacing the first.
-- [ ] **P4.3 Plugin command runner.** Validation by `protocol.mjs` (kinds `focus` and `read` only, `terminalId`
+- [x] **P4.3 Plugin command runner.** Validation by `protocol.mjs` (kinds `focus` and `read` only, `terminalId`
   shape), then `terminal.focus`, `terminal.read`. Node tests for the validator (each refusal shown red once, an
   `answer` kind among them), `orca plugin test` for the runner.
-- [ ] **P4.4 Screen parity.** The `terminal.read` fixture of P0.7 goes through `registry/prompt.rs` (and
+- [x] **P4.4 Screen parity.** The `terminal.read` fixture of P0.7 goes through `registry/prompt.rs` (and
   `parse_agy_prompt` if P0.5 captured one) and gives the same `Prompt` as the CLI's `--screen` fixture of the same
   dialog. Test.
-- [ ] **P4.5 Live answer check.** On a throwaway agent's harmless dialog, answer **No** from the widget with the plugin
+- [x] **P4.5 Live answer check.** The user answered **No** from the dev widget on a throwaway Write dialog with the\n  plugin connected (2026-12-05): the dialog closed, no file was written, the Chronicon logged `petition-answered`.\n  The plugin-off half was covered by the B peek below (the CLI fallback, live). Screen read checked live 2026-12-05 by an A/B on the app's child processes: with
+  the plugin connected, two peeks of a throwaway dialog took 40 and 31 ms and started no `orca.exe`; a peek of an
+  unknown terminal got the plugin's `not_found`, fell back to the CLI and started one (532 ms). On a throwaway agent's harmless dialog, answer **No** from the widget with the plugin
   connected (screen read by the plugin, digit by the CLI); then disable the plugin and answer **No** again (both
   by the CLI). Both close the dialog. Never approve a real petition on the user's behalf.
 
 ## P5 — settings, docs, release
 
-- [ ] **P5.1 Settings > Integrations.** The `orca plugin` entry: connected / not connected / protocol mismatch, the
-  plugin version, and the install command when absent. UI test on `ui/testdom.mjs`.
-- [ ] **P5.2 Docs (same change).** `README.md` (supported-agents row, the "installs no hooks" sentence),
+- [x] **P5.1 Settings > Integrations.** The `orca plugin` entry: connected / not connected / protocol mismatch, the
+  plugin version, and the install command when absent. Done in Settings > Status (legend *Integrations*): the entry
+  already said connected / not connected / protocol mismatch; it now adds the install command with the bundled
+  folder (Q22 a). Backend text, tested in `orcabridge`; the UI renders entries unchanged, its tests green.
+- [x] **P5.2 Docs (same change).** `README.md` (supported-agents row, the "installs no hooks" sentence),
   `docs/privacy.md` (listener, secret, what the plugin reads and sends, the answer path), `docs/DEVELOPMENT.md`
   (`orcabridge/` row, `orca.rs` row, tests table), new `docs/orca-plugin.md` (install, approval, protocol,
   troubleshooting), `docs/README.md` index.
-- [ ] **P5.3 Release.** The plugin keeps its own version (D11); the install source follows P0.9. Release notes say
+- [x] **P5.3 Release.** The plugin keeps its own version (D11); the install source follows P0.9. Release notes say
   the plugin is optional, how to install it, and that a new plugin version needs a new approval in Orca (F20).
-- [ ] **P5.4 Whole suite.** `cargo test`, `cargo clippy --all-targets -D warnings`, every `ui/*.test.mjs`,
+  Install source (user, Q22 a): the app's bundle ships the plugin's runtime files. The release notes are generated
+  from PR titles at release time; their text is drafted in PR #83's description.
+- [x] **P5.4 Whole suite.** `cargo test`, `cargo clippy --all-targets -D warnings`, every `ui/*.test.mjs`,
   `orca-plugin/protocol.test.mjs`, `node tools/art_gate.mjs`, and `orca plugin test orca-plugin` locally. Output
   in the PR.
 

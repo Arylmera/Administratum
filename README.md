@@ -16,7 +16,7 @@ A Windows, macOS and Linux desktop widget that turns every active **Claude Code*
 
 ![The hall: departments of scribes at their desks, adepts at their consoles, a petition queued before the Magos](docs/img/hall.png)
 
-Administratum watches your agents' own local files and never writes to them or installs hooks. A session waiting on you walks to the Sanctum and queues before the Magos with a desktop notification and an optional chime; permission prompts in Claude Code (inside Orca) and OpenCode 2.x can be approved or denied straight from the widget, toast or phone.
+Administratum watches your agents' own local files and never writes to them or installs hooks (the optional [Orca plugin](docs/orca-plugin.md) is installed and approved by you, in Orca). A session waiting on you walks to the Sanctum and queues before the Magos with a desktop notification and an optional chime; permission prompts in Claude Code (inside Orca) and OpenCode 2.x can be approved or denied straight from the widget, toast or phone.
 
 **Contents:** [Supported agents](#supported-agents) · [Install](#install) · [Worlds and themes](#worlds-and-themes) · [Views](#views) · [What it shows](#what-it-shows) · [Usage](#usage) · [Privacy and safety](#privacy-and-safety) · [Performance](#performance) · [Troubleshooting](#troubleshooting) · [Development](#development) · [Licenses](#licenses)  
 **Docs:** [User guide & Settings reference](docs/guide.md) · [Privacy & security reference](docs/privacy.md) · [Making a theme pack](docs/theme-packs.md) · [Remote HTTP API](docs/remote-api.md) · [Developer guide](docs/DEVELOPMENT.md)
@@ -35,6 +35,7 @@ All three agent families appear side by side in the same hall with zero configur
 | Permission petitions & desktop toasts | Yes | Yes | Yes | Yes |
 | Answer petitions from widget / toast / phone | Yes (in Orca) | Yes (via local service) | Yes (in Orca) | No (answer in the app's window) |
 | **Open in Orca** button & click-to-focus | Yes (in Orca) | No | Yes (in Orca) | No |
+| Turn outcome and faster focus with the optional [Orca plugin](docs/orca-plugin.md) | Yes (in Orca) | — | Yes (in Orca) | — |
 | **Open on claude.ai** / **Open in Claude** | Yes (Remote Control) | — | — | — |
 | Chronicon events & Tithe token totals | Yes | Yes | Yes | Yes |
 | 5-hour Anthropic usage-window bar | Yes | Anthropic models only | Never (Google-billed) | Never (Google-billed) |
@@ -59,7 +60,7 @@ Start a Claude Code, OpenCode or Antigravity session: its scribe walks in throug
 
 - **OS:** Windows 10 or 11 (tested on Windows 11; WebView2 ships with Windows 11 and is fetched by the installer on Windows 10), macOS (tested on macOS 26, Apple silicon; builds for `aarch64` and `x64`), or Linux (tested on Omarchy 4.5: Arch Linux, Hyprland 0.56, Wayland, WebKitGTK 2.54).
 - **Agents (any one or more):** [Claude Code](https://docs.anthropic.com/en/docs/claude-code) (tested with 2.1.283), [OpenCode](https://opencode.ai) 2.x (tested with 2.3.2), [Antigravity](https://antigravity.google) CLI `agy` (tested with 1.5.19 on Linux and 1.5.20 on Windows) or desktop app (tested with 2.36.0 on Windows).
-- **Optional — Orca** (tested with 1.4.220): needed to jump to a session's terminal and to answer Claude Code and Antigravity CLI (`agy`) permission prompts from the widget. The CLI must be on `PATH`, or at `%LOCALAPPDATA%\Programs\orca\resources\bin\orca.exe` (Windows), `/Applications/Orca.app/Contents/Resources/bin/orca`, `/usr/local/bin/orca` or `/opt/homebrew/bin/orca` (macOS). On Linux the CLI is `orca-ide` (on `PATH`, `/opt/Orca/resources/bin/orca-ide` or `~/.local/bin/orca-ide`); `orca` on Linux is GNOME's screen reader and is never run.
+- **Optional — Orca** (tested with 1.4.220): needed to jump to a session's terminal and to answer Claude Code and Antigravity CLI (`agy`) permission prompts from the widget. The optional [Orca plugin](docs/orca-plugin.md) (Orca 1.4.291 or later) adds each turn's outcome and focuses and reads terminals without starting the CLI; Settings > Status shows its install command. The CLI must be on `PATH`, or at `%LOCALAPPDATA%\Programs\orca\resources\bin\orca.exe` (Windows), `/Applications/Orca.app/Contents/Resources/bin/orca`, `/usr/local/bin/orca` or `/opt/homebrew/bin/orca` (macOS). On Linux the CLI is `orca-ide` (on `PATH`, `/opt/Orca/resources/bin/orca-ide` or `~/.local/bin/orca-ide`); `orca` on Linux is GNOME's screen reader and is never run.
 - **Optional — GitHub CLI (`gh`):** needed only if you turn on *Show the CI result after a push* or the *Mailbox* (Settings → Work).
 
 </details>

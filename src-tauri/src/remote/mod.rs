@@ -105,7 +105,7 @@ fn cookie_token(headers: &[(String, String)]) -> Option<&str> {
     headers.iter().filter(|(k, _)| k == "cookie").flat_map(|(_, v)| v.split(';')).filter_map(|kv| kv.trim().split_once('=')).find(|(k, _)| *k == COOKIE).map(|(_, v)| v)
 }
 
-fn header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
+pub(crate) fn header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
     headers.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
 }
 
@@ -358,15 +358,15 @@ pub fn stop() {
     drop_clients();
 }
 
-struct Head {
-    method: String,
-    target: String,
-    headers: Vec<(String, String)>,
+pub(crate) struct Head {
+    pub(crate) method: String,
+    pub(crate) target: String,
+    pub(crate) headers: Vec<(String, String)>,
 }
 
 /// Request line and headers, strictly: HTTP/1.x, at most `MAX_HEAD` bytes (431 past it), header
 /// names lowercased. A body sent chunked is refused (411): only Content-Length bodies are read.
-fn read_head(r: &mut impl BufRead) -> Result<Head, u16> {
+pub(crate) fn read_head(r: &mut impl BufRead) -> Result<Head, u16> {
     let mut lines = Vec::new();
     let mut total = 0;
     loop {
@@ -411,7 +411,7 @@ fn read_head(r: &mut impl BufRead) -> Result<Head, u16> {
 }
 
 /// Exactly the declared body, refused (413) past `max` before reading any of it.
-fn read_body(r: &mut impl Read, declared: Option<&str>, max: usize) -> Result<Vec<u8>, u16> {
+pub(crate) fn read_body(r: &mut impl Read, declared: Option<&str>, max: usize) -> Result<Vec<u8>, u16> {
     let len: usize = declared.unwrap_or("0").parse().map_err(|_| 400u16)?;
     if len > max {
         return Err(413);

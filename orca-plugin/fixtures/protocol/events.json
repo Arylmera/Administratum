@@ -1,0 +1,77 @@
+{
+  "events": [
+    {
+      "type": "agent",
+      "sessionId": "00000000-0000-4000-8000-000000000006",
+      "terminalId": "term_00000000-0000-4000-8000-000000000005",
+      "workspaceListId": "identity:wt2:local:00000000-0000-4000-8000-000000000002",
+      "title": "Probe4.txt scratchpad file",
+      "state": "waiting",
+      "outcome": null,
+      "stateStartedAt": 1796494365728,
+      "receivedAt": 1796494365728
+    },
+    {
+      "type": "agent",
+      "sessionId": null,
+      "terminalId": "term_00000000-0000-4000-8000-000000000009",
+      "workspaceListId": "identity:wt2:local:00000000-0000-4000-8000-000000000002",
+      "title": "Claude Code",
+      "state": "done",
+      "outcome": null,
+      "stateStartedAt": 1796494227398,
+      "receivedAt": 1796494227399
+    },
+    {
+      "type": "agent",
+      "sessionId": "00000000-0000-4000-8000-000000000012",
+      "terminalId": null,
+      "workspaceListId": "identity:wt2:local:00000000-0000-4000-8000-000000000002",
+      "title": null,
+      "state": "done",
+      "outcome": "success",
+      "stateStartedAt": 1796489338252,
+      "receivedAt": 1796489338261
+    },
+    {
+      "type": "agent",
+      "sessionId": "00000000-0000-4000-8000-000000000016",
+      "terminalId": "term_00000000-0000-4000-8000-000000000015",
+      "workspaceListId": "identity:wt2:local:00000000-0000-4000-8000-000000000002",
+      "title": "C:\\WINDOWS\\system32\\cmd.exe",
+      "state": "working",
+      "outcome": null,
+      "stateStartedAt": 1796494235018,
+      "receivedAt": 1796494235018
+    },
+    {
+      "type": "snapshot",
+      "agents": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000012",
+          "terminalId": null,
+          "title": null,
+          "state": "working",
+          "stateStartedAt": 1796488746353
+        }
+      ]
+    },
+    {
+      "type": "workspaceFocus",
+      "workspaceListId": "identity:wt2:local:00000000-0000-4000-8000-000000000017",
+      "path": "C:/Users/user/git/project-a",
+      "branch": "main"
+    },
+    {
+      "type": "workspaceCreated",
+      "workspaceListId": "identity:wt2:local:00000000-0000-4000-8000-000000000017",
+      "path": "C:/Users/user/git/project-a-feature",
+      "branch": "feature"
+    },
+    {
+      "type": "workspaceRemoved",
+      "workspaceListId": "identity:wt2:local:00000000-0000-4000-8000-000000000017",
+      "path": "C:/Users/user/git/project-a-feature"
+    }
+  ]
+}

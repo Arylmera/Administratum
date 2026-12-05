@@ -93,6 +93,9 @@ pub struct Session {
     pub risk: Option<String>,
     /// The CI verdict of its latest live push (ci.rs), filled by the poll loop; None until it pushed or when CI is off.
     pub ci: Option<CiState>,
+    /// How Orca says its last turn ended (`success`, `failure`, `cancellation`, …), from the Orca plugin while it
+    /// reports the agent `done` (orcabridge `merge`); None otherwise. Status stays the files' alone.
+    pub orca_outcome: Option<String>,
 }
 
 /// The CI of a pushed commit: what the card line and the folder's lamp show (ci.rs).

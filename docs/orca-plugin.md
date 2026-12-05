@@ -1,0 +1,77 @@
+# The Orca plugin
+
+An optional plugin for [Orca](https://github.com/stablyai/orca) that sends Orca's agent and workspace states to
+Administratum over a local loopback connection, and lets Administratum focus an Orca terminal and read its screen
+without starting the Orca CLI. Administratum works without it, exactly as before.
+
+Design and findings: [the spec](superpowers/specs/2026-12-05-orca-plugin-bridge-design.md). The plugin's source and
+its developer notes: [`orca-plugin/`](../orca-plugin/README.md).
+
+## What it adds
+
+| With the plugin | Without it |
+|---|---|
+| A session's card knows how Orca says its last turn ended (`success`, `failure`, `cancellation`, …) | Not shown |
+| A session started where the process environment had no `ORCA_TERMINAL_HANDLE` still gets its Orca terminal | No **Open in Orca** for that session |
+| **Open in Orca** and the screen read before an answer go through the plugin (about 30 ms) | Through the Orca CLI, one process per action (about 0.5 s) |
+
+What it does **not** change:
+
+- **Every status comes from the agents' own files, as before.** Claude Code writes its own waits (chat sessions in
+  Orca included) a few milliseconds before Orca reports them, so the plugin never sets a status.
+- **Answers are always typed by the Orca CLI**, after the screen check, as before. The plugin cannot type into a
+  terminal: it does not ask Orca for that access.
+- When the plugin is off, crashed, or slower than 3 s, Administratum uses the Orca CLI for that action.
+
+## Install
+
+1. Start Administratum once. It creates the listener's port and secret by itself; there is nothing to set up.
+2. Open **Settings > Status**. The `orca plugin` entry shows the command to run, with the plugin folder that ships
+   inside Administratum, for example:
+
+   ```sh
+   orca plugin install "C:\Program Files\Administratum\orca-plugin"
+   ```
+
+3. Run it. Orca lists the access the plugin asks for and prints a fingerprint; approve it in Orca (or run the same
+   command again with `--approve <fingerprint>`). Administratum never installs, enables or approves the plugin.
+4. The status bar of Orca shows **Administratum ✓**, and the `orca plugin` entry in Settings > Status says
+   `connected: plugin <version>, Orca <api>; <n> agents, <m> worktrees`.
+
+The access it asks for: agent status (`agent:read`); your projects, workspaces and their terminals (`workspace:read`);
+focusing a terminal (`workspace:write`, which Orca describes broadly: it also covers opening and renaming
+workspaces, which the plugin never does); and reading a terminal's output (`terminal:read`).
+
+## Update
+
+The plugin has its own version and changes rarely. When an Administratum update ships a new plugin version, run the
+install command again: Orca asks you to approve it again, because an approval is bound to the plugin's exact files
+and access.
+
+## Remove
+
+```sh
+orca plugin uninstall local.administratum
+```
+
+`orca plugin disable local.administratum` turns it off without removing it. Administratum notices within 35 seconds
+and goes back to the CLI.
+
+## Privacy
+
+- The plugin talks only to `127.0.0.1`, to Administratum's listener, which is bound to `127.0.0.1` itself and so is
+  never reachable from the network. Each request carries the secret from Administratum's `settings.json`.
+- It sends agent states (session id, terminal handle, workspace id, title, state, outcome, times), worktree paths and
+  branches of workspaces on this machine, and, when Administratum asks, the newest lines of one terminal's screen.
+  Agents on SSH hosts or paired Orca servers are left out.
+- Administratum keeps all of it in memory only. See [privacy.md](privacy.md).
+
+## Troubleshooting
+
+| Orca's status bar, or Settings > Status | Meaning |
+|---|---|
+| `Administratum · off` / `the Orca plugin is not connected` | Administratum is not running, or the plugin is not installed or enabled. The plugin retries after 1, 2, 5, then every 15 seconds |
+| `Administratum · protocol?` / `speaks protocol N` | The plugin and Administratum are different generations: update the older one |
+| `cannot listen on 127.0.0.1:7771` | Another program holds the port: set another one (`bridge.port`, 1024 or above) in `settings.json` and restart Administratum; the plugin reads it again by itself |
+
+`orca plugin logs local.administratum` shows what the plugin logged: one line per distinct problem, never the secret.
