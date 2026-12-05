@@ -126,8 +126,14 @@ mod tests {
         let line = js.lines().find(|l| l.starts_with("export const PROTOCOL = ")).expect("PROTOCOL in protocol.mjs");
         let n: u32 = line.trim_start_matches("export const PROTOCOL = ").trim_end_matches(';').parse().unwrap();
         assert_eq!(n, PROTOCOL);
-        let js_max = js.lines().find(|l| l.starts_with("export const MAX_EVENTS = ")).unwrap();
-        assert_eq!(js_max, format!("export const MAX_EVENTS = {MAX_EVENTS};"));
+        // The plugin cuts its batches by these; each is written once in protocol.mjs and checked here.
+        let has = |line: String| assert!(js.lines().any(|l| l == line), "protocol.mjs: {line}");
+        has(format!("export const MAX_EVENTS = {MAX_EVENTS};"));
+        has(format!("export const MAX_SNAPSHOT = {MAX_SNAPSHOT};"));
+        has(format!("export const MAX_BODY = {};", super::super::server::MAX_BODY));
+        has(format!("export const MAX_ID = {MAX_ID};"));
+        has(format!("export const MAX_TITLE = {MAX_TITLE};"));
+        has(format!("export const MAX_PATH = {MAX_PATH};"));
     }
 
     #[test]

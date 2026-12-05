@@ -19,7 +19,7 @@ use std::{
 
 pub const DEFAULT_PORT: u16 = 7771;
 const SECRET_HEADER: &str = "x-adm-bridge";
-const MAX_BODY: usize = 64 * 1024;
+pub(super) const MAX_BODY: usize = 64 * 1024;
 const MAX_CONNECTIONS: usize = 8;
 const IO_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long `GET /orca/next` is held before its 204 (P0.3: a worker holds 25 s fetches without trouble).

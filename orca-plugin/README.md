@@ -29,7 +29,7 @@ terminal, P4), `terminal:read` (to read a screen, P4). It has no `terminal:send`
 | File | Role |
 |---|---|
 | `orca-plugin/orca-plugin.json` | The manifest. Its `version` is the plugin's own (D11), equal to `PLUGIN_VERSION` in `src/bridge.mjs` (a test checks it). |
-| `orca-plugin/src/protocol.mjs` | The wire protocol: message builders and the command check. Its `PROTOCOL` is read by the Rust side's test. |
+| `orca-plugin/src/protocol.mjs` | The wire protocol: message builders and the command check. Its `PROTOCOL` and caps (`MAX_EVENTS`, `MAX_SNAPSHOT`, `MAX_BODY`, the string caps) are read by the Rust side's test. |
 | `orca-plugin/src/bridge.mjs` | The client: discovery, hello, the forwarder, the long-poll loop. Every effect is passed in. |
 | `orca-plugin/src/worker.ts` | Wires `bridge.mjs` to Orca's worker API. |
 | `orca-plugin/fixtures/` | Observed Orca payloads (anonymised) and the protocol fixtures both sides parse. |
@@ -37,6 +37,7 @@ terminal, P4), `terminal:read` (to read a screen, P4). It has no `terminal:send`
 ## Develop
 
 ```sh
+orca plugin types orca-plugin          # first: writes the typings tsconfig.json extends (git-ignored)
 orca plugin validate orca-plugin
 node orca-plugin/protocol.test.mjs     # CI runs these two
 node orca-plugin/bridge.test.mjs

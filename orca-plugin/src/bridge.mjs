@@ -18,6 +18,9 @@ export const BATCH_MS = 100;
 export const MAX_QUEUE = 500;
 /** A held `GET /orca/next` ends after 25 s on the Rust side; past this the plugin gives up on it. */
 export const POLL_TIMEOUT_MS = 40000;
+/** Bytes kept free in a batch for `{"events":[]}`. */
+const BODY_SLACK = 64;
+const utf8 = new TextEncoder();
 /** `workspace.list` is asked again on an unknown workspace at most this often. */
 const LIST_REFRESH_MS = 2000;
 
@@ -121,18 +124,33 @@ export function createBridge(deps) {
     flushTimer = deps.setTimeout(() => { flushTimer = null; flushing = flushing.then(flush); }, BATCH_MS);
   }
 
+  /** The head of the queue that fits one POST: at most MAX_EVENTS, and under MAX_BODY bytes (an event too big
+   *  alone is sent alone; the listener refuses it, and it is dropped like any refused batch). */
+  function nextBatch() {
+    const batch = [];
+    let bytes = BODY_SLACK;
+    for (const e of queue) {
+      const size = utf8.encode(JSON.stringify(e)).length + 1;
+      if (batch.length === P.MAX_EVENTS || (batch.length > 0 && bytes + size > P.MAX_BODY)) break;
+      batch.push(e);
+      bytes += size;
+    }
+    return batch;
+  }
+
   async function flush() {
     if (!connected || queue.length === 0) return;
-    const batch = queue.slice(0, P.MAX_EVENTS);
+    const batch = nextBatch();
     try {
       const r = await request('POST', '/orca/events', P.eventsBody(batch));
-      if (r.status === 204 || r.ok) {
-        queue = queue.slice(batch.length);
+      if (r.status === 401) {
+        // The secret changed: the batch waits for the next connection.
+        logOnce('events refused: HTTP 401');
+        connected = false;
       } else {
-        // 401: the secret changed; 400: a batch the listener refuses would be refused forever, so it goes.
-        if (r.status === 400) queue = queue.slice(batch.length);
-        logOnce(`events refused: HTTP ${r.status}`);
-        if (r.status === 401) connected = false;
+        // Sent, or refused (400, 413): a refused batch would be refused again forever, so it goes either way.
+        queue = queue.slice(batch.length);
+        if (!r.ok) logOnce(`events refused: HTTP ${r.status}`);
       }
     } catch (e) {
       logOnce(`events not sent: ${e?.message ?? e}`);
@@ -197,7 +215,7 @@ export function createBridge(deps) {
         logOnce(`agents.list failed: ${e?.code ?? e?.message ?? e}`);
       }
     }
-    return P.snapshotEvent({ agents });
+    return P.snapshotEvents({ agents });
   }
 
   /** One connection: hello, then queued events and a snapshot, then long-polls until something breaks.
@@ -212,8 +230,7 @@ export function createBridge(deps) {
     lastError = null;
     setStatus('on');
     // Queued events first, then the snapshot, so an old queued state never lands after the current one.
-    const snap = await snapshot();
-    queue.push(snap);
+    queue.push(...(await snapshot()));
     lastKey.clear();
     schedule();
     while (!stopped) {

@@ -231,7 +231,7 @@ parser of `registry/prompt.rs` on the screen just read (by either port), the epi
 - `orca-plugin.json`: `execution: trusted-worker`, `main: src/worker.ts`; capabilities `agent:read`,
   `workspace:read`, `workspace:write` (for `terminal.focus`), `terminal:read`; no `terminal:send` (D13); events
   `agent.status.changed`, `workspace.created`, `workspace.removed`, `workspace.changed`; one status-bar item
-  `adm` (keep-alive, F17, and the connection state: `Administratum ✓`, `Administratum · off`, `protocol?`).
+  `adm` (keep-alive, F17, and the connection state: `Administratum ✓`, `Administratum · off`, `Administratum · protocol?`).
 - `src/protocol.mjs`: plain JavaScript, no build step. It builds outgoing messages and validates incoming
   commands. The worker imports it; `node` runs its test in CI without Orca.
 - `src/bridge.mjs`: plain JavaScript with every effect passed in: discovery, `hello`, the event forwarder with
@@ -240,6 +240,11 @@ parser of `registry/prompt.rs` on the screen just read (by either port), the epi
 - The plugin forwards only agents whose workspace has `hostId: local` (D5). An unknown workspace is looked up in
   `workspace.list` once more, then left out. A focused workspace that is not local is sent as a `workspace.focus`
   with no id and no path. A refused protocol is tried again every 15 s, so updating either side reconnects.
+- A batch holds at most 50 events and stays under the listener's 64 KiB body limit; the snapshot goes in pieces of
+  25 agents. A batch the listener refuses (400, 413) is dropped, never retried; a 401 keeps it for the next
+  connection. A terminal handle of the wrong shape is sent as null, and strings are capped in code points.
+- The listener never lets an older state replace a newer one for the same agent (`state.rs`), so a snapshot taken
+  before a live event cannot undo it.
 
 **Command checks in the plugin.** A command is run only when all of these hold; otherwise the result is
 `ok: false` with a fixed error string:

@@ -12,11 +12,20 @@ export const MAX_EVENTS = 50;
 export const MAX_ID = 128;
 export const MAX_TITLE = 200;
 export const MAX_PATH = 1024;
+/** At most this many agents in one `snapshot` event (the Rust side refuses more). */
+export const MAX_SNAPSHOT = 200;
+/** `snapshotEvents` splits a long list in pieces of this many agents, so one event stays well under MAX_BODY. */
+export const SNAPSHOT_CHUNK = 25;
+/** The listener's body limit in bytes; a batch is cut to stay under it. */
+export const MAX_BODY = 65536;
 
 const STATES = new Set(['working', 'blocked', 'waiting', 'done']);
 const TERMINAL = /^term_[0-9a-f-]{36}$/;
 
-const str = (v, max) => (typeof v === 'string' && v.length > 0 ? v.slice(0, max) : null);
+// Capped in code points, as the Rust side counts `chars()`: never a split surrogate pair, which serde_json refuses.
+const str = (v, max) => (typeof v === 'string' && v.length > 0 ? (v.length <= max ? v : Array.from(v).slice(0, max).join('')) : null);
+/** A terminal handle the Rust side accepts, else null: one odd payload must not cost the whole batch. */
+const terminal = (v) => (typeof v === 'string' && TERMINAL.test(v) ? v : null);
 const num = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
 
 /** The agent's state that counts: `mainAgent.state` first (F12: a chat session's top-level state stays `working`). */
@@ -33,7 +42,7 @@ export function agentEvent(p) {
   return {
     type: 'agent',
     sessionId: str(p.sessionId, MAX_ID),
-    terminalId: str(p.terminalId, MAX_ID),
+    terminalId: terminal(p.terminalId),
     workspaceListId: str(p.workspaceListId, MAX_ID),
     title: str(p.title, MAX_TITLE),
     state,
@@ -50,19 +59,30 @@ export function dedupKey(e) {
 
 /** The result of `agents.list` as a `snapshot` event (sent after `hello` and after each reconnect). */
 export function snapshotEvent(list) {
-  const agents = (Array.isArray(list?.agents) ? list.agents : [])
+  return { type: 'snapshot', agents: snapshotAgents(list).slice(0, MAX_SNAPSHOT) };
+}
+
+function snapshotAgents(list) {
+  return (Array.isArray(list?.agents) ? list.agents : [])
     .map((a) => {
       const state = STATES.has(a?.state) ? a.state : null;
       return state && {
         sessionId: str(a.sessionId, MAX_ID),
-        terminalId: str(a.terminalId, MAX_ID),
+        terminalId: terminal(a.terminalId),
         title: str(a.title, MAX_TITLE),
         state,
         stateStartedAt: num(a.stateStartedAt),
       };
     })
     .filter(Boolean);
-  return { type: 'snapshot', agents };
+}
+
+/** The same, split in events of at most SNAPSHOT_CHUNK agents (the Rust side applies each agent on its own). */
+export function snapshotEvents(list) {
+  const all = snapshotAgents(list);
+  const parts = [];
+  for (let i = 0; i < all.length; i += SNAPSHOT_CHUNK) parts.push({ type: 'snapshot', agents: all.slice(i, i + SNAPSHOT_CHUNK) });
+  return parts.length ? parts : [{ type: 'snapshot', agents: [] }];
 }
 
 export function workspaceCreated(p) {

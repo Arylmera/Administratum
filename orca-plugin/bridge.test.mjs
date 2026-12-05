@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import * as B from './src/bridge.mjs';
-import { MAX_EVENTS, PROTOCOL } from './src/protocol.mjs';
+import { MAX_BODY, MAX_EVENTS, MAX_PATH, PROTOCOL } from './src/protocol.mjs';
 
 const here = new URL('.', import.meta.url);
 const read = (rel) => JSON.parse(readFileSync(new URL(rel, here), 'utf8'));
@@ -275,6 +275,46 @@ async function connected(opts) {
   assert.deepEqual(w.sent().map((e) => e.type), ['agent', 'snapshot']);
   w.bridge.stop();
   await run;
+}
+
+// A batch the listener refuses (here 413) is dropped, never retried forever; the next one still goes.
+{
+  let refuse = true;
+  const w = await connected({
+    listener: (m, path) => {
+      if (path === '/orca/hello') return { status: 200, body: { protocol: PROTOCOL, accepted: true } };
+      if (path === '/orca/events') return refuse ? { status: 413 } : { status: 204 };
+      return null;
+    },
+  });
+  refuse = true;
+  w.bridge.onAgent(payload({ sessionId: 'big' }));
+  await w.bridge.idle();
+  await w.fire();
+  assert.equal(w.bridge.pending().length, 0, 'the refused batch is gone');
+  assert.equal(w.requests.filter((r) => r.path === '/orca/events').length, 1, 'tried once');
+  refuse = false;
+  w.bridge.onAgent(payload({ sessionId: 'next' }));
+  await w.bridge.idle();
+  await w.fire();
+  assert.deepEqual(w.sent().map((e) => e.sessionId), ['big', 'next']);
+  w.bridge.stop();
+  await w.run;
+}
+
+// A batch also stays under the listener's body limit in bytes: long paths split it before MAX_EVENTS.
+{
+  const w = await connected();
+  const path = (i) => `C:/${'é'.repeat(MAX_PATH - 10)}${i}`.slice(0, MAX_PATH);
+  for (let i = 0; i < MAX_EVENTS; i++) w.bridge.onWorkspaceRemoved({ workspaceId: 'x', workspaceListId: `gone${i}`, kind: 'worktree', path: path(i) });
+  await w.bridge.idle();
+  await w.fire();
+  const posts = w.requests.filter((r) => r.path === '/orca/events');
+  assert.ok(posts.length > 1, 'split by size');
+  for (const r of posts) assert.ok(Buffer.byteLength(JSON.stringify(r.body)) <= MAX_BODY, 'each body fits');
+  assert.equal(w.sent().length, MAX_EVENTS, 'nothing lost');
+  w.bridge.stop();
+  await w.run;
 }
 
 // stop() ends a held long-poll at once.

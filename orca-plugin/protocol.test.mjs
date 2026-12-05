@@ -66,6 +66,29 @@ assert.equal(p.agentEvent(null), null);
   assert.equal(long.sessionId.length, p.MAX_ID);
 }
 
+// Caps count code points, as the Rust side does, and never split a surrogate pair (serde_json refuses a lone one).
+{
+  const emoji = p.agentEvent({ state: 'working', receivedAt: 1, title: '\u{1F600}'.repeat(p.MAX_TITLE + 5) });
+  assert.equal(Array.from(emoji.title).length, p.MAX_TITLE);
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(emoji.title), 'no lone high surrogate');
+}
+
+// A terminal id the Rust side would refuse is sent as null, so one odd payload never costs a whole batch.
+{
+  assert.equal(p.agentEvent({ state: 'working', receivedAt: 1, terminalId: 'pty-7' }).terminalId, null);
+  assert.equal(p.snapshotEvent({ agents: [{ state: 'done', terminalId: 'pty-7' }] }).agents[0].terminalId, null);
+}
+
+// A snapshot event holds at most MAX_SNAPSHOT agents; snapshotEvents splits a long list in SNAPSHOT_CHUNK pieces.
+{
+  const many = { agents: Array.from({ length: p.MAX_SNAPSHOT + 30 }, (_, i) => ({ state: 'working', sessionId: `s${i}` })) };
+  assert.equal(p.snapshotEvent(many).agents.length, p.MAX_SNAPSHOT);
+  const parts = p.snapshotEvents(many);
+  assert.deepEqual(parts.flatMap((e) => e.agents.map((a) => a.sessionId)), many.agents.map((a) => a.sessionId));
+  assert.ok(parts.every((e) => e.type === 'snapshot' && e.agents.length <= p.SNAPSHOT_CHUNK));
+  assert.deepEqual(p.snapshotEvents({ agents: [] }), [{ type: 'snapshot', agents: [] }], 'an empty snapshot is still sent');
+}
+
 // At most MAX_EVENTS per batch; nulls dropped.
 assert.equal(p.eventsBody(Array(80).fill({ type: 'snapshot', agents: [] })).events.length, p.MAX_EVENTS);
 assert.deepEqual(p.eventsBody([null, undefined]), { events: [] });

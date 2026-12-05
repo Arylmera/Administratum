@@ -91,7 +91,18 @@ impl Bridge {
             (Some(_), Some(t)) => self.agents.remove(&format!("term:{t}")),
             _ => None,
         };
+        let was_moved = moved.is_some();
         let old = self.agents.get(&k).cloned().or(moved);
+        // An older state never replaces a newer one: a snapshot taken before a live event can arrive after it. The
+        // record still takes the session id it now has.
+        if let (Some(o), Some(s)) = (&old, started) {
+            if s < o.started_at {
+                let mut kept = o.clone();
+                kept.session_id = rec.session_id.or(kept.session_id);
+                self.agents.insert(k, kept);
+                return was_moved;
+            }
+        }
         rec.started_at = started.or_else(|| old.as_ref().filter(|o| o.state == rec.state).map(|o| o.started_at)).unwrap_or(0);
         if let Some(o) = &old {
             // A snapshot knows neither the workspace nor the outcome: keep what the events said.
@@ -202,6 +213,23 @@ mod tests {
         assert!(!b.apply(undated, 102), "no start given: the known one stays");
         let a = b.agent(Some("s1"), None).unwrap();
         assert_eq!((a.workspace.as_deref(), a.terminal_id.as_deref(), a.started_at), (Some("w1"), Some(T1), 10));
+    }
+
+    #[test]
+    fn an_older_state_never_replaces_a_newer_one() {
+        let mut b = Bridge::default();
+        b.apply(agent(Some("s1"), AgentState::Waiting, 20), 100);
+        let stale = Event::Snapshot { agents: vec![SnapshotAgent { session_id: Some("s1".into()), terminal_id: None, title: None, state: AgentState::Working, state_started_at: Some(10) }] };
+        assert!(!b.apply(stale, 101), "a snapshot older than the live event changes nothing");
+        assert!(!b.apply(agent(Some("s1"), AgentState::Done, 15), 102), "nor does an older event");
+        assert_eq!(b.agent(Some("s1"), None).unwrap().state, AgentState::Waiting);
+        assert!(b.apply(agent(Some("s1"), AgentState::Done, 30), 103), "a newer one does");
+        // The guard holds when the record moves from its terminal to its session too.
+        let mut t = Bridge::default();
+        t.apply(agent(None, AgentState::Waiting, 20), 100);
+        t.apply(agent(Some("s2"), AgentState::Working, 10), 101);
+        assert_eq!(t.counts().0, 1, "one agent, moved under its session");
+        assert_eq!(t.agent(Some("s2"), None).unwrap().state, AgentState::Waiting, "with the newer state");
     }
 
     #[test]
