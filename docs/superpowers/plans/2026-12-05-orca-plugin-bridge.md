@@ -166,6 +166,9 @@ D13 is settled: answers stay on the CLI. The plugin runs `focus` and `read` only
 - [ ] **P4.1 Port.** `trait OrcaPort { focus, read_screen }`; `Cli` holds today's code, moved without change; its
   tests stay green. `peek_petition` and `open_session` call the port chosen per call: `Plugin` when connected,
   else `Cli`. `answer_petition` reads the screen through the port, then types the digit through the CLI, as today.
+- [ ] **P4.2a Orphan polls.** A worker that dies or restarts leaves its held poll counted for up to 25 s, then
+  the 35 s grace: about a minute of "connected" with nobody there, and restarts stack held polls toward the 8
+  connections. Make the newest poll replace the older ones (the older ones answer 204 at once), and test it.
 - [ ] **P4.2 Long-poll and queue.** `GET /orca/next` holds up to 25 s; one command per answer; a result matched by
   `id`; 3 s without a result fails that action, which then runs once through `Cli`. Tests with an injected clock and
   a recording `Cli` stub: delivery, timeout, fallback, a second long-poll replacing the first.

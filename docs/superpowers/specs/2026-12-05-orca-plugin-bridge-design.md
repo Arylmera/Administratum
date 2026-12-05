@@ -102,6 +102,9 @@ that has not read `settings.json`, and a web page (see "Listener").
   reset instead of the answer, under load. Seen in the full test suite (3 runs of 3); a write shutdown then a short
   drain of what the peer still sends fixed it (4 runs of 4). The remote view's own test ignores read errors for
   this reason.
+- **F28** (P1) The real worker's `fetch` sends no `Origin` and the Host `127.0.0.1:<port>`, so the listener's two
+  strictest rules let it through (one POST logged from a worker with no capabilities). It sends `Connection:
+  keep-alive`; the listener answers one request per connection with `Connection: close`.
 - **F25** (P0.3) A worker held a 25 s `fetch` to a loopback listener in a loop for 10 minutes: 24 long-polls, each
   answered in 24 994–25 027 ms, no error, no timeout imposed by Orca.
 
