@@ -55,31 +55,32 @@ P1–P5 ship as one PR, or one PR per phase if a phase grows large; the decision
 
 ## P0 — close the spike
 
-Scratch plugin: the session scratchpad `adm-spike/` (not in the repo). Nothing in P0 is committed except the spec.
+Scratch plugin: the session scratchpad `adm-spike/` (not in the repo). P0 commits the spec's findings (F16, F18,
+F21–F25) and the fixtures. Done on 2026-12-05. P0.4 ended on F26: `sendText` refused outside the active worktree; D13 is open.
 
-- [ ] **P0.1 Handle equality (F16).** Start a throwaway `claude` in an Orca terminal; compare the plugin's
+- [x] **P0.1 Handle equality (F16).** Start a throwaway `claude` in an Orca terminal; compare the plugin's
   `terminalId`, `orca terminal list --json`, and the process's `ORCA_TERMINAL_HANDLE` (read as `poller.rs` reads
   it). Record the result in the spec.
-- [ ] **P0.2 Keep-alive (F17).** With the status-bar item, disable then enable the plugin, fire no event, and wait
+- [x] **P0.2 Keep-alive (F17).** With the status-bar item, disable then enable the plugin, fire no event, and wait
   60 s: `orca plugin list` must show `running`. Then remove the item and repeat: it must stay `idle`. Both
   directions recorded.
-- [ ] **P0.3 Long-poll survival.** In the spike worker, hold a `fetch` open for 25 s against a local listener, in a
+- [x] **P0.3 Long-poll survival.** In the spike worker, hold a `fetch` open for 25 s against a local listener, in a
   loop, for 10 minutes. Record any timeout Orca imposes on a worker.
-- [ ] **P0.4 Answer by `terminal.sendText`.** Needs `terminal:send` and `workspace:write`, so a new approval:
+- [x] **P0.4 Answer by `terminal.sendText`.** Needs `terminal:send` and `workspace:write`, so a new approval:
   ask the user first. On a throwaway agent's own permission dialog for a harmless write in the scratchpad, send the
   digit `3` (No) with no Enter. Check the dialog closes as with the CLI. Never `1` or `2`.
-- [ ] **P0.5 Antigravity.** If `agy` is installed: does Orca emit `waiting` or `blocked` for an `agy` terminal at
+- [x] **P0.5 Antigravity.** If `agy` is installed: does Orca emit `waiting` or `blocked` for an `agy` terminal at
   its "Run this command?" card? Capture `terminal.read` there and check it against `registry::parse_agy_prompt`.
   Otherwise note "not checked", and keep the spec's `agy` fallback rule.
-- [ ] **P0.6 Chat-native answer (D6).** Search the host API and CLI of the installed Orca for any way to answer a
+- [x] **P0.6 Chat-native answer (D6).** Search the host API and CLI of the installed Orca for any way to answer a
   chat session's permission dialog. Record the result. If none: draft the feature request text for Orca and ask
   the user before sending it anywhere.
-- [ ] **P0.7 Fixtures.** Save the observed payloads (agent event per state, `agents.list`, `workspace.list`),
+- [x] **P0.7 Fixtures.** Save the observed payloads (agent event per state, `agents.list`, `workspace.list`),
   ids and paths replaced by placeholders, as the first `orca-plugin/fixtures/`. On **one** dialog, take both
   `terminal.read` (plugin) and `orca terminal read --screen` (CLI): this pair settles F18 and feeds P4.4.
-- [ ] **P0.8 Clean up the spike.** `orca plugin dev unload <scratchpad>/adm-spike`, stop any probe listener,
+- [x] **P0.8 Clean up the spike.** `orca plugin dev unload <scratchpad>/adm-spike`, stop any probe listener,
   close any probe terminal. `orca plugin list` shows no `adm-spike`. Delete the captured screens in the scratchpad.
-- [ ] **P0.9 Install source.** Check whether `orca plugin install` takes a repo subfolder (a GitHub tree page URL
+- [x] **P0.9 Install source.** Check whether `orca plugin install` takes a repo subfolder (a GitHub tree page URL
   of `orca-plugin/`, or `owner/repo` with the manifest below the root). If not, plan a release artifact for the
   plugin folder in P5.3. Trap: without a ref, `orca plugin install owner/repo` takes the newest `vX.Y.Z` tag, which
   in this repo is an app release, so the install would follow app releases and ask for a new approval each time
@@ -154,6 +155,8 @@ Files: modify `src-tauri/src/main.rs` (poll loop merge), `src-tauri/src/registry
 Files: modify `src-tauri/src/orca.rs` (port), `src-tauri/src/orcabridge/{server,state}.rs` (queue, long-poll,
 results), `orca-plugin/src/worker.ts` (command loop).
 
+- [ ] **P4.0 Settle D13** (spec, F26): one more `sendText` test with the terminal's workspace focused first; then
+  choose whether `answer` goes through the plugin or stays on the CLI.
 - [ ] **P4.1 Port.** `trait OrcaPort { focus, read_screen, send_key }`; `Cli` holds today's code, moved without
   change; its tests stay green. `peek_petition`, `answer_petition`, `open_session` call the port chosen per call:
   `Plugin` when connected, else `Cli`.

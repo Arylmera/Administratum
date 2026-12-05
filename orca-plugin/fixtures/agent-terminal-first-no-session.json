@@ -1,0 +1,14 @@
+{
+  "workspaceId": "00000000-0000-4000-8000-000000000001::C:/Users/user/Documents/git/Administratum",
+  "workspaceListId": "identity:wt2:local:00000000-0000-4000-8000-000000000002",
+  "paneKey": "00000000-0000-4000-8000-000000000007:00000000-0000-4000-8000-000000000008",
+  "terminalId": "term_00000000-0000-4000-8000-000000000009",
+  "title": "Claude Code",
+  "state": "done",
+  "receivedAt": 1796494227399,
+  "mainAgent": {
+    "state": "done",
+    "stateStartedAt": 1796494227398
+  },
+  "worktreeId": "00000000-0000-4000-8000-000000000001::C:/Users/user/Documents/git/Administratum"
+}

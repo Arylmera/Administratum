@@ -39,6 +39,7 @@ Orca already knows things the files cannot say, or say late:
 | **D10** | Administratum never installs or approves the plugin. The user installs it once and approves it in Orca. |
 | **D11** | The plugin has its own version, bumped only when the plugin changes (F20: each version needs a new approval). Compatibility rides on the protocol number in `hello`, not on the app version. |
 | **D12** | The bridge keys are backend keys: `settings::public` and `merge_ui` treat them as they treat `remote.*` (F19). |
+| **D13** | Open (F26). Either the answer stays on the CLI (the plugin does events, focus and read), or the plugin answers only after it brings the terminal's workspace to the front. Settled before P4. |
 
 D8 follows from D7. The remote server binds `0.0.0.0` while the LAN view is on (`docs/remote-api.md`), so a route
 added there would be reachable from the LAN with a fixed secret. A second listener on `127.0.0.1` keeps
@@ -63,20 +64,42 @@ that has not read `settings.json`, and a web page (see "Listener").
 - **F14** A chat-native session waiting on the user (a question dialog) did not report `waiting`.
 - **F15** A Claude Code agent in an Orca terminal reports `waiting` about 0.2 s after a tool call that needs
   permission. The top-level `state` and `mainAgent.state` agree there.
-- **F16** The `terminalId` in events and in `terminal.list` is the CLI's terminal handle (`term_<uuid>`). It is
-  expected to equal `ORCA_TERMINAL_HANDLE`; the plan checks it (P0).
+- **F16** The `terminalId` in events and in `terminal.list` is the CLI's terminal handle (`term_<uuid>`), and a
+  terminal's `ORCA_TERMINAL_HANDLE` is that same handle (P0.1: a probe terminal printed its own handle). So
+  `terminalId` = `Session.orca`.
 - **F17** A worker whose plugin has a `contributes.statusBarItems` entry started again by itself after a restart.
   The host API says such a worker is "kept running while it stays enabled". This keeps the long-poll alive.
 - **F18** `terminal.read` while the permission dialog is up returns `{ lines: string[], truncated: false }`. Its
   last lines are the rendered dialog: `Do you want to create probe2.txt?`, `❯ 1. Yes`, `2. Yes, and …`, `3. No`,
-  `Esc to cancel · Tab to amend`. Expected, not yet verified: the same content `orca terminal read --screen` gives
-  the parser in `registry/prompt.rs`. The two reads were taken on two different dialogs; P0.7 takes both on one.
+  `Esc to cancel · Tab to amend`. Verified in P0.7: on one dialog, `terminal.read` and `orca terminal read
+  --screen` (its `tail`) give the same non-empty lines, the dialog included (fixtures `terminal-read-dialog.json`,
+  `cli-screen-dialog.json`).
 - **F19** `settings::public` hides only the keys that start with `remote.` from the UI and the LAN view
   (`settings_load`, `GET /api/settings_load`), and `settings::merge_ui` keeps only those keys from a UI save. A key
   with another prefix goes to the webview and to paired LAN clients, and a UI save can drop or forge it.
 - **F20** An Orca approval is bound to the plugin's version, files and access (`orca plugin install --help`). A new
   plugin version needs a new approval, even with the same capabilities.
 - The first event of a new terminal agent can carry `sessionId: null`. Later events carry it.
+- **F21** (P0.5) Orca reports an Antigravity (`agy`) terminal: `working` and `done`, with a `sessionId`, but no
+  `mainAgent` (fixture `agent-agy-terminal.json`). Whether it reports `waiting` at `agy`'s permission card is not
+  observed: `agy` runs in auto mode on the test machine and asked no permission. The spec's `agy` fallback rule
+  stays.
+- **F22** (P0.6) Nothing answers the permission dialog of a chat-native session: not host API 1.10, not the CLI.
+  The hook `agent.tool.before` (Claude Code in an Orca terminal only) can refuse a tool call or change its input
+  before it runs, but "the person is still asked as usual": it cannot approve. `workspace.list` with
+  `includeStatus` gives a per-workspace `status.state` that includes `permission`.
+- **F23** (P0.9) `orca plugin install` does not take a repo subfolder: a GitHub tree URL of a subfolder fails with
+  `plugin_not_found` (the path is read as a ref name). A subfolder installs through a catalog entry
+  (`orca plugin release-entry` prints its `source.path`), or from a local folder path.
+- **F24** (P0.2) The keep-alive by a status-bar item has no clean negative test while other agents run: their events
+  start an idle worker too. Evidence: the host API text and F17.
+- **F26** (P0.4) `terminal.sendText` from the worker was refused on a probe terminal's dialog:
+  `Error: terminal is outside the active worktree`, although `terminal.focus` on it had just answered
+  `{ focused: true }`. The one retry (focus, wait 1 s, send) did not run: the dialog had already been answered from
+  elsewhere. Expected, not verified: `sendText` only reaches terminals of the focused workspace, as
+  `terminal.close` does. The CLI's `orca terminal send` has no such limit. Open decision D13 below.
+- **F25** (P0.3) A worker held a 25 s `fetch` to a loopback listener in a loop for 10 minutes: 24 long-polls, each
+  answered in 24 994–25 027 ms, no error, no timeout imposed by Orca.
 
 ### Event payload (shape observed, ids replaced)
 
@@ -227,8 +250,9 @@ A forged command still has to pass the Rust-side checks first, since only Admini
 ### Install and approval (D10)
 
 The user installs the plugin once: `orca plugin install` from this repo's `orca-plugin/` folder, a Git URL or a
-GitHub tree page, then approves its access in Orca. Whether `orca plugin install` takes a subfolder of a repo is not
-verified (P0.9); if it does not, the release ships the plugin folder as its own artifact. Each new plugin version
+GitHub tree page, then approves its access in Orca. A repo subfolder does not install by URL (F23). Two ways,
+chosen in P5: the app ships `orca-plugin/` in its bundle and Settings shows `orca plugin install "<that folder>"`;
+or this repo carries an `orca-catalog.json` with a `source.path` entry that the user adds once. Each new plugin version
 needs a new approval (F20), so the plugin changes version rarely (D11). Settings > Integrations shows whether the plugin is connected, and the install command
 when it is not. Administratum never runs `orca plugin install`, `enable` or `--approve`. A new capability in a
 later version needs a new approval in Orca; the release notes say so.
@@ -236,9 +260,9 @@ later version needs a new approval in Orca; the release notes say so.
 ### Chat-native sessions (D6)
 
 No terminal means `terminal.sendText` cannot answer. Neither host API 1.10 nor the CLI answers a permission dialog of
-a chat (`orca agent send` sends a message, not an answer). v1: the scribe shows the petition with "answer in Orca"
-and the card's open button calls `workspace.open`. The plan's P0 checks the host API again; if nothing exists, the
-way out is a feature request to Orca (asked to the user first).
+a chat (`orca agent send` sends a message, not an answer; F22). v1: the scribe shows the petition with "answer in
+Orca" and the card's open button calls `workspace.open`. The way out is a feature request to Orca: a host API that
+answers a chat session's pending permission by `sessionId`. It is drafted only, and sent only with the user's yes.
 
 ## Docs to change with the code
 

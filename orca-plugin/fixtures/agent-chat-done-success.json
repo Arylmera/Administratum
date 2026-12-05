@@ -1,0 +1,14 @@
+{
+  "workspaceId": "00000000-0000-4000-8000-000000000001::C:/Users/user/Documents/git/Administratum",
+  "workspaceListId": "identity:wt2:local:00000000-0000-4000-8000-000000000002",
+  "paneKey": "structured-agent-session-00000000-0000-4000-8000-000000000010:00000000-0000-4000-8000-000000000011",
+  "state": "working",
+  "receivedAt": 1796489338261,
+  "mainAgent": {
+    "state": "done",
+    "outcome": "success",
+    "stateStartedAt": 1796489338252
+  },
+  "sessionId": "00000000-0000-4000-8000-000000000012",
+  "worktreeId": "00000000-0000-4000-8000-000000000001::C:/Users/user/Documents/git/Administratum"
+}

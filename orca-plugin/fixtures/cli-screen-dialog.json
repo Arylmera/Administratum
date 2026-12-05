@@ -1,0 +1,110 @@
+{
+  "handle": "term_00000000-0000-4000-8000-000000000005",
+  "status": "running",
+  "tail": [
+    " ▐▛███▛█   Claude Code v2.1.334",
+    "▝▜██████▀  Opus 5.5 · Claude Max",
+    " ▝▝   ▝▝   ~\\Documents\\git\\Administratum · /rc",
+    "❯ Use the Write tool to create",
+    "  C:/Users/user/AppData/Local/Temp/claude/SESSION/00000000-0000-4000-8000-000000000012/scratchpad/probe4.txt containing hi",
+    "● Write(C:/Users/user/AppData/Local/Temp/claude/SESSION/00000000-0000-4000-8000-000000000012/scratchpad/probe4.txt)",
+    "──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    " Create file",
+    " ..\\..\\..\\AppData\\Local\\Temp\\claude\\SESSION\\00000000-0000-4000-8000-000000000012\\scratchpad\\probe4.txt",
+    "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+    "  1 hi",
+    "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+    " Do you want to create probe4.txt?",
+    " ❯ 1. Yes",
+    "   2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session; Yes, and always allow",
+    "      access to C:\\Users\\user\\AppData\\Local\\Temp\\claude\\SESSION\\00000000-0000-4000-8000-000000000012\\scratchpad for this",
+    "      session (shift+tab)",
+    "   3. No",
+    " Esc to cancel · Tab to amend"
+  ],
+  "truncated": false,
+  "limited": false,
+  "oldestCursor": "0",
+  "nextCursor": "1",
+  "latestCursor": "1",
+  "returnedLineCount": 19,
+  "tailRows": [
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 104
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 2
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 2
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    },
+    {
+      "wrapped": false,
+      "trailingSpaces": 0
+    }
+  ],
+  "source": "screen"
+}
