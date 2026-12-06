@@ -63,7 +63,8 @@ and goes back to the CLI.
 
 ## The Administratum tab
 
-Plugin 0.2.0 adds a tab at the end of the icon row of Orca's right sidebar (the `bot` icon). It shows, read-only:
+Plugin 0.2.0 adds a tab at the end of the icon row of Orca's right sidebar (the `bot` icon). Under a banner of the
+Ordo Administratum hall, it shows, read-only:
 
 - **Petitions**: every session waiting on you, the same count as the tray. Click a row with an Orca terminal to go
   to it.

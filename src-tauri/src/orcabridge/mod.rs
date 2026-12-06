@@ -292,8 +292,12 @@ mod tests {
                 assert!(shipped.contains_key(&target), "{file} imports {target}, which the bundle does not ship");
                 checked += 1;
             }
+            for asset in text.split("src=\"").skip(1).filter_map(|r| r.split('"').next()) {
+                assert!(shipped.contains_key(asset), "{file} shows {asset}, which the bundle does not ship");
+                checked += 1;
+            }
         }
-        assert!(checked >= 3, "the imports were found ({checked})");
+        assert!(checked >= 4, "the imports and images were found ({checked})");
         assert!(!shipped.keys().any(|f| f.contains("test") || f.starts_with("fixtures")), "no tests or fixtures in the bundle");
     }
 

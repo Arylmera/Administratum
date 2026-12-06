@@ -56,6 +56,13 @@ icon `bot`). Three sections in the order O5, O4, O7: petitions first, since they
 section says so in one line. Not connected (Administratum not running): one line and the time of the last answer.
 The rendering is split: `src/panelview.mjs` is pure (summary in, sections and rows of plain strings out), tested by node in CI; `panel.tsx` only maps those rows to Orca components, and polls while `ctx.visible` is true (F38). The worker's handlers (`adm.summary`, `adm.focus`) live in `bridge.mjs` with injected dependencies, so CI tests them; `worker.ts` stays wiring.
 
+**Theme (Q40: O10).** A components panel takes no colours of its own (F43), so the theme is an image: a banner of
+the Ordo Administratum hall (`orca-plugin/assets/banner.png`, drawn by `tools/orca_banner.mjs` from the app's sprites
+and palette, checked against the art by `orca-plugin/banner.test.mjs`). The rest is Orca's grammar: each list
+section has a count badge, petitions in `warning` (`danger` at 3 or more) inside a border of that tone, rows with
+Orca icons (`bell`, `agent`), the state as a `KeyValue` with `accent` for an armed vigil or quiet hours on. Rows drop
+Markdown marks (F45).
+
 ## Findings
 
 - **F37** (2026-12-06, live roster) Orca's chat-native sessions carry no terminal handle: here every Claude Code session in an Orca chat, and an Antigravity session in Orca's `chat-scratch` folder, had `orca: null`. "No handle" alone does not mean "outside Orca"; the plugin's agents (joined by session id, as `merge` does) are the other half of the rule. Whether Orca's `agents.list` reports chat-native sessions at all is checked in P0.
@@ -73,6 +80,12 @@ The rendering is split: `src/panelview.mjs` is pure (summary in, sections and ro
 - **F41** (Q-P4) `agents.list` per workspace lists chat-native Claude Code sessions with their `sessionId` and
   `terminalId: null` (4 of 4 here, this session included). So F37's rule holds for them. An Antigravity session in
   Orca's chat-scratch folder was not listed: it would show under O4. Accepted for v1.
+- **F43** A components panel has only Orca's tones (`neutral`, `accent`, `success`, `warning`, `danger`), its icon
+  list, `Box` borders and tints, and `Image` from a plugin file; no colour or font of its own. It follows Orca's light
+  and dark themes.
+- **F44** `orca plugin install` of changed files with the same grants and the same source installs at once
+  (`approval: "kept"`): Orca binds consent to the grants and the source, not to the file contents.
+- **F45** Petition questions arrive in Markdown (`**Q9**`); a `Text` shows the marks, so the view drops them.
 
 ## Open questions for P0 (answered above)
 

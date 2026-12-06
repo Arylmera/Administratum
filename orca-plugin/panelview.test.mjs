@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { summaryOf } from './src/protocol.mjs';
-import { clock, view } from './src/panelview.mjs';
+import { clock, petitionTone, plain, view } from './src/panelview.mjs';
 
 const summary = summaryOf(JSON.parse(readFileSync(new URL('fixtures/protocol/summary.json', import.meta.url), 'utf8')));
 
@@ -13,6 +13,8 @@ const summary = summaryOf(JSON.parse(readFileSync(new URL('fixtures/protocol/sum
   assert.equal(v.note, null);
   assert.deepEqual(v.sections.map((s) => s.id), ['petitions', 'outside', 'state']);
   const [p, o, st] = v.sections;
+  assert.deepEqual([p.count, p.tone, o.count, o.tone], [1, 'warning', 1, 'neutral']);
+  assert.deepEqual([p.rows[0].icon, o.rows[0].icon], ['bell', 'agent']);
   assert.deepEqual(p.rows.map((r) => [r.title, r.description, r.since, r.terminalId]), [
     ['adm-7 · Administratum', 'Claude Code — Allow Bash: cargo test?', 1765000000000, 'term_00000000-0000-4000-8000-000000000001'],
   ]);
@@ -21,19 +23,33 @@ const summary = summaryOf(JSON.parse(readFileSync(new URL('fixtures/protocol/sum
   ]);
   const same = view({ state: 'ok', summary: { ...summary, outside: [{ ...summary.outside[0], dept: 'terra-3b' }] } });
   assert.equal(same.sections[1].rows[0].title, 'terra-3b', 'a dept equal to the name is not repeated');
-  assert.deepEqual(st.rows.map((r) => r.description), ['off', 'off now', 'version 0.20.0']);
+  assert.deepEqual(st.items, [
+    { label: 'Night Vigil', value: 'off', tone: 'neutral' },
+    { label: 'Quiet hours', value: 'off now', tone: 'neutral' },
+    { label: 'Version', value: '0.20.0', tone: 'neutral' },
+  ]);
 }
 
 // Empty lists show their empty line; an armed vigil shows its deadline by the clock.
 {
   const deadline = new Date(2026, 11, 6, 7, 5).getTime();
   const v = view({ state: 'ok', summary: { ...summary, petitions: [], outside: [], vigil: { armed: true, deadline }, quiet: true } });
-  assert.deepEqual(v.sections.map((s) => s.rows.length), [0, 0, 3]);
+  assert.deepEqual(v.sections.map((s) => s.rows?.length ?? s.items.length), [0, 0, 3]);
+  assert.equal(v.sections[0].tone, 'neutral', 'nothing waits: no warning');
   assert.equal(v.sections[0].empty, 'Nothing waits on you.');
   assert.equal(clock(deadline), '07:05');
-  assert.deepEqual(v.sections[2].rows.map((r) => r.description).slice(0, 2), ['armed, deadline 07:05', 'on now']);
+  assert.deepEqual(v.sections[2].items.slice(0, 2).map((i) => [i.value, i.tone]), [['armed · 07:05', 'accent'], ['on now', 'accent']]);
   const q = view({ state: 'ok', summary: { ...summary, vigil: { armed: true, deadline: null }, quiet: false } });
-  assert.deepEqual(q.sections[2].rows.map((r) => r.description).slice(0, 2), ['armed', 'off now'], 'quiet and the vigil are apart');
+  assert.deepEqual(q.sections[2].items.slice(0, 2).map((i) => [i.value, i.tone]), [['armed', 'accent'], ['off now', 'neutral']], 'quiet and the vigil are apart');
+  assert.deepEqual([0, 1, 2, 3, 9].map(petitionTone), ['neutral', 'warning', 'warning', 'danger', 'danger']);
+}
+
+// Markdown marks are dropped from what a row shows; the words stay.
+{
+  assert.equal(plain('**Q9** — run `cargo test`\n  now? __yes__'), 'Q9 — run cargo test now? yes');
+  assert.equal(plain(null), null);
+  const v = view({ state: 'ok', summary: { ...summary, petitions: [{ ...summary.petitions[0], asks: '❓ **Q9** — keep it?' }] } });
+  assert.equal(v.sections[0].rows[0].description, 'Claude Code — ❓ Q9 — keep it?');
 }
 
 // No summary: one note, no sections.

@@ -2,7 +2,7 @@
 // No build step: Orca strips the types and compiles the JSX. What to show is src/panelview.mjs (plain data, tested
 // by node in CI); this file only maps it to Orca's components, which never render markup (D24). It asks the worker
 // every 2 s while the person can see it (D20, F38).
-import { atom, EmptyState, Heading, List, ListItem, plugin, read, RelativeTime, set, Stack, Text, type PanelContext } from 'orca'
+import { atom, Badge, Box, EmptyState, Heading, Image, KeyValue, List, ListItem, plugin, read, RelativeTime, Row, set, Stack, Text, type PanelContext } from 'orca'
 import { view } from './panelview.mjs'
 
 const POLL_MS = 2000
@@ -26,31 +26,44 @@ export function setup(ctx: PanelContext): void {
   ctx.subscriptions.push({ dispose: () => clearInterval(timer) })
 }
 
+// The theme lives in the banner (tools/orca_banner.mjs draws it from the app's sprites); the rest is Orca's own
+// components and tones, so the panel follows Orca's light and dark themes (F43).
+const Banner = () => <Image src="assets/banner.png" alt="" size="full" rounded />
+
 export default function Panel() {
   const a = read(answer)
-  if (!a) return <Text muted>Reading Administratum…</Text>
+  if (!a) return <Stack gap="md"><Banner /><Text muted>Reading Administratum…</Text></Stack>
   const v = view(a)
-  if (v.note) return <EmptyState title="Administratum" description={v.note} icon="bot" />
+  if (v.note) return <Stack gap="md"><Banner /><EmptyState title="Administratum" description={v.note} icon="bot" /></Stack>
   return (
     <Stack gap="md">
+      <Banner />
       {v.sections.map((s) => (
         <Stack gap="xs" key={s.id}>
-          <Heading level={3}>{s.title}</Heading>
-          {s.rows.length === 0 ? (
+          <Row justify="between" align="center">
+            <Heading level={3}>{s.title}</Heading>
+            {s.kind === 'list' && s.count > 0 ? <Badge tone={s.tone}>{s.count}</Badge> : null}
+          </Row>
+          {s.kind === 'state' ? (
+            <KeyValue label={s.title} items={s.items} />
+          ) : s.rows.length === 0 ? (
             <Text muted size="sm">{s.empty}</Text>
           ) : (
-            <List label={s.title}>
-              {s.rows.map((r) => (
-                <ListItem
-                  key={r.key}
-                  title={r.title}
-                  description={r.description}
-                  onPress={r.terminalId ? () => void plugin.request('adm.focus', { terminalId: r.terminalId }) : undefined}
-                >
-                  {r.since ? <RelativeTime at={r.since} muted /> : null}
-                </ListItem>
-              ))}
-            </List>
+            <Box border={s.tone === 'neutral' ? true : s.tone} radius="md">
+              <List label={s.title}>
+                {s.rows.map((r) => (
+                  <ListItem
+                    key={r.key}
+                    icon={r.icon}
+                    title={r.title}
+                    description={r.description}
+                    onPress={r.terminalId ? () => void plugin.request('adm.focus', { terminalId: r.terminalId }) : undefined}
+                  >
+                    {r.since ? <RelativeTime at={r.since} format="short" muted /> : null}
+                  </ListItem>
+                ))}
+              </List>
+            </Box>
           )}
         </Stack>
       ))}
