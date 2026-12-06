@@ -35,9 +35,12 @@
     ],
     outside: [
       { name: 'terra-3b', dept: 'Terra', agent: 'opencode', status: 'busy', sinceMs: now - 12 * 60e3, title: 'Refresh the NAS dashboards' },
-      { name: 'desk-1', dept: 'Desktop', agent: 'claude', status: 'idle', sinceMs: now - 3 * 3600e3, title: 'Plan the Synedrium archive' },
+      { id: 'session_01abc', name: 'desk-1', dept: 'Desktop', agent: 'claude', status: 'idle', sinceMs: now - 3 * 3600e3, title: 'Plan the Synedrium archive' },
     ],
-    vigil: { armed: true, deadline: now + 5 * 3600e3 }, quiet: false,
+    vigil: { armed: true, deadline: now + 5 * 3600e3 }, quiet: true,
+    // the actions (docs/superpowers/specs/2026-12-06-orca-panel-actions-design.md): every act on, a silence, two lamps
+    actions: ['vigil', 'silence', 'open', 'ci'], silencedUntil: now + 45 * 60e3,
+    ci: [{ dept: 'Administratum', state: 'fail', failed: 'test (windows-latest)' }, { dept: 'Terra', state: 'pass', failed: null }],
   });
   const NOTES = ['offline', 'waiting', 'old', 'plugin-old'];
 
@@ -54,7 +57,7 @@
     return palette;
   }
 
-  window.fakeOrca = (answer) => ({ plugin: { request: async (name) => (name === 'adm.summary' ? answer : { focused: true }) } });
+  window.fakeOrca = (answer) => ({ plugin: { request: async (name) => (name === 'adm.summary' ? answer : name === 'adm.act' ? { ok: true } : { focused: true }) } });
   const frame = (label, answer) => {
     const f = document.createElement('figure');
     const cap = document.createElement('figcaption');

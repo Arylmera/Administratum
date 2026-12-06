@@ -4,8 +4,9 @@ An Orca worker plugin that sends Orca's agent and workspace states to Administra
 loopback listener. Design: `docs/superpowers/specs/2026-12-05-orca-plugin-bridge-design.md`; plan:
 `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`. Paths here are relative to the repository root.
 
-Status: v1, events only. Focus and screen read through the plugin come in plan P4; answers to permission prompts
-always stay on the Orca CLI.
+Status: 0.3.0. Events, focus and screen read, the sidebar panel and its buttons (actions spec
+`docs/superpowers/specs/2026-12-06-orca-panel-actions-design.md`). Answers to permission prompts always stay on the Orca
+CLI.
 
 ## What it does
 
@@ -25,9 +26,14 @@ always stay on the Orca CLI.
   with the palette of the theme chosen in Administratum): while it is open it asks the worker every 2 s (`adm.summary`, which reads `GET /orca/summary` with the secret; 204:
   starting, 404: the app is too old for the panel), and a petition row's click asks it to focus that terminal
   (`adm.focus`, the `terminal.focus` access it already had).
+- Draws the panel's buttons only for the acts the summary lists (`actions`, empty while **Allow actions from the Orca
+  panel** is off in Administratum): a click asks the worker (`adm.act`), which checks the body (`protocol.mjs` `act`)
+  and sends `POST /orca/act` with the secret. Arm or cancel the Night Vigil (arming asks a second click), silence an
+  hour or lift it, open a cloud session, open a department's CI checks page (the **Forge** section shows the lamps).
 
 It talks only to `127.0.0.1`. Its capabilities: `agent:read`, `workspace:read`, `workspace:write` (to focus a
-terminal, P4), `terminal:read` (to read a screen, P4). It has no `terminal:send`: it cannot type into a terminal.
+terminal, P4), `terminal:read` (to read a screen, P4). It has no `terminal:send`: it cannot type into a terminal. The
+panel's acts need no Orca access: Administratum runs them, on its own checks, while its switch is on.
 
 ## Files
 
@@ -39,6 +45,7 @@ terminal, P4), `terminal:read` (to read a screen, P4). It has no `terminal:send`
 | `orca-plugin/src/worker.ts` | Wires `bridge.mjs` to Orca's worker API, and registers the panel's `adm.summary` and `adm.focus`. |
 | `orca-plugin/src/panelview.mjs` | What the panel shows, as plain data (sections, rows, notes). |
 | `orca-plugin/src/panelpoll.mjs` | When the panel asks: one request at a time, a newer one wins, one failed answer does not blank it. |
+| `orca-plugin/src/panelacts.mjs` | The panel's buttons' state: the Vigil's confirm, the busy button, a failed act's line; fed to `view()`. |
 | `orca-plugin/panel/` | The panel page: `index.html`, `panel.css` (Administratum's look; its defaults equal `ui/css/base.css`), `panel.mjs` (lays the view out with `createElement`, never markup). |
 | `orca-plugin/assets/fonts/` | VT323 and Pirata One, with their OFL licences. |
 | `orca-plugin/assets/banners/` | The panel's banners, one per built-in theme, drawn by `node tools/orca_banner.mjs` from the app's sprites; the panel shows the one of the theme chosen in Administratum. `banner.test.mjs` fails while one is stale. |
@@ -53,6 +60,7 @@ node orca-plugin/protocol.test.mjs     # CI runs every orca-plugin/*.test.mjs
 node orca-plugin/bridge.test.mjs
 node orca-plugin/panelview.test.mjs
 node orca-plugin/panelpoll.test.mjs
+node orca-plugin/panelacts.test.mjs
 node orca-plugin/panel.test.mjs
 node orca-plugin/banner.test.mjs
 python -m http.server 8123             # then http://localhost:8123/tools/orca_panel_preview.html: the panel in every theme

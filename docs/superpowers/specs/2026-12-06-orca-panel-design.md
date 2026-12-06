@@ -1,7 +1,8 @@
 # Orca panel — design
 
 A tab of its own in Orca's right sidebar, contributed by the Administratum plugin (`orca-plugin/`), that shows in
-Orca what Administratum knows and Orca does not. Read-only in v1. Built on the Orca plugin bridge
+Orca what Administratum knows and Orca does not. Read-only in v1; plugin 0.3.0 adds buttons, behind a switch
+([actions spec](2026-12-06-orca-panel-actions-design.md)). Built on the Orca plugin bridge
 ([spec](2026-12-05-orca-plugin-bridge-design.md)); ships as plugin 0.2.0, installed through Settings > System > Orca
 plugin (D10 revised).
 

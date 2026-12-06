@@ -15,6 +15,7 @@ its developer notes: [`orca-plugin/`](../orca-plugin/README.md).
 | A session started where the process environment had no `ORCA_TERMINAL_HANDLE` still gets its Orca terminal | No **Open in Orca** for that session |
 | **Open in Orca** and the screen read before an answer go through the plugin (about 30 ms) | Through the Orca CLI, one process per action (about 0.5 s) |
 | An **Administratum** tab in Orca's right sidebar (plugin 0.2.0, app 0.20.0): the petitions waiting on you (click one to go to its terminal), the sessions running outside Orca, and the Night Vigil, quiet hours and app version | Not shown |
+| Buttons in that tab (plugin 0.3.0, once you allow them in Settings): arm or cancel the Night Vigil, silence notifications for an hour, open a cloud session, open a department's CI checks page; and the departments' CI lamps | Not shown |
 
 What it does **not** change:
 
@@ -23,6 +24,8 @@ What it does **not** change:
 - **Answers are always typed by the Orca CLI**, after the screen check, as before. The plugin cannot type into a
   terminal: it does not ask Orca for that access.
 - When the plugin is off, crashed, or slower than 3 s, Administratum uses the Orca CLI for that action.
+- **The tab's buttons act only while you allow them**, in Settings > System > Orca plugin (**Allow actions from the
+  Orca panel**, off by default). They never answer a petition: that stays in the terminal.
 
 ## Install
 
@@ -65,13 +68,31 @@ and goes back to the CLI.
 
 Plugin 0.2.0 adds a tab at the end of the icon row of Orca's right sidebar (the `bot` icon). It wears the theme you
 chose in Administratum: its colours and fonts, under a banner of the hall (a theme pack gets its colours and the Ordo
-Administratum banner). It shows, read-only:
+Administratum banner). It shows:
 
 - **Petitions**: every session waiting on you, the same count as the tray. Click a row with an Orca terminal to go
   to it.
 - **Outside Orca**: the sessions Administratum sees that Orca does not host (another terminal, an IDE, the desktop
   app).
+- **Forge** (plugin 0.3.0, while Administratum watches CI): each department's main CI lamp, its state, and the
+  failed check.
 - **Status**: Night Vigil (and its deadline), quiet hours; the app version below.
+
+### Actions (plugin 0.3.0)
+
+Turn on **Allow actions from the Orca panel** in Settings > System > Orca plugin, and the tab gets buttons. Off (the
+default), it only shows, as before.
+
+| Button | Where | What it does |
+|---|---|---|
+| **Arm…**, then **Confirm: shut down after the vigil** | Status, Night Vigil | Arms the Night Vigil, as the tray does. It takes a second click within 5 s, because the vigil shuts this PC down when it ends |
+| **Cancel the vigil** | Status, Night Vigil | Cancels it, in one click |
+| **Silence 1 h** / **Lift the silence** | Status, Quiet hours | No toast and no chime for an hour from the click, beside your quiet hours (a second click restarts the hour). Kept in memory only: a restart ends it. The tray tooltip and Settings > Status say until when. The button never turns off your nightly quiet hours: those stay in Settings |
+| **Open** | Outside Orca, a cloud session | Opens that claude.ai session in the browser, or the Claude desktop app when the card would. Only a session with a claude.ai link has the button |
+| **Checks** | Forge, a lamp | Opens that department's checks page on GitHub |
+
+A button waits (`…`) until Administratum shows the result, about a second. When an act fails, a line under its section
+says why, for a few seconds.
 
 The tab asks Administratum every 2 seconds while you can see it, and not at all while it is hidden. An Administratum
 older than 0.20.0 answers nothing: the tab says so. Orca has no way for a plugin to open its own tab, so the
@@ -85,8 +106,12 @@ status-bar item does not open it.
   branches of workspaces on this machine, and, when Administratum asks, the newest lines of one terminal's screen.
   Agents on SSH hosts or paired Orca servers are left out.
 - The tab receives, per session, its name, department, agent, state, time and title, and for a petition its question
-  and Orca terminal; never a folder, a transcript path or a branch. Titles and questions are masked for secrets
-  first.
+  and Orca terminal; for a session it can open, its session id (never its link); for each CI lamp, the department,
+  its state and the failed check's name. Never a folder, a transcript path, a branch or a commit. Titles, questions and
+  check names are masked for secrets first.
+- An action names a session or a department, never a link or a path: Administratum finds the page itself. Any process
+  of your user account that can read `settings.json` could send the same request; the switch is off until you turn
+  it on.
 - Administratum keeps all of it in memory only. See [privacy.md](privacy.md).
 
 ## Troubleshooting
