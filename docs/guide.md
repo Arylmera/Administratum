@@ -22,7 +22,7 @@ Each running Claude Code, OpenCode or Antigravity session is a **scribe**. Each 
 | Scribe queued behind the petitioners with a question scroll, parchment label `question` | **Question**: the turn ended on a question to you. It queues like a petition, behind the real ones, with a toast and a softer chime; the header counter turns parchment-coloured when only questions wait. Both can be turned off in Settings → Alerts |
 | Beacon on the Sanctum wall sweeping red, servo-skull hovering by the petitioner, header counter flashing | The petition has waited past the stale mark (5 min). You get a second toast and a different chime |
 | Small grey figures at consoles in the department | **Adepts**: the session's active subagents, four consoles per desk slot. One leaves when the parent transcript reports it completed, or when its own transcript has been quiet for 10 min |
-| Desk on a dais, a cable on the floor from it to other scribes' feet | **Suzerain**: a session that forked real child sessions (Claude Code desktop's `start_session`). Its children sit in its department, wherever their own folder is, and the cable runs to each; a pulse runs down it while the Suzerain works. Each world draws its own: a Mechanicus plinth and data cable, a neon plate and optic fibre, a command deck and umbilical, a rune circle and arcane thread, the Overseer's platform and a Vault-Tec pipe, a Persian rug and a hemp rope. Plain subagents stay adepts |
+| Desk on a dais, a cable on the floor from it to other scribes' feet | **Suzerain**: a session that forked real child sessions (Claude Code desktop's `start_session`), or dispatched Orca workers (`orca orchestration worker-start`, read from Orca's orchestration database). Its children sit in its department, wherever their own folder is, and the cable runs to each; a pulse runs down it while the Suzerain works. Each world draws its own: a Mechanicus plinth and data cable, a neon plate and optic fibre, a command deck and umbilical, a rune circle and arcane thread, the Overseer's platform and a Vault-Tec pipe, a Persian rug and a hemp rope. Plain subagents stay adepts |
 | Fenced corner room in the hall | **Break-out room**: holds sessions working in a temporary folder (`/tmp`, `%TEMP%`), separate from named project departments and custom room rules |
 | Paper piled on the desk | The session's context. The desk is full at 50 % of the model's window. Past that, sheets fall around the desk and spread over the department floor. Red sheets from 90 % |
 | Scribe carrying its pile to a brazier at the gate and burning it | **Compaction**: the session's context was compacted. If the scribe is away from its desk, the pile goes up in a puff instead |
@@ -121,7 +121,7 @@ Administratum watches three agent families side by side with zero configuration 
 |---|---|---|---|---|
 | Live scribe, status, task, model, context | Yes | Yes | Yes | Yes (Windows & Linux) |
 | Subagents shown as adepts | Yes | Yes | Not yet | Not yet |
-| Forked child sessions (Suzerain lineage) | Yes | — | — | — |
+| Child sessions (Suzerain lineage) | Yes (desktop forks, Orca workers) | — | — | — |
 | Permission petitions & desktop toasts | Yes | Yes | Yes | Yes |
 | Answer petitions from widget / toast / remote | Yes (in Orca) | Yes (via local service, Orca or not) | Yes (in Orca) | No (answer in the app's window) |
 | **Open in Orca** button & click-to-focus | Yes (in Orca) | No | Yes (in Orca) | No |

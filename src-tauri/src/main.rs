@@ -13,6 +13,7 @@ mod monitor;
 mod opencode;
 mod orca;
 mod orcabridge;
+mod orcalineage;
 mod packs;
 mod poller;
 mod quiet;
