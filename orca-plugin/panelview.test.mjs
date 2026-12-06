@@ -3,11 +3,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AGENTS, summaryOf } from './src/protocol.mjs';
-import { AGENT, ago, banner, CAP, clock, plain, STALE_MS, URGENT, view } from './src/panelview.mjs';
+import { AGENT, ago, banner, CAP, CI_WORD, clock, plain, STALE_MS, URGENT, view } from './src/panelview.mjs';
 
 const summary = summaryOf(JSON.parse(readFileSync(new URL('fixtures/protocol/summary.json', import.meta.url), 'utf8')));
 const AT = summary.at;
-const ok = (over = {}, now = AT + 60_000) => view({ state: 'ok', summary: { ...summary, at: now - 1000, ...over } }, now);
+// The read-only panel: an app that takes no act (the switch off, or an app older than the actions, D27).
+const READ_ONLY = { actions: [], silencedUntil: null, ci: [] };
+const ok = (over = {}, now = AT + 60_000, ui = {}) => view({ state: 'ok', summary: { ...summary, ...READ_ONLY, at: now - 1000, ...over } }, now, ui);
+const acting = (over = {}, ui = {}) => ok({ actions: summary.actions, silencedUntil: summary.silencedUntil, ci: summary.ci, ...over }, AT + 60_000, ui);
 const ch = (n) => String.fromCodePoint(n);
 
 // The parts, from the fixture: the question leads a petition (F48), the version sits in the footer (F51).
@@ -21,10 +24,12 @@ const ch = (n) => String.fromCodePoint(n);
     agent: 'Claude Code', ago: '1 min', terminalId: 'term_00000000-0000-4000-8000-000000000001',
   }]);
   assert.deepEqual([v.petitions.count, v.petitions.urgent, v.petitions.more], [1, false, 0]);
-  assert.deepEqual(v.outside.rows[0], { key: 'terra-3b · Terra|OpenCode', who: 'terra-3b · Terra', agent: 'OpenCode', status: 'working', title: 'Refresh the NAS dashboards', ago: '1 min' });
+  assert.deepEqual(v.outside.rows[0], { key: 'terra-3b · Terra|OpenCode', who: 'terra-3b · Terra', agent: 'OpenCode', status: 'working', title: 'Refresh the NAS dashboards', ago: '1 min', open: null });
   assert.equal(v.outside.rows.length, 2);
+  assert.equal(v.outside.rows[1].open, null, 'read only: no button, even for a session that could open');
+  assert.equal(v.forge, null, 'no lamps: no Forge');
   assert.equal(v.status.title, 'Status', 'F50');
-  assert.deepEqual(v.status.items, [{ label: 'Night Vigil', value: 'off', lit: false }, { label: 'Quiet hours', value: 'off', lit: false }]);
+  assert.deepEqual(v.status.items, [{ label: 'Night Vigil', value: 'off', lit: false, action: null }, { label: 'Quiet hours', value: 'off', lit: false, action: null }]);
   assert.deepEqual(v.footer, { version: 'Administratum 0.20.0', stale: null });
 }
 
@@ -70,7 +75,7 @@ const ch = (n) => String.fromCodePoint(n);
   const deadline = new Date(2026, 11, 6, 7, 5).getTime();
   assert.equal(clock(deadline), '07:05');
   const v = ok({ vigil: { armed: true, deadline }, quiet: true });
-  assert.deepEqual(v.status.items, [{ label: 'Night Vigil', value: 'armed · 07:05', lit: true }, { label: 'Quiet hours', value: 'on', lit: true }]);
+  assert.deepEqual(v.status.items, [{ label: 'Night Vigil', value: 'armed · 07:05', lit: true, action: null }, { label: 'Quiet hours', value: 'on', lit: true, action: null }]);
   assert.equal(ok({ vigil: { armed: true, deadline: null } }).status.items[0].value, 'armed');
   assert.equal(ok({ at: AT }, AT + STALE_MS).footer.stale, null);
   assert.equal(ok({ at: AT }, AT + STALE_MS + 60_000).footer.stale, 'No word from Administratum for 2 min.');
@@ -110,6 +115,35 @@ const ch = (n) => String.fromCodePoint(n);
   const p = (name, terminalId) => ({ name, dept: name, agent: 'claude', sinceMs: AT, asks: null, terminalId });
   const rows = ok({ petitions: [p('a', null), p('a', null), p('a#2', null), p('x', null)] }, AT).petitions.rows;
   assert.equal(new Set(rows.map((r) => r.key)).size, rows.length, rows.map((r) => r.key).join(' '));
+}
+
+// The buttons (actions spec): one per act the app takes (D27), the Vigil's arm asks first (D29), busy and error from
+// the panel's own state (D33), the Forge's lamps (D32), a silence apart from the window (D30).
+{
+  const v = acting();
+  const [vigil, quiet] = v.status.items;
+  assert.deepEqual(vigil.action, { key: 'vigil', label: 'Arm…', act: null, busy: false, confirm: true }, 'the first click only asks');
+  assert.deepEqual(acting({}, { confirm: 'vigil' }).status.items[0].action, { key: 'vigil', label: 'Confirm: shut down after the vigil', act: { act: 'vigil', arm: true }, busy: false, confirming: true });
+  assert.deepEqual(acting({ vigil: { armed: true, deadline: null } }).status.items[0].action, { key: 'vigil', label: 'Cancel the vigil', act: { act: 'vigil', arm: false }, busy: false }, 'cancel: one click');
+  const until = clock(summary.silencedUntil);
+  assert.equal(quiet.value, `silenced · until ${until}`);
+  assert.deepEqual(quiet.action, { key: 'silence', label: 'Lift the silence', act: { act: 'silence', on: false }, busy: false });
+  assert.deepEqual(acting({ silencedUntil: null }).status.items[1].action.act, { act: 'silence', on: true }, 'no silence: silence 1 h');
+  assert.equal(acting({ silencedUntil: null, quiet: true }).status.items[1].value, 'on', 'the window alone: on, and the button still silences (it cannot lift the window)');
+  assert.deepEqual(v.outside.rows.map((r) => r.open?.act ?? null), [null, { act: 'open', session: 'session_01abc' }], 'only the session with an id');
+  assert.deepEqual(v.forge.rows, [{ key: 'ci:Administratum', dept: 'Administratum', state: 'fail', word: 'failed', failed: 'test (windows)', open: { key: 'ci:Administratum', label: 'Checks', act: { act: 'ci', dept: 'Administratum' }, busy: false } }]);
+  assert.equal(acting({ ci: [{ dept: 'D', state: 'none', failed: null }] }).forge.rows[0].open, null, 'no CI: nothing to open');
+  assert.equal(acting({ ci: [{ dept: 'D', state: null, failed: null }] }).forge.rows[0].word, 'unknown');
+  assert.equal(ok({ ci: summary.ci }).forge.rows[0].open, null, 'lamps show read only too');
+  assert.deepEqual(Object.keys(CI_WORD), ['running', 'pass', 'fail', 'timeout', 'error', 'none'], 'a word per state protocol.mjs keeps');
+  // Each act on its own: the list decides, not the presence of data.
+  assert.equal(acting({ actions: ['ci'] }).status.items[0].action, null);
+  assert.equal(acting({ actions: ['vigil'] }).forge.rows[0].open, null);
+  // Busy and error from the panel's state.
+  assert.equal(acting({}, { busy: 'silence' }).status.items[1].action.busy, true);
+  assert.equal(acting({}, { busy: 'ci:Administratum' }).forge.rows[0].open.busy, true);
+  const err = acting({}, { error: { where: 'forge', text: 'It did not work.' } });
+  assert.deepEqual([err.forge.error, err.status.error, err.outside.error], ['It did not work.', null, null]);
 }
 
 console.log('orca-plugin panelview: ok');

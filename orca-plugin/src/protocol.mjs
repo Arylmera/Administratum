@@ -155,6 +155,20 @@ export function result(id, outcome) {
 const SESSION = /^[A-Za-z0-9_.:-]+$/;
 /** A session id, checked, else null. */
 export const sessionOf = (v) => (typeof v === 'string' && v.length <= MAX_SESSION && SESSION.test(v) ? v : null);
+/** The body of `POST /orca/act` (D26), checked as the Rust side's `Act` checks it: one of ACTS, exactly its fields, a
+ *  session id of the checked shape, a department 1-MAX_ID characters with no control character. Else null. */
+export function act(a) {
+  if (!a || typeof a !== 'object' || Array.isArray(a)) return null;
+  const keys = Object.keys(a).sort().join(',');
+  switch (a.act) {
+    case 'vigil': return keys === 'act,arm' && typeof a.arm === 'boolean' ? { act: 'vigil', arm: a.arm } : null;
+    case 'silence': return keys === 'act,on' && typeof a.on === 'boolean' ? { act: 'silence', on: a.on } : null;
+    case 'open': return keys === 'act,session' && sessionOf(a.session) ? { act: 'open', session: a.session } : null;
+    case 'ci': return keys === 'act,dept' && typeof a.dept === 'string' && a.dept.length > 0 && Array.from(a.dept).length <= MAX_ID && !/[\u0000-\u001f\u007f-\u009f]/.test(a.dept) ? { act: 'ci', dept: a.dept } : null;
+    default: return null;
+  }
+}
+
 /** The CI lamp states (registry::CiStatus). */
 export const CI_STATES = ['running', 'pass', 'fail', 'timeout', 'error', 'none'];
 
@@ -174,6 +188,8 @@ const time = (v) => (Number.isFinite(v) && v > 0 && v <= 8.64e15 ? v : null);
 // white space fold; trimmed, then capped; blank is null.
 const CONTROL = /\u001b\[[0-9;?]*[ -\/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 const shown = (v, max) => (typeof v === 'string' ? str(v.replace(CONTROL, '').replace(/\s+/g, ' ').trim(), max) : null);
+/** The reason of a refused act (`{"error": ...}` of a 409, D26), cleaned like shown text; null for none. */
+export const reasonOf = (raw) => shown(raw?.error, MAX_TITLE);
 
 /** A palette as the summary carries it: the keys of PALETTE only (F96), each a colour or, for --display, a shipped font. */
 function paletteOf(v) {

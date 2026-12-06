@@ -194,6 +194,20 @@ assert.deepEqual(p.result('c3', { ok: false }), { id: 'c3', ok: false, error: 'f
   assert.deepEqual(p.summaryOf({ ...raw, palette: { '--bg': '#000', '--card': '#fff', '--orca-x': '#fff' } }).palette, { '--bg': '#000' });
 }
 
+// The panel's acts (actions spec D26): the shared fixtures pass as themselves; every bad body the Rust side refuses is
+// refused here too.
+{
+  for (const f of ['act-vigil', 'act-silence', 'act-open', 'act-ci']) assert.deepEqual(p.act(wire(f)), wire(f), f);
+  const bad = wire('act-bad');
+  assert.ok(bad.length >= 6, 'the bad bodies are all read');
+  for (const b of bad) assert.equal(p.act(b), null, JSON.stringify(b));
+  assert.equal(p.act(null), null);
+  assert.equal(p.act([]), null);
+  assert.equal(p.act({ act: 'ci', dept: 'x'.repeat(p.MAX_ID + 1) }), null, 'a department past MAX_ID');
+  assert.deepEqual(p.act({ act: 'ci', dept: 'x'.repeat(p.MAX_ID) }), { act: 'ci', dept: 'x'.repeat(p.MAX_ID) });
+  assert.equal(p.act({ act: 'toString' }), null);
+}
+
 // Trojan Source (F68): no plugin source carries a direction-override character.
 {
   const { readdirSync } = await import('node:fs');

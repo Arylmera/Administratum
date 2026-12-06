@@ -97,6 +97,38 @@ button.petition .meta::after { content: '\2192'; flex: none; color: var(--paper-
 .ledger dd.lit { color: var(--green); text-shadow: 0 0 6px color-mix(in srgb, var(--green) 45%, transparent); }
 .ledger dd.lit::before { content: '\25CF\00a0'; color: inherit; }
 
+/* a button that acts (actions spec): a small brass stud, beside the line it acts on */
+.act {
+  justify-self: start; margin: 0; padding: 1px 8px; font: 16px/1.1 var(--body); color: var(--ink); cursor: pointer;
+  background: var(--btn); border: 1px solid var(--edge); border-radius: 3px; box-shadow: 0 1px 0 var(--outline);
+}
+.act:hover { border-color: var(--copper); color: var(--light); }
+.act:active { transform: translateY(1px); }
+.act:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.act[aria-busy='true'] { cursor: progress; color: var(--dim); }
+.act[aria-busy='true']::after { content: '\2026'; }
+.act.confirming { color: var(--on-blood); background: var(--blood); border-color: var(--alarm); } /* the second click shuts the PC down later: it looks it */
+.ledger dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.ledger dd .act { text-shadow: none; }
+.plaque .act { margin-top: 3px; }
+.act-err { margin: 5px 0 0; color: var(--pink); overflow-wrap: anywhere; }
+.act-err::before { content: '!\00a0'; color: var(--alarm); }
+
+/* the departments' main CI lamps: a bulb lit by the state, the word beside it, so colour is not the only sign (F78) */
+.lamp {
+  display: grid; gap: 2px; padding: var(--pad-y) var(--pad-x);
+  background: var(--bar); border: 1px solid var(--edge); border-radius: 3px;
+}
+.lamp .top { display: flex; align-items: center; gap: 8px; }
+.lamp .dept { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--light); }
+.lamp .state { flex: none; color: var(--dim); }
+.lamp .meta { font-size: 15px; color: var(--pink); overflow-wrap: anywhere; }
+.lamp .bulb { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--iron); box-shadow: 0 0 0 1px var(--outline); }
+.lamp.pass .bulb { background: var(--green); box-shadow: 0 0 6px color-mix(in srgb, var(--green) 60%, transparent); }
+.lamp.fail .bulb { background: var(--alarm); box-shadow: 0 0 6px color-mix(in srgb, var(--alarm) 60%, transparent); }
+.lamp.running .bulb { background: var(--flame); }
+.lamp.fail .state { color: var(--pink); }
+
 .foot { margin-top: 16px; padding-top: 6px; border-top: 1px solid var(--edge); font-size: 15px; color: var(--dim); }
 .foot p { margin: 0; overflow-wrap: anywhere; }
 .foot .stale { color: var(--pink); margin-bottom: 3px; }

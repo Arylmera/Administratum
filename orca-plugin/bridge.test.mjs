@@ -495,4 +495,41 @@ async function connected(opts) {
   assert.equal(o.logs.filter((l) => l === 'panel: summary HTTP 500').length, 2);
 }
 
+// A button's act (actions spec D26): checked before anything is sent, POSTed with the secret, each answer to its error.
+{
+  const vigil = read('fixtures/protocol/act-vigil.json');
+  const outcomes = [];
+  for (const [status, body, want] of [
+    [204, undefined, { ok: true }],
+    [403, undefined, { ok: false, error: 'off' }],
+    [404, undefined, { ok: false, error: 'gone' }],
+    [409, { error: 'could not open the checks page' }, { ok: false, error: 'failed', reason: 'could not open the checks page' }],
+    [409, { error: '\u001b[31mred\u001b[0m' }, { ok: false, error: 'failed', reason: 'red' }],
+    [401, undefined, { ok: false, error: 'offline' }],
+    [500, undefined, { ok: false, error: 'offline' }],
+  ]) {
+    const w = world({ listener: (m, path) => (path === '/orca/act' ? { status, body } : null) });
+    outcomes.push(await w.bridge.panelAct(vigil));
+    assert.deepEqual(w.requests.map((r) => [r.method, r.path, r.headers['X-Adm-Bridge'], r.headers['Content-Type'], r.redirect, r.body]), [['POST', '/orca/act', SECRET, 'application/json', 'error', vigil]], `${status}: one checked POST, never through a redirect`);
+    assert.deepEqual(outcomes.at(-1), want, `HTTP ${status}`);
+  }
+  // A bad body is refused here: nothing is sent, not even the settings read.
+  const w = world({ listener: () => ({ status: 204 }) });
+  for (const bad of read('fixtures/protocol/act-bad.json')) assert.deepEqual(await w.bridge.panelAct(bad), { ok: false, error: 'bad' }, JSON.stringify(bad));
+  assert.deepEqual([w.requests.length, w.reads], [0, 0]);
+  // Not reachable: offline, logged without the secret; no settings: offline, no request.
+  const down = world({ listener: () => ({ fail: true }) });
+  assert.deepEqual(await down.bridge.panelAct(vigil), { ok: false, error: 'offline' });
+  assert.ok(down.logs.includes('panel: vigil not sent (TypeError)') && !down.logs.some((l) => l.includes(SECRET)));
+  const none = world({ settingsText: [null] });
+  assert.deepEqual(await none.bridge.panelAct(vigil), { ok: false, error: 'offline' });
+  assert.equal(none.requests.length, 0);
+  // A refused secret drops the settings: the next act reads them again (F90).
+  let n = 0;
+  const auth = world({ settingsText: [settings('b'.repeat(32)), settings()], listener: () => (n++ === 0 ? { status: 401 } : { status: 204 }) });
+  await auth.bridge.panelAct(vigil);
+  assert.deepEqual(await auth.bridge.panelAct(vigil), { ok: true });
+  assert.equal(auth.reads, 2);
+}
+
 console.log('bridge: ok');
