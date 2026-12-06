@@ -390,4 +390,35 @@ async function connected(opts) {
   await w.run;
 }
 
+// The panel's two handlers (D20, D23, D25): the summary with the secret, each listener answer to its state; a
+// focus only for a valid handle.
+{
+  const summary = read('fixtures/protocol/summary.json');
+  const states = [];
+  for (const [status, body, want] of [[200, summary, 'ok'], [204, undefined, 'waiting'], [404, undefined, 'old'], [200, { protocol: 99 }, 'old'], [500, undefined, 'offline']]) {
+    const w = world({ listener: (m, path) => (path === '/orca/summary' ? { status, body } : null) });
+    const a = await w.bridge.panelSummary();
+    states.push(a.state);
+    assert.deepEqual(w.requests.map((r) => [r.method, r.path, r.headers['X-Adm-Bridge']]), [['GET', '/orca/summary', SECRET]]);
+    if (want === 'ok') assert.equal(a.summary.petitions[0].name, 'adm-7');
+  }
+  assert.deepEqual(states, ['ok', 'waiting', 'old', 'old', 'offline']);
+  const none = world({ settingsText: [null] });
+  assert.deepEqual(await none.bridge.panelSummary(), { state: 'offline' }, 'no settings: no request');
+  assert.equal(none.requests.length, 0);
+  // A 401 drops the secret: the next ask reads the settings again.
+  const w = world({ settingsText: [settings('b'.repeat(32)), settings()], listener: (m, path, h) => (h['X-Adm-Bridge'] === SECRET ? { status: 200, body: summary } : { status: 401 }) });
+  assert.equal((await w.bridge.panelSummary()).state, 'offline');
+  assert.equal((await w.bridge.panelSummary()).state, 'ok');
+
+  const T = summary.petitions[0].terminalId;
+  const f = world({ host: { 'terminal.focus': { focused: true } } });
+  assert.deepEqual(await f.bridge.panelFocus({ terminalId: T }), { focused: true });
+  assert.deepEqual(await f.bridge.panelFocus({ terminalId: 'term_x; rm' }), { focused: false });
+  assert.deepEqual(await f.bridge.panelFocus(null), { focused: false });
+  assert.deepEqual(f.calls, [{ method: 'terminal.focus', params: { terminalId: T } }], 'only the valid handle reaches Orca');
+  const g = world({ host: { 'terminal.focus': () => { throw new Error('gone'); } } });
+  assert.deepEqual(await g.bridge.panelFocus({ terminalId: T }), { focused: false });
+}
+
 console.log('bridge: ok');

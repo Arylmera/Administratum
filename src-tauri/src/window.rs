@@ -119,7 +119,7 @@ const TRAY_ID: &str = "main";
 
 /// Sessions waiting on the user: a petition (`status` waiting) or a question, each session once.
 pub fn waiting_count(roster: &[Session]) -> usize {
-    roster.iter().filter(|s| s.status == "waiting" || s.question.is_some()).count()
+    roster.iter().filter(|s| s.waits_on_person()).count()
 }
 
 /// The tray tooltip: the app's name, and how many sessions wait on a petition or a question.

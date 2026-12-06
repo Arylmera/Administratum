@@ -6,10 +6,10 @@ use serde::Deserialize;
 
 pub const PROTOCOL: u32 = 1;
 pub const MAX_EVENTS: usize = 50;
-const MAX_ID: usize = 128;
-const MAX_TITLE: usize = 200;
+pub(super) const MAX_ID: usize = 128;
+pub(super) const MAX_TITLE: usize = 200;
 const MAX_PATH: usize = 1024;
-const MAX_SNAPSHOT: usize = 200;
+pub(super) const MAX_SNAPSHOT: usize = 200;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]

@@ -131,4 +131,31 @@ assert.deepEqual(wire('result-read'), p.result('c2', { ok: true, lines: orca('te
 assert.deepEqual(wire('result-error'), { id: 'c1', ok: false, error: 'terminal not found' });
 assert.deepEqual(p.result('c3', { ok: false }), { id: 'c3', ok: false, error: 'failed' });
 
+// The panel's summary (spec 2026-12-06-orca-panel-design): the shared fixture reads as itself; another protocol,
+// an unknown agent, a bad handle and odd times are refused or cleaned; lists and strings are capped.
+{
+  const raw = JSON.parse(readFileSync(new URL('fixtures/protocol/summary.json', import.meta.url), 'utf8'));
+  const s = p.summaryOf(raw);
+  const { protocol, ...rest } = raw;
+  assert.equal(protocol, p.PROTOCOL);
+  assert.deepEqual(s, rest, 'the fixture Rust builds reads back unchanged');
+  assert.equal(p.summaryOf({ ...raw, protocol: p.PROTOCOL + 1 }), null);
+  assert.equal(p.summaryOf(null), null);
+  const odd = p.summaryOf({
+    ...raw,
+    at: -1,
+    petitions: [{ ...raw.petitions[0], agent: 'gemini', terminalId: '../etc', sinceMs: 'now', asks: 'x'.repeat(p.MAX_TITLE + 50) }, { dept: 'no name' }],
+    outside: Array.from({ length: p.MAX_SNAPSHOT + 5 }, (_, i) => ({ ...raw.outside[0], name: `n${i}` })),
+    vigil: { armed: 'yes', deadline: 9 },
+    quiet: 1,
+  });
+  assert.equal(odd.at, null);
+  assert.deepEqual(odd.petitions.map((x) => [x.agent, x.terminalId, x.sinceMs]), [['claude', null, null]], 'a row with no name is dropped');
+  assert.ok(Array.from(odd.petitions[0].asks).length <= p.MAX_TITLE + 1);
+  assert.equal(odd.outside.length, p.MAX_SNAPSHOT);
+  assert.deepEqual([odd.vigil, odd.quiet], [{ armed: false, deadline: 9 }, false], 'only a real true counts');
+  assert.equal(p.terminalOf(raw.petitions[0].terminalId), raw.petitions[0].terminalId);
+  assert.equal(p.terminalOf('term_x; rm'), null);
+}
+
 console.log('orca-plugin protocol: ok');

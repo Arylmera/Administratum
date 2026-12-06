@@ -852,6 +852,10 @@ fn poll_loop(app: AppHandle, demo: bool) {
             // the same for the departments' CI lamps: a remote client that connects late has them within a second
             emit(&app, "ci-lamps", hub.lamps());
             orcabridge::tick(now);
+            if !demo {
+                let vigil_state = lock(&app.state::<vigil::app::VigilBox>()).state().clone();
+                orcabridge::publish(&roster, &vigil_state, quiet::active(), &app.package_info().version.to_string(), now);
+            }
             let waiting = window::waiting_count(&roster);
             if tip != Some(waiting) {
                 tip = Some(waiting);

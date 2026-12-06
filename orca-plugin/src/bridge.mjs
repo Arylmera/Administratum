@@ -5,7 +5,7 @@
 import * as P from './protocol.mjs';
 
 /** This plugin's version (D11). `orca-plugin.json` holds the same value; a test keeps them equal. */
-export const PLUGIN_VERSION = '0.1.0';
+export const PLUGIN_VERSION = '0.2.0';
 /** The listener's port when settings.json does not name one; the Rust side's `server::DEFAULT_PORT`. */
 export const DEFAULT_PORT = 7771;
 /** The header that carries the secret. */
@@ -18,6 +18,8 @@ export const BATCH_MS = 100;
 export const MAX_QUEUE = 500;
 /** A held `GET /orca/next` ends after 25 s on the Rust side; past this the plugin gives up on it. */
 export const POLL_TIMEOUT_MS = 40000;
+/** The panel's summary request gives up after this long (the panel asks again 2 s later). */
+export const PANEL_TIMEOUT_MS = 3000;
 /** Bytes kept free in a batch for `{"events":[]}`. */
 const BODY_SLACK = 64;
 const utf8 = new TextEncoder();
@@ -252,6 +254,40 @@ export function createBridge(deps) {
     }
   }
 
+  /** The panel's data (D20, D25): Administratum's summary, or why there is none: `waiting` (none built yet), `old`
+   *  (an Administratum without the route), `offline` (not reachable, no settings, or the secret refused). */
+  async function panelSummary() {
+    if (!conf) {
+      try { conf = readConf(deps.readSettings()); } catch { conf = null; }
+      if (!conf) return { state: 'offline' };
+    }
+    try {
+      const r = await request('GET', '/orca/summary', null, { signal: AbortSignal.timeout(PANEL_TIMEOUT_MS) });
+      if (r.status === 200) {
+        const summary = P.summaryOf(await r.json());
+        return summary ? { state: 'ok', summary } : { state: 'old' };
+      }
+      if (r.status === 204) return { state: 'waiting' };
+      if (r.status === 404) return { state: 'old' };
+      if (r.status === 401) conf = null; // a new secret: the next ask re-reads the settings
+      return { state: 'offline' };
+    } catch {
+      return { state: 'offline' };
+    }
+  }
+
+  /** A petition row's click (D23): focus its Orca terminal, a valid handle only. */
+  async function panelFocus(input) {
+    const terminalId = P.terminalOf(input?.terminalId);
+    if (!terminalId) return { focused: false };
+    try {
+      const r = await deps.call('terminal.focus', { terminalId });
+      return { focused: r?.focused === true };
+    } catch {
+      return { focused: false };
+    }
+  }
+
   /** One connection: hello, then queued events and a snapshot, then long-polls until something breaks.
    *  Returns 'auth' (re-read settings), 'protocol' (refused) or 'down'. */
   async function session() {
@@ -325,6 +361,8 @@ export function createBridge(deps) {
       flushTimer = null;
     },
     onAgent,
+    panelSummary,
+    panelFocus,
     onWorkspaceCreated,
     onWorkspaceRemoved,
     onWorkspaceChanged,

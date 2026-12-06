@@ -46,7 +46,9 @@
       "../orca-plugin/README.md": "orca-plugin/README.md",
       "../orca-plugin/src/worker.ts": "orca-plugin/src/worker.ts",
       "../orca-plugin/src/bridge.mjs": "orca-plugin/src/bridge.mjs",
-      "../orca-plugin/src/protocol.mjs": "orca-plugin/src/protocol.mjs"
+      "../orca-plugin/src/protocol.mjs": "orca-plugin/src/protocol.mjs",
+      "../orca-plugin/src/panel.tsx": "orca-plugin/src/panel.tsx",
+      "../orca-plugin/src/panelview.mjs": "orca-plugin/src/panelview.mjs"
     },
     "windows": { "nsis": { "installerHooks": "./installer-hooks.nsh" } },
     "linux": { "deb": { "depends": ["libgtk-layer-shell0"] } },

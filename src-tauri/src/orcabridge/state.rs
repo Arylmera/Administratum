@@ -36,6 +36,8 @@ pub struct Bridge {
     hello: Option<Hello>,
     polls_open: usize,
     last_poll_end: Option<i64>,
+    /// The panel's summary (`summary.rs`), serialized, as the last poll tick built it.
+    summary: Option<String>,
 }
 
 /// The record's key: the session when Orca names it, else the terminal (F9, F16; the first event of a terminal agent
@@ -149,6 +151,14 @@ impl Bridge {
     }
 
     /// The agent Orca reports for a session, else for a terminal.
+    pub fn set_summary(&mut self, json: String) {
+        self.summary = Some(json);
+    }
+
+    pub fn summary(&self) -> Option<&str> {
+        self.summary.as_deref()
+    }
+
     pub fn agent(&self, session: Option<&str>, terminal: Option<&str>) -> Option<&AgentRec> {
         session.and_then(|s| self.agents.get(s)).or_else(|| terminal.and_then(|t| self.agents.values().find(|a| a.terminal_id.as_deref() == Some(t))))
     }

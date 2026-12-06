@@ -14,6 +14,7 @@ its developer notes: [`orca-plugin/`](../orca-plugin/README.md).
 | A session's card knows how Orca says its last turn ended (`success`, `failure`, `cancellation`, …) | Not shown |
 | A session started where the process environment had no `ORCA_TERMINAL_HANDLE` still gets its Orca terminal | No **Open in Orca** for that session |
 | **Open in Orca** and the screen read before an answer go through the plugin (about 30 ms) | Through the Orca CLI, one process per action (about 0.5 s) |
+| An **Administratum** tab in Orca's right sidebar (plugin 0.2.0, app 0.20.0): the petitions waiting on you (click one to go to its terminal), the sessions running outside Orca, and the Night Vigil, quiet hours and app version | Not shown |
 
 What it does **not** change:
 
@@ -60,6 +61,20 @@ orca plugin uninstall local.administratum
 `orca plugin disable local.administratum` turns it off without removing it. Administratum notices within 35 seconds
 and goes back to the CLI.
 
+## The Administratum tab
+
+Plugin 0.2.0 adds a tab at the end of the icon row of Orca's right sidebar (the `bot` icon). It shows, read-only:
+
+- **Petitions**: every session waiting on you, the same count as the tray. Click a row with an Orca terminal to go
+  to it.
+- **Outside Orca**: the sessions Administratum sees that Orca does not host (another terminal, an IDE, the desktop
+  app).
+- **Administratum**: Night Vigil (and its deadline), quiet hours, the app version.
+
+The tab asks Administratum every 2 seconds while you can see it, and not at all while it is hidden. An Administratum
+older than 0.20.0 answers nothing: the tab says so. Orca has no way for a plugin to open its own tab, so the
+status-bar item does not open it.
+
 ## Privacy
 
 - The plugin talks only to `127.0.0.1`, to Administratum's listener, which is bound to `127.0.0.1` itself and so is
@@ -67,6 +82,9 @@ and goes back to the CLI.
 - It sends agent states (session id, terminal handle, workspace id, title, state, outcome, times), worktree paths and
   branches of workspaces on this machine, and, when Administratum asks, the newest lines of one terminal's screen.
   Agents on SSH hosts or paired Orca servers are left out.
+- The tab receives, per session, its name, department, agent, state, time and title, and for a petition its question
+  and Orca terminal; never a folder, a transcript path or a branch. Titles and questions are masked for secrets
+  first.
 - Administratum keeps all of it in memory only. See [privacy.md](privacy.md).
 
 ## Troubleshooting

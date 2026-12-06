@@ -145,3 +145,31 @@ export function result(id, outcome) {
   }
   return { id, ok: true, lines };
 }
+
+const AGENTS = new Set(['claude', 'opencode', 'antigravity']);
+const list = (v) => (Array.isArray(v) ? v.slice(0, MAX_SNAPSHOT) : []);
+const time = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
+
+/** `GET /orca/summary`'s answer, checked: unknown agents, missing names and odd times are dropped or nulled, every
+ *  string capped. Null when it is not a summary of this protocol. */
+export function summaryOf(raw) {
+  if (!raw || typeof raw !== 'object' || raw.protocol !== PROTOCOL) return null;
+  const agent = (v) => (AGENTS.has(v) ? v : 'claude');
+  return {
+    app: str(raw.app, MAX_ID),
+    at: time(raw.at),
+    outside: list(raw.outside).filter((o) => str(o?.name, MAX_ID)).map((o) => ({
+      name: str(o.name, MAX_ID), dept: str(o.dept, MAX_ID), agent: agent(o.agent), status: str(o.status, MAX_ID),
+      sinceMs: time(o.sinceMs), title: str(o.title, MAX_TITLE),
+    })),
+    petitions: list(raw.petitions).filter((p) => str(p?.name, MAX_ID)).map((p) => ({
+      name: str(p.name, MAX_ID), dept: str(p.dept, MAX_ID), agent: agent(p.agent), sinceMs: time(p.sinceMs),
+      asks: str(p.asks, MAX_TITLE), terminalId: terminal(p.terminalId),
+    })),
+    vigil: { armed: raw.vigil?.armed === true, deadline: time(raw.vigil?.deadline) },
+    quiet: raw.quiet === true,
+  };
+}
+
+/** A terminal handle as the panel's focus request gives it, else null. */
+export const terminalOf = terminal;

@@ -98,6 +98,14 @@ pub struct Session {
     pub orca_outcome: Option<String>,
 }
 
+impl Session {
+    /// Waits on the user: a petition (`status` waiting) or a closing question. The one rule the tray's count and the
+    /// Orca panel's petitions share.
+    pub fn waits_on_person(&self) -> bool {
+        self.status == "waiting" || self.question.is_some()
+    }
+}
+
 /// The CI of a pushed commit: what the card line and the folder's lamp show (ci.rs).
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
