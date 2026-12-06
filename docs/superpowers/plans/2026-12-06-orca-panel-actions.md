@@ -28,7 +28,7 @@ one commit per step. Load `test-gates` before writing any test; each new gate is
 - [x] **P6 Docs and preview.** `docs/orca-plugin.md` (the tab is no longer read-only: actions, the switch, privacy, the
   "does not change" list), `privacy.md`, plugin README (what it does, files), `DEVELOPMENT.md` (`orcabridge/` row,
   `quiet.rs`), `tools/orca_panel_preview.html` sample data with the buttons and lamps, spec status.
-- [ ] **P7 Whole suite.** `cargo test`, `cargo clippy`, `cargo fmt --check`, every `ui/*.test.mjs` and
+- [x] **P7 Whole suite.** `cargo test`, `cargo clippy`, `cargo fmt --check`, every `ui/*.test.mjs` and
   `orca-plugin/*.test.mjs`, `orca plugin validate orca-plugin`.
 - [ ] **P8 Live check (the user approves the plugin update in Orca).** Dev build: Settings > System offers the update
   0.2.0 → 0.3.0; switch on; silence from Orca (the tray tooltip changes), open a lamp's page, arm then cancel the Vigil
