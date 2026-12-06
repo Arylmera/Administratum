@@ -27,7 +27,7 @@ decision of its own), the Chronicon (O6, later).
 | **D22** | **No path field is ever copied.** No `cwd`, transcript path or worktree path goes into the summary: a name, a department and a title say which session it is. `title` and the petition's `asks` come from transcripts and may hold a path or a command: both pass `mask::mask` and the card's caps. A test puts a sentinel in every path field of a session and fails if it reaches the serialized summary. |
 | **D23** | **Focus uses the plugin's own access.** A click on an Orca session's petition calls `terminal.focus` from the worker (already granted: `workspace:write`). No new capability; the panel is a contribution, so 0.2.0 still needs a new approval (F20), which the Settings button asks for. |
 | **D25** | **The protocol stays at 1.** `/orca/summary` is a new route on the same listener; a plugin 0.2.0 talking to an app without it (0.19.0 until 0.20.0 ships) gets 404, and the panel says "this Administratum is too old for the panel" while the bridge keeps working. A protocol bump would turn the whole bridge to `protocol?` for a mismatch the panel can handle alone. |
-| **D24** | **The panel draws with Orca's theme variables** (`--orca-*`, as the Cogitator does), and follows `window.orca.on('theme')`. Text from the summary is set as text, never as markup. |
+| **D24** | **A components panel** (`"ui": "components"`, as Orca's `worker-panel` template makes): Orca's own components (`List`, `Badge`, `RelativeTime`, …) in TSX with no build step, so it takes Orca's theme by itself and never renders DOM; text from the summary can only be text. *Was:* an HTML panel with Orca's theme variables. |
 
 ## Wire
 
@@ -51,16 +51,30 @@ strings capped like the events'. `terminalId` only when the session has a valid 
 
 ## Panel
 
-`orca-plugin/src/panel.html` + `panel.js` (`contributes.panels`, `"ui": "html"`, id `hall`, title
-`Administratum`). Three sections in the order O5, O4, O7: petitions first, since they wait on a person. An empty
+`orca-plugin/src/panel.tsx` (`contributes.panels`, `"ui": "components"`, id `hall`, title `Administratum`,
+icon `bot`). Three sections in the order O5, O4, O7: petitions first, since they wait on a person. An empty
 section says so in one line. Not connected (Administratum not running): one line and the time of the last answer.
-The rendering is split: `src/panelview.mjs` is pure (summary in, sections and rows of plain strings out), tested by node in CI with no DOM; `panel.js` builds the nodes with `textContent` only, and a test fails if it holds `innerHTML` or `insertAdjacentHTML`. The worker's handlers (`adm.summary`, `adm.focus`) live in `bridge.mjs` with injected dependencies, so CI tests them; `worker.ts` stays wiring.
+The rendering is split: `src/panelview.mjs` is pure (summary in, sections and rows of plain strings out), tested by node in CI; `panel.tsx` only maps those rows to Orca components, and polls while `ctx.visible` is true (F38). The worker's handlers (`adm.summary`, `adm.focus`) live in `bridge.mjs` with injected dependencies, so CI tests them; `worker.ts` stays wiring.
 
 ## Findings
 
 - **F37** (2026-12-06, live roster) Orca's chat-native sessions carry no terminal handle: here every Claude Code session in an Orca chat, and an Antigravity session in Orca's `chat-scratch` folder, had `orca: null`. "No handle" alone does not mean "outside Orca"; the plugin's agents (joined by session id, as `merge` does) are the other half of the rule. Whether Orca's `agents.list` reports chat-native sessions at all is checked in P0.
 
-## Open questions for P0
+## P0 findings (2026-12-06, Orca 1.4.291, host API 1.10, probe `local.adm-probe`, unloaded after)
+
+- **F38** (Q-P1) A panel's timers stop while its tab is hidden: ticks every 2 s with `visible=true`, then nothing for
+  18 s while another tab was shown, then ticks again; no tick ever said `visible=false`. The poll of D20 costs nothing
+  while hidden; the panel still checks `ctx.visible` in case a later Orca keeps hidden panels running.
+- **F39** (Q-P2) No host method opens a plugin's panel: the worker's and the panel's method lists (`orca plugin types`)
+  have none, and `commands.run` only toggles Orca's own sidebars (`sidebar.right.toggle`, …). The status-bar item
+  cannot open the tab; it stays as it is. The probe's status-bar command logged nothing after the click.
+- **F40** (Q-P3) A plugin's tab goes at the end of the right sidebar's icon row, after the other plugins' (screenshot:
+  `orca plugin shot --window`). `orca plugin open <key>` shows it.
+- **F41** (Q-P4) `agents.list` per workspace lists chat-native Claude Code sessions with their `sessionId` and
+  `terminalId: null` (4 of 4 here, this session included). So F37's rule holds for them. An Antigravity session in
+  Orca's chat-scratch folder was not listed: it would show under O4. Accepted for v1.
+
+## Open questions for P0 (answered above)
 
 - **Q-P1** Does a panel stay alive (timers run) while its tab is hidden? Decides whether D20 needs a visibility check.
 - **Q-P2** Can the status-bar item open the panel (a `command` that shows it)? If yes, clicking **Administratum ✓**
