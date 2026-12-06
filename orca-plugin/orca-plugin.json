@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "administratum",
   "name": "Administratum",
-  "version": "0.1.0",
-  "description": "Sends Orca's agent and workspace states to Administratum, the desktop agent roster, over its local loopback listener.",
+  "version": "0.2.0",
+  "description": "Sends Orca's agent and workspace states to Administratum, the desktop agent roster, over its local loopback listener, and shows what Administratum knows in a sidebar panel.",
   "engines": {
     "orca": ">=1.4.291"
   },
@@ -22,6 +22,15 @@
       { "on": "workspace.created" },
       { "on": "workspace.removed" },
       { "on": "workspace.changed" }
+    ],
+    "panels": [
+      {
+        "id": "hall",
+        "title": "Administratum",
+        "icon": "bot",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
     ],
     "statusBarItems": [
       {
