@@ -125,6 +125,12 @@ fn split_words(s: &str) -> Vec<String> {
 
 /// Quiet-hours settings as saved by the UI (adm.quiet/"1", adm.quietFrom/adm.quietTo, minutes after
 /// midnight as strings): defaults to off, 1320 (22:00), 480 (8:00) on a missing or unparsable value.
+/// The theme chosen in the UI (`adm.theme`), for the Orca panel's banner (O11): an id of at most 32 lowercase
+/// letters, digits, `-` or `_`, else None. The plugin shows a banner only for the built-in ids it ships.
+pub fn theme_from(v: &serde_json::Value) -> Option<String> {
+    v["adm.theme"].as_str().filter(|t| !t.is_empty() && t.len() <= 32 && t.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')).map(str::to_string)
+}
+
 pub fn quiet_from_settings(v: &serde_json::Value) -> (bool, u16, u16) {
     let num = |key: &str, default: u16| v[key].as_str().and_then(|s| s.parse().ok()).unwrap_or(default);
     (v["adm.quiet"].as_str() == Some("1"), num("adm.quietFrom", 1320), num("adm.quietTo", 480))
@@ -186,6 +192,15 @@ mod tests {
         assert_eq!(public(file.clone()), json!({"adm.muted": "1", "bridgework": "ui"}), "the UI and the LAN view never see bridge.*");
         let ui = json!({"adm.muted": "0", "bridge.secret": "forged", "bridgework": "ui"});
         assert_eq!(merge_ui(&file, &ui), json!({"adm.muted": "0", "bridge.secret": "s3cr3t", "bridge.port": 7771, "bridgework": "ui"}), "a UI save neither drops nor forges them");
+    }
+
+    #[test]
+    fn theme_from_takes_a_plain_id_only() {
+        assert_eq!(theme_from(&json!({"adm.theme": "tier2"})).as_deref(), Some("tier2"));
+        assert_eq!(theme_from(&json!({"adm.theme": "pack_a-1"})).as_deref(), Some("pack_a-1"));
+        for bad in [json!({}), json!({"adm.theme": ""}), json!({"adm.theme": "../x"}), json!({"adm.theme": "Tier2"}), json!({"adm.theme": "a".repeat(33)}), json!({"adm.theme": 3})] {
+            assert_eq!(theme_from(&bad), None, "{bad}");
+        }
     }
 
     #[test]

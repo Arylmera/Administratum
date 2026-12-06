@@ -150,12 +150,54 @@ assert.deepEqual(p.result('c3', { ok: false }), { id: 'c3', ok: false, error: 'f
     quiet: 1,
   });
   assert.equal(odd.at, null);
-  assert.deepEqual(odd.petitions.map((x) => [x.agent, x.terminalId, x.sinceMs]), [['claude', null, null]], 'a row with no name is dropped');
+  assert.deepEqual(odd.petitions.map((x) => [x.agent, x.terminalId, x.sinceMs]), [[null, null, null]], 'a row with no name is dropped; an unknown agent has no label (F56)');
   assert.ok(Array.from(odd.petitions[0].asks).length <= p.MAX_TITLE + 1);
   assert.equal(odd.outside.length, p.MAX_SNAPSHOT);
   assert.deepEqual([odd.vigil, odd.quiet], [{ armed: false, deadline: 9 }, false], 'only a real true counts');
+  assert.equal(s.theme, 'tier2');
+  assert.deepEqual(['../x', 'Tier2', 3, 'a'.repeat(33)].map((theme) => p.summaryOf({ ...raw, theme }).theme), [null, null, null, null], 'a theme is a plain id or nothing');
   assert.equal(p.terminalOf(raw.petitions[0].terminalId), raw.petitions[0].terminalId);
   assert.equal(p.terminalOf('term_x; rm'), null);
+}
+
+// What the panel shows is cleaned (F55): escape sequences, control and direction characters dropped, blanks are no
+// name; times a Date cannot hold, and 0, are no time (F57); the palette keeps custom properties with colour values
+// and a shipped font only (O12).
+{
+  const raw = JSON.parse(readFileSync(new URL('fixtures/protocol/summary.json', import.meta.url), 'utf8'));
+  const C = (n) => String.fromCharCode(n);
+  const dirty = 'a' + C(0x202e) + 'b' + C(0x1b) + '[31mred' + C(0x1b) + '[0m' + C(7) + C(10) + 'next' + C(0x2066);
+  const s = p.summaryOf({
+    ...raw,
+    petitions: [{ ...raw.petitions[0], asks: dirty, sinceMs: 0 }, { ...raw.petitions[0], name: '   ' }],
+    vigil: { armed: true, deadline: 9e15 },
+    palette: { '--bg': '#060404', '--ink': 'rgb(214, 199, 159)', '--display': "'Pirata One', serif", '--red': 'url(x)', color: '#fff', '--x': 'var(--y)', '--font': 'Comic Sans' },
+  });
+  assert.equal(s.petitions.length, 1, 'a blank name is no row');
+  assert.equal(s.petitions[0].asks, 'abred next', 'dropped, not turned into spaces; a line break still folds to one (F92)');
+  assert.equal(s.petitions[0].sinceMs, null);
+  assert.equal(s.vigil.deadline, null);
+  assert.deepEqual(s.palette, { '--bg': '#060404', '--ink': 'rgb(214, 199, 159)', '--display': "'Pirata One', serif" });
+  assert.deepEqual(p.summaryOf({ ...raw, palette: [1] }).palette, {});
+  // OSC sequences (a hyperlink, a window title) go whole, and so does the Arabic letter mark (F92).
+  const osc = C(0x1b) + ']8;;https://example.com' + C(7) + 'Click' + C(0x1b) + ']8;;' + C(0x1b) + '\\ ' + C(0x1b) + ']0;title' + C(7) + 'Q9' + C(0x61c) + ': build';
+  assert.equal(p.summaryOf({ ...raw, petitions: [{ ...raw.petitions[0], asks: osc }] }).petitions[0].asks, 'Click Q9: build');
+  // Only the keys Administratum sends (F96): look.rs PALETTE, one list, a Rust test reads this one.
+  assert.equal(p.PALETTE.length, 36);
+  assert.deepEqual(p.summaryOf({ ...raw, palette: { '--bg': '#000', '--card': '#fff', '--orca-x': '#fff' } }).palette, { '--bg': '#000' });
+}
+
+// Trojan Source (F68): no plugin source carries a direction-override character.
+{
+  const { readdirSync } = await import('node:fs');
+  const ch = (n) => String.fromCharCode(n);
+  const bidi = new RegExp('[' + ch(0x200e) + ch(0x200f) + ch(0x202a) + '-' + ch(0x202e) + ch(0x2066) + '-' + ch(0x2069) + ']');
+  const files = ['src', 'panel'].flatMap((d) => readdirSync(new URL(d + '/', import.meta.url)).map((f) => d + '/' + f));
+  assert.ok(files.length >= 6);
+  for (const f of files) assert.ok(!bidi.test(readFileSync(new URL(f, import.meta.url), 'utf8')), f + ' has a direction-override character');
+  // Nor a control character (a mangled escape writes one, F68): only tab and line breaks.
+  const control = new RegExp('[' + ch(0) + '-' + ch(8) + ch(11) + ch(12) + ch(14) + '-' + ch(31) + ch(127) + ']');
+  for (const f of files) assert.ok(!control.test(readFileSync(new URL(f, import.meta.url), 'utf8')), f + ' has a control character');
 }
 
 console.log('orca-plugin protocol: ok');

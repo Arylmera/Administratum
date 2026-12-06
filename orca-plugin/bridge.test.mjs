@@ -29,7 +29,8 @@ const settings = (secret = SECRET, port = 7771) => JSON.stringify({ 'bridge.port
  */
 function world({ listener, settingsText = [settings()], host = {}, maxSleeps = 10 } = {}) {
   const w = { clock: 1_000_000, requests: [], calls: [], logs: [], statuses: [], sleeps: [], timers: [], holds: [], reads: 0 };
-  const respond = (status, body, raw) => ({ status, ok: status >= 200 && status < 300, json: async () => (raw === undefined ? body : JSON.parse(raw)), text: async () => raw ?? JSON.stringify(body ?? '') });
+  w.cancelled = 0;
+  const respond = (status, body, raw) => ({ status, ok: status >= 200 && status < 300, body: { cancel: async () => { w.cancelled += 1; } }, json: async () => (raw === undefined ? body : JSON.parse(raw)), text: async () => raw ?? JSON.stringify(body ?? '') });
   w.listen = listener ?? ((m, path) => {
     if (path === '/orca/hello') return { status: 200, body: { protocol: PROTOCOL, accepted: true } };
     if (path === '/orca/events') return { status: 204 };
@@ -38,9 +39,10 @@ function world({ listener, settingsText = [settings()], host = {}, maxSleeps = 1
   w.deps = {
     fetch: (url, init) => {
       const u = new URL(url);
-      const req = { method: init.method, path: u.pathname, port: Number(u.port), headers: init.headers, body: init.body ? JSON.parse(init.body) : null };
+      const req = { method: init.method, path: u.pathname, port: Number(u.port), headers: init.headers, body: init.body ? JSON.parse(init.body) : null, redirect: init.redirect };
       w.requests.push(req);
-      const a = w.listen(req.method, req.path, req.headers, req.body);
+      const a = w.listen(req.method, req.path, req.headers, req.body, req.port);
+      if (a?.fail) return Promise.reject(new TypeError('fetch failed'));
       if (a) return Promise.resolve(respond(a.status, a.body, a.raw));
       return new Promise((resolve, reject) => {
         w.holds.push(() => resolve(respond(204)));
@@ -395,21 +397,45 @@ async function connected(opts) {
 {
   const summary = read('fixtures/protocol/summary.json');
   const states = [];
-  for (const [status, body, want] of [[200, summary, 'ok'], [204, undefined, 'waiting'], [404, undefined, 'old'], [200, { protocol: 99 }, 'old'], [500, undefined, 'offline']]) {
+  for (const [status, body, want] of [[200, summary, 'ok'], [204, undefined, 'waiting'], [404, undefined, 'old'], [200, { protocol: 99 }, 'plugin-old'], [200, { protocol: 0 }, 'old'], [500, undefined, 'offline']]) {
     const w = world({ listener: (m, path) => (path === '/orca/summary' ? { status, body } : null) });
     const a = await w.bridge.panelSummary();
     states.push(a.state);
-    assert.deepEqual(w.requests.map((r) => [r.method, r.path, r.headers['X-Adm-Bridge']]), [['GET', '/orca/summary', SECRET]]);
+    assert.deepEqual(w.requests.map((r) => [r.method, r.path, r.headers['X-Adm-Bridge'], r.redirect]), [['GET', '/orca/summary', SECRET, 'error']], 'never follows a redirect');
     if (want === 'ok') assert.equal(a.summary.petitions[0].name, 'adm-7');
   }
-  assert.deepEqual(states, ['ok', 'waiting', 'old', 'old', 'offline']);
+  assert.deepEqual(states, ['ok', 'waiting', 'old', 'plugin-old', 'old', 'offline'], 'a newer protocol asks to update the plugin (F59)');
   const none = world({ settingsText: [null] });
   assert.deepEqual(await none.bridge.panelSummary(), { state: 'offline' }, 'no settings: no request');
   assert.equal(none.requests.length, 0);
-  // A 401 drops the secret: the next ask reads the settings again.
+  // A 401 reads the settings again and tries once more at once (F59): no flash of "offline".
   const w = world({ settingsText: [settings('b'.repeat(32)), settings()], listener: (m, path, h) => (h['X-Adm-Bridge'] === SECRET ? { status: 200, body: summary } : { status: 401 }) });
-  assert.equal((await w.bridge.panelSummary()).state, 'offline');
   assert.equal((await w.bridge.panelSummary()).state, 'ok');
+  assert.equal(w.requests.length, 2);
+  // A failed connection drops the settings: Administratum restarted on another port is found (F53).
+  const moved = world({ settingsText: [settings(SECRET, 7771), settings(SECRET, 7772)], listener: (m, path, h, b, port) => (port === 7771 ? { fail: true } : { status: 200, body: summary }) });
+  assert.equal((await moved.bridge.panelSummary()).state, 'offline');
+  assert.equal((await moved.bridge.panelSummary()).state, 'ok');
+  assert.deepEqual(moved.requests.map((r) => r.port), [7771, 7772]);
+  assert.ok(moved.logs.some((l) => l.startsWith('panel: summary not read')), 'the failure is logged (F62)');
+  assert.ok(!moved.logs.some((l) => l.includes(SECRET)), 'never the secret');
+  // The panel's refusals never drop the main loop's settings (F69): its next long-poll still goes out.
+  {
+    const c = await connected({ listener: (m, path) => {
+      if (path === '/orca/hello') return { status: 200, body: { protocol: PROTOCOL, accepted: true } };
+      if (path === '/orca/events') return { status: 204 };
+      if (path === '/orca/summary') return { status: 401 };
+      return null;
+    } });
+    assert.equal((await c.bridge.panelSummary()).state, 'offline');
+    c.release();
+    for (let i = 0; i < 5; i++) await settle();
+    assert.equal(c.holds.length, 1, 'the main loop polls again');
+    assert.ok(c.requests.filter((r) => r.path === '/orca/next').length >= 1);
+    assert.equal(c.requests.filter((r) => r.path === '/orca/hello').length, 0, 'no reconnect: the session kept its settings');
+    c.bridge.stop();
+    await c.run;
+  }
 
   const T = summary.petitions[0].terminalId;
   const f = world({ host: { 'terminal.focus': { focused: true } } });
@@ -419,6 +445,54 @@ async function connected(opts) {
   assert.deepEqual(f.calls, [{ method: 'terminal.focus', params: { terminalId: T } }], 'only the valid handle reaches Orca');
   const g = world({ host: { 'terminal.focus': () => { throw new Error('gone'); } } });
   assert.deepEqual(await g.bridge.panelFocus({ terminalId: T }), { focused: false });
+}
+
+// Second review (F90, F95, F98).
+{
+  const summary = read('fixtures/protocol/summary.json');
+  // Another service on the old port answers anything but a summary (F90): the settings are read again, so the
+  // secret stops going there and Administratum is found on its new port.
+  for (const status of [404, 500, 200]) {
+    const w = world({ settingsText: [settings(SECRET, 7771), settings(SECRET, 7772)], listener: (m, path, h, b, port) => (port === 7771 ? { status, body: status === 200 ? {} : undefined } : { status: 200, body: summary }) });
+    await w.bridge.panelSummary();
+    assert.equal((await w.bridge.panelSummary()).state, 'ok', `after ${status}`);
+    assert.deepEqual(w.requests.map((r) => r.port), [7771, 7772]);
+  }
+  // A refused answer's body is let go, never left open (F95).
+  const r = world({ listener: () => ({ status: 500 }) });
+  await r.bridge.panelSummary();
+  assert.equal(r.cancelled, 1);
+  // A slow failure on old settings never drops newer ones (F95): no extra settings read.
+  {
+    const w = world({ settingsText: [settings(SECRET, 7771), settings(SECRET, 7772)], listener: (m, path, h, b, port) => (port === 7772 ? { status: 200, body: summary } : null) });
+    const inner = w.deps.fetch, held = [];
+    w.deps.fetch = (url, init) => (url.includes(':7771/') ? new Promise((res, rej) => held.push(rej)) : inner(url, init));
+    const a = w.bridge.panelSummary();
+    const b = w.bridge.panelSummary();
+    held[1](new TypeError('fetch failed'));
+    assert.equal((await b).state, 'offline');
+    assert.equal((await w.bridge.panelSummary()).state, 'ok', 'new settings, new port');
+    held[0](new TypeError('fetch failed'));
+    await a;
+    assert.equal((await w.bridge.panelSummary()).state, 'ok');
+    assert.equal(w.requests.filter((q) => q.port === 7772).length, 2, 'still on the new settings');
+    assert.equal(w.reads, 2, 'the late failure dropped nothing: no third read');
+  }
+  // Every failed focus is logged (F98), and a "starting" answer clears the summary's last log, so a second outage is
+  // logged too.
+  const T = summary.petitions[0].terminalId;
+  const g = world({ host: { 'terminal.focus': () => { const e = new Error('gone'); e.code = 'gone'; throw e; } } });
+  await g.bridge.panelFocus({ terminalId: T });
+  await g.bridge.panelFocus({ terminalId: T });
+  assert.equal(g.logs.filter((l) => l.startsWith('panel: focus failed')).length, 2);
+  let status = 500;
+  const o = world({ listener: () => ({ status }) });
+  await o.bridge.panelSummary();
+  status = 204;
+  await o.bridge.panelSummary();
+  status = 500;
+  await o.bridge.panelSummary();
+  assert.equal(o.logs.filter((l) => l === 'panel: summary HTTP 500').length, 2);
 }
 
 console.log('bridge: ok');
