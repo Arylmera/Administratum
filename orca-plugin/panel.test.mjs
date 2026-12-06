@@ -142,6 +142,16 @@ const NOW = summary.at + 60_000;
   assert.equal(live.textContent, 'It did not work.');
 }
 
+// Every name the panel asks the worker for has a handler there, and the reverse: a typo on either side would only show
+// in Orca, as "Administratum did not answer" (worker.test.ts runs under `orca plugin test`, not in CI).
+{
+  const names = (f, re) => [...readFileSync(new URL(f, import.meta.url), 'utf8').matchAll(re)].map((m) => m[1]).sort();
+  const asked = [...new Set(names('panel/panel.mjs', /orca\.plugin\.request\('([^']+)'/g))];
+  const handled = names('src/worker.ts', /orca\.panels\.handle\('([^']+)'/g);
+  assert.deepEqual(asked, ['adm.act', 'adm.focus', 'adm.summary'], 'the panel asks for these');
+  assert.deepEqual(handled, asked, 'the worker handles exactly what the panel asks for');
+}
+
 // No markup API in the page's code.
 for (const f of ['panel/panel.mjs', 'src/panelview.mjs', 'src/panelpoll.mjs', 'src/panelacts.mjs']) {
   const code = readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '');

@@ -64,6 +64,22 @@ const summaryAt = (at) => ({ state: 'ok', summary: { at } });
   assert.equal(w.acts.state().busy, null);
 }
 
+// The race (D33): a summary from a tick that began after the click but before the act landed shows the old state, so
+// it does not end the busy state; one begun after the answer does.
+{
+  let land;
+  const w = world(() => new Promise((r) => { land = r; }));
+  const click = w.acts.click(silence);
+  const clicked = w.clock;
+  w.clock += 300; // the act takes 300 ms
+  land({ ok: true });
+  await click;
+  w.acts.seen(summaryAt(clicked + 100));
+  assert.equal(w.acts.state().busy, 'silence', 'a tick between the click and the answer is not the answer');
+  w.acts.seen(summaryAt(w.clock + 1));
+  assert.equal(w.acts.state().busy, null);
+}
+
 // A failed act: busy ends, a line under its section says why, the poll still asks; the line ends by time or a click.
 {
   for (const [answer, text] of [

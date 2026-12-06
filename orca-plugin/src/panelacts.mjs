@@ -56,6 +56,8 @@ export function createActs(deps) {
     deps.redraw();
     let r;
     try { r = await deps.request(button.act); } catch { r = null; }
+    // A tick that began before the act landed builds a summary of the old state: only one begun after the answer counts.
+    if (r?.ok === true && busy?.key === button.key) busy.since = deps.now();
     if (r?.ok !== true) {
       busy = null;
       stop('busy');
