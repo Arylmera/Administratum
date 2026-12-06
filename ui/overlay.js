@@ -104,7 +104,9 @@ export function renderPlaques(blocks) {
       if (k.startsWith('b:') && !REMOTE) { el.classList.add('open'); el.title = 'Open the folder'; el.onclick = () => openDept(k.slice(2)); }
     }
     if (k.startsWith('r:')) el.classList.toggle('dim', cls.endsWith(' dim')); // a room fills or empties under its plaque
-    const floor = !wall && k.startsWith('b:') && view.mode === '39' && !strip(); // in 39° a department's name lies on the floor (P39's floor axes)
+    // in 39° a department's name lies on the floor (P39's floor axes), and so does the break-out room's under its fence:
+    // standing upright it would cover the floor plaque of the department packed last in the room
+    const floor = !wall && (k.startsWith('b:') || k === 'breakout') && view.mode === '39' && !strip();
     const css = { left: `${x * scale}px`, top: `${y * scale}px`, maxWidth: maxWidth ? `${maxWidth * scale}px` : '', borderColor: color ?? '', color: color ?? '',
       width: width ? `${width * scale}px` : '', transform: wall ? WALL39 : up ? 'translateY(-100%)' : floor ? FLOOR39 : '', transformOrigin: floor || wall ? '0 0' : '', textAlign: wall ? 'center' : '' };
     if (el.dataset.text !== `${text}|${branch}`) {
