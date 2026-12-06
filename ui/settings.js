@@ -613,6 +613,7 @@ function syncForm(form, field, hooks, login) {
   field('login').disabled = login === null;
   field('updateCheck').checked = store.get('adm.updateCheck', '1') !== '0';
   field('packCheck').checked = store.get('adm.packCheck', '1') !== '0'; // read by the backend at start (main.rs)
+  field('orcaActions').checked = store.get('adm.orcaActions', '0') === '1'; // orcabridge actions_from: off by default
   for (const k in MONITOR) {
     const el = field(k);
     if (el.type === 'checkbox') el.checked = monitorGet(k) === '1';
@@ -661,7 +662,7 @@ function onChange(e, { field, hooks, setPlace, readLogin, applyRemote, readStatu
   else if (k === 'vigilDeadline') store.set('adm.vigilDeadline', String(minutesOf(el.value) ?? '')); // read by the backend at arm time
   else if (k === 'openWith' || k === 'openCmd') store.set(`adm.${k}`, el.value);
   else if (k === 'login') { el.disabled = true; readLogin(el.checked); return; }
-  else if (k === 'updateCheck' || k === 'packCheck') store.set(`adm.${k}`, el.checked ? '1' : '0');
+  else if (k === 'updateCheck' || k === 'packCheck' || k === 'orcaActions') store.set(`adm.${k}`, el.checked ? '1' : '0');
   else if (k === 'mailbox' || k === 'mailboxToast') store.set(`adm.${k}`, el.checked ? '1' : '0');
   else if (k in MAILBOX_OK) {
     const v = el.value.trim(), set = el.closest('#mailbox-prefs'), err = set.querySelector('.mb-err');
@@ -692,6 +693,7 @@ function resetAll(hooks, setPlace) {
   store.set('adm.openWith', 'explorer');
   store.set('adm.updateCheck', '1');
   store.set('adm.packCheck', '1');
+  store.set('adm.orcaActions', '0');
   store.set('adm.vigilDeadline', '');
   for (const k in MONITOR) store.set(`adm.${k}`, MONITOR[k]);
   for (const k in MAILBOX) store.set(`adm.${k}`, MAILBOX[k]);

@@ -250,6 +250,14 @@ assert.equal(field('theme').value, T.id);
   assert.equal(store.get('adm.mailboxToast'), '0');
   change('mailboxToast', true);
   assert.equal(store.get('adm.mailboxToast'), '1');
+  // The Orca panel's actions (orcabridge actions_from): off by default, in the Orca plugin card; left on for the reset.
+  assert.equal(field('orcaActions').checked, false, 'Orca panel actions off by default');
+  assert.ok(field('orcaActions').closest('#orca-plugin'), 'in the Orca plugin card');
+  change('orcaActions', true);
+  assert.equal(store.get('adm.orcaActions'), '1');
+  change('orcaActions', false);
+  assert.equal(store.get('adm.orcaActions'), '0');
+  change('orcaActions', true);
   change('mailboxRepo', ' Octo/Repo ');
   assert.equal(store.get('adm.mailboxRepo'), 'Octo/Repo', 'trimmed');
   assert.equal(hallMailbox.on, true, 'on with a repo: the hall keeps the corner');
@@ -394,7 +402,7 @@ assert.deepEqual(seen.filter(s => s[0] === 'mode' || s[0] === 'muted'), [['mode'
 {
   const html = parse(readFileSync(new URL('./index.html', import.meta.url), 'utf8'));
   const keys = [...Object.keys(settings), ...Object.keys(MONITOR), ...Object.keys(MAILBOX), 'lat', 'lon', 'idleFps', 'pauseHidden', 'questions', 'questionToast',
-    'quietOn', 'quietFrom', 'quietTo', 'vigilDeadline', 'openWith', 'openCmd', 'login', 'updateCheck', 'packCheck', 'world', 'theme', 'view',
+    'quietOn', 'quietFrom', 'quietTo', 'vigilDeadline', 'openWith', 'openCmd', 'login', 'updateCheck', 'packCheck', 'orcaActions', 'world', 'theme', 'view',
     'mode', 'chime', 'scale', 'scaleAuto', 'remoteOn', 'remoteActions', 'remotePort'];
   assert.ok(keys.length >= 45 && new Set(keys).size === keys.length, 'the list names each key once');
   for (const k of keys) assert.equal(html.querySelectorAll(`[name="${k}"]`).length, 1, `${k} has exactly one control`);
@@ -443,6 +451,8 @@ assert.equal(field('reportDir').value, '');
 assert.ok(stuckOpts.every(n => !field(n).disabled) && field('reportDir').disabled);
 // ... and the Mailbox card: off, no repo or label, toast on.
 assert.deepEqual(['adm.mailbox', 'adm.mailboxRepo', 'adm.mailboxMe', 'adm.mailboxToast'].map(k => store.get(k)), ['0', '', '', '1']);
+assert.equal(store.get('adm.orcaActions'), '0', 'reset: the Orca panel acts no more');
+assert.equal(field('orcaActions').checked, false);
 assert.equal(field('mailbox').checked, false);
 assert.equal(field('mailboxRepo').value, '', 'reset clears an invalid entry');
 assert.equal(field('mailboxRepo').getAttribute('aria-invalid'), null);
@@ -700,6 +710,11 @@ console.log('packs ok');
   ];
   await reopen();
   assert.equal(invoked('integration_status').length > 0, true, 'opening the panel reads the status');
+  // the Orca panel switch shows what is stored when the panel opens (orcabridge actions_from reads the same key)
+  store.set('adm.orcaActions', '1'); await reopen();
+  assert.equal(field('orcaActions').checked, true, 'a stored 1 shows on');
+  store.set('adm.orcaActions', '0'); await reopen();
+  assert.equal(field('orcaActions').checked, false);
   tab('status').click(); await flush();
   const rows = [...document.querySelectorAll('#prefs .st-row')];
   assert.deepEqual(rows.map(r => r.querySelector('.st-name').textContent), ['gh', 'remote', 'toast']);
