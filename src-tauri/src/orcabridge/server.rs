@@ -33,6 +33,7 @@ pub enum Route {
     Events,
     Next,
     Result,
+    Summary,
 }
 
 /// 127.0.0.0/8 or ::1, an IPv4-mapped address judged as its v4.
@@ -59,6 +60,7 @@ pub fn route(method: &str, target: &str, headers: &[(String, String)], peer: Opt
         ("POST", "/orca/events") => Route::Events,
         ("GET", "/orca/next") => Route::Next,
         ("POST", "/orca/result") => Route::Result,
+        ("GET", "/orca/summary") => Route::Summary,
         _ => Route::Status(404),
     }
 }
@@ -186,6 +188,14 @@ fn serve(stream: TcpStream, peer: Option<IpAddr>, s: &Shared) {
                 None => respond(&mut w, 204, None),
             }
         }
+        // The Orca panel's data (D20): the last summary the poll loop built; 204 before the first.
+        Route::Summary => {
+            let json = crate::lock(&s.state).summary().map(str::to_string);
+            match json {
+                Some(j) => respond(&mut w, 200, Some(&j)),
+                None => respond(&mut w, 204, None),
+            }
+        }
         Route::Result => match body(&mut r).and_then(|b| parse::<Reply>(&b)).and_then(|x| x.check().map(|_| x).map_err(|_| 400)) {
             Ok(reply) => {
                 s.commands.reply(reply); // a result nobody waits for any more is dropped
@@ -245,6 +255,9 @@ mod tests {
         assert_eq!(route("POST", "/orca/events", &ok, lo(), 7771, SECRET), Route::Events);
         assert_eq!(route("GET", "/orca/next", &ok, lo(), 7771, SECRET), Route::Next);
         assert_eq!(route("POST", "/orca/result", &ok, lo(), 7771, SECRET), Route::Result);
+        assert_eq!(route("GET", "/orca/summary", &ok, lo(), 7771, SECRET), Route::Summary);
+        assert_eq!(route("GET", "/orca/summary", &headers(&[("host", "127.0.0.1:7771")]), lo(), 7771, SECRET), Route::Status(401), "the summary needs the secret too");
+        assert_eq!(route("GET", "/orca/summary", &ok, Some("192.168.1.20".parse().unwrap()), 7771, SECRET), Route::Status(403));
         assert_eq!(route("GET", "/orca/hello", &ok, lo(), 7771, SECRET), Route::Status(404), "wrong method");
         assert_eq!(route("POST", "/api/answer_petition", &ok, lo(), 7771, SECRET), Route::Status(404), "no remote-view route here");
         let lan = Some("192.168.1.20".parse().unwrap());
@@ -312,6 +325,16 @@ mod tests {
         assert!(!state.lock().unwrap().connected(1_000), "no poll yet");
         assert_eq!(send(p, "GET", "/orca/next", Some(SECRET), "").0, 204);
         assert!(state.lock().unwrap().connected(1_000), "a poll ended just now");
+    }
+
+    #[test]
+    fn the_summary_is_the_last_one_built() {
+        let (srv, state, _) = server(Duration::from_millis(10));
+        let p = srv.port();
+        assert_eq!(send(p, "GET", "/orca/summary", Some(SECRET), ""), (204, String::new()), "none built yet");
+        state.lock().unwrap().set_summary(r#"{"protocol":1}"#.into());
+        assert_eq!(send(p, "GET", "/orca/summary", Some(SECRET), ""), (200, r#"{"protocol":1}"#.to_string()));
+        assert_eq!(send(p, "GET", "/orca/summary", None, "").0, 401);
     }
 
     #[test]

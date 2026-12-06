@@ -8,6 +8,7 @@ pub mod install;
 pub mod protocol;
 pub mod server;
 pub mod state;
+pub mod summary;
 
 use crate::{registry, remote, settings, status};
 use serde_json::Value;
@@ -125,6 +126,21 @@ pub fn tick(now: i64) {
         describe(&b, now, port, crate::lock(&BUNDLE).as_ref())
     };
     status::report_change(STATUS, state, message);
+}
+
+/// Builds the Orca panel's summary from this tick's roster (D21): a session is Orca's when it has a terminal handle or
+/// the plugin reported an agent under its id (F37, F41).
+pub fn publish(roster: &[registry::Session], vigil: &crate::vigil::VigilState, quiet: bool, app: &str, now: i64) {
+    let mut b = crate::lock(&STATE);
+    let sum = summary_from(&b, roster, vigil, quiet, app, now);
+    if let Ok(json) = serde_json::to_string(&sum) {
+        b.set_summary(json);
+    }
+}
+
+fn summary_from(b: &Bridge, roster: &[registry::Session], vigil: &crate::vigil::VigilState, quiet: bool, app: &str, now: i64) -> summary::Summary {
+    let in_orca = |s: &registry::Session| s.orca.is_some() || b.agent(Some(&s.id), None).is_some();
+    summary::build(roster, &in_orca, vigil, quiet, app, now)
 }
 
 /// What the Orca plugin adds to the roster (P3, D17: the files alone decide every status). A session is joined by its
@@ -314,6 +330,16 @@ mod tests {
         let created = protocol::Event::WorkspaceCreated { workspace_list_id: "w1".into(), path: "/p".into(), branch: None };
         b.apply(created, 0);
         assert!(describe(&b, 0, 7771, None).1.ends_with("; 0 agents, 1 worktrees"), "what the plugin sent is counted");
+    }
+
+    /// F37, F41: an Orca chat session has no terminal handle; the plugin's agent under its id says it is Orca's.
+    #[test]
+    fn a_session_the_plugin_reported_is_not_outside_orca() {
+        let mut b = Bridge::default();
+        b.apply(agent(Some("chat"), None, protocol::AgentState::Working, None), 1);
+        let roster = [session("chat", None), session("elsewhere", None), session("term", Some("term_00000000-0000-4000-8000-000000000001"))];
+        let sum = summary_from(&b, &roster, &Default::default(), false, "0.20.0", 1);
+        assert_eq!(sum.outside.iter().map(|o| o.name.as_str()).collect::<Vec<_>>(), [roster[1].name.as_str()]);
     }
 
     #[test]
