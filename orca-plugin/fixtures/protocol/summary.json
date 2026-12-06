@@ -10,6 +10,7 @@
   ],
   "vigil": { "armed": false, "deadline": null },
   "quiet": false,
+  "actions": [],
   "theme": "tier2",
   "palette": { "--bg": "#060404" }
 }

@@ -1,0 +1,13 @@
+[
+  { "act": "answer", "handle": "term_x", "choice": "yes" },
+  { "act": "vigil", "arm": true, "deadline": 9 },
+  { "act": "vigil", "arm": "yes" },
+  { "act": "silence" },
+  { "act": "open", "session": "" },
+  { "act": "open", "session": "../../etc/passwd" },
+  { "act": "open", "session": "https://claude.ai/code/session_01abc" },
+  { "act": "open", "session": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+  { "act": "ci", "dept": "" },
+  { "act": "ci", "dept": "a\nb" },
+  { "arm": true }
+]

@@ -67,6 +67,38 @@ pub struct Events {
     pub events: Vec<Event>,
 }
 
+/// What the panel asks the app to do (`POST /orca/act`, spec 2026-12-06-orca-panel-actions-design.md, D26): a closed
+/// list, tagged by `act`, unknown fields refused. A session or department is named, never a URL or a path.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "act", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Act {
+    Vigil { arm: bool },
+    Silence { on: bool },
+    Open { session: String },
+    Ci { dept: String },
+}
+
+/// The acts by name, as the summary's `actions` lists them (D27); protocol.mjs keeps the same list (a test reads it).
+pub const ACTS: [&str; 4] = ["vigil", "silence", "open", "ci"];
+/// The body of `POST /orca/act` at most.
+pub const MAX_ACT_BODY: usize = 1024;
+pub(super) const MAX_SESSION: usize = 64;
+
+/// A session id as the panel may name it (D31): 1-64 of `[A-Za-z0-9_.:-]`.
+pub fn valid_session(id: &str) -> bool {
+    (1..=MAX_SESSION).contains(&id.len()) && id.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'.' | b':' | b'-'))
+}
+
+impl Act {
+    pub fn check(&self) -> Result<(), &'static str> {
+        match self {
+            Act::Vigil { .. } | Act::Silence { .. } => Ok(()),
+            Act::Open { session } => valid_session(session).then_some(()).ok_or("act: bad session id"),
+            Act::Ci { dept } => (capped(&Some(dept.clone()), MAX_ID) && !dept.chars().any(char::is_control)).then_some(()).ok_or("act: bad department"),
+        }
+    }
+}
+
 fn capped(s: &Option<String>, max: usize) -> bool {
     s.as_ref().is_none_or(|s| !s.is_empty() && s.chars().count() <= max)
 }
@@ -136,6 +168,22 @@ mod tests {
         has(format!("export const MAX_PATH = {MAX_PATH};"));
         has(format!("export const MAX_LINES = {};", super::super::commands::MAX_LINES));
         has(format!("export const MAX_LINE = {};", super::super::commands::MAX_LINE));
+        has(format!("export const MAX_ACT_BODY = {MAX_ACT_BODY};"));
+        has(format!("export const MAX_SESSION = {MAX_SESSION};"));
+        has(format!("export const ACTS = [{}];", ACTS.map(|a| format!("'{a}'")).join(", ")));
+    }
+
+    #[test]
+    fn the_act_fixtures_parse_and_the_bad_ones_are_refused() {
+        let acts: Vec<Act> = ["act-vigil.json", "act-silence.json", "act-open.json", "act-ci.json"].iter().map(|f| serde_json::from_str(&fixture(f)).unwrap()).collect();
+        assert_eq!(acts, vec![Act::Vigil { arm: true }, Act::Silence { on: true }, Act::Open { session: "session_01abc".into() }, Act::Ci { dept: "Administratum".into() }]);
+        assert!(acts.iter().all(|a| a.check().is_ok()));
+        let bad: Vec<serde_json::Value> = serde_json::from_str(&fixture("act-bad.json")).unwrap();
+        assert!(bad.len() >= 6, "the bad bodies are all read");
+        for b in bad {
+            let refused = serde_json::from_value::<Act>(b.clone()).map_or(true, |a| a.check().is_err());
+            assert!(refused, "{b}");
+        }
     }
 
     #[test]

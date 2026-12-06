@@ -455,6 +455,7 @@ fn settings_save(values: serde_json::Value, app: AppHandle) -> Result<(), String
     monitor::set(monitor::config_from(&saved));
     mailbox::set(mailbox::config_from(&saved));
     rooms::set(rooms::rules_from(&saved));
+    orcabridge::set_actions(orcabridge::actions_from(&saved));
     Ok(())
 }
 
@@ -530,6 +531,19 @@ fn ci_lamps(hub: State<std::sync::Arc<ci::Hub>>) -> Vec<ci::Lamp> {
 fn ci_open(who: String, hub: State<std::sync::Arc<ci::Hub>>) -> Result<(), String> {
     let url = hub.open_url_for(&who)?;
     orca::open_url(&url).map(|_| ()).map_err(|e| format!("could not open the checks page: {e}"))
+}
+
+/// What the Orca panel's buttons run (orcabridge, spec 2026-12-06-orca-panel-actions-design.md, D28): the paths the
+/// tray and the cards take. The listener has checked the body and the switch first.
+fn orca_actor(app: AppHandle) -> orcabridge::Actor {
+    use orcabridge::{protocol::Act, server::ActError};
+    std::sync::Arc::new(move |act| match act {
+        Act::Vigil { arm } => {
+            vigil::app::vigil_set(&app, arm);
+            Ok(())
+        }
+        Act::Silence { .. } | Act::Open { .. } | Act::Ci { .. } => Err(ActError::Failed("not available yet".into())),
+    })
 }
 
 /// A department plaque was clicked: open `path` (a live session's cwd, nothing else) with the program chosen in Settings.
@@ -663,6 +677,8 @@ fn main() {
             monitor::set(monitor::config_from(&saved));
             mailbox::set(mailbox::config_from(&saved));
             rooms::set(rooms::rules_from(&saved));
+            orcabridge::set_actions(orcabridge::actions_from(&saved));
+            orcabridge::set_actor(orca_actor(app.handle().clone()));
             #[cfg(not(windows))]
             toast::actions::hook(app.handle()); // before the first toast: toasts shown earlier report no click
             if demo && std::env::var_os("ADMINISTRATUM_TEST_TOAST").is_some() {

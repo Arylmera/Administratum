@@ -21,6 +21,11 @@ export const MAX_BODY = 65536;
 /** A screen read sends at most this many lines, each at most MAX_LINE code points. */
 export const MAX_LINES = 200;
 export const MAX_LINE = 1000;
+/** The panel's acts (POST /orca/act, spec 2026-12-06-orca-panel-actions-design.md D26): the names, the body at most, a
+ *  session id at most. The Rust side's test reads each line. */
+export const ACTS = ['vigil', 'silence', 'open', 'ci'];
+export const MAX_ACT_BODY = 1024;
+export const MAX_SESSION = 64;
 
 const utf8 = new TextEncoder();
 
@@ -187,6 +192,7 @@ export function summaryOf(raw) {
     })),
     vigil: { armed: raw.vigil?.armed === true, deadline: time(raw.vigil?.deadline) },
     quiet: raw.quiet === true,
+    actions: ACTS.filter((a) => list(raw.actions).includes(a)), // the acts the app takes now, in ACTS's order (D27)
     theme: typeof raw.theme === 'string' && THEME.test(raw.theme) ? raw.theme : null,
     palette: paletteOf(raw.palette),
   };

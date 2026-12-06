@@ -16,7 +16,10 @@ use serde_json::Value;
 use state::Bridge;
 use std::{
     path::Path,
-    sync::{Arc, LazyLock, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, LazyLock, Mutex,
+    },
 };
 
 pub const STATUS: &str = "orca plugin";
@@ -24,6 +27,49 @@ pub const STATUS: &str = "orca plugin";
 static STATE: LazyLock<Arc<Mutex<Bridge>>> = LazyLock::new(Default::default);
 static SERVER: Mutex<Option<server::Server>> = Mutex::new(None);
 static COMMANDS: LazyLock<Arc<commands::Commands>> = LazyLock::new(Default::default);
+/// The panel's acts (spec 2026-12-06-orca-panel-actions-design.md): the switch (`adm.orcaActions`, D27) and the app's
+/// dispatcher (D28), set at setup.
+static ACTIONS: AtomicBool = AtomicBool::new(false);
+pub type Actor = Arc<dyn Fn(protocol::Act) -> Result<(), server::ActError> + Send + Sync>;
+static ACTOR: Mutex<Option<Actor>> = Mutex::new(None);
+
+/// The switch from the settings: `adm.orcaActions` is `"1"`; anything else is off (D27).
+pub fn actions_from(v: &Value) -> bool {
+    v["adm.orcaActions"].as_str() == Some("1")
+}
+
+/// At setup and after each settings save.
+pub fn set_actions(on: bool) {
+    ACTIONS.store(on, Ordering::Relaxed);
+}
+
+/// At setup: what runs an act (main.rs, with the AppHandle).
+pub fn set_actor(actor: Actor) {
+    *crate::lock(&ACTOR) = Some(actor);
+}
+
+/// The acts the app takes now, as the summary lists them (D27): all of them while the switch is on, none while off.
+fn actions_now(on: bool) -> Vec<String> {
+    if on {
+        protocol::ACTS.iter().map(|a| a.to_string()).collect()
+    } else {
+        Vec::new()
+    }
+}
+
+/// The listener's dispatcher (server::Config::act): the switch first, then the actor.
+fn run_act(act: protocol::Act) -> Result<(), server::ActError> {
+    let actor = crate::lock(&ACTOR).clone();
+    dispatch(ACTIONS.load(Ordering::Relaxed), actor.as_deref(), act)
+}
+
+fn dispatch(on: bool, actor: Option<&(dyn Fn(protocol::Act) -> Result<(), server::ActError> + Send + Sync)>, act: protocol::Act) -> Result<(), server::ActError> {
+    if !on {
+        return Err(server::ActError::Off);
+    }
+    actor.ok_or_else(|| server::ActError::Failed("Administratum is starting".into()))?(act)
+}
+
 /// The plugin shipped in the bundle (Q22 a): what Settings installs, and the version an older plugin is offered.
 static BUNDLE: Mutex<Option<Bundle>> = Mutex::new(None);
 
@@ -108,7 +154,7 @@ pub fn start_saved(path: &Path) {
         return status::report(STATUS, status::State::Error, format!("settings: {e}"));
     }
     let Some((port, secret)) = found else { return };
-    let config = server::Config { port, secret, long_poll: server::LONG_POLL, clock: crate::now_ms };
+    let config = server::Config { port, secret, long_poll: server::LONG_POLL, clock: crate::now_ms, act: run_act };
     match server::Server::start(config, STATE.clone(), COMMANDS.clone()) {
         Ok(s) => {
             *crate::lock(&SERVER) = Some(s);
@@ -136,7 +182,8 @@ pub use look::set_theme;
 pub fn publish(roster: &[registry::Session], vigil: &crate::vigil::VigilState, quiet: bool, app: &str, now: i64) {
     let look = look::current();
     let mut b = crate::lock(&STATE);
-    let sum = summary_from(&b, roster, vigil, quiet, look, app, now);
+    let mut sum = summary_from(&b, roster, vigil, quiet, look, app, now);
+    sum.actions = actions_now(ACTIONS.load(Ordering::Relaxed));
     if let Ok(json) = serde_json::to_string(&sum) {
         b.set_summary(json);
     }
@@ -368,6 +415,28 @@ mod tests {
         let roster = [session("chat", None), session("elsewhere", None), session("term", Some("term_00000000-0000-4000-8000-000000000001"))];
         let sum = summary_from(&b, &roster, &Default::default(), false, Default::default(), "0.20.0", 1);
         assert_eq!(sum.outside.iter().map(|o| o.name.as_str()).collect::<Vec<_>>(), [roster[1].name.as_str()]);
+    }
+
+    #[test]
+    fn an_act_runs_only_while_the_switch_is_on() {
+        use server::ActError;
+        let ran = std::sync::atomic::AtomicUsize::new(0);
+        let actor = |_: protocol::Act| -> Result<(), ActError> {
+            ran.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        };
+        let act = || protocol::Act::Vigil { arm: true };
+        assert_eq!(dispatch(false, Some(&actor), act()), Err(ActError::Off));
+        assert_eq!(ran.load(Ordering::Relaxed), 0, "off: the actor never runs");
+        assert_eq!(dispatch(true, Some(&actor), act()), Ok(()));
+        assert_eq!(ran.load(Ordering::Relaxed), 1);
+        assert!(matches!(dispatch(true, None, act()), Err(ActError::Failed(_))), "no actor yet");
+        assert!(actions_from(&serde_json::json!({"adm.orcaActions": "1"})));
+        for off in [serde_json::json!({}), serde_json::json!({"adm.orcaActions": "0"}), serde_json::json!({"adm.orcaActions": true})] {
+            assert!(!actions_from(&off), "{off}");
+        }
+        assert_eq!(actions_now(true), protocol::ACTS.to_vec());
+        assert!(actions_now(false).is_empty());
     }
 
     #[test]
