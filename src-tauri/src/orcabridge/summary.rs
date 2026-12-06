@@ -7,7 +7,7 @@
 use crate::registry::{self, Session};
 use serde::Serialize;
 
-use super::protocol::{MAX_ID, MAX_SNAPSHOT, MAX_TITLE, PROTOCOL};
+use super::protocol::{valid_session, MAX_ID, MAX_SNAPSHOT, MAX_TITLE, PROTOCOL};
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -23,6 +23,8 @@ pub struct Summary {
     pub actions: Vec<String>,
     /// The end of a silence from the panel (D30), apart from `quiet`: the panel can lift the silence, never the window.
     pub silenced_until: Option<i64>,
+    /// The departments' main CI lamps (D32): the department and the state, never the folder, branch or commit.
+    pub ci: Vec<CiLamp>,
     /// The theme chosen in Administratum and its colours (O11, O12).
     #[serde(flatten)]
     pub look: super::look::Look,
@@ -31,6 +33,9 @@ pub struct Summary {
 #[derive(Serialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Outside {
+    /// The session id, only when the panel can open the session (D31: a claude.ai URL); the panel sends it back,
+    /// never a URL.
+    pub id: Option<String>,
     pub name: String,
     pub dept: String,
     pub agent: registry::Agent,
@@ -50,6 +55,25 @@ pub struct Petition {
     pub asks: Option<String>,
     /// Its Orca terminal, when it has a valid one: the panel focuses it on click.
     pub terminal_id: Option<String>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CiLamp {
+    pub dept: String,
+    pub state: registry::CiStatus,
+    /// The failed check's name, masked and capped.
+    pub failed: Option<String>,
+}
+
+/// The lamps as the panel may see them (D32); at most `MAX_SNAPSHOT`.
+pub fn lamps(all: &[crate::ci::Lamp]) -> Vec<CiLamp> {
+    all.iter().take(MAX_SNAPSHOT).map(|l| CiLamp { dept: text(&l.dept, MAX_ID), state: l.state, failed: opt(&l.failed, MAX_ID) }).collect()
+}
+
+/// The id the panel may name to open a session (D31): a valid claude.ai URL and an id of the checked shape.
+fn openable(s: &Session) -> Option<String> {
+    (s.web.as_deref().is_some_and(registry::valid_claude_web_url) && valid_session(&s.id)).then(|| s.id.clone())
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, Default)]
@@ -74,7 +98,15 @@ pub fn build(roster: &[Session], in_orca: &dyn Fn(&Session) -> bool, vigil: &cra
         .iter()
         .filter(|s| !in_orca(s))
         .take(MAX_SNAPSHOT)
-        .map(|s| Outside { name: text(&s.name, MAX_ID), dept: text(&s.dept, MAX_ID), agent: s.source, status: text(&s.status, MAX_ID), since_ms: s.since_ms, title: opt(&s.title, MAX_TITLE) })
+        .map(|s| Outside {
+            id: openable(s),
+            name: text(&s.name, MAX_ID),
+            dept: text(&s.dept, MAX_ID),
+            agent: s.source,
+            status: text(&s.status, MAX_ID),
+            since_ms: s.since_ms,
+            title: opt(&s.title, MAX_TITLE),
+        })
         .collect();
     let petitions = roster
         .iter()
@@ -99,6 +131,7 @@ pub fn build(roster: &[Session], in_orca: &dyn Fn(&Session) -> bool, vigil: &cra
         quiet,
         actions: Vec::new(),
         silenced_until: None,
+        ci: Vec::new(),
         look,
     }
 }
@@ -157,8 +190,44 @@ mod tests {
         s.web = Some(format!("https://x/{SENTINEL}"));
         s.branch = Some(SENTINEL.into());
         s.waiting_for = Some(SENTINEL.into());
-        let json = serde_json::to_string(&build(&[s], &nobody, &Default::default(), false, Default::default(), "0.20.0", 1)).unwrap();
+        let mut sum = build(&[s], &nobody, &Default::default(), false, Default::default(), "0.20.0", 1);
+        // the CI lamps (D32): their folder, branch and commit stay home
+        let lamp = crate::ci::Lamp { dept: "Dept".into(), cwd: SENTINEL.into(), state: registry::CiStatus::Fail, branch: SENTINEL.into(), sha7: "SENTINEL".into(), failed: Some("test".into()) };
+        sum.ci = lamps(&[lamp]);
+        let json = serde_json::to_string(&sum).unwrap();
+        assert!(json.contains(r#""ci":[{"dept":"Dept","state":"fail","failed":"test"}]"#), "the lamp itself is there: {json}");
         assert!(!json.contains("SENTINEL"), "{json}");
+    }
+
+    /// D31: a session the panel can open carries its id; the URL never leaves.
+    #[test]
+    fn only_a_claude_ai_session_can_be_opened_and_only_by_id() {
+        let mut cloud = session("session_01abc", "busy");
+        cloud.web = Some("https://claude.ai/code/session_01abc".into());
+        let mut odd = session("../x", "busy");
+        odd.web = cloud.web.clone();
+        let mut bad = session("s2", "busy");
+        bad.web = Some("https://evil.example/code/s2".into());
+        let local = session("s3", "busy");
+        let sum = build(&[cloud, odd, bad, local], &nobody, &Default::default(), false, Default::default(), "0.20.0", 1);
+        assert_eq!(sum.outside.iter().map(|o| o.id.as_deref()).collect::<Vec<_>>(), [Some("session_01abc"), None, None, None]);
+        assert!(!serde_json::to_string(&sum).unwrap().contains("https://"), "no URL in the summary");
+    }
+
+    #[test]
+    fn a_lamps_failed_check_is_masked_and_capped() {
+        let lamp = crate::ci::Lamp {
+            dept: "d".repeat(500),
+            cwd: String::new(),
+            state: registry::CiStatus::Pass,
+            branch: String::new(),
+            sha7: String::new(),
+            failed: Some(format!("ghp_{} {}", "a".repeat(36), "x".repeat(500))),
+        };
+        let l = &lamps(&[lamp])[0];
+        assert!(l.dept.chars().count() <= MAX_ID + 1);
+        let failed = l.failed.clone().unwrap();
+        assert!(!failed.contains(&"a".repeat(36)) && failed.chars().count() <= MAX_ID + 1, "{failed}");
     }
 
     #[test]
@@ -200,8 +269,13 @@ mod tests {
         b.source = registry::Agent::OpenCode;
         b.title = Some("Refresh the NAS dashboards".into());
         b.since_ms = 1765000000000;
-        let sum = build(
-            &[a, b],
+        let mut c = session("session_01abc", "busy");
+        c.name = "cloud-1".into();
+        c.dept = "Terra".into();
+        c.web = Some("https://claude.ai/code/session_01abc".into());
+        c.since_ms = 1765000000000;
+        let mut sum = build(
+            &[a, b, c],
             &|s| s.orca.is_some(),
             &Default::default(),
             false,
@@ -209,6 +283,16 @@ mod tests {
             "0.20.0",
             1765000000000,
         );
+        sum.actions = super::super::protocol::ACTS.map(String::from).to_vec();
+        sum.silenced_until = Some(1765003600000);
+        sum.ci = lamps(&[crate::ci::Lamp {
+            dept: "Administratum".into(),
+            cwd: String::new(),
+            state: registry::CiStatus::Fail,
+            branch: String::new(),
+            sha7: String::new(),
+            failed: Some("test (windows)".into()),
+        }]);
         assert_eq!(serde_json::to_value(&sum).unwrap(), fixture);
     }
 }

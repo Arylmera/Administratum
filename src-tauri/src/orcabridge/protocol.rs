@@ -171,6 +171,9 @@ mod tests {
         has(format!("export const MAX_ACT_BODY = {MAX_ACT_BODY};"));
         has(format!("export const MAX_SESSION = {MAX_SESSION};"));
         has(format!("export const ACTS = [{}];", ACTS.map(|a| format!("'{a}'")).join(", ")));
+        use crate::registry::CiStatus::*;
+        let states = [Running, Pass, Fail, Timeout, Error, None].map(|c| serde_json::to_value(c).unwrap().as_str().unwrap().replace('"', ""));
+        has(format!("export const CI_STATES = [{}];", states.map(|c| format!("'{c}'")).join(", ")));
     }
 
     #[test]

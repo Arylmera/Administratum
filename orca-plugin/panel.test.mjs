@@ -54,7 +54,7 @@ const NOW = summary.at + 60_000;
   const head = all(root).find((n) => n.getAttribute('id') === 'h-petitions');
   assert.equal(head.textContent, 'Petitions 1 waiting', 'the heading reads with a space and a word (F86)');
   assert.equal(byClass(root, 'seal')[0].getAttribute('aria-label'), null);
-  assert.equal(byClass(root, 'plaque').length, 1);
+  assert.equal(byClass(root, 'plaque').length, 2);
   assert.deepEqual(byClass(root, 'ledger')[0].children.map((n) => n.textContent), ['Night Vigil', 'off', 'Quiet hours', 'off']);
   assert.equal(byClass(root, 'version')[0].textContent, 'Administratum 0.20.0');
   assert.deepEqual([...doc.props], [['--bg', '#060404']]);

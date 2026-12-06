@@ -3,15 +3,19 @@
   "app": "0.20.0",
   "at": 1765000000000,
   "outside": [
-    { "name": "terra-3b", "dept": "Terra", "agent": "opencode", "status": "busy", "sinceMs": 1765000000000, "title": "Refresh the NAS dashboards" }
+    { "id": null, "name": "terra-3b", "dept": "Terra", "agent": "opencode", "status": "busy", "sinceMs": 1765000000000, "title": "Refresh the NAS dashboards" },
+    { "id": "session_01abc", "name": "cloud-1", "dept": "Terra", "agent": "claude", "status": "busy", "sinceMs": 1765000000000, "title": null }
   ],
   "petitions": [
     { "name": "adm-7", "dept": "Administratum", "agent": "claude", "sinceMs": 1765000000000, "asks": "Allow Bash: cargo test?", "terminalId": "term_00000000-0000-4000-8000-000000000001" }
   ],
   "vigil": { "armed": false, "deadline": null },
   "quiet": false,
-  "actions": [],
-  "silencedUntil": null,
+  "actions": ["vigil", "silence", "open", "ci"],
+  "silencedUntil": 1765003600000,
+  "ci": [
+    { "dept": "Administratum", "state": "fail", "failed": "test (windows)" }
+  ],
   "theme": "tier2",
   "palette": { "--bg": "#060404" }
 }

@@ -21,7 +21,8 @@ const ch = (n) => String.fromCodePoint(n);
     agent: 'Claude Code', ago: '1 min', terminalId: 'term_00000000-0000-4000-8000-000000000001',
   }]);
   assert.deepEqual([v.petitions.count, v.petitions.urgent, v.petitions.more], [1, false, 0]);
-  assert.deepEqual(v.outside.rows, [{ key: 'terra-3b · Terra|OpenCode', who: 'terra-3b · Terra', agent: 'OpenCode', status: 'working', title: 'Refresh the NAS dashboards', ago: '1 min' }]);
+  assert.deepEqual(v.outside.rows[0], { key: 'terra-3b · Terra|OpenCode', who: 'terra-3b · Terra', agent: 'OpenCode', status: 'working', title: 'Refresh the NAS dashboards', ago: '1 min' });
+  assert.equal(v.outside.rows.length, 2);
   assert.equal(v.status.title, 'Status', 'F50');
   assert.deepEqual(v.status.items, [{ label: 'Night Vigil', value: 'off', lit: false }, { label: 'Quiet hours', value: 'off', lit: false }]);
   assert.deepEqual(v.footer, { version: 'Administratum 0.20.0', stale: null });

@@ -546,7 +546,22 @@ fn orca_actor(app: AppHandle) -> orcabridge::Actor {
             quiet::silence(on, now_ms());
             Ok(())
         }
-        Act::Open { .. } | Act::Ci { .. } => Err(ActError::Failed("not available yet".into())),
+        // D31: the session by id in the live roster; the target built here, checked again by open_session
+        Act::Open { session } => {
+            let target = {
+                let state = app.state::<Live>();
+                let live = lock(&state);
+                let s = live.iter().find(|s| s.id == session).ok_or(ActError::NotFound)?;
+                let web = s.web.clone().ok_or(ActError::NotFound)?;
+                format!("{}:{web}", if s.app { "app" } else { "web" })
+            };
+            orca::open_session(target).map_err(|_| ActError::Failed("could not open the session".into()))
+        }
+        // D32: the department's checks page, found by the CI watcher, never a URL from the caller
+        Act::Ci { dept } => {
+            let url = app.state::<std::sync::Arc<ci::Hub>>().open_url_for(&dept).map_err(|_| ActError::NotFound)?;
+            orca::open_url(&url).map(|_| ()).map_err(|_| ActError::Failed("could not open the checks page".into()))
+        }
     })
 }
 
@@ -877,7 +892,7 @@ fn poll_loop(app: AppHandle, demo: bool) {
             orcabridge::tick(now);
             if !demo {
                 let vigil_state = lock(&app.state::<vigil::app::VigilBox>()).state().clone();
-                orcabridge::publish(&roster, &vigil_state, quiet::active(), &app.package_info().version.to_string(), now);
+                orcabridge::publish(&roster, &vigil_state, quiet::active(), &hub.lamps(), &app.package_info().version.to_string(), now);
             }
             // the tray tooltip and the `quiet` status entry follow a silence from the Orca panel, and its end (D30)
             let silenced = quiet::silenced_until(now);

@@ -151,6 +151,13 @@ export function result(id, outcome) {
   return { id, ok: true, lines };
 }
 
+/** A session id the panel may send back (D31): the Rust side's `valid_session`. */
+const SESSION = /^[A-Za-z0-9_.:-]+$/;
+/** A session id, checked, else null. */
+export const sessionOf = (v) => (typeof v === 'string' && v.length <= MAX_SESSION && SESSION.test(v) ? v : null);
+/** The CI lamp states (registry::CiStatus). */
+export const CI_STATES = ['running', 'pass', 'fail', 'timeout', 'error', 'none'];
+
 /** The agents the panel names; another one shows no agent label (F56). */
 export const AGENTS = new Set(['claude', 'opencode', 'antigravity']);
 const THEME = /^[a-z0-9_-]{1,32}$/;
@@ -183,6 +190,7 @@ export function summaryOf(raw) {
     app: shown(raw.app, MAX_ID),
     at: time(raw.at),
     outside: list(raw.outside).filter((o) => shown(o?.name, MAX_ID)).map((o) => ({
+      id: sessionOf(o.id), // only a session the panel can open carries one (D31)
       name: shown(o.name, MAX_ID), dept: shown(o.dept, MAX_ID), agent: agent(o.agent), status: shown(o.status, MAX_ID),
       sinceMs: time(o.sinceMs), title: shown(o.title, MAX_TITLE),
     })),
@@ -194,6 +202,9 @@ export function summaryOf(raw) {
     quiet: raw.quiet === true,
     actions: ACTS.filter((a) => list(raw.actions).includes(a)), // the acts the app takes now, in ACTS's order (D27)
     silencedUntil: time(raw.silencedUntil), // a silence from the panel, apart from the window (D30)
+    ci: list(raw.ci).filter((l) => shown(l?.dept, MAX_ID)).map((l) => ({ // the departments' main lamps (D32)
+      dept: shown(l.dept, MAX_ID), state: CI_STATES.includes(l.state) ? l.state : null, failed: shown(l.failed, MAX_ID),
+    })),
     theme: typeof raw.theme === 'string' && THEME.test(raw.theme) ? raw.theme : null,
     palette: paletteOf(raw.palette),
   };
