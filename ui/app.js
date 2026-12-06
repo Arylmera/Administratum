@@ -17,7 +17,7 @@ import { settings, store, place, perf, quiet, initSettings, renderSettings } fro
 import { view as viewMode, setView, onView, sceneSize, toScreen, toFloor, hallView, stripKind } from './view.js';
 import { buildHall39, floorMask } from './isohall.js';
 import { drawScene39, actorAt39, spriteOf, feetOf, zoneFloors39, mailboxArt39 } from './scene39.js';
-import { quietAt, hhmmOf, pad2 } from './quiet.js';
+import { quietState, pad2 } from './quiet.js';
 import { sunTimes, sunPhase } from './sun.js';
 import { invoke, listen, tauri, REMOTE } from './bridge.js';
 import { applyChrome, backdrop } from './chrome.js';
@@ -46,12 +46,14 @@ onTheme(chrome);
 const MODES = ['auto', 'full', 'candles'];
 const state = { mode: store.get('adm.mode', 'auto'), muted: store.get('adm.muted', '0') === '1' };
 // Quiet hours: chimes for new petitions, questions, long tasks and usage limits stay silent (stale ones still chime).
-const quietNow = () => quietAt(quiet, new Date());
+// A silence from the Orca panel counts too, until its end (the backend's `silence` event, every tick).
+let silencedUntil = null;
+const quietNow = () => quietState(quiet, new Date(), silencedUntil).on;
 const quietEl = document.getElementById('quiet');
 function renderQuiet() {
-  const on = quietNow();
+  const { on, title } = quietState(quiet, new Date(), silencedUntil);
   quietEl.hidden = !on;
-  quietEl.title = on ? `Quiet until ${hhmmOf(quiet.to)}` : '';
+  quietEl.title = title;
 }
 
 const canvas = document.getElementById('scene');
@@ -481,6 +483,7 @@ requestAnimationFrame(frame);
 window.ADM_BOOTED = true;
 if (tauri() || REMOTE) {
   listen('roster', e => onRoster(e.payload));
+  listen('silence', e => { const until = Number.isFinite(e.payload) ? e.payload : null; if (until !== silencedUntil) { silencedUntil = until; renderQuiet(); } });
   // Night Vigil, every second (not per frame: it rings and ticks while paused too): the bell at each 30 s mark of the
   // countdown (the Watchman raises his for RING_S), and the card's "Shutdown in N s".
   let bellS = null;

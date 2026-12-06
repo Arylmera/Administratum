@@ -896,6 +896,8 @@ fn poll_loop(app: AppHandle, demo: bool) {
             }
             // the tray tooltip and the `quiet` status entry follow a silence from the Orca panel, and its end (D30)
             let silenced = quiet::silenced_until(now);
+            // the main window's chime and quiet mark follow it too (ui/quiet.js quietState); every tick, like the roster
+            let _ = app.emit("silence", silenced);
             if silenced.is_some() || status::entry("quiet").is_some() {
                 status::report_change("quiet", status::State::Ok, quiet::status_line(silenced));
             }
