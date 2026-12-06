@@ -268,6 +268,22 @@
             <label><span>Check for updates at startup</span><input type="checkbox" name="updateCheck"></label>
             <div class="foot"><button type="button" class="clear up-install" hidden>Install and restart</button><button type="button" class="clear up-check">Check now</button></div>
           </fieldset>
+          <fieldset class="host-only" id="orca-plugin"><legend data-t="prefs.orcaPlugin.title">Orca plugin</legend>
+            <p class="desc op-state"></p>
+            <p class="desc op-line" aria-live="polite"></p>
+            <div class="op-request" hidden>
+              <p class="desc op-head"></p>
+              <ul class="op-grants"></ul>
+              <p class="desc op-new"></p>
+              <p class="hint op-why"></p>
+              <p class="hint op-fp"></p>
+            </div>
+            <div class="foot">
+              <button type="button" class="clear op-cancel" hidden data-t="prefs.orcaPlugin.cancel">Cancel</button>
+              <button type="button" class="clear op-approve" hidden data-t="prefs.orcaPlugin.approve">Approve</button>
+              <button type="button" class="clear op-start" hidden></button>
+            </div>
+          </fieldset>
         </section>
         <section data-cat="remote" class="host-only" hidden>
         <div id="remote" class="host-only">
@@ -299,19 +315,6 @@
         <section data-cat="status" class="host-only" hidden>
           <fieldset id="status"><legend data-t="prefs.status.title">Integrations</legend>
             <ul class="st-list" aria-live="polite"></ul>
-            <p class="op-line hint" aria-live="polite"></p>
-            <div class="op-request" hidden>
-              <p class="op-head"></p>
-              <ul class="op-grants"></ul>
-              <p class="op-new"></p>
-              <p class="op-why hint"></p>
-              <p class="op-fp hint"></p>
-            </div>
-            <div class="foot">
-              <button type="button" class="op-start" hidden></button>
-              <button type="button" class="clear op-cancel" hidden data-t="prefs.orcaPlugin.cancel">Cancel</button>
-              <button type="button" class="op-approve" hidden data-t="prefs.orcaPlugin.approve">Approve</button>
-            </div>
           </fieldset>
         </section>
         </div>

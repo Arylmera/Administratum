@@ -389,22 +389,24 @@ function initStatus(form, root, onRead = () => {}) {
   return { read };
 }
 
-// Settings > Status (host only): the Orca plugin that ships with the app (orcabridge/install.rs). Install while none is
+// Settings > System > Orca plugin (host only): the Orca plugin that ships with the app (orcabridge/install.rs). Install while none is
 // connected, Update while the connected one is older (orca_plugin_offer). A click asks Orca what installing grants
 // (orca_plugin_preview: nothing is installed yet); Orca's request is shown in its own words, as text; Approve passes
 // back the fingerprint shown, and nothing else (orca_plugin_approve). Cancel installs nothing.
 function initOrcaPlugin(form) {
   const q = s => form.querySelector(s);
-  const [line, req, start, approve, cancel] = ['.op-line', '.op-request', '.op-start', '.op-approve', '.op-cancel'].map(q);
+  const [state, line, req, start, approve, cancel] = ['.op-state', '.op-line', '.op-request', '.op-start', '.op-approve', '.op-cancel'].map(q);
   let shown = null, busy = false;
   const err = e => String(e?.message ?? e);
   const close = () => { shown = null; req.hidden = approve.hidden = cancel.hidden = true; };
   const refresh = () => {
     if (busy || shown) { start.hidden = true; return Promise.resolve(); }
     return invoke('orca_plugin_offer').then(o => {
-      start.hidden = !(o?.offer === 'install' || o?.offer === 'update');
-      if (!start.hidden) start.textContent = o.offer === 'update' ? t('prefs.orcaPlugin.update', o) : t('prefs.orcaPlugin.install', o);
-    }, () => { start.hidden = true; });
+      const offer = ['install', 'update', 'current'].includes(o?.offer) ? o.offer : 'none';
+      state.textContent = t(`prefs.orcaPlugin.state${offer[0].toUpperCase()}${offer.slice(1)}`, o ?? {});
+      start.hidden = !(offer === 'install' || offer === 'update');
+      if (!start.hidden) start.textContent = offer === 'update' ? t('prefs.orcaPlugin.update', o) : t('prefs.orcaPlugin.install', o);
+    }, () => { start.hidden = true; state.textContent = ''; });
   };
   const show = step => {
     close();
@@ -770,7 +772,7 @@ export function initSettings(hooks) {
     setScale(s.value); hooks.rescaled(); sync();
   };
   form.onchange = e => onChange(e, { field, hooks, setPlace, readLogin, applyRemote, readStatus });
-  initCategories(root, form, cat => { if (cat === 'status') readStatus(); });
+  initCategories(root, form, cat => { if (cat === 'status') readStatus(); if (cat === 'system') orcaPlugin.refresh(); });
   const desk = form.querySelector('.desk-icon');
   desk.onclick = () => invoke('desktop_shortcut').then(() => { desk.textContent = 'Desktop icon added'; }, err => { desk.textContent = String(err); });
   form.querySelector('.place-clear').onclick = () => { setPlace(NaN, NaN); sync(); };

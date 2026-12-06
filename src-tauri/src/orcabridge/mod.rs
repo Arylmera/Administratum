@@ -53,11 +53,12 @@ fn version(v: &str) -> Option<(u64, u64, u64)> {
 }
 
 /// What Settings offers: an install while no plugin is connected, an update while the connected one is older than
-/// the bundled one, else nothing.
+/// the bundled one; else the connected version (`Current`), or nothing when this build ships no plugin.
 #[derive(serde::Serialize, Debug, Clone, PartialEq, Eq)]
 #[serde(tag = "offer", rename_all = "camelCase")]
 pub enum Offer {
     None,
+    Current { version: String },
     Install { version: String },
     Update { from: String, to: String },
 }
@@ -68,7 +69,7 @@ fn offer(bundle: Option<&Bundle>, connected: Option<&str>) -> Offer {
         None => Offer::Install { version: b.version.clone() },
         Some(c) => match (version(c), version(&b.version)) {
             (Some(old), Some(new)) if old < new => Offer::Update { from: c.to_string(), to: b.version.clone() },
-            _ => Offer::None,
+            _ => Offer::Current { version: c.to_string() },
         },
     }
 }
@@ -171,14 +172,14 @@ fn describe(b: &Bridge, now: i64, port: u16, bundle: Option<&Bundle>) -> (status
             let (agents, worktrees) = b.counts();
             let line = format!("connected: plugin {}, Orca {}; {agents} agents, {worktrees} worktrees", v(&h.plugin), v(&h.orca));
             match offer(bundle, Some(h.plugin.as_deref().unwrap_or_default())) {
-                Offer::Update { to, .. } => (status::State::Warn, format!("{line}. Plugin {to} ships with this app: update it below")),
+                Offer::Update { to, .. } => (status::State::Warn, format!("{line}. Plugin {to} ships with this app: update it in Settings > System")),
                 _ => (status::State::Ok, line),
             }
         }
         Some(h) if h.protocol != protocol::PROTOCOL => (status::State::Warn, format!("the Orca plugin speaks protocol {}, this app speaks {}: update the older one", h.protocol, protocol::PROTOCOL)),
         // D10 (revised): Settings installs it on the user's click; the command stays for a manual install.
         _ => match bundle {
-            Some(b) => (status::State::Ok, format!("listening on 127.0.0.1:{port}; the Orca plugin is not connected. Install it below, or run: orca plugin install \"{}\"", b.dir)),
+            Some(b) => (status::State::Ok, format!("listening on 127.0.0.1:{port}; the Orca plugin is not connected. Install it in Settings > System, or run: orca plugin install \"{}\"", b.dir)),
             None => (status::State::Ok, format!("listening on 127.0.0.1:{port}; the Orca plugin is not connected")),
         },
     }
@@ -296,7 +297,7 @@ mod tests {
         let bundle = Bundle { dir: r"C:\Program Files\Administratum\orca-plugin".into(), version: "0.1.0".into() };
         assert_eq!(
             describe(&b, 0, 7771, Some(&bundle)).1,
-            r#"listening on 127.0.0.1:7771; the Orca plugin is not connected. Install it below, or run: orca plugin install "C:\Program Files\Administratum\orca-plugin""#,
+            r#"listening on 127.0.0.1:7771; the Orca plugin is not connected. Install it in Settings > System, or run: orca plugin install "C:\Program Files\Administratum\orca-plugin""#,
             "the install command, when the bundle holds the plugin"
         );
         b.hello(Hello { protocol: protocol::PROTOCOL + 1, plugin: Some("9.0.0".into()), orca: None });
@@ -307,7 +308,7 @@ mod tests {
         let newer = Bundle { version: "0.2.0".into(), ..bundle };
         assert_eq!(
             describe(&b, 0, 7771, Some(&newer)),
-            (status::State::Warn, "connected: plugin 0.1.0, Orca 1.4.291; 0 agents, 0 worktrees. Plugin 0.2.0 ships with this app: update it below".into()),
+            (status::State::Warn, "connected: plugin 0.1.0, Orca 1.4.291; 0 agents, 0 worktrees. Plugin 0.2.0 ships with this app: update it in Settings > System".into()),
             "an older plugin is told to update"
         );
         let created = protocol::Event::WorkspaceCreated { workspace_list_id: "w1".into(), path: "/p".into(), branch: None };
@@ -330,9 +331,9 @@ mod tests {
         assert_eq!(offer(None, None), Offer::None, "no bundled plugin: nothing to offer");
         assert_eq!(offer(Some(&b("0.2.0")), None), Offer::Install { version: "0.2.0".into() }, "not connected: install (or repair)");
         assert_eq!(offer(Some(&b("0.10.0")), Some("0.9.0")), Offer::Update { from: "0.9.0".into(), to: "0.10.0".into() });
-        assert_eq!(offer(Some(&b("0.2.0")), Some("0.2.0")), Offer::None, "up to date");
-        assert_eq!(offer(Some(&b("0.2.0")), Some("0.3.0")), Offer::None, "never a downgrade");
-        assert_eq!(offer(Some(&b("0.2.0")), Some("")), Offer::None, "an unreadable version is not offered an update");
+        assert_eq!(offer(Some(&b("0.2.0")), Some("0.2.0")), Offer::Current { version: "0.2.0".into() }, "up to date");
+        assert_eq!(offer(Some(&b("0.2.0")), Some("0.3.0")), Offer::Current { version: "0.3.0".into() }, "never a downgrade");
+        assert_eq!(offer(Some(&b("0.2.0")), Some("")), Offer::Current { version: String::new() }, "an unreadable version is not offered an update");
     }
 
     #[test]

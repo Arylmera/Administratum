@@ -158,8 +158,10 @@ export const TEXT = {
     update: { percent: 'Downloading the update… {percent}%', bytes: 'Downloading the update… {size}' },
     test: { button: 'Send a test notification', sending: 'Sending…', sent: 'Test notification sent.', failed: 'Not sent: {error}' },
     sprites: { button: 'Sprite gallery', failed: 'The gallery did not open: {error}' },
-    // Settings > Status: the bundled Orca plugin, installed or updated on the user's click (orcabridge/install.rs).
-    orcaPlugin: { install: 'Install the Orca plugin {version}…', update: 'Update the Orca plugin {from} → {to}…', asking: 'Asking Orca…',
+    // Settings > System > Orca plugin: the bundled Orca plugin, installed or updated on the user's click (orcabridge/install.rs).
+    orcaPlugin: { title: 'Orca plugin', stateNone: 'This build ships no Orca plugin.', stateInstall: 'The Orca plugin is not connected.',
+      stateUpdate: 'Plugin {from} is connected; {to} ships with this app.', stateCurrent: 'Plugin {version} is connected and up to date.',
+      install: 'Install the Orca plugin {version}…', update: 'Update the Orca plugin {from} → {to}…', asking: 'Asking Orca…',
       ask: 'Orca asks you to approve this access. Read it, then Approve or Cancel.', stale: 'The plugin changed since it was shown: read this new request.',
       head: 'Approving {name} {version} grants:', headUpdate: 'Approving {name} {version} (update from {from}) grants:',
       newNone: 'This version asks for no new access.', newSome: 'New access in this version: {list}', fingerprint: 'Fingerprint: {fp}',

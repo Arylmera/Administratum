@@ -36,7 +36,7 @@ Orca already knows things the files cannot say, or say late:
 | **D7** | A fixed shared secret, generated once. Rotation only if the endpoint ever leaves loopback. |
 | **D8** | Its own listener, bound to `127.0.0.1` only, whatever the LAN remote view setting is. |
 | **D9** | Commands reach the plugin by long-poll: the worker holds `GET /orca/next` open. |
-| **D10** | *(revised 2026-12-06, user Q27 "O1")* Settings > Status installs and updates the bundled plugin on the user's click. Administratum runs `orca plugin install <bundled folder> --json`, shows Orca's approval request in Orca's words, and passes `--approve <fingerprint>` only when the user clicks **Approve**, with the fingerprint shown, once per version. It never installs another folder and never approves without that click. *Was:* Administratum never installs or approves the plugin. |
+| **D10** | *(revised 2026-12-06, user Q27 "O1")* Settings > System > Orca plugin installs and updates the bundled plugin on the user's click. Administratum runs `orca plugin install <bundled folder> --json`, shows Orca's approval request in Orca's words, and passes `--approve <fingerprint>` only when the user clicks **Approve**, with the fingerprint shown, once per version. It never installs another folder and never approves without that click. *Was:* Administratum never installs or approves the plugin. |
 | **D11** | The plugin has its own version, bumped only when the plugin changes (F20: each version needs a new approval). Compatibility rides on the protocol number in `hello`, not on the app version. |
 | **D12** | The bridge keys are backend keys: `settings::public` and `merge_ui` treat them as they treat `remote.*` (F19). |
 | **D17** | The files decide every status, waiting included, as before the plugin (user, 2026-12-05, Q19 a; F32–F34). The plugin only adds what the files lack: the outcome of a turn and a missing terminal handle. When it is off, nothing changes. |
@@ -281,7 +281,7 @@ the release notes say so.
 
 Installed from Settings (D10 as revised, `src-tauri/src/orcabridge/install.rs`, F36):
 
-- `orca_plugin_offer`: **Install** while no plugin is connected, **Update** while the connected plugin's version (from
+- `orca_plugin_offer` (Settings > System > Orca plugin; the `orca plugin` status entry points there): **Install** while no plugin is connected, **Update** while the connected plugin's version (from
   `hello`) is older than the bundled manifest's, compared as numbers. A test gates `PLUGIN_VERSION` in `bridge.mjs`
   against the manifest's `version`, so an update always clears.
 - `orca_plugin_preview` runs `orca plugin install <bundled folder> --json` (never `--approve`) and returns Orca's

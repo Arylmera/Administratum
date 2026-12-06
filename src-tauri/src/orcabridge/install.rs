@@ -1,4 +1,4 @@
-//! Installing and updating the bundled Orca plugin from Settings > Status (D10 as revised: Administratum runs
+//! Installing and updating the bundled Orca plugin from Settings > System (D10 as revised: Administratum runs
 //! `orca plugin install`, and passes `--approve` only on the user's click, once per version).
 //!
 //! Two steps, as Orca has them (F36): `preview` runs `orca plugin install <bundled folder> --json`. A plugin that runs

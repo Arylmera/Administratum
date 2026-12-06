@@ -45,6 +45,6 @@ orca plugin test orca-plugin           # also src/worker.test.ts, with Orca's te
 orca plugin dev load orca-plugin       # loads the folder into Orca; Orca asks you to approve its access
 ```
 
-Administratum installs or updates this plugin from Settings > Status only on the user's click: it shows Orca's
+Administratum installs or updates this plugin from Settings > System only on the user's click: it shows Orca's
 approval request as Orca words it and passes `--approve` with that fingerprint only (`src-tauri/src/orcabridge/install.rs`).
 It never enables the plugin or approves without that click.
