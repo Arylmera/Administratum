@@ -17,7 +17,7 @@ const ch = (n) => String.fromCodePoint(n);
   assert.equal(v.banner, 'assets/banners/tier2.png');
   assert.deepEqual(v.palette, { '--bg': '#060404' });
   assert.deepEqual(v.petitions.rows, [{
-    key: 'term_00000000-0000-4000-8000-000000000001', question: 'Allow Bash: cargo test?', who: 'adm-7 · Administratum',
+    key: 't:term_00000000-0000-4000-8000-000000000001', question: 'Allow Bash: cargo test?', who: 'adm-7 · Administratum',
     agent: 'Claude Code', ago: '1 min', terminalId: 'term_00000000-0000-4000-8000-000000000001',
   }]);
   assert.deepEqual([v.petitions.count, v.petitions.urgent, v.petitions.more], [1, false, 0]);
@@ -72,7 +72,7 @@ const ch = (n) => String.fromCodePoint(n);
   assert.deepEqual(v.status.items, [{ label: 'Night Vigil', value: 'armed · 07:05', lit: true }, { label: 'Quiet hours', value: 'on', lit: true }]);
   assert.equal(ok({ vigil: { armed: true, deadline: null } }).status.items[0].value, 'armed');
   assert.equal(ok({ at: AT }, AT + STALE_MS).footer.stale, null);
-  assert.equal(ok({ at: AT }, AT + STALE_MS + 60_000).footer.stale, 'No word from Administratum for 1 min.');
+  assert.equal(ok({ at: AT }, AT + STALE_MS + 60_000).footer.stale, 'No word from Administratum for 2 min.');
 }
 
 // The banner follows the theme; a pack or no answer gets the default (O11, R18).
@@ -90,7 +90,25 @@ const ch = (n) => String.fromCodePoint(n);
     assert.ok(v.note.title && v.note.text);
     assert.deepEqual([v.banner, v.palette, v.petitions], ['assets/banners/tier2.png', {}, undefined]);
   }
-  assert.match(view({ state: 'plugin-old' }, 0).note.text, /Settings > System > Orca plugin/);
+  assert.equal(view({ state: 'plugin-old' }, 0).note.path, 'Settings > System > Orca plugin');
+}
+
+// Second review (F91, F93, F94, F99).
+{
+  // The first stale line never says "for now": stale starts at a full minute.
+  assert.equal(STALE_MS, 60_000);
+  assert.equal(ok({ at: AT }, AT + STALE_MS + 1).footer.stale, 'No word from Administratum for 1 min.');
+  // Emphasis around non-ASCII words and punctuation goes; an intra-word __ stays; nothing left is null.
+  assert.equal(plain('__Should I deploy?__'), 'Should I deploy?');
+  assert.equal(plain('__café__ and __Étape__'), 'café and Étape');
+  assert.equal(plain('keep snake__case'), 'keep snake__case');
+  assert.equal(ok({ outside: [{ name: 'a', dept: 'A', agent: 'claude', status: 'idle', sinceMs: AT, title: '**' }] }, AT).outside.rows[0].title, null);
+  // No time a clock cannot read.
+  assert.deepEqual([ago(NaN, 1), ago(1, NaN), ago(Infinity, 1)], [null, null, null]);
+  // Row keys are unique, whatever the names and handles.
+  const p = (name, terminalId) => ({ name, dept: name, agent: 'claude', sinceMs: AT, asks: null, terminalId });
+  const rows = ok({ petitions: [p('a', null), p('a', null), p('a#2', null), p('x', null)] }, AT).petitions.rows;
+  assert.equal(new Set(rows.map((r) => r.key)).size, rows.length, rows.map((r) => r.key).join(' '));
 }
 
 console.log('orca-plugin panelview: ok');

@@ -7,7 +7,7 @@ export const POLL_MS = 2000;
 export const FAILURES = 2;
 
 /**
- * deps: { request() -> Promise<answer>, onAnswer(answer), setTimeout, clearTimeout }.
+ * deps: { request() -> Promise<answer>, onAnswer(answer), onError?(error) (onAnswer threw), setTimeout, clearTimeout }.
  * Returns { start(), now() (ask at once, e.g. after a failed focus), stop() }.
  */
 export function createPoller(deps) {
@@ -25,24 +25,31 @@ export function createPoller(deps) {
     try {
       answer = await deps.request();
     } catch {
-      answer = { state: 'offline' };
+      answer = null;
     }
     if (stopped || mine !== seq) return; // a newer request owns the panel and the timer
-    if (answer?.state === 'offline') {
-      failures += 1;
-      if (shown?.state === 'ok' && failures < FAILURES) answer = null; // keep what is shown for now
-    } else {
-      failures = 0;
+    if (!answer || typeof answer !== 'object') answer = { state: 'offline' }; // nothing is a failure (F84)
+    try {
+      if (answer.state === 'offline') {
+        failures += 1;
+        if (shown?.state === 'ok' && failures < FAILURES) answer = null; // keep what is shown for now
+      } else {
+        failures = 0;
+      }
+      if (answer) {
+        deps.onAnswer(answer);
+        shown = answer;
+      }
+    } catch (e) {
+      deps.onError?.(e); // a bad draw is reported, and the poll goes on (F80)
+    } finally {
+      // onAnswer may have called stop() or now(): then this answer sets no timer (F83).
+      if (!stopped && mine === seq) timer = deps.setTimeout(tick, POLL_MS);
     }
-    if (answer) {
-      shown = answer;
-      deps.onAnswer(answer);
-    }
-    timer = deps.setTimeout(tick, POLL_MS);
   }
 
   return {
-    start: () => { void tick(); },
+    start: () => { if (!stopped && seq === 0) void tick(); }, // once (F87)
     now: () => { if (!stopped) void tick(); },
     stop: () => { stopped = true; deps.clearTimeout(timer); timer = null; },
   };

@@ -34,4 +34,5 @@ Branch `orca-panel-theme` (one PR): the theme.
   rewritten `panelview.test.mjs`, the Trojan Source gate.
 - [x] **P10 Docs and preview.** `tools/orca_panel_preview.html`; spec, README, `orca-plugin.md`, DEVELOPMENT,
   privacy.
-- [ ] **P11 Second reviews.** A design pass and an Antigravity review of the final panel; triage; apply.
+- [x] **P11 Second reviews.** A design pass and an Antigravity review of the final panel; triage (Q44); applied:
+  F70–F99 in the spec.

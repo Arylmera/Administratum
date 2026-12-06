@@ -61,7 +61,7 @@ wait on a person. An empty section says so in one line. A note card replaces the
 The work is split so CI tests all of it with node:
 
 - `src/panelview.mjs` (pure): the answer and the time in, a view of plain strings out (sections, rows with stable
-  keys, the banner, the palette, the footer with a "last answer" line once the summary is 30 s old, F60).
+  keys, the banner, the palette, the footer with a "last answer" line once the summary is a minute old, F60, F91).
 - `src/panelpoll.mjs`: one request at a time, the next only 2 s after the answer, a newer request wins, and one
   failed answer does not blank a panel that shows data (two in a row do) (F54).
 - `panel/panel.mjs`: lays the view out with `createElement`; it redraws only when the view changed (F61), keeps the
@@ -74,8 +74,8 @@ The work is split so CI tests all of it with node:
 `adm.theme` in `settings.json`, read at start and on each settings save; a plain id or null) and its resolved chrome
 colours (`palette`). The UI sends them (`ui/chrome.js`, `invoke('set_orca_palette')`, on start and on each theme
 change, so a theme pack is painted too); `src-tauri/src/orcabridge/look.rs` keeps the 36 keys of `PALETTE` only
-(gated against `chrome.js` `ORCA_PALETTE`), each a `#hex`, `rgb()` or `rgba()` colour, and `--display` one of the two
-shipped fonts (gated against `themepack.js` `FONTS`). The plugin checks them again (`protocol.mjs` `paletteOf`) and
+(gated against `chrome.js` `ORCA_PALETTE` and the plugin's `protocol.mjs` `PALETTE`, F96), each a `#hex`, `rgb()` or `rgba()` colour, and `--display` one of the two
+shipped fonts (gated against `themepack.js` `FONTS`). The plugin checks them again (`protocol.mjs` `paletteOf`: the same keys, the same colour rule) and
 sets them with `style.setProperty` only. `panel.css` defaults equal `ui/css/base.css` (a test), so a summary with
 no palette shows the Ordo Administratum look. The banner (one per built-in theme,
 `orca-plugin/assets/banners/<theme>.png`, drawn by `tools/orca_banner.mjs`, F46) heads the page; a theme pack gets
@@ -122,6 +122,31 @@ note: serve the repo root (`python -m http.server 8123`) and open `/tools/orca_p
   invisible character in the plugin's sources.
 - **F69** (bug, fixed) The panel's 401 retry re-read the settings into the bridge's own `conf`, which reconnected the
   long-poll. The panel now keeps its own `panelConf`; a test asserts no new `hello`.
+
+## Second reviews (P11, Q44: applied as triaged)
+
+A design pass on screenshots of every theme, and Antigravity on the final code (two parts, code inline, no tools).
+
+- **Design, applied:** the wait time reads first (F70); the agent apart from the name, the whole text on hover (F71);
+  an outside session's task on two lines (F72); the ledger labels a touch lighter, measured at 5.1:1 or more in every
+  theme (F73: the claimed `--dim` failure was measured false elsewhere); the "starting" note with a copper edge
+  (F74); the settings path on a line of its own (F75); the urgent seal throbs three times, then rests (F76); one inset
+  for every card (F77); a full or hollow mark beside each state, so colour is not the only sign (F78); a mark before
+  the stale line (F79). **Not applied:** an alarm edge on old petitions (a new rule), a pulsing dot on "starting".
+- **Page and poll, applied:** a throw while drawing is reported and the poll goes on, and that answer is not kept as
+  shown (F80); the focus comes back without a scroll jump, or goes to the section heading when its row left (F81);
+  one live region that stays in the page announces notes and the stale line (F82); `stop()`/`now()` from inside an
+  answer set no stray timer (F83); an empty answer is a failure (F84); a petition's label carries agent and time
+  (F85); headings read "Petitions 4 waiting" (F86); `start()` runs once (F87); dark text on the urgent seal, 5.4:1 or
+  more (F88); long tokens wrap (F89). **Not applied:** patching rows in place instead of redrawing (F81's larger fix).
+- **Worker, view, checks, applied:** any answer but a summary drops the panel's settings, so the secret never keeps
+  going to a port another process took (F90); stale from a minute, never "for now" (F91); OSC sequences go whole,
+  with U+061C, and nothing is replaced by a space (F92); emphasis marks go around words in any script (F93); row keys
+  are unique (F94); an older failure never drops newer settings, and a refused body is let go (F95); the plugin keeps
+  exactly `PALETTE`, and both sides cap `rgb()` at 40 (F96); each failed focus is logged, and "starting" clears the
+  last log (F98); `ago` of no number is no time (F99). **Rejected:** F97 (a palette landing out of order):
+  `set_orca_palette` is a sync command, which Tauri runs on the main thread in arrival order (not proven by a test).
+- The protocol test's source gate also refuses control characters, since a mangled escape writes one (F68).
 
 ## Open questions for P0 (answered above)
 

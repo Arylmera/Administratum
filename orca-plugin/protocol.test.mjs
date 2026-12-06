@@ -174,11 +174,17 @@ assert.deepEqual(p.result('c3', { ok: false }), { id: 'c3', ok: false, error: 'f
     palette: { '--bg': '#060404', '--ink': 'rgb(214, 199, 159)', '--display': "'Pirata One', serif", '--red': 'url(x)', color: '#fff', '--x': 'var(--y)', '--font': 'Comic Sans' },
   });
   assert.equal(s.petitions.length, 1, 'a blank name is no row');
-  assert.equal(s.petitions[0].asks, 'a b red next');
+  assert.equal(s.petitions[0].asks, 'abred next', 'dropped, not turned into spaces; a line break still folds to one (F92)');
   assert.equal(s.petitions[0].sinceMs, null);
   assert.equal(s.vigil.deadline, null);
   assert.deepEqual(s.palette, { '--bg': '#060404', '--ink': 'rgb(214, 199, 159)', '--display': "'Pirata One', serif" });
   assert.deepEqual(p.summaryOf({ ...raw, palette: [1] }).palette, {});
+  // OSC sequences (a hyperlink, a window title) go whole, and so does the Arabic letter mark (F92).
+  const osc = C(0x1b) + ']8;;https://example.com' + C(7) + 'Click' + C(0x1b) + ']8;;' + C(0x1b) + '\\ ' + C(0x1b) + ']0;title' + C(7) + 'Q9' + C(0x61c) + ': build';
+  assert.equal(p.summaryOf({ ...raw, petitions: [{ ...raw.petitions[0], asks: osc }] }).petitions[0].asks, 'Click Q9: build');
+  // Only the keys Administratum sends (F96): look.rs PALETTE, one list, a Rust test reads this one.
+  assert.equal(p.PALETTE.length, 36);
+  assert.deepEqual(p.summaryOf({ ...raw, palette: { '--bg': '#000', '--card': '#fff', '--orca-x': '#fff' } }).palette, { '--bg': '#000' });
 }
 
 // Trojan Source (F68): no plugin source carries a direction-override character.
@@ -189,6 +195,9 @@ assert.deepEqual(p.result('c3', { ok: false }), { id: 'c3', ok: false, error: 'f
   const files = ['src', 'panel'].flatMap((d) => readdirSync(new URL(d + '/', import.meta.url)).map((f) => d + '/' + f));
   assert.ok(files.length >= 6);
   for (const f of files) assert.ok(!bidi.test(readFileSync(new URL(f, import.meta.url), 'utf8')), f + ' has a direction-override character');
+  // Nor a control character (a mangled escape writes one, F68): only tab and line breaks.
+  const control = new RegExp('[' + ch(0) + '-' + ch(8) + ch(11) + ch(12) + ch(14) + '-' + ch(31) + ch(127) + ']');
+  for (const f of files) assert.ok(!control.test(readFileSync(new URL(f, import.meta.url), 'utf8')), f + ' has a control character');
 }
 
 console.log('orca-plugin protocol: ok');

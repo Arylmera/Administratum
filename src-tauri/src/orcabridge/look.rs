@@ -75,7 +75,8 @@ pub fn colour(v: &str) -> bool {
         return matches!(hex.len(), 3 | 4 | 6 | 8) && hex.bytes().all(|b| b.is_ascii_hexdigit());
     }
     let inner = v.strip_prefix("rgba(").or_else(|| v.strip_prefix("rgb(")).and_then(|r| r.strip_suffix(')'));
-    inner.is_some_and(|i| v.len() <= 48 && !i.is_empty() && i.bytes().all(|b| b.is_ascii_digit() || b" .,%/".contains(&b)))
+    // At most 40 inside, as the plugin's own check (protocol.mjs COLOUR, F96).
+    inner.is_some_and(|i| (1..=40).contains(&i.len()) && i.bytes().all(|b| b.is_ascii_digit() || b" .,%/".contains(&b)))
 }
 
 /// The palette as the UI sent it, filtered: known keys only, valid values only.
@@ -112,6 +113,7 @@ mod tests {
             "rgb(1,2,3) url(x)",
             "rgb(var(--x))",
             &format!("rgb({})", "1,".repeat(30)),
+            &format!("rgb({})", "1".repeat(41)),
         ] {
             assert!(!colour(bad), "{bad}");
         }
@@ -131,17 +133,19 @@ mod tests {
         assert!(font("Comic Sans").is_empty(), "only a shipped font");
     }
 
-    /// One writer per list: the UI sends `PALETTE` exactly, and `FONTS` is the theme packs' list.
+    /// One writer per list: the UI sends `PALETTE` exactly, the plugin keeps exactly it (F96), and `FONTS` is the
+    /// theme packs' list.
     #[test]
     fn the_lists_match_the_ui() {
-        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../ui");
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
         let quoted = |file: &str, marker: &str, quote: char| -> Vec<String> {
             let text = std::fs::read_to_string(root.join(file)).unwrap();
             let line = text.lines().find(|l| l.contains(marker)).unwrap_or_else(|| panic!("{marker} in {file}"));
             let list = &line[line.find('[').unwrap() + 1..line.rfind(']').unwrap()];
             list.split(quote).skip(1).step_by(2).map(str::to_string).collect()
         };
-        assert_eq!(quoted("chrome.js", "export const ORCA_PALETTE", '\''), PALETTE.to_vec());
-        assert_eq!(quoted("themepack.js", "export const FONTS", '"'), FONTS.to_vec());
+        assert_eq!(quoted("ui/chrome.js", "export const ORCA_PALETTE", '\''), PALETTE.to_vec());
+        assert_eq!(quoted("orca-plugin/src/protocol.mjs", "export const PALETTE", '\''), PALETTE.to_vec());
+        assert_eq!(quoted("ui/themepack.js", "export const FONTS", '"'), FONTS.to_vec());
     }
 }

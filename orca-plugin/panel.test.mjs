@@ -16,7 +16,7 @@ class Node {
   append(...n) { this.children.push(...n); }
   replaceChildren(...n) { this.children = n; }
   addEventListener(t, f) { this.on[t] = f; }
-  focus() { this.doc.activeElement = this; }
+  focus(opts) { this.doc.activeElement = this; this.doc.focusOpts = opts; }
   click() { this.on.click?.(); }
 }
 function fakeDoc() {
@@ -37,8 +37,8 @@ const NOW = summary.at + 60_000;
 
 // The layout: banner, petitions (a button per terminal), outside, status, footer; the palette on :root.
 {
-  const doc = fakeDoc(), root = doc.createElement('main'), focused = [];
-  const render = createRender(doc, root, { focus: (t) => focused.push(t) });
+  const doc = fakeDoc(), root = doc.createElement('main'), focused = [], live = doc.createElement('div');
+  const render = createRender(doc, root, { focus: (t) => focused.push(t), live });
   render(view({ state: 'ok', summary: { ...summary, at: NOW } }, NOW));
   assert.deepEqual(root.children.map((n) => n.tag), ['img', 'section', 'section', 'section', 'footer']);
   assert.equal(root.children[0].getAttribute('src'), '../assets/banners/tier2.png');
@@ -46,10 +46,14 @@ const NOW = summary.at + 60_000;
   const [card] = byClass(root, 'petition');
   assert.equal(card.tag, 'button');
   assert.equal(card.getAttribute('type'), 'button');
-  assert.match(card.getAttribute('aria-label'), /^Allow Bash: cargo test\? adm-7 · Administratum\. Go to its terminal\.$/);
+  assert.match(card.getAttribute('aria-label'), /^Allow Bash: cargo test\?, adm-7 · Administratum, Claude Code, [^,]+\. Go to its terminal\.$/, 'agent and time too (F85)');
+  assert.equal(byClass(card, 'agent')[0].textContent, 'Claude Code', 'the agent apart, never cut (F71)');
+  assert.equal(byClass(card, 'q')[0].getAttribute('title'), 'Allow Bash: cargo test?', 'the whole question on hover (F71)');
   card.click();
   assert.deepEqual(focused, [summary.petitions[0].terminalId]);
-  assert.equal(byClass(root, 'seal')[0].textContent, '1');
+  const head = all(root).find((n) => n.getAttribute('id') === 'h-petitions');
+  assert.equal(head.textContent, 'Petitions 1 waiting', 'the heading reads with a space and a word (F86)');
+  assert.equal(byClass(root, 'seal')[0].getAttribute('aria-label'), null);
   assert.equal(byClass(root, 'plaque').length, 1);
   assert.deepEqual(byClass(root, 'ledger')[0].children.map((n) => n.textContent), ['Night Vigil', 'off', 'Quiet hours', 'off']);
   assert.equal(byClass(root, 'version')[0].textContent, 'Administratum 0.20.0');
@@ -58,7 +62,10 @@ const NOW = summary.at + 60_000;
   render(view({ state: 'offline' }, NOW));
   assert.deepEqual([...doc.props], []);
   assert.deepEqual(root.children.map((n) => n.tag), ['img', 'section']);
-  assert.equal(byClass(root, 'note')[0].getAttribute('role'), 'status');
+  assert.equal(byClass(root, 'note')[0].getAttribute('role'), null, 'a fresh node is no live region (F82)');
+  assert.equal(live.textContent, 'Administratum is not running. Start it: this panel follows by itself.');
+  render(view({ state: 'plugin-old' }, NOW));
+  assert.equal(byClass(root, 'path')[0].textContent, 'Settings > System > Orca plugin', 'a path of its own (F75)');
 }
 
 // Untrusted text stays text: markup in a question is never an element.
@@ -80,8 +87,17 @@ const NOW = summary.at + 60_000;
   render(view({ state: 'ok', summary: two }, NOW));
   byClass(root, 'petition')[1].focus();
   render(view({ state: 'ok', summary: { ...two, petitions: [two.petitions[1]] } }, NOW));
-  assert.equal(doc.activeElement.getAttribute('data-key'), 'term_00000000-0000-4000-8000-000000000002');
+  assert.equal(doc.activeElement.getAttribute('data-key'), 't:term_00000000-0000-4000-8000-000000000002');
   assert.ok(all(root).includes(doc.activeElement), 'the new row holds the focus');
+  assert.deepEqual(doc.focusOpts, { preventScroll: true }, 'without a scroll jump (F81)');
+  // The row gone: the focus goes to its section's heading, not to the page (F81).
+  render(view({ state: 'ok', summary: { ...two, petitions: [] } }, NOW));
+  assert.equal(doc.activeElement.getAttribute('id'), 'h-petitions');
+  assert.equal(doc.activeElement.getAttribute('tabindex'), '-1');
+  // Focus outside the panel's rows is never taken.
+  doc.activeElement = null;
+  render(view({ state: 'ok', summary: two }, NOW));
+  assert.equal(doc.activeElement, null);
 }
 
 // No markup API in the page's code.

@@ -151,20 +151,22 @@ export const AGENTS = new Set(['claude', 'opencode', 'antigravity']);
 const THEME = /^[a-z0-9_-]{1,32}$/;
 /** The display fonts a palette may name (src-tauri/src/orcabridge/look.rs FONTS, ui/themepack.js FONTS; a test reads it). */
 export const FONTS = ["'VT323', monospace", "'Pirata One', serif"];
-const KEY = /^--[a-z0-9-]{1,24}$/;
+/** The palette keys Administratum sends (src-tauri/src/orcabridge/look.rs PALETTE; a test there reads this line). */
+export const PALETTE = ['--bg', '--bar', '--ink', '--dim', '--light', '--edge', '--btn', '--copper', '--outline', '--bone', '--iron', '--green', '--red', '--pink', '--blood', '--glow', '--wax', '--alarm', '--flame', '--on-blood', '--plaque', '--yes', '--paper', '--paper-edge', '--paper-hi', '--paper-line', '--paper-shade', '--paper-ink', '--paper-ink-2', '--paper-accent', '--leather', '--rod-hi', '--rod', '--rod-lo', '--rod-edge', '--display'];
 const COLOUR = /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\([0-9 .,%/]{1,40}\))$/i;
 const list = (v) => (Array.isArray(v) ? v.slice(0, MAX_SNAPSHOT) : []);
 // A time a Date can hold; 0 is no time (F57).
 const time = (v) => (Number.isFinite(v) && v > 0 && v <= 8.64e15 ? v : null);
-// Text shown to the person (F55): escape sequences, control characters and direction overrides dropped, white space
-// folded, trimmed, then capped; blank is null.
-const CONTROL = /\u001b\[[0-9;?]*[ -\/]*[@-~]|[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
-const shown = (v, max) => (typeof v === 'string' ? str(v.replace(CONTROL, ' ').replace(/\s+/g, ' ').trim(), max) : null);
+// Text shown to the person (F55): escape sequences (CSI, and OSC whole: a hyperlink, a title, F92), control
+// characters and direction marks dropped, not spaced, so styled text keeps its shape; tab and line breaks stay for the
+// white space fold; trimmed, then capped; blank is null.
+const CONTROL = /\u001b\[[0-9;?]*[ -\/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+const shown = (v, max) => (typeof v === 'string' ? str(v.replace(CONTROL, '').replace(/\s+/g, ' ').trim(), max) : null);
 
-/** A palette as the summary carries it: custom-property keys only, each a colour or, for --display, a shipped font. */
+/** A palette as the summary carries it: the keys of PALETTE only (F96), each a colour or, for --display, a shipped font. */
 function paletteOf(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
-  return Object.fromEntries(Object.entries(v).filter(([k, c]) => KEY.test(k) && typeof c === 'string' && (k === '--display' ? FONTS.includes(c) : COLOUR.test(c))).slice(0, 64));
+  return Object.fromEntries(Object.entries(v).filter(([k, c]) => PALETTE.includes(k) && typeof c === 'string' && (k === '--display' ? FONTS.includes(c) : COLOUR.test(c))));
 }
 
 /** `GET /orca/summary`'s answer, checked: unknown agents, missing names and odd times are dropped or nulled, every

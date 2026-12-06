@@ -62,7 +62,7 @@
     const i = document.createElement('iframe');
     window[`answer_${label}`] = answer;
     i.srcdoc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><base href="/orca-plugin/panel/"><link rel="stylesheet" href="panel.css"></head>`
-      + `<body><h1 class="sr">Administratum</h1><main id="app"></main><script>window.orca = parent.fakeOrca(parent[${JSON.stringify(`answer_${label}`)}]);<\/script>`
+      + `<body><h1 class="sr">Administratum</h1><main id="app"></main><div id="live" class="sr" role="status" aria-live="polite" aria-atomic="true"></div><script>window.orca = parent.fakeOrca(parent[${JSON.stringify(`answer_${label}`)}]);<\/script>`
       + `<script type="module" src="panel.mjs"><\/script></body></html>`;
     f.append(cap, i);
     document.getElementById('grid').append(f);

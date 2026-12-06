@@ -18,6 +18,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 body {
+  /* one inset for every card: petitions, plaques, ledger, notes (F77) */
+  --pad-y: 6px; --pad-x: 10px;
   padding: 10px 10px 14px;
   background: radial-gradient(ellipse at 50% 0%, var(--bar), var(--bg) 70%) fixed;
   color: var(--ink);
@@ -45,11 +47,11 @@ section { margin-top: 14px; }
   font: 18px/1 var(--body); text-shadow: none;
 }
 .seal { color: var(--flame); background: radial-gradient(circle at 35% 30%, var(--glow), var(--wax) 55%, var(--blood)); box-shadow: 0 1px 0 var(--outline), 0 0 0 1px var(--blood); }
-.seal.urgent { background: radial-gradient(circle at 35% 30%, var(--pink), var(--alarm) 50%, var(--red)); color: var(--light); }
+.seal.urgent { background: radial-gradient(circle at 35% 30%, var(--pink), var(--alarm) 50%, var(--red)); color: var(--outline); } /* dark on alarm: legible (F88) */
 .tally { color: var(--ink); background: var(--btn); box-shadow: 0 0 0 1px var(--edge); }
 .petitions.urgent .head .title { color: var(--pink); }
 @media (prefers-reduced-motion: no-preference) {
-  .seal.urgent { animation: throb 1.6s ease-in-out infinite; }
+  .seal.urgent { animation: throb 1.6s ease-in-out 3; } /* it calls, then rests: the tab stays open for hours (F76) */
   @keyframes throb { 50% { box-shadow: 0 1px 0 var(--outline), 0 0 10px 2px color-mix(in srgb, var(--alarm) 55%, transparent); } }
 }
 
@@ -59,16 +61,17 @@ section { margin-top: 14px; }
 
 /* a petition: a parchment slip under a wax edge; one with a terminal is a button that goes to it */
 .petition {
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; width: 100%; margin: 0; padding: 7px 9px 6px 11px; text-align: left;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; width: 100%; margin: 0; padding: var(--pad-y) var(--pad-x); text-align: left;
   font: inherit; color: var(--paper-ink);
   background: radial-gradient(ellipse at 25% 15%, var(--paper-hi), var(--paper) 45%, var(--paper-edge));
   border: 1px solid var(--paper-line); border-left: 4px solid var(--wax); border-radius: 3px;
   box-shadow: inset 0 0 14px color-mix(in srgb, var(--leather) 30%, transparent), 0 2px 0 var(--outline);
 }
 .petition .q { font-size: 18px; line-height: 1.12; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.petition .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; color: var(--paper-ink-2); }
-.petition .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.petition .ago { flex: none; }
+.petition .meta { display: flex; align-items: baseline; gap: 8px; font-size: 15px; color: var(--paper-ink-2); }
+.petition .who { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.petition .agent { flex: none; }
+.petition .ago { flex: none; font-size: 16px; color: var(--paper-ink); } /* how long it waits reads first (F70) */
 button.petition { cursor: pointer; transition: transform .12s ease, border-color .12s ease, filter .12s ease; }
 button.petition:hover { border-left-color: var(--alarm); filter: brightness(1.05); }
 button.petition:active { transform: translateY(1px); }
@@ -77,32 +80,36 @@ button.petition .meta::after { content: '\2192'; flex: none; color: var(--paper-
 
 /* a session outside Orca: an iron plaque */
 .plaque {
-  display: grid; gap: 2px; padding: 5px 9px;
+  display: grid; gap: 2px; padding: var(--pad-y) var(--pad-x);
   background: linear-gradient(var(--plaque), color-mix(in srgb, var(--plaque) 75%, var(--outline)));
   border: 1px solid var(--edge); border-radius: 3px; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--light) 6%, transparent);
 }
 .plaque .top { display: flex; justify-content: space-between; gap: 8px; color: var(--light); }
 .plaque .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plaque .ago { flex: none; color: var(--dim); }
-.plaque .meta { font-size: 15px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plaque .meta { font-size: 15px; color: var(--dim); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } /* the task, on two lines (F72) */
 
 /* the state: a ledger; what is on glows */
-.ledger { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; padding: 7px 10px; background: var(--bar); border: 1px solid var(--edge); border-radius: 3px; }
-.ledger dt { color: var(--dim); }
-.ledger dd { margin: 0; color: var(--ink); }
+.ledger { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 14px; margin: 0; padding: var(--pad-y) var(--pad-x); background: var(--bar); border: 1px solid var(--edge); border-radius: 3px; }
+.ledger dt { color: color-mix(in srgb, var(--dim) 80%, var(--ink)); } /* a touch lighter than --dim: 4.5:1 on the bar in every theme (F73) */
+.ledger dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.ledger dd::before { content: '\25CB\00a0'; color: var(--dim); } /* off: a hollow mark; on: a full one, so colour is not the only sign (F78) */
 .ledger dd.lit { color: var(--green); text-shadow: 0 0 6px color-mix(in srgb, var(--green) 45%, transparent); }
+.ledger dd.lit::before { content: '\25CF\00a0'; color: inherit; }
 
 .foot { margin-top: 16px; padding-top: 6px; border-top: 1px solid var(--edge); font-size: 15px; color: var(--dim); }
-.foot p { margin: 0; }
+.foot p { margin: 0; overflow-wrap: anywhere; }
 .foot .stale { color: var(--pink); margin-bottom: 3px; }
+.foot .stale::before { content: '!\00a0'; color: var(--alarm); } /* F79 */
 
 /* no summary: one sealed notice */
 .note {
-  margin-top: 14px; padding: 10px 12px; border-radius: 3px;
+  margin-top: 14px; padding: calc(var(--pad-y) + 4px) var(--pad-x); border-radius: 3px;
   background: radial-gradient(ellipse at 30% 20%, color-mix(in srgb, var(--blood) 80%, var(--glow)), var(--blood));
   border: 1px solid var(--wax); color: var(--on-blood); box-shadow: 0 2px 0 var(--outline);
 }
-.note.waiting { background: var(--bar); border-color: var(--edge); color: var(--ink); }
+.note.waiting { background: var(--bar); border-color: var(--edge); border-left: 4px solid var(--copper); color: var(--ink); } /* calm, not an error, still a notice (F74) */
 .note-title { margin: 0 0 4px; font: 400 21px/1.05 var(--display); color: var(--flame); }
-.note.waiting .note-title { color: var(--copper); }
-.note-text { margin: 0; }
+.note.waiting .note-title { color: var(--ink); }
+.note-text { margin: 0; overflow-wrap: anywhere; }
+.note-text .path { display: block; white-space: nowrap; } /* on its own line, never broken (F75) */

@@ -82,4 +82,79 @@ function rig() {
   assert.deepEqual([w.shown.length, w.timers.length, w.pending.length], [0, 0, 0]);
 }
 
+// A throw while drawing (F80) is reported, keeps polling, and the next answer is drawn again.
+{
+  const w = rig(), errors = [];
+  let boom = true;
+  w.poller = createPoller({
+    request: () => new Promise((resolve, reject) => w.pending.push({ resolve, reject })),
+    onAnswer: (a) => { if (boom) { boom = false; throw new Error('render'); } w.shown.push(a.state); },
+    onError: (e) => errors.push(e.message),
+    setTimeout: (fn) => { w.timers.push(fn); return w.timers.length; },
+    clearTimeout: () => {},
+  });
+  w.poller.start();
+  await w.answer({ state: 'ok' });
+  assert.deepEqual([errors, w.timers.length], [['render'], 1], 'reported, and the next poll is set');
+  await w.fire();
+  await w.answer({ state: 'ok' });
+  assert.deepEqual(w.shown, ['ok']);
+}
+
+// An answer that failed to draw is not what the panel shows (F80): one failure after it is drawn at once.
+{
+  const w = rig();
+  let boom = true;
+  w.poller = createPoller({
+    request: () => new Promise((resolve, reject) => w.pending.push({ resolve, reject })),
+    onAnswer: (a) => { if (boom) { boom = false; throw new Error('render'); } w.shown.push(a.state); },
+    onError: () => {},
+    setTimeout: (fn) => { w.timers.push(fn); return w.timers.length; },
+    clearTimeout: () => {},
+  });
+  w.poller.start();
+  await w.answer({ state: 'ok' });
+  await w.fire();
+  await w.answer({ state: 'offline' });
+  assert.deepEqual(w.shown, ['offline'], 'nothing was shown, so nothing is kept');
+}
+
+// stop() or now() from inside onAnswer (F83): no stray timer, one request at a time.
+for (const call of ['stop', 'now']) {
+  const w = rig();
+  w.poller = createPoller({
+    request: () => new Promise((resolve, reject) => w.pending.push({ resolve, reject })),
+    onAnswer: () => { if (w.pending.length === 0 && !w.done) { w.done = true; w.poller[call](); } },
+    setTimeout: (fn) => { w.timers.push(fn); return w.timers.length; },
+    clearTimeout: () => {},
+  });
+  w.poller.start();
+  await w.answer({ state: 'ok' });
+  assert.equal(w.timers.length, 0, `${call}: no timer from the answer that called it`);
+  assert.equal(w.pending.length, call === 'now' ? 1 : 0);
+}
+
+// An empty answer (F84) counts as a failure, never as a success that resets the count.
+{
+  const w = rig();
+  w.poller.start();
+  await w.answer({ state: 'ok' });
+  await w.fire();
+  await w.answer(undefined);
+  await w.fire();
+  await w.answer(null);
+  assert.deepEqual(w.shown, ['ok', 'offline']);
+}
+
+// start() runs once (F87): again, or after stop(), it asks nothing.
+{
+  const w = rig();
+  w.poller.start();
+  w.poller.start();
+  assert.equal(w.pending.length, 1);
+  w.poller.stop();
+  w.poller.start();
+  assert.equal(w.pending.length, 1);
+}
+
 console.log('orca-plugin panelpoll: ok');
