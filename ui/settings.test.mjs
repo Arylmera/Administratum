@@ -726,6 +726,75 @@ console.log('packs ok');
   tick(4000); await flush();
   assert.equal(document.querySelector('#prefs .st-empty').textContent, 'Status unavailable: backend down');
 
+  // The Orca plugin (orcabridge/install.rs): offered, previewed in Orca's words as text, approved with the shown fingerprint only
+  {
+    const op = s => document.querySelector(`#prefs .op-${s}`);
+    const FP = 'ap1-92b13a3a60ec3715c560746607dacb3e';
+    const request = { step: 'approve', stale: false, name: 'Administratum', version: '0.2.0', fromVersion: '0.1.0', publisher: 'local',
+      execution: 'Runs its own code in a separate Node.js process.', capabilities: [{ kind: 'terminal:read', description: 'Read <b>the output</b> of your terminals' }],
+      contributions: [], newCapabilities: [], why: 'It can run code.', fingerprint: FP };
+    replies.integration_status = [];
+    replies.orca_plugin_offer = { offer: 'none' };
+    tick(4000); await flush();
+    assert.equal(op('start').hidden, true, 'no bundled plugin: no button');
+    assert.equal(op('state').textContent, 'This build ships no Orca plugin.');
+    assert.ok(document.querySelector('#prefs section[data-cat="system"] #orca-plugin .op-start'), 'it lives in Settings > System, beside Updates');
+    assert.equal(document.querySelector('#prefs section[data-cat="status"] .op-start'), null);
+    assert.ok([...document.querySelectorAll('#orca-plugin .foot button')].every(b => b.classList.contains('clear')), 'buttons styled like Check now');
+    replies.orca_plugin_offer = { offer: 'update', from: '0.1.0', to: '0.2.0' };
+    tick(4000); await flush();
+    assert.equal(op('start').hidden, false);
+    assert.equal(op('start').textContent, 'Update the Orca plugin 0.1.0 → 0.2.0…');
+    assert.equal(op('state').textContent, 'Plugin 0.1.0 is connected; 0.2.0 ships with this app.');
+    replies.orca_plugin_preview = request;
+    op('start').click(); await flush();
+    assert.equal(invoked('orca_plugin_preview').length, 1);
+    assert.equal(invoked('orca_plugin_approve').length, 0, 'the preview approves nothing');
+    assert.equal(op('request').hidden, false);
+    assert.equal(op('head').textContent, 'Approving Administratum 0.2.0 (update from 0.1.0) grants:');
+    const grants = [...document.querySelectorAll('#prefs .op-grants li')];
+    assert.deepEqual(grants.map(li => li.textContent), ['Runs its own code in a separate Node.js process.', 'terminal:read: Read <b>the output</b> of your terminals']);
+    assert.equal(document.querySelectorAll('#prefs .op-grants b').length, 0, "Orca's text is text, never markup");
+    assert.equal(op('new').textContent, 'This version asks for no new access.');
+    assert.equal(op('fp').textContent, `Fingerprint: ${FP}`);
+    assert.equal(op('start').hidden, true, 'one request at a time');
+    tick(4000); await flush();
+    assert.equal(op('start').hidden, true, 'the refresh keeps the request open');
+    // Cancel installs nothing
+    op('cancel').click(); await flush();
+    assert.equal(op('request').hidden, true);
+    assert.equal(op('line').textContent, 'Nothing was installed.');
+    assert.equal(invoked('orca_plugin_approve').length, 0);
+    assert.equal(op('start').hidden, false, 'offered again');
+    // Approve passes the fingerprint shown, and nothing else
+    op('start').click(); await flush();
+    replies.orca_plugin_approve = { step: 'installed', version: '0.2.0', previous: '0.1.0', approval: 'approve-flag' };
+    replies.orca_plugin_offer = { offer: 'current', version: '0.2.0' };
+    op('approve').click(); await flush();
+    assert.deepEqual(invoked('orca_plugin_approve').map(c => c.args), [{ fingerprint: FP }]);
+    assert.equal(op('request').hidden, true);
+    assert.equal(op('line').textContent, 'Installed: Orca plugin 0.2.0.');
+    assert.equal(op('start').hidden, true, 'up to date now');
+    assert.equal(op('state').textContent, 'Plugin 0.2.0 is connected and up to date.');
+    // A stale request is shown again; Orca's refusal and a failed call are said
+    replies.orca_plugin_offer = { offer: 'install', version: '0.2.0' };
+    tick(4000); await flush();
+    assert.equal(op('start').textContent, 'Install the Orca plugin 0.2.0…');
+    assert.equal(op('state').textContent, 'The Orca plugin is not connected.');
+    replies.orca_plugin_preview = { ...request, stale: true, fromVersion: null };
+    op('start').click(); await flush();
+    assert.equal(op('line').textContent, 'The plugin changed since it was shown: read this new request.');
+    assert.equal(op('head').textContent, 'Approving Administratum 0.2.0 grants:');
+    replies.orca_plugin_approve = { step: 'failed', code: 'plugin_not_found', message: 'no plugin there' };
+    op('approve').click(); await flush();
+    assert.equal(op('line').textContent, 'Orca refused: plugin_not_found: no plugin there');
+    replies.orca_plugin_preview = new Error('orca not found');
+    op('start').click(); await flush();
+    assert.equal(op('line').textContent, 'The install failed: orca not found');
+    assert.equal(op('request').hidden, true);
+    replies.integration_status = new Error('backend down');
+  }
+
   // I6: the adm.ci switch saves like the others; the gh line shows the backend's gh entry
   replies.integration_status = [{ name: 'gh', state: 'warn', message: 'gh not logged in: run gh auth login', timeMs: NOW }];
   tab('work').click();

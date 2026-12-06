@@ -154,6 +154,7 @@
 #prefs .pk-list > .hint { padding: var(--spe-40) var(--spe-75); border-top: 1px solid var(--row-line); }
 /* Status: a mark (not colour alone: its word follows), the integration, its message, how long ago */
 #prefs .st-list { margin: 0; padding: var(--spe-20) var(--spe-75) var(--spe-60); list-style: none; display: grid; gap: var(--spe-30); }
+#prefs .op-grants { margin: 0; padding: 0 var(--spe-75) var(--spe-50) var(--spe-150); font-size: var(--fse-90); color: var(--paper-ink); display: grid; gap: var(--spe-20); } /* Orca's approval request, in Orca's words (Settings > System > Orca plugin) */
 #prefs .st-row { display: grid; grid-template-columns: 1.2em minmax(5em, auto) minmax(4.5em, auto) minmax(0, 1fr) auto; gap: var(--spe-40); align-items: baseline; padding: var(--spe-30) var(--spe-50); background: var(--paper); border: 1px solid var(--card-edge); border-radius: var(--r-3); }
 #prefs .st-row .st-mark { text-align: center; }
 #prefs .st-row .st-msg { overflow-wrap: anywhere; }

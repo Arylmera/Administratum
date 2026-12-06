@@ -93,11 +93,15 @@ fn exit_error(out: &Output) -> String {
 /// skipped (the message stays "orca not found" unless one failed for another reason); one that starts is the answer:
 /// a timeout or a non-zero exit is its error, and the next candidate is not tried.
 fn first_of(exes: &[String], build: impl Fn(&str) -> Command, limit: Duration) -> Result<Output, String> {
+    first_started(exes, build, limit).and_then(|out| if out.status.success() { Ok(out) } else { Err(exit_error(&out)) })
+}
+
+/// `first_of` without the exit check: the output of the first candidate that starts, whatever its exit code.
+fn first_started(exes: &[String], build: impl Fn(&str) -> Command, limit: Duration) -> Result<Output, String> {
     let mut err = "orca not found".to_string();
     for exe in exes {
         match run(build(exe), limit) {
-            Ok(out) if out.status.success() => return Ok(out),
-            Ok(out) => return Err(exit_error(&out)),
+            Ok(out) => return Ok(out),
             Err(Fail::Ran(e)) => return Err(e),
             Err(Fail::NotStarted(e)) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(Fail::NotStarted(e)) => err = e.to_string(), // found but not runnable (permissions): a better message than "not found"
@@ -123,6 +127,20 @@ fn orca(args: &[&str]) -> Result<Output, String> {
         Err(e) => status::report_change("orca", status::State::Warn, e),
     }
     result
+}
+
+/// `orca <args>` within `limit`, its output whatever the exit code: `orca plugin install` exits 3 with its approval
+/// request as JSON on stdout. Never recorded in the `orca` status entry (an approval to give is not a failure).
+pub(crate) fn orca_output(args: &[&str], limit: Duration) -> Result<Output, String> {
+    first_started(
+        &candidates(),
+        |exe| {
+            let mut cmd = no_window(Command::new(exe));
+            cmd.args(args);
+            cmd
+        },
+        limit,
+    )
 }
 
 /// Open `url` with the OS's opener: the default browser, or the app that owns its scheme (`claude://`). The URL is

@@ -1,0 +1,96 @@
+{
+  "id": "local",
+  "ok": false,
+  "error": {
+    "code": "approval_required",
+    "message": "local.administratum 0.1.1 needs approval before it can run.\nApproving Administratum (local.administratum 0.1.1) grants:\n- Runs its own code in a separate Node.js process on the Orca host, with your user account’s access to that machine.\n- Get notified when agent status changes\n- Read your projects and workspaces (names, branches, paths and agent status) and the terminals in them, and get notified when they change\n- Open and rename your workspaces, hide projects from the sidebar or show them again, focus their terminals, open their files in Orca, and run its built-in commands\n- Read the output of your terminals, local and SSH\nAdds: events \"agent.status.changed\", events \"workspace.created\", events \"workspace.removed\", events \"workspace.changed\", statusBarItems \"Administratum · off\"\nIt now comes from a different repository: C:\\Program Files\\Administratum-old\\orca-plugin → C:\\Program Files\\Administratum\\orca-plugin.\nSource: the folder C:\\Program Files\\Administratum\\orca-plugin on the Orca host.\nPublisher: local.\nMake sure you trust this folder: Orca has not checked it, so only install it if you trust where it came from.\nWhy approval is needed: It can run code or act in Orca, so Orca does not enable it without an explicit approval bound to exactly these files and this access.\nFingerprint: ap1-92b13a3a60ec3715c560746607dacb3e",
+    "data": {
+      "pluginKey": "local.administratum",
+      "name": "Administratum",
+      "version": "0.1.1",
+      "action": "install",
+      "approvalFingerprint": "ap1-92b13a3a60ec3715c560746607dacb3e",
+      "contentIdentity": "50d75ce20205d368d41ff5a9a5dc029638ab0e79a4912558a836720e0140d67c",
+      "isDev": false,
+      "grants": {
+        "execution": "trusted-worker",
+        "executionDescription": "Runs its own code in a separate Node.js process on the Orca host, with your user account’s access to that machine.",
+        "capabilities": [
+          {
+            "kind": "agent:read",
+            "description": "Get notified when agent status changes"
+          },
+          {
+            "kind": "workspace:read",
+            "description": "Read your projects and workspaces (names, branches, paths and agent status) and the terminals in them, and get notified when they change"
+          },
+          {
+            "kind": "workspace:write",
+            "description": "Open and rename your workspaces, hide projects from the sidebar or show them again, focus their terminals, open their files in Orca, and run its built-in commands"
+          },
+          {
+            "kind": "terminal:read",
+            "description": "Read the output of your terminals, local and SSH"
+          }
+        ],
+        "contributions": [
+          {
+            "kind": "events",
+            "name": "agent.status.changed"
+          },
+          {
+            "kind": "events",
+            "name": "workspace.created"
+          },
+          {
+            "kind": "events",
+            "name": "workspace.removed"
+          },
+          {
+            "kind": "events",
+            "name": "workspace.changed"
+          },
+          {
+            "kind": "statusBarItems",
+            "name": "Administratum · off"
+          }
+        ]
+      },
+      "why": "It can run code or act in Orca, so Orca does not enable it without an explicit approval bound to exactly these files and this access.",
+      "approveFlag": "--approve ap1-92b13a3a60ec3715c560746607dacb3e",
+      "nextSteps": [
+        "Approving grants the access listed above. Confirm with your user first unless they already asked for exactly this plugin and access.",
+        "To approve, run: orca plugin install 'C:\\Program Files\\Administratum\\orca-plugin' --json --approve ap1-92b13a3a60ec3715c560746607dacb3e",
+        "A different plugin, version, set of files, or more access gets a new fingerprint and needs a new approval.",
+        "Nothing changed: local.administratum 0.1.0 stays as it is until this is approved."
+      ],
+      "source": {
+        "kind": "local-path",
+        "official": false,
+        "publisher": "local",
+        "repository": null,
+        "url": null,
+        "ref": null,
+        "commit": null,
+        "path": "C:\\Program Files\\Administratum\\orca-plugin",
+        "catalog": null
+      },
+      "update": {
+        "fromVersion": "0.1.0",
+        "growth": {
+          "capabilities": [],
+          "execution": null,
+          "contributions": []
+        },
+        "repositoryMoved": {
+          "from": "C:\\Program Files\\Administratum-old\\orca-plugin",
+          "to": "C:\\Program Files\\Administratum\\orca-plugin"
+        }
+      },
+      "command": "orca plugin install 'C:\\Program Files\\Administratum\\orca-plugin' --json --approve ap1-92b13a3a60ec3715c560746607dacb3e"
+    }
+  },
+  "_meta": {
+    "runtimeId": null
+  }
+}

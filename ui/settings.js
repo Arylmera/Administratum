@@ -370,7 +370,7 @@ function initUpdates(form, opener) {
 // on colour (the state's word beside it), the last message and how long ago. Read when the tab opens and every 4 s while
 // the panel is open; the same read feeds the gh line under the CI switch.
 const STATUS_MS = 4000, MARK = { ok: '✓', warn: '!', error: '✕' };
-function initStatus(form, root) {
+function initStatus(form, root, onRead = () => {}) {
   const list = form.querySelector('.st-list'), gh = form.querySelector('.ci-gh');
   const showGh = es => { const e = es.find(x => x.name === 'gh'); gh.textContent = e ? e.message : t('prefs.ci.none'); gh.dataset.state = e?.state ?? ''; };
   const render = es => {
@@ -383,10 +383,58 @@ function initStatus(form, root) {
       return li;
     }) : [el('li', 'hint st-empty', t('prefs.status.empty'))]));
   };
-  const read = () => invoke('integration_status').then(es => { es = Array.isArray(es) ? es : []; render(es); showGh(es); },
+  const read = () => invoke('integration_status').then(es => { es = Array.isArray(es) ? es : []; render(es); showGh(es); onRead(); },
     err => { list.replaceChildren(el('li', 'hint st-empty', t('prefs.status.failed', { error: String(err?.message ?? err) }))); showGh([]); });
   setInterval(() => { if (!root.hidden) read(); }, STATUS_MS);
   return { read };
+}
+
+// Settings > System > Orca plugin (host only): the Orca plugin that ships with the app (orcabridge/install.rs). Install while none is
+// connected, Update while the connected one is older (orca_plugin_offer). A click asks Orca what installing grants
+// (orca_plugin_preview: nothing is installed yet); Orca's request is shown in its own words, as text; Approve passes
+// back the fingerprint shown, and nothing else (orca_plugin_approve). Cancel installs nothing.
+function initOrcaPlugin(form) {
+  const q = s => form.querySelector(s);
+  const [state, line, req, start, approve, cancel] = ['.op-state', '.op-line', '.op-request', '.op-start', '.op-approve', '.op-cancel'].map(q);
+  let shown = null, busy = false;
+  const err = e => String(e?.message ?? e);
+  const close = () => { shown = null; req.hidden = approve.hidden = cancel.hidden = true; };
+  const refresh = () => {
+    if (busy || shown) { start.hidden = true; return Promise.resolve(); }
+    return invoke('orca_plugin_offer').then(o => {
+      const offer = ['install', 'update', 'current'].includes(o?.offer) ? o.offer : 'none';
+      state.textContent = t(`prefs.orcaPlugin.state${offer[0].toUpperCase()}${offer.slice(1)}`, o ?? {});
+      start.hidden = !(offer === 'install' || offer === 'update');
+      if (!start.hidden) start.textContent = offer === 'update' ? t('prefs.orcaPlugin.update', o) : t('prefs.orcaPlugin.install', o);
+    }, () => { start.hidden = true; state.textContent = ''; });
+  };
+  const show = step => {
+    close();
+    if (step?.step === 'approve') {
+      shown = step;
+      q('.op-head').textContent = step.fromVersion ? t('prefs.orcaPlugin.headUpdate', { name: step.name, version: step.version, from: step.fromVersion })
+        : t('prefs.orcaPlugin.head', step);
+      q('.op-grants').replaceChildren(...[step.execution, ...step.capabilities.map(c => `${c.kind}: ${c.description}`)].map(x => el('li', '', x)));
+      q('.op-new').textContent = step.newCapabilities.length ? t('prefs.orcaPlugin.newSome', { list: step.newCapabilities.join(', ') }) : t('prefs.orcaPlugin.newNone');
+      q('.op-why').textContent = step.why;
+      q('.op-fp').textContent = t('prefs.orcaPlugin.fingerprint', { fp: step.fingerprint });
+      req.hidden = approve.hidden = cancel.hidden = false; start.hidden = true;
+      line.textContent = t(step.stale ? 'prefs.orcaPlugin.stale' : 'prefs.orcaPlugin.ask');
+    } else if (step?.step === 'installed') {
+      line.textContent = t(step.approval === 'kept' ? 'prefs.orcaPlugin.kept' : 'prefs.orcaPlugin.installed', step);
+    } else {
+      line.textContent = t('prefs.orcaPlugin.refused', { code: step?.code ?? '?', message: step?.message ?? '' });
+    }
+  };
+  const run = (text, call) => {
+    busy = true; start.disabled = approve.disabled = cancel.disabled = true; line.textContent = t(text);
+    return call().then(show, e => { close(); line.textContent = t('prefs.orcaPlugin.failed', { error: err(e) }); })
+      .finally(() => { busy = false; start.disabled = approve.disabled = cancel.disabled = false; return refresh(); });
+  };
+  start.onclick = () => run('prefs.orcaPlugin.asking', () => invoke('orca_plugin_preview'));
+  approve.onclick = () => { const fingerprint = shown?.fingerprint; if (fingerprint) run('prefs.orcaPlugin.installing', () => invoke('orca_plugin_approve', { fingerprint })); };
+  cancel.onclick = () => { close(); line.textContent = t('prefs.orcaPlugin.cancelled'); refresh(); };
+  return { refresh };
 }
 
 // Settings > System > Notifications (host only): one plain toast, to see whether notifications reach the desktop.
@@ -703,7 +751,8 @@ export function initSettings(hooks) {
 
   const { readRemote, applyRemote } = initRemote(form, root, field);
   const readFw = initFirewall(form, field, () => isWin);
-  const { read: readStatus } = initStatus(form, root);
+  const orcaPlugin = initOrcaPlugin(form);
+  const { read: readStatus } = initStatus(form, root, orcaPlugin.refresh);
   initNotify(form);
   initSprites(form);
 
@@ -723,7 +772,7 @@ export function initSettings(hooks) {
     setScale(s.value); hooks.rescaled(); sync();
   };
   form.onchange = e => onChange(e, { field, hooks, setPlace, readLogin, applyRemote, readStatus });
-  initCategories(root, form, cat => { if (cat === 'status') readStatus(); });
+  initCategories(root, form, cat => { if (cat === 'status') readStatus(); if (cat === 'system') orcaPlugin.refresh(); });
   const desk = form.querySelector('.desk-icon');
   desk.onclick = () => invoke('desktop_shortcut').then(() => { desk.textContent = 'Desktop icon added'; }, err => { desk.textContent = String(err); });
   form.querySelector('.place-clear').onclick = () => { setPlace(NaN, NaN); sync(); };
