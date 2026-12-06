@@ -254,26 +254,44 @@ export function createBridge(deps) {
     }
   }
 
+  // The panel's own settings: dropping them never touches the main loop's `conf` (F69).
+  let panelConf = null;
+  let panelError = null;
+  const panelLog = (msg) => {
+    if (msg !== panelError) { panelError = msg; deps.log(msg); }
+  };
+
   /** The panel's data (D20, D25): Administratum's summary, or why there is none: `waiting` (none built yet), `old`
-   *  (an Administratum without the route), `offline` (not reachable, no settings, or the secret refused). */
+   *  (an Administratum without the route, or of an older protocol), `plugin-old` (Administratum speaks a newer
+   *  protocol: this plugin is the one to update, F59), `offline` (not reachable, no settings, or the secret refused).
+   *  A refused secret is read again and tried once more at once (F59); a failed connection drops the settings, so
+   *  a restart on another port is found (F53). Never follows a redirect, which could carry the secret elsewhere. */
   async function panelSummary() {
-    if (!conf) {
-      try { conf = readConf(deps.readSettings()); } catch { conf = null; }
-      if (!conf) return { state: 'offline' };
-    }
-    try {
-      const r = await request('GET', '/orca/summary', null, { signal: AbortSignal.timeout(PANEL_TIMEOUT_MS) });
-      if (r.status === 200) {
-        const summary = P.summaryOf(await r.json());
-        return summary ? { state: 'ok', summary } : { state: 'old' };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (!panelConf) {
+        try { panelConf = readConf(deps.readSettings()); } catch { panelConf = null; }
+        if (!panelConf) { panelLog('panel: no Administratum settings'); return { state: 'offline' }; }
       }
+      const c = panelConf;
+      let r;
+      try {
+        r = await deps.fetch(`http://127.0.0.1:${c.port}/orca/summary`, { method: 'GET', headers: { [HEADER]: c.secret }, redirect: 'error', signal: AbortSignal.timeout(PANEL_TIMEOUT_MS) });
+      } catch (e) {
+        panelConf = null;
+        panelLog(`panel: summary not read (${e?.name ?? 'error'})`);
+        return { state: 'offline' };
+      }
+      if (r.status === 401) { panelConf = null; panelLog('panel: summary refused (HTTP 401)'); continue; }
       if (r.status === 204) return { state: 'waiting' };
       if (r.status === 404) return { state: 'old' };
-      if (r.status === 401) conf = null; // a new secret: the next ask re-reads the settings
-      return { state: 'offline' };
-    } catch {
-      return { state: 'offline' };
+      if (r.status !== 200) { panelLog(`panel: summary HTTP ${r.status}`); return { state: 'offline' }; }
+      let raw;
+      try { raw = await r.json(); } catch { panelLog('panel: summary not JSON'); return { state: 'offline' }; }
+      const summary = P.summaryOf(raw);
+      if (summary) { panelError = null; return { state: 'ok', summary }; }
+      return { state: Number.isInteger(raw?.protocol) && raw.protocol > P.PROTOCOL ? 'plugin-old' : 'old' };
     }
+    return { state: 'offline' };
   }
 
   /** A petition row's click (D23): focus its Orca terminal, a valid handle only. */
@@ -283,7 +301,8 @@ export function createBridge(deps) {
     try {
       const r = await deps.call('terminal.focus', { terminalId });
       return { focused: r?.focused === true };
-    } catch {
+    } catch (e) {
+      panelLog(`panel: focus failed (${e?.code ?? 'error'})`);
       return { focused: false };
     }
   }

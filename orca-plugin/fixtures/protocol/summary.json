@@ -10,5 +10,6 @@
   ],
   "vigil": { "armed": false, "deadline": null },
   "quiet": false,
-  "theme": "tier2"
+  "theme": "tier2",
+  "palette": { "--bg": "#060404" }
 }

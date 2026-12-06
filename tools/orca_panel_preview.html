@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Orca panel preview</title>
+<!--
+  The Orca plugin's panel (orca-plugin/panel/) in a browser, without Orca or the app: each frame loads the real page
+  with a fake `orca` that answers `adm.summary` with sample data, painted with a theme's palette computed as the app
+  does (ui/css/base.css, then the theme's T.ui, read back for ui/chrome.js ORCA_PALETTE). One frame per built-in
+  theme, then one per note. Serve the repo root (`python -m http.server 8123`) and open
+  http://localhost:8123/tools/orca_panel_preview.html
+-->
+<style>
+  body { margin: 0; background: #1b1b1d; color: #ccc; font: 13px system-ui, sans-serif; }
+  header { padding: 10px 14px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 14px; padding: 0 14px 14px; }
+  figure { margin: 0; }
+  figcaption { margin: 0 0 4px; }
+  iframe { width: 340px; height: 760px; border: 1px solid #3a3a3e; background: #000; display: block; }
+</style>
+<header>Orca panel preview: <span id="count"></span></header>
+<div class="grid" id="grid"></div>
+<iframe id="probe" hidden srcdoc='<!doctype html><link rel="stylesheet" href="/ui/css/base.css">'></iframe>
+<script type="module">
+  import { THEMES, T, setTheme } from '../ui/theme.js';
+  import '../ui/themes.js';
+  import { ORCA_PALETTE } from '../ui/chrome.js';
+
+  const now = Date.now();
+  const sample = (theme, palette) => ({
+    protocol: 1, app: '0.20.0', at: now, theme, palette,
+    petitions: [
+      { name: 'adm-7', dept: 'Administratum', agent: 'claude', sinceMs: now - 4 * 60e3, asks: 'Allow Bash: cargo test --quiet?', terminalId: 'term_00000000-0000-4000-8000-000000000001' },
+      { name: 'terra-2e', dept: 'Terra', agent: 'claude', sinceMs: now - 26 * 60e3, asks: '**Q9** — Shall I merge the release PR and delete the branch, or wait for the Antigravity review first?', terminalId: 'term_00000000-0000-4000-8000-000000000002' },
+      { name: 'nas-1', dept: 'Noosphere', agent: 'opencode', sinceMs: now - 2 * 3600e3, asks: null, terminalId: null },
+      { name: 'agy-4', dept: 'Agy', agent: 'antigravity', sinceMs: now - 40e3, asks: 'Run command: npm run build?', terminalId: 'term_00000000-0000-4000-8000-000000000004' },
+    ],
+    outside: [
+      { name: 'terra-3b', dept: 'Terra', agent: 'opencode', status: 'busy', sinceMs: now - 12 * 60e3, title: 'Refresh the NAS dashboards' },
+      { name: 'desk-1', dept: 'Desktop', agent: 'claude', status: 'idle', sinceMs: now - 3 * 3600e3, title: 'Plan the Synedrium archive' },
+    ],
+    vigil: { armed: true, deadline: now + 5 * 3600e3 }, quiet: false,
+  });
+  const NOTES = ['offline', 'waiting', 'old', 'plugin-old'];
+
+  // A theme's palette as the app would send it.
+  async function paletteOf(id) {
+    const probe = document.getElementById('probe');
+    const root = probe.contentDocument.documentElement;
+    setTheme(id);
+    const set = Object.entries(T.ui);
+    for (const [k, v] of set) root.style.setProperty(k, v);
+    const css = probe.contentWindow.getComputedStyle(root);
+    const palette = Object.fromEntries(ORCA_PALETTE.map((k) => [k, css.getPropertyValue(k).trim()]));
+    for (const [k] of set) root.style.removeProperty(k);
+    return palette;
+  }
+
+  window.fakeOrca = (answer) => ({ plugin: { request: async (name) => (name === 'adm.summary' ? answer : { focused: true }) } });
+  const frame = (label, answer) => {
+    const f = document.createElement('figure');
+    const cap = document.createElement('figcaption');
+    cap.textContent = label;
+    const i = document.createElement('iframe');
+    window[`answer_${label}`] = answer;
+    i.srcdoc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><base href="/orca-plugin/panel/"><link rel="stylesheet" href="panel.css"></head>`
+      + `<body><h1 class="sr">Administratum</h1><main id="app"></main><script>window.orca = parent.fakeOrca(parent[${JSON.stringify(`answer_${label}`)}]);<\/script>`
+      + `<script type="module" src="panel.mjs"><\/script></body></html>`;
+    f.append(cap, i);
+    document.getElementById('grid').append(f);
+  };
+
+  await new Promise((r) => (document.getElementById('probe').contentDocument?.readyState === 'complete' ? r() : document.getElementById('probe').addEventListener('load', r)));
+  await new Promise((r) => setTimeout(r, 100));
+  for (const id of Object.keys(THEMES)) frame(id, { state: 'ok', summary: sample(id, await paletteOf(id)) });
+  for (const n of NOTES) frame(n, { state: n });
+  document.getElementById('count').textContent = `${Object.keys(THEMES).length} themes, ${NOTES.length} notes`;
+</script>

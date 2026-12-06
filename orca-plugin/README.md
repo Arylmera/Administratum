@@ -21,8 +21,8 @@ always stay on the Orca CLI.
   running or its settings not found yet), `Administratum · protocol?` (this plugin and Administratum speak
   different protocol versions: update the older one).
 
-- Contributes the **Administratum** panel (`hall`, a components panel in the right sidebar, `src/panel.tsx`): while
-  it is visible it asks the worker every 2 s (`adm.summary`, which reads `GET /orca/summary` with the secret; 204:
+- Contributes the **Administratum** panel (`hall`, an HTML page in the right sidebar, `panel/index.html`, painted
+  with the palette of the theme chosen in Administratum): while it is open it asks the worker every 2 s (`adm.summary`, which reads `GET /orca/summary` with the secret; 204:
   starting, 404: the app is too old for the panel), and a petition row's click asks it to focus that terminal
   (`adm.focus`, the `terminal.focus` access it already had).
 
@@ -38,7 +38,9 @@ terminal, P4), `terminal:read` (to read a screen, P4). It has no `terminal:send`
 | `orca-plugin/src/bridge.mjs` | The client: discovery, hello, the forwarder, the long-poll loop. Every effect is passed in. |
 | `orca-plugin/src/worker.ts` | Wires `bridge.mjs` to Orca's worker API, and registers the panel's `adm.summary` and `adm.focus`. |
 | `orca-plugin/src/panelview.mjs` | What the panel shows, as plain data (sections, rows, notes). |
-| `orca-plugin/src/panel.tsx` | The panel: maps the view to Orca's components. No build step. |
+| `orca-plugin/src/panelpoll.mjs` | When the panel asks: one request at a time, a newer one wins, one failed answer does not blank it. |
+| `orca-plugin/panel/` | The panel page: `index.html`, `panel.css` (Administratum's look; its defaults equal `ui/css/base.css`), `panel.mjs` (lays the view out with `createElement`, never markup). |
+| `orca-plugin/assets/fonts/` | VT323 and Pirata One, with their OFL licences. |
 | `orca-plugin/assets/banners/` | The panel's banners, one per built-in theme, drawn by `node tools/orca_banner.mjs` from the app's sprites; the panel shows the one of the theme chosen in Administratum. `banner.test.mjs` fails while one is stale. |
 | `orca-plugin/fixtures/` | Observed Orca payloads (anonymised) and the protocol fixtures both sides parse. |
 
@@ -47,11 +49,13 @@ terminal, P4), `terminal:read` (to read a screen, P4). It has no `terminal:send`
 ```sh
 orca plugin types orca-plugin          # first: writes the typings tsconfig.json extends (git-ignored)
 orca plugin validate orca-plugin
-node orca-plugin/protocol.test.mjs     # CI runs these four
+node orca-plugin/protocol.test.mjs     # CI runs every orca-plugin/*.test.mjs
 node orca-plugin/bridge.test.mjs
 node orca-plugin/panelview.test.mjs
+node orca-plugin/panelpoll.test.mjs
+node orca-plugin/panel.test.mjs
 node orca-plugin/banner.test.mjs
-orca plugin check orca-plugin          # renders the panel once
+python -m http.server 8123             # then http://localhost:8123/tools/orca_panel_preview.html: the panel in every theme
 orca plugin test orca-plugin           # also src/worker.test.ts, with Orca's test kit; local only
 orca plugin dev load orca-plugin       # loads the folder into Orca; Orca asks you to approve its access
 ```

@@ -5,6 +5,7 @@
 
 pub mod commands;
 pub mod install;
+pub mod look;
 pub mod protocol;
 pub mod server;
 pub mod state;
@@ -130,26 +131,20 @@ pub fn tick(now: i64) {
 
 /// Builds the Orca panel's summary from this tick's roster (D21): a session is Orca's when it has a terminal handle or
 /// the plugin reported an agent under its id (F37, F41).
-/// The theme chosen in Administratum (`settings::theme_from`), set at start and on each settings save: the panel's
-/// banner follows it (O11).
-static THEME: Mutex<Option<String>> = Mutex::new(None);
-
-pub fn set_theme(theme: Option<String>) {
-    *crate::lock(&THEME) = theme;
-}
+pub use look::set_theme;
 
 pub fn publish(roster: &[registry::Session], vigil: &crate::vigil::VigilState, quiet: bool, app: &str, now: i64) {
-    let theme = crate::lock(&THEME).clone();
+    let look = look::current();
     let mut b = crate::lock(&STATE);
-    let sum = summary_from(&b, roster, vigil, quiet, theme, app, now);
+    let sum = summary_from(&b, roster, vigil, quiet, look, app, now);
     if let Ok(json) = serde_json::to_string(&sum) {
         b.set_summary(json);
     }
 }
 
-fn summary_from(b: &Bridge, roster: &[registry::Session], vigil: &crate::vigil::VigilState, quiet: bool, theme: Option<String>, app: &str, now: i64) -> summary::Summary {
+fn summary_from(b: &Bridge, roster: &[registry::Session], vigil: &crate::vigil::VigilState, quiet: bool, look: look::Look, app: &str, now: i64) -> summary::Summary {
     let in_orca = |s: &registry::Session| s.orca.is_some() || b.agent(Some(&s.id), None).is_some();
-    summary::build(roster, &in_orca, vigil, quiet, theme, app, now)
+    summary::build(roster, &in_orca, vigil, quiet, look, app, now)
 }
 
 /// What the Orca plugin adds to the roster (P3, D17: the files alone decide every status). A session is joined by its
@@ -292,21 +287,35 @@ mod tests {
             let entry = panel["entry"].as_str().unwrap();
             assert!(shipped.contains_key(entry), "the panel entry {entry}");
         }
+        // Every relative reference in a shipped page, script or stylesheet resolves to a shipped file: imports
+        // (`from './x'`, `from '../x'`), `src="…"` and `href="…"`, CSS `url(…)`. Absolute and data: URLs never load
+        // in Orca's frame, so they are not followed.
+        let refs = |text: &str| -> Vec<String> {
+            let mut out = Vec::new();
+            for (open, close) in [(" from '", '\''), ("src=\"", '"'), ("href=\"", '"'), ("url(", ')')] {
+                out.extend(text.split(open).skip(1).filter_map(|r| r.split(close).next()).map(|r| r.trim_matches(['\'', '"']).to_string()));
+            }
+            out.into_iter().filter(|r| r.starts_with("./") || r.starts_with("../") || (!r.contains(':') && !r.starts_with('/') && r.contains('.'))).collect()
+        };
         let mut checked = 0;
-        for file in shipped.keys().filter(|f| f.ends_with(".ts") || f.ends_with(".tsx") || f.ends_with(".mjs")) {
+        for file in shipped.keys().filter(|f| [".ts", ".tsx", ".mjs", ".html", ".css"].iter().any(|e| f.ends_with(e))) {
             let text = std::fs::read_to_string(root.join("../orca-plugin").join(file)).unwrap();
             let dir = std::path::Path::new(file).parent().unwrap();
-            for import in text.lines().filter_map(|l| l.split(" from './").nth(1)).map(|r| r.trim_end_matches([';', '\'', ' '])) {
-                let target = dir.join(import).to_string_lossy().replace('\\', "/");
-                assert!(shipped.contains_key(&target), "{file} imports {target}, which the bundle does not ship");
-                checked += 1;
-            }
-            for asset in text.split("src=\"").skip(1).filter_map(|r| r.split('"').next()) {
-                assert!(shipped.contains_key(asset), "{file} shows {asset}, which the bundle does not ship");
+            for r in refs(&text) {
+                let mut parts: Vec<&str> = dir.to_str().unwrap().split(['/', '\\']).filter(|p| !p.is_empty()).collect();
+                for p in r.split('/') {
+                    match p {
+                        "." => {}
+                        ".." => assert!(parts.pop().is_some(), "{file}: {r} leaves the plugin"),
+                        p => parts.push(p),
+                    }
+                }
+                let target = parts.join("/");
+                assert!(shipped.contains_key(&target), "{file} refers to {target}, which the bundle does not ship");
                 checked += 1;
             }
         }
-        assert!(checked >= 3, "the imports were found ({checked})");
+        assert!(checked >= 8, "the references were found ({checked})");
         assert!(!shipped.keys().any(|f| f.contains("test") || f.starts_with("fixtures")), "no tests or fixtures in the bundle");
     }
 
@@ -357,7 +366,7 @@ mod tests {
         let mut b = Bridge::default();
         b.apply(agent(Some("chat"), None, protocol::AgentState::Working, None), 1);
         let roster = [session("chat", None), session("elsewhere", None), session("term", Some("term_00000000-0000-4000-8000-000000000001"))];
-        let sum = summary_from(&b, &roster, &Default::default(), false, None, "0.20.0", 1);
+        let sum = summary_from(&b, &roster, &Default::default(), false, Default::default(), "0.20.0", 1);
         assert_eq!(sum.outside.iter().map(|o| o.name.as_str()).collect::<Vec<_>>(), [roster[1].name.as_str()]);
     }
 

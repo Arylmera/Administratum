@@ -17,9 +17,21 @@ Spec: `docs/superpowers/specs/2026-12-06-orca-panel-design.md`. Branch `orca-pan
 - [x] **P3 Bundle and docs.** `tauri.conf.json` `bundle.resources` adds the panel files; `the_bundle_ships_a_whole_plugin`
   also follows the manifest's panel `entry` and the page's scripts. Docs: `docs/orca-plugin.md` (the panel),
   `privacy.md` (what the summary carries), `DEVELOPMENT.md`, plugin README, spec status.
-- [ ] **P4 Live check.** The dev build bundles 0.2.0: Settings > System offers Update 0.1.0 → 0.2.0; the request says
+- [x] **P4 Live check.** The dev build bundles 0.2.0: Settings > System offers Update 0.1.0 → 0.2.0; the request says
   the panel is new; the user approves; the tab shows in Orca with real sessions; a petition row focuses its terminal.
   This is also the first real update through the Settings button.
-- [ ] **P5 Whole suite and PR.** `cargo test`, clippy, fmt, every node test, art gate; PR with the checks.
+- [x] **P5 Whole suite and PR.** (PR #86, merged) `cargo test`, clippy, fmt, every node test, art gate; PR with the checks.
 - [ ] **P6 Release 0.20.0** (the user's call): until it ships, the user's Orca may run plugin 0.2.0 against app 0.19.0,
   whose listener has no summary route; the panel says so (D25).
+
+Branch `orca-panel-theme` (one PR): the theme.
+
+- [x] **P7 Banner (O10, O11).** One banner per built-in theme, chosen by the summary's `theme`.
+- [x] **P8 Palette.** `look.rs` (`set_orca_palette`, `PALETTE`, `FONTS`, gated against the UI); `chrome.js` sends
+  the resolved tokens on start and on each theme change; the plugin checks them again.
+- [x] **P9 HTML panel (O12).** `panel/` (page, CSS, layout), `src/panelpoll.mjs`, the fonts; `panel.tsx` removed.
+  Antigravity findings F53–F62 applied where accepted. Tests: `panel.test.mjs`, `panelpoll.test.mjs`, the
+  rewritten `panelview.test.mjs`, the Trojan Source gate.
+- [x] **P10 Docs and preview.** `tools/orca_panel_preview.html`; spec, README, `orca-plugin.md`, DEVELOPMENT,
+  privacy.
+- [ ] **P11 Second reviews.** A design pass and an Antigravity review of the final panel; triage; apply.

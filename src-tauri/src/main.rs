@@ -599,6 +599,7 @@ fn main() {
             open_failed,
             rooms::rooms_test,
             orcabridge::orca_plugin_offer,
+            orcabridge::look::set_orca_palette,
             orcabridge::install::orca_plugin_preview,
             orcabridge::install::orca_plugin_approve,
             remote::app::remote_status,

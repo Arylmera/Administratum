@@ -1,0 +1,108 @@
+/* The Administratum panel in Orca (O12): Administratum's own look, painted with the chosen theme's chrome colours
+   (the summary's palette, set on :root by panel.mjs). The values below are Ordo Administratum's, from ui/css/base.css
+   (panel.test.mjs checks them), for the moment before the first summary and for an Administratum that sends none. */
+@font-face { font-family: 'VT323'; font-weight: 400; font-display: swap; size-adjust: 125%; src: url(../assets/fonts/vt323-latin.woff2) format('woff2'); }
+@font-face { font-family: 'Pirata One'; font-weight: 400; font-display: swap; src: url(../assets/fonts/pirata-one-latin.woff2) format('woff2'); }
+
+:root {
+  --bg: #060404; --bar: #120d0a; --ink: #d6c79f; --dim: #8a7a5c; --light: #f3e6c4; --edge: #3a2a1e; --btn: #1a120e; --copper: #b8742e; --outline: #0e0a08; --bone: #cfc3a8; --iron: #6a6f76; --green: #7cff9e;
+  --red: #a0221a; --pink: #ff7a66; --blood: #4e110c; --glow: #be281c; --wax: #8e1c16; --alarm: #ff3a20; --flame: #ffe6a0;
+  --on-blood: #f3e6c4; --plaque: #140d09; --yes: #2e6b47;
+  --paper: #d8c79c; --paper-edge: #c2ac78; --paper-hi: #e3d4ac; --paper-line: #8a6a3a; --paper-shade: #a8946a; --paper-ink: #1a120c; --paper-ink-2: #5a3c16; --paper-accent: #4e110c; --leather: #6e3f17;
+  --rod-hi: #d8a050; --rod: #8a5320; --rod-lo: #4a2a0e; --rod-edge: #2a1606;
+  --display: 'Pirata One', serif;
+  --body: 'VT323', monospace;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  padding: 10px 10px 14px;
+  background: radial-gradient(ellipse at 50% 0%, var(--bar), var(--bg) 70%) fixed;
+  color: var(--ink);
+  font: 17px/1.15 var(--body);
+  -webkit-font-smoothing: antialiased;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.banner {
+  display: block; width: 100%; height: auto; aspect-ratio: 16 / 3;
+  image-rendering: pixelated;
+  border: 2px solid var(--edge); border-radius: 3px;
+  box-shadow: 0 2px 0 var(--outline), 0 0 0 1px var(--outline) inset;
+}
+
+section { margin-top: 14px; }
+.head { display: flex; align-items: center; gap: 8px; margin: 0 0 7px; font: 400 23px/1 var(--display); color: var(--copper); text-shadow: 0 1px 0 var(--outline); }
+.head .rod { flex: 1; height: 4px; border-radius: 2px; border: 1px solid var(--rod-edge); background: linear-gradient(var(--rod-hi), var(--rod) 50%, var(--rod-lo)); }
+
+/* the count: a wax seal; three or more petitions turn it to alarm */
+.seal, .tally {
+  display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px;
+  font: 18px/1 var(--body); text-shadow: none;
+}
+.seal { color: var(--flame); background: radial-gradient(circle at 35% 30%, var(--glow), var(--wax) 55%, var(--blood)); box-shadow: 0 1px 0 var(--outline), 0 0 0 1px var(--blood); }
+.seal.urgent { background: radial-gradient(circle at 35% 30%, var(--pink), var(--alarm) 50%, var(--red)); color: var(--light); }
+.tally { color: var(--ink); background: var(--btn); box-shadow: 0 0 0 1px var(--edge); }
+.petitions.urgent .head .title { color: var(--pink); }
+@media (prefers-reduced-motion: no-preference) {
+  .seal.urgent { animation: throb 1.6s ease-in-out infinite; }
+  @keyframes throb { 50% { box-shadow: 0 1px 0 var(--outline), 0 0 10px 2px color-mix(in srgb, var(--alarm) 55%, transparent); } }
+}
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.empty { margin: 0; color: var(--dim); }
+.more { color: var(--dim); text-align: center; font-size: 15px; }
+
+/* a petition: a parchment slip under a wax edge; one with a terminal is a button that goes to it */
+.petition {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; width: 100%; margin: 0; padding: 7px 9px 6px 11px; text-align: left;
+  font: inherit; color: var(--paper-ink);
+  background: radial-gradient(ellipse at 25% 15%, var(--paper-hi), var(--paper) 45%, var(--paper-edge));
+  border: 1px solid var(--paper-line); border-left: 4px solid var(--wax); border-radius: 3px;
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--leather) 30%, transparent), 0 2px 0 var(--outline);
+}
+.petition .q { font-size: 18px; line-height: 1.12; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.petition .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; color: var(--paper-ink-2); }
+.petition .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.petition .ago { flex: none; }
+button.petition { cursor: pointer; transition: transform .12s ease, border-color .12s ease, filter .12s ease; }
+button.petition:hover { border-left-color: var(--alarm); filter: brightness(1.05); }
+button.petition:active { transform: translateY(1px); }
+button.petition:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+button.petition .meta::after { content: '\2192'; flex: none; color: var(--paper-accent); }
+
+/* a session outside Orca: an iron plaque */
+.plaque {
+  display: grid; gap: 2px; padding: 5px 9px;
+  background: linear-gradient(var(--plaque), color-mix(in srgb, var(--plaque) 75%, var(--outline)));
+  border: 1px solid var(--edge); border-radius: 3px; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--light) 6%, transparent);
+}
+.plaque .top { display: flex; justify-content: space-between; gap: 8px; color: var(--light); }
+.plaque .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plaque .ago { flex: none; color: var(--dim); }
+.plaque .meta { font-size: 15px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* the state: a ledger; what is on glows */
+.ledger { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; padding: 7px 10px; background: var(--bar); border: 1px solid var(--edge); border-radius: 3px; }
+.ledger dt { color: var(--dim); }
+.ledger dd { margin: 0; color: var(--ink); }
+.ledger dd.lit { color: var(--green); text-shadow: 0 0 6px color-mix(in srgb, var(--green) 45%, transparent); }
+
+.foot { margin-top: 16px; padding-top: 6px; border-top: 1px solid var(--edge); font-size: 15px; color: var(--dim); }
+.foot p { margin: 0; }
+.foot .stale { color: var(--pink); margin-bottom: 3px; }
+
+/* no summary: one sealed notice */
+.note {
+  margin-top: 14px; padding: 10px 12px; border-radius: 3px;
+  background: radial-gradient(ellipse at 30% 20%, color-mix(in srgb, var(--blood) 80%, var(--glow)), var(--blood));
+  border: 1px solid var(--wax); color: var(--on-blood); box-shadow: 0 2px 0 var(--outline);
+}
+.note.waiting { background: var(--bar); border-color: var(--edge); color: var(--ink); }
+.note-title { margin: 0 0 4px; font: 400 21px/1.05 var(--display); color: var(--flame); }
+.note.waiting .note-title { color: var(--copper); }
+.note-text { margin: 0; }

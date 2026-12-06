@@ -1,7 +1,6 @@
 // The banners of the Orca plugin's panel (orca-plugin/assets/banners/<theme>.png): a strip of the hall, one per
-// built-in theme, composed from that theme's own sprites and palette, so it follows the art. Orca's components panels
-// take no colours of their own (docs/superpowers/specs/2026-12-06-orca-panel-design.md, F43): the image carries
-// the theme, and the panel shows the one of the theme chosen in Administratum (O11). A theme pack gets the default
+// built-in theme, composed from that theme's own sprites and palette, so it follows the art. The panel heads its page
+// with the one of the theme chosen in Administratum (docs/superpowers/specs/2026-12-06-orca-panel-design.md, O11, O12). A theme pack gets the default
 // banner: Orca only shows images shipped in the plugin (R18).
 // Run: node tools/orca_banner.mjs [--scale 4] [--out orca-plugin/assets/banners]
 import fs from 'node:fs';
