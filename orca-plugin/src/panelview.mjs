@@ -16,6 +16,15 @@ export const plain = (t) => (t ? t.replace(/\*\*|__|`/g, '').replace(/\s+/g, ' '
 
 const who = (r) => [r.name, r.dept && r.dept !== r.name ? r.dept : null].filter(Boolean).join(' · ');
 
+/** The built-in themes, in ui/theme.js's order: one banner each in assets/banners/ (O11; banner.test.mjs checks this
+ *  list against THEMES, the files and the bundle). A theme pack, or no theme, gets the first (R18). */
+export const BANNERS = ['tier2', 'forge', 'xenos', 'night', 'contrast', 'cyber', 'orbital', 'corpo', 'rain', 'matrix', 'synth', 'tower', 'vault', 'darwin'];
+
+/** The banner image of a theme id, a plugin file. */
+export function banner(theme) {
+  return `assets/banners/${BANNERS.includes(theme) ? theme : BANNERS[0]}.png`;
+}
+
 /** The tone of a section's count: petitions warn, and three or more is urgent (the tray's own colours). */
 export function petitionTone(n) {
   return n === 0 ? 'neutral' : n >= 3 ? 'danger' : 'warning';
@@ -35,7 +44,7 @@ export function view(answer) {
       old: 'This Administratum is too old for the panel: update it to 0.20.0 or later.',
       waiting: 'Administratum is starting…',
     }[answer?.state] ?? 'Administratum is not running, or not reachable.';
-    return { note, sections: [] };
+    return { note, banner: banner(null), sections: [] };
   }
   const s = answer.summary;
   const petitions = s.petitions.map((p, i) => ({
@@ -61,6 +70,7 @@ export function view(answer) {
   ];
   return {
     note: null,
+    banner: banner(s.theme),
     sections: [
       { id: 'petitions', kind: 'list', title: 'Petitions', count: petitions.length, tone: petitionTone(petitions.length), empty: 'Nothing waits on you.', rows: petitions },
       { id: 'outside', kind: 'list', title: 'Outside Orca', count: outside.length, tone: 'neutral', empty: 'Every session runs in Orca.', rows: outside },

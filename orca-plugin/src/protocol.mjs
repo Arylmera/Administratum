@@ -147,6 +147,7 @@ export function result(id, outcome) {
 }
 
 const AGENTS = new Set(['claude', 'opencode', 'antigravity']);
+const THEME = /^[a-z0-9_-]{1,32}$/;
 const list = (v) => (Array.isArray(v) ? v.slice(0, MAX_SNAPSHOT) : []);
 const time = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
 
@@ -168,6 +169,7 @@ export function summaryOf(raw) {
     })),
     vigil: { armed: raw.vigil?.armed === true, deadline: time(raw.vigil?.deadline) },
     quiet: raw.quiet === true,
+    theme: typeof raw.theme === 'string' && THEME.test(raw.theme) ? raw.theme : null,
   };
 }
 

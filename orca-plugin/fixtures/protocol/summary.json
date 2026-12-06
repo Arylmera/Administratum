@@ -9,5 +9,6 @@
     { "name": "adm-7", "dept": "Administratum", "agent": "claude", "sinceMs": 1765000000000, "asks": "Allow Bash: cargo test?", "terminalId": "term_00000000-0000-4000-8000-000000000001" }
   ],
   "vigil": { "armed": false, "deadline": null },
-  "quiet": false
+  "quiet": false,
+  "theme": "tier2"
 }

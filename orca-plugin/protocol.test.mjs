@@ -154,6 +154,8 @@ assert.deepEqual(p.result('c3', { ok: false }), { id: 'c3', ok: false, error: 'f
   assert.ok(Array.from(odd.petitions[0].asks).length <= p.MAX_TITLE + 1);
   assert.equal(odd.outside.length, p.MAX_SNAPSHOT);
   assert.deepEqual([odd.vigil, odd.quiet], [{ armed: false, deadline: 9 }, false], 'only a real true counts');
+  assert.equal(s.theme, 'tier2');
+  assert.deepEqual(['../x', 'Tier2', 3, 'a'.repeat(33)].map((theme) => p.summaryOf({ ...raw, theme }).theme), [null, null, null, null], 'a theme is a plain id or nothing');
   assert.equal(p.terminalOf(raw.petitions[0].terminalId), raw.petitions[0].terminalId);
   assert.equal(p.terminalOf('term_x; rm'), null);
 }

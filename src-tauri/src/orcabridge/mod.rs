@@ -130,17 +130,26 @@ pub fn tick(now: i64) {
 
 /// Builds the Orca panel's summary from this tick's roster (D21): a session is Orca's when it has a terminal handle or
 /// the plugin reported an agent under its id (F37, F41).
+/// The theme chosen in Administratum (`settings::theme_from`), set at start and on each settings save: the panel's
+/// banner follows it (O11).
+static THEME: Mutex<Option<String>> = Mutex::new(None);
+
+pub fn set_theme(theme: Option<String>) {
+    *crate::lock(&THEME) = theme;
+}
+
 pub fn publish(roster: &[registry::Session], vigil: &crate::vigil::VigilState, quiet: bool, app: &str, now: i64) {
+    let theme = crate::lock(&THEME).clone();
     let mut b = crate::lock(&STATE);
-    let sum = summary_from(&b, roster, vigil, quiet, app, now);
+    let sum = summary_from(&b, roster, vigil, quiet, theme, app, now);
     if let Ok(json) = serde_json::to_string(&sum) {
         b.set_summary(json);
     }
 }
 
-fn summary_from(b: &Bridge, roster: &[registry::Session], vigil: &crate::vigil::VigilState, quiet: bool, app: &str, now: i64) -> summary::Summary {
+fn summary_from(b: &Bridge, roster: &[registry::Session], vigil: &crate::vigil::VigilState, quiet: bool, theme: Option<String>, app: &str, now: i64) -> summary::Summary {
     let in_orca = |s: &registry::Session| s.orca.is_some() || b.agent(Some(&s.id), None).is_some();
-    summary::build(roster, &in_orca, vigil, quiet, app, now)
+    summary::build(roster, &in_orca, vigil, quiet, theme, app, now)
 }
 
 /// What the Orca plugin adds to the roster (P3, D17: the files alone decide every status). A session is joined by its
@@ -297,7 +306,7 @@ mod tests {
                 checked += 1;
             }
         }
-        assert!(checked >= 4, "the imports and images were found ({checked})");
+        assert!(checked >= 3, "the imports were found ({checked})");
         assert!(!shipped.keys().any(|f| f.contains("test") || f.starts_with("fixtures")), "no tests or fixtures in the bundle");
     }
 
@@ -348,7 +357,7 @@ mod tests {
         let mut b = Bridge::default();
         b.apply(agent(Some("chat"), None, protocol::AgentState::Working, None), 1);
         let roster = [session("chat", None), session("elsewhere", None), session("term", Some("term_00000000-0000-4000-8000-000000000001"))];
-        let sum = summary_from(&b, &roster, &Default::default(), false, "0.20.0", 1);
+        let sum = summary_from(&b, &roster, &Default::default(), false, None, "0.20.0", 1);
         assert_eq!(sum.outside.iter().map(|o| o.name.as_str()).collect::<Vec<_>>(), [roster[1].name.as_str()]);
     }
 

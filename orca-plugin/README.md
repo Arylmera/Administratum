@@ -39,7 +39,7 @@ terminal, P4), `terminal:read` (to read a screen, P4). It has no `terminal:send`
 | `orca-plugin/src/worker.ts` | Wires `bridge.mjs` to Orca's worker API, and registers the panel's `adm.summary` and `adm.focus`. |
 | `orca-plugin/src/panelview.mjs` | What the panel shows, as plain data (sections, rows, notes). |
 | `orca-plugin/src/panel.tsx` | The panel: maps the view to Orca's components. No build step. |
-| `orca-plugin/assets/banner.png` | The panel's banner, drawn by `node tools/orca_banner.mjs` from the app's sprites; `banner.test.mjs` fails while it is stale. |
+| `orca-plugin/assets/banners/` | The panel's banners, one per built-in theme, drawn by `node tools/orca_banner.mjs` from the app's sprites; the panel shows the one of the theme chosen in Administratum. `banner.test.mjs` fails while one is stale. |
 | `orca-plugin/fixtures/` | Observed Orca payloads (anonymised) and the protocol fixtures both sides parse. |
 
 ## Develop

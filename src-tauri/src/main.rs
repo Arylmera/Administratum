@@ -451,6 +451,7 @@ fn settings_save(values: serde_json::Value, app: AppHandle) -> Result<(), String
     let path = settings_path(&app)?;
     settings::update(&path, |old| settings::merge_ui(&old, &values))?;
     let saved = settings::load(&path);
+    orcabridge::set_theme(settings::theme_from(&saved));
     monitor::set(monitor::config_from(&saved));
     mailbox::set(mailbox::config_from(&saved));
     rooms::set(rooms::rules_from(&saved));
@@ -657,6 +658,7 @@ fn main() {
             let saved = settings_path(app.handle()).map(|p| settings::load(&p)).unwrap_or_default();
             let (on, from, to) = settings::quiet_from_settings(&saved);
             quiet::set(on, from, to);
+            orcabridge::set_theme(settings::theme_from(&saved));
             monitor::set(monitor::config_from(&saved));
             mailbox::set(mailbox::config_from(&saved));
             rooms::set(rooms::rules_from(&saved));

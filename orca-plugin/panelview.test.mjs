@@ -52,6 +52,14 @@ const summary = summaryOf(JSON.parse(readFileSync(new URL('fixtures/protocol/sum
   assert.equal(v.sections[0].rows[0].description, 'Claude Code — ❓ Q9 — keep it?');
 }
 
+// The banner follows the theme chosen in Administratum; a pack or no answer gets the default (O11, R18).
+{
+  assert.equal(view({ state: 'ok', summary }).banner, 'assets/banners/tier2.png');
+  assert.equal(view({ state: 'ok', summary: { ...summary, theme: 'xenos' } }).banner, 'assets/banners/xenos.png');
+  assert.equal(view({ state: 'ok', summary: { ...summary, theme: 'some-pack' } }).banner, 'assets/banners/tier2.png');
+  assert.equal(view({ state: 'offline' }).banner, 'assets/banners/tier2.png');
+}
+
 // No summary: one note, no sections.
 for (const [answer, word] of [[{ state: 'old' }, 'too old'], [{ state: 'waiting' }, 'starting'], [{ state: 'offline' }, 'not running'], [null, 'not running'], [{ state: 'ok' }, 'not running']]) {
   const v = view(answer);

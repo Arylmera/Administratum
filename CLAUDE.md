@@ -31,7 +31,7 @@ Where things live:
 - To read a sprite as text rows: `node -e "import('./ui/sprites.js').then(m => console.log(m.MAPS.SHELF.join('\n')))"`.
 - After an art change: run `node ui/art.test.mjs` and `node ui/sprites.test.mjs`, then regenerate the committed
   galleries with `node tools/sprite_sheet.mjs` (and `--theme <id>` for each theme with its own art: every theme under `ui/art/<theme>/`, see `docs/sprites/`),
-  and the Orca panel's banner with `node tools/orca_banner.mjs` (`orca-plugin/banner.test.mjs` fails while it is stale).
+  and the Orca panel's banners (one per theme) with `node tools/orca_banner.mjs` (`orca-plugin/banner.test.mjs` fails while one is stale).
 - Discussion: one GitHub issue per family (Sprite board #3); design note
   `docs/superpowers/specs/2026-10-06-sprite-themes-design.md`.
 

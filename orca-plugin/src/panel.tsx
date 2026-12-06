@@ -3,7 +3,7 @@
 // by node in CI); this file only maps it to Orca's components, which never render markup (D24). It asks the worker
 // every 2 s while the person can see it (D20, F38).
 import { atom, Badge, Box, EmptyState, Heading, Image, KeyValue, List, ListItem, plugin, read, RelativeTime, Row, set, Stack, Text, type PanelContext } from 'orca'
-import { view } from './panelview.mjs'
+import { banner, view } from './panelview.mjs'
 
 const POLL_MS = 2000
 
@@ -26,18 +26,23 @@ export function setup(ctx: PanelContext): void {
   ctx.subscriptions.push({ dispose: () => clearInterval(timer) })
 }
 
-// The theme lives in the banner (tools/orca_banner.mjs draws it from the app's sprites); the rest is Orca's own
-// components and tones, so the panel follows Orca's light and dark themes (F43).
-const Banner = () => <Image src="assets/banner.png" alt="" size="full" rounded />
+// The theme lives in the banner, the one of the theme chosen in Administratum (tools/orca_banner.mjs draws them from
+// the app's sprites, O11); the rest is Orca's own components and tones, so the panel follows Orca's light and dark
+// themes (F43). The border gives the dark strip an edge on a light sidebar (F47).
+const Banner = ({ src }: { src: string }) => (
+  <Box border radius="md">
+    <Image src={src} alt="" size="full" rounded />
+  </Box>
+)
 
 export default function Panel() {
   const a = read(answer)
-  if (!a) return <Stack gap="md"><Banner /><Text muted>Reading Administratum…</Text></Stack>
+  if (!a) return <Stack gap="md"><Banner src={banner(null)} /><Text muted>Reading Administratum…</Text></Stack>
   const v = view(a)
-  if (v.note) return <Stack gap="md"><Banner /><EmptyState title="Administratum" description={v.note} icon="bot" /></Stack>
+  if (v.note) return <Stack gap="md"><Banner src={v.banner} /><EmptyState title="Administratum" description={v.note} icon="bot" /></Stack>
   return (
     <Stack gap="md">
-      <Banner />
+      <Banner src={v.banner} />
       {v.sections.map((s) => (
         <Stack gap="xs" key={s.id}>
           <Row justify="between" align="center">

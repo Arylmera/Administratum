@@ -56,9 +56,14 @@ icon `bot`). Three sections in the order O5, O4, O7: petitions first, since they
 section says so in one line. Not connected (Administratum not running): one line and the time of the last answer.
 The rendering is split: `src/panelview.mjs` is pure (summary in, sections and rows of plain strings out), tested by node in CI; `panel.tsx` only maps those rows to Orca components, and polls while `ctx.visible` is true (F38). The worker's handlers (`adm.summary`, `adm.focus`) live in `bridge.mjs` with injected dependencies, so CI tests them; `worker.ts` stays wiring.
 
-**Theme (Q40: O10).** A components panel takes no colours of its own (F43), so the theme is an image: a banner of
-the Ordo Administratum hall (`orca-plugin/assets/banner.png`, drawn by `tools/orca_banner.mjs` from the app's sprites
-and palette, checked against the art by `orca-plugin/banner.test.mjs`). The rest is Orca's grammar: each list
+**Theme (Q40: O10, Q41: O11).** A components panel takes no colours of its own (F43), so the theme is an image: a
+banner of the hall, one per built-in theme (`orca-plugin/assets/banners/<theme>.png`, 256x48 art px, the scribe at
+its lectern between a brazier and a banner, F46; drawn by `tools/orca_banner.mjs` from each theme's own sprites and
+palette). The summary carries the theme chosen in Administratum (`theme`, from `adm.theme` in `settings.json`, read at
+start and on each settings save; a plain id or null), and the panel shows its banner; a theme pack, or an unknown id,
+gets the Ordo Administratum one, since Orca only shows images shipped in the plugin (R18). `orca-plugin/banner.test.mjs`
+checks the plugin's list (`BANNERS`) against `ui/theme.js`'s `THEMES`, each banner against the art, and the bundle.
+The banner sits in a bordered `Box`, so the dark strip keeps an edge on a light sidebar (F47). The rest is Orca's grammar: each list
 section has a count badge, petitions in `warning` (`danger` at 3 or more) inside a border of that tone, rows with
 Orca icons (`bell`, `agent`), the state as a `KeyValue` with `accent` for an armed vigil or quiet hours on. Rows drop
 Markdown marks (F45).
