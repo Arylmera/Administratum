@@ -184,6 +184,7 @@ pub fn publish(roster: &[registry::Session], vigil: &crate::vigil::VigilState, q
     let mut b = crate::lock(&STATE);
     let mut sum = summary_from(&b, roster, vigil, quiet, look, app, now);
     sum.actions = actions_now(ACTIONS.load(Ordering::Relaxed));
+    sum.silenced_until = crate::quiet::silenced_until(now);
     if let Ok(json) = serde_json::to_string(&sum) {
         b.set_summary(json);
     }

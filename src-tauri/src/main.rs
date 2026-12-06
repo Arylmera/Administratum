@@ -542,7 +542,11 @@ fn orca_actor(app: AppHandle) -> orcabridge::Actor {
             vigil::app::vigil_set(&app, arm);
             Ok(())
         }
-        Act::Silence { .. } | Act::Open { .. } | Act::Ci { .. } => Err(ActError::Failed("not available yet".into())),
+        Act::Silence { on } => {
+            quiet::silence(on, now_ms());
+            Ok(())
+        }
+        Act::Open { .. } | Act::Ci { .. } => Err(ActError::Failed("not available yet".into())),
     })
 }
 
@@ -767,7 +771,7 @@ fn poll_loop(app: AppHandle, demo: bool) {
     let mut seen_pairs = std::collections::HashSet::new(); // (a, b, path key) already toasted: one toast per pair and path
     let mut last_tick = Instant::now();
     let mut last_t = 0;
-    let mut tip: Option<usize> = None; // the waiting count the tray tooltip shows
+    let mut tip: Option<String> = None; // the tray tooltip's text now
     let hub = app.state::<std::sync::Arc<ci::Hub>>();
     loop {
         // A panic in one tick (transcripts are untrusted input) is logged and skipped; the next
@@ -875,10 +879,15 @@ fn poll_loop(app: AppHandle, demo: bool) {
                 let vigil_state = lock(&app.state::<vigil::app::VigilBox>()).state().clone();
                 orcabridge::publish(&roster, &vigil_state, quiet::active(), &app.package_info().version.to_string(), now);
             }
-            let waiting = window::waiting_count(&roster);
-            if tip != Some(waiting) {
-                tip = Some(waiting);
-                window::set_tray_tooltip(&app, waiting);
+            // the tray tooltip and the `quiet` status entry follow a silence from the Orca panel, and its end (D30)
+            let silenced = quiet::silenced_until(now);
+            if silenced.is_some() || status::entry("quiet").is_some() {
+                status::report_change("quiet", status::State::Ok, quiet::status_line(silenced));
+            }
+            let text = window::tray_tooltip(window::waiting_count(&roster), silenced.map(quiet::clock).as_deref());
+            if tip.as_deref() != Some(text.as_str()) {
+                window::set_tray_tooltip(&app, &text);
+                tip = Some(text);
             }
             prev = roster;
         }));

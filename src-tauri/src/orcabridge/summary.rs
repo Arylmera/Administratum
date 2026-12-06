@@ -21,6 +21,8 @@ pub struct Summary {
     pub quiet: bool,
     /// The acts the app takes now (D27 of the actions spec): set by `publish` from the switch, empty while off.
     pub actions: Vec<String>,
+    /// The end of a silence from the panel (D30), apart from `quiet`: the panel can lift the silence, never the window.
+    pub silenced_until: Option<i64>,
     /// The theme chosen in Administratum and its colours (O11, O12).
     #[serde(flatten)]
     pub look: super::look::Look,
@@ -87,7 +89,18 @@ pub fn build(roster: &[Session], in_orca: &dyn Fn(&Session) -> bool, vigil: &cra
             terminal_id: s.orca.clone().filter(|t| registry::valid_orca_handle(t)),
         })
         .collect();
-    Summary { protocol: PROTOCOL, app: text(app, MAX_ID), at, outside, petitions, vigil: Vigil { armed: vigil.armed, deadline: vigil.deadline }, quiet, actions: Vec::new(), look }
+    Summary {
+        protocol: PROTOCOL,
+        app: text(app, MAX_ID),
+        at,
+        outside,
+        petitions,
+        vigil: Vigil { armed: vigil.armed, deadline: vigil.deadline },
+        quiet,
+        actions: Vec::new(),
+        silenced_until: None,
+        look,
+    }
 }
 
 #[cfg(test)]

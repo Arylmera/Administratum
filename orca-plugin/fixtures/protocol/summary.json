@@ -11,6 +11,7 @@
   "vigil": { "armed": false, "deadline": null },
   "quiet": false,
   "actions": [],
+  "silencedUntil": null,
   "theme": "tier2",
   "palette": { "--bg": "#060404" }
 }

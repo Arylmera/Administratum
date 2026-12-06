@@ -122,19 +122,23 @@ pub fn waiting_count(roster: &[Session]) -> usize {
     roster.iter().filter(|s| s.waits_on_person()).count()
 }
 
-/// The tray tooltip: the app's name, and how many sessions wait on a petition or a question.
-pub fn tray_tooltip(waiting: usize) -> String {
-    if waiting == 0 {
-        "Administratum".to_string()
-    } else {
-        format!("Administratum · {waiting} waiting")
+/// The tray tooltip: the app's name, how many sessions wait on a petition or a question, and a silence from the Orca
+/// panel (`silenced`: its end, `hh:mm`).
+pub fn tray_tooltip(waiting: usize, silenced: Option<&str>) -> String {
+    let mut t = "Administratum".to_string();
+    if waiting > 0 {
+        t.push_str(&format!(" · {waiting} waiting"));
     }
+    if let Some(end) = silenced {
+        t.push_str(&format!(" · silenced until {end}"));
+    }
+    t
 }
 
-/// Show `tray_tooltip(waiting)` on the tray icon. The poll loop calls it only when the count changes.
-pub fn set_tray_tooltip(app: &AppHandle, waiting: usize) {
+/// Show `text` (`tray_tooltip`) on the tray icon. The poll loop calls it only when the text changes.
+pub fn set_tray_tooltip(app: &AppHandle, text: &str) {
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        if let Err(e) = tray.set_tooltip(Some(tray_tooltip(waiting))) {
+        if let Err(e) = tray.set_tooltip(Some(text)) {
             crate::status::note("tray", format!("tooltip: {e}"));
         }
     }
@@ -208,9 +212,11 @@ mod tests {
     #[test]
     fn the_tray_tooltip_counts_the_waiting_sessions() {
         use super::tray_tooltip;
-        assert_eq!(tray_tooltip(0), "Administratum");
-        assert_eq!(tray_tooltip(1), "Administratum · 1 waiting");
-        assert_eq!(tray_tooltip(7), "Administratum · 7 waiting");
+        assert_eq!(tray_tooltip(0, None), "Administratum");
+        assert_eq!(tray_tooltip(1, None), "Administratum · 1 waiting");
+        assert_eq!(tray_tooltip(7, None), "Administratum · 7 waiting");
+        assert_eq!(tray_tooltip(0, Some("14:30")), "Administratum · silenced until 14:30");
+        assert_eq!(tray_tooltip(2, Some("14:30")), "Administratum · 2 waiting · silenced until 14:30");
     }
 
     #[test]

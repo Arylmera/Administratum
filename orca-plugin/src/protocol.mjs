@@ -193,6 +193,7 @@ export function summaryOf(raw) {
     vigil: { armed: raw.vigil?.armed === true, deadline: time(raw.vigil?.deadline) },
     quiet: raw.quiet === true,
     actions: ACTS.filter((a) => list(raw.actions).includes(a)), // the acts the app takes now, in ACTS's order (D27)
+    silencedUntil: time(raw.silencedUntil), // a silence from the panel, apart from the window (D30)
     theme: typeof raw.theme === 'string' && THEME.test(raw.theme) ? raw.theme : null,
     palette: paletteOf(raw.palette),
   };
