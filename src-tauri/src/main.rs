@@ -451,6 +451,7 @@ fn settings_save(values: serde_json::Value, app: AppHandle) -> Result<(), String
     let path = settings_path(&app)?;
     settings::update(&path, |old| settings::merge_ui(&old, &values))?;
     let saved = settings::load(&path);
+    orcabridge::set_theme(settings::theme_from(&saved));
     monitor::set(monitor::config_from(&saved));
     mailbox::set(mailbox::config_from(&saved));
     rooms::set(rooms::rules_from(&saved));
@@ -598,6 +599,7 @@ fn main() {
             open_failed,
             rooms::rooms_test,
             orcabridge::orca_plugin_offer,
+            orcabridge::look::set_orca_palette,
             orcabridge::install::orca_plugin_preview,
             orcabridge::install::orca_plugin_approve,
             remote::app::remote_status,
@@ -657,6 +659,7 @@ fn main() {
             let saved = settings_path(app.handle()).map(|p| settings::load(&p)).unwrap_or_default();
             let (on, from, to) = settings::quiet_from_settings(&saved);
             quiet::set(on, from, to);
+            orcabridge::set_theme(settings::theme_from(&saved));
             monitor::set(monitor::config_from(&saved));
             mailbox::set(mailbox::config_from(&saved));
             rooms::set(rooms::rules_from(&saved));

@@ -19,6 +19,9 @@ pub struct Summary {
     pub petitions: Vec<Petition>,
     pub vigil: Vigil,
     pub quiet: bool,
+    /// The theme chosen in Administratum and its colours (O11, O12).
+    #[serde(flatten)]
+    pub look: super::look::Look,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -62,7 +65,7 @@ fn opt(s: &Option<String>, max: usize) -> Option<String> {
 }
 
 /// `in_orca`: whether Orca hosts the session (F37: a terminal handle, or an agent the plugin reported under its id).
-pub fn build(roster: &[Session], in_orca: &dyn Fn(&Session) -> bool, vigil: &crate::vigil::VigilState, quiet: bool, app: &str, at: i64) -> Summary {
+pub fn build(roster: &[Session], in_orca: &dyn Fn(&Session) -> bool, vigil: &crate::vigil::VigilState, quiet: bool, look: super::look::Look, app: &str, at: i64) -> Summary {
     let outside = roster
         .iter()
         .filter(|s| !in_orca(s))
@@ -82,7 +85,7 @@ pub fn build(roster: &[Session], in_orca: &dyn Fn(&Session) -> bool, vigil: &cra
             terminal_id: s.orca.clone().filter(|t| registry::valid_orca_handle(t)),
         })
         .collect();
-    Summary { protocol: PROTOCOL, app: text(app, MAX_ID), at, outside, petitions, vigil: Vigil { armed: vigil.armed, deadline: vigil.deadline }, quiet }
+    Summary { protocol: PROTOCOL, app: text(app, MAX_ID), at, outside, petitions, vigil: Vigil { armed: vigil.armed, deadline: vigil.deadline }, quiet, look }
 }
 
 #[cfg(test)]
@@ -107,7 +110,7 @@ mod tests {
         let b = session("b", "busy");
         let c = session("c", "idle");
         let in_orca = |s: &Session| s.orca.is_some() || s.id == "c"; // c: a chat session the plugin reported (F37)
-        let sum = build(&[a, b, c], &in_orca, &Default::default(), false, "0.20.0", 1);
+        let sum = build(&[a, b, c], &in_orca, &Default::default(), false, Default::default(), "0.20.0", 1);
         assert_eq!(sum.outside.iter().map(|o| o.name.as_str()).collect::<Vec<_>>(), ["n-b"]);
     }
 
@@ -122,7 +125,7 @@ mod tests {
         let mut d = session("d", "waiting");
         d.orca = Some("not-a-handle".into());
         let roster = [a, b, c, d];
-        let sum = build(&roster, &|s| s.orca.is_some(), &Default::default(), false, "0.20.0", 1);
+        let sum = build(&roster, &|s| s.orca.is_some(), &Default::default(), false, Default::default(), "0.20.0", 1);
         assert_eq!(sum.petitions.len(), crate::window::waiting_count(&roster), "the tray and the panel count the same");
         assert_eq!(sum.petitions[0].asks.as_deref(), Some("Allow Bash: cargo test?"));
         assert_eq!(sum.petitions[0].terminal_id.as_deref(), Some(T1));
@@ -139,7 +142,7 @@ mod tests {
         s.web = Some(format!("https://x/{SENTINEL}"));
         s.branch = Some(SENTINEL.into());
         s.waiting_for = Some(SENTINEL.into());
-        let json = serde_json::to_string(&build(&[s], &nobody, &Default::default(), false, "0.20.0", 1)).unwrap();
+        let json = serde_json::to_string(&build(&[s], &nobody, &Default::default(), false, Default::default(), "0.20.0", 1)).unwrap();
         assert!(!json.contains("SENTINEL"), "{json}");
     }
 
@@ -148,7 +151,7 @@ mod tests {
         let mut s = session("a", "waiting");
         s.asks = Some(format!("token ghp_{} {}", "a".repeat(36), "x".repeat(500)));
         s.title = Some("y".repeat(500));
-        let sum = build(&[s], &nobody, &Default::default(), false, "0.20.0", 1);
+        let sum = build(&[s], &nobody, &Default::default(), false, Default::default(), "0.20.0", 1);
         let asks = sum.petitions[0].asks.clone().unwrap();
         assert!(!asks.contains(&"a".repeat(36)), "masked: {asks}");
         assert!(asks.chars().count() <= MAX_TITLE + 1);
@@ -159,7 +162,7 @@ mod tests {
     fn lists_are_capped_and_the_state_is_carried() {
         let roster: Vec<Session> = (0..MAX_SNAPSHOT + 5).map(|i| session(&i.to_string(), "waiting")).collect();
         let vigil = crate::vigil::VigilState { armed: true, deadline: Some(9), ..Default::default() };
-        let sum = build(&roster, &nobody, &vigil, true, "0.20.0", 42);
+        let sum = build(&roster, &nobody, &vigil, true, Default::default(), "0.20.0", 42);
         assert_eq!((sum.outside.len(), sum.petitions.len()), (MAX_SNAPSHOT, MAX_SNAPSHOT));
         assert_eq!((sum.protocol, sum.app.as_str(), sum.at, sum.quiet), (PROTOCOL, "0.20.0", 42, true));
         assert_eq!(sum.vigil, Vigil { armed: true, deadline: Some(9) });
@@ -182,7 +185,15 @@ mod tests {
         b.source = registry::Agent::OpenCode;
         b.title = Some("Refresh the NAS dashboards".into());
         b.since_ms = 1765000000000;
-        let sum = build(&[a, b], &|s| s.orca.is_some(), &Default::default(), false, "0.20.0", 1765000000000);
+        let sum = build(
+            &[a, b],
+            &|s| s.orca.is_some(),
+            &Default::default(),
+            false,
+            super::super::look::Look { theme: Some("tier2".into()), palette: [("--bg".to_string(), "#060404".to_string())].into() },
+            "0.20.0",
+            1765000000000,
+        );
         assert_eq!(serde_json::to_value(&sum).unwrap(), fixture);
     }
 }

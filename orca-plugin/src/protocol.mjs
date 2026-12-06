@@ -146,28 +146,49 @@ export function result(id, outcome) {
   return { id, ok: true, lines };
 }
 
-const AGENTS = new Set(['claude', 'opencode', 'antigravity']);
+/** The agents the panel names; another one shows no agent label (F56). */
+export const AGENTS = new Set(['claude', 'opencode', 'antigravity']);
+const THEME = /^[a-z0-9_-]{1,32}$/;
+/** The display fonts a palette may name (src-tauri/src/orcabridge/look.rs FONTS, ui/themepack.js FONTS; a test reads it). */
+export const FONTS = ["'VT323', monospace", "'Pirata One', serif"];
+/** The palette keys Administratum sends (src-tauri/src/orcabridge/look.rs PALETTE; a test there reads this line). */
+export const PALETTE = ['--bg', '--bar', '--ink', '--dim', '--light', '--edge', '--btn', '--copper', '--outline', '--bone', '--iron', '--green', '--red', '--pink', '--blood', '--glow', '--wax', '--alarm', '--flame', '--on-blood', '--plaque', '--yes', '--paper', '--paper-edge', '--paper-hi', '--paper-line', '--paper-shade', '--paper-ink', '--paper-ink-2', '--paper-accent', '--leather', '--rod-hi', '--rod', '--rod-lo', '--rod-edge', '--display'];
+const COLOUR = /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\([0-9 .,%/]{1,40}\))$/i;
 const list = (v) => (Array.isArray(v) ? v.slice(0, MAX_SNAPSHOT) : []);
-const time = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
+// A time a Date can hold; 0 is no time (F57).
+const time = (v) => (Number.isFinite(v) && v > 0 && v <= 8.64e15 ? v : null);
+// Text shown to the person (F55): escape sequences (CSI, and OSC whole: a hyperlink, a title, F92), control
+// characters and direction marks dropped, not spaced, so styled text keeps its shape; tab and line breaks stay for the
+// white space fold; trimmed, then capped; blank is null.
+const CONTROL = /\u001b\[[0-9;?]*[ -\/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+const shown = (v, max) => (typeof v === 'string' ? str(v.replace(CONTROL, '').replace(/\s+/g, ' ').trim(), max) : null);
+
+/** A palette as the summary carries it: the keys of PALETTE only (F96), each a colour or, for --display, a shipped font. */
+function paletteOf(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  return Object.fromEntries(Object.entries(v).filter(([k, c]) => PALETTE.includes(k) && typeof c === 'string' && (k === '--display' ? FONTS.includes(c) : COLOUR.test(c))));
+}
 
 /** `GET /orca/summary`'s answer, checked: unknown agents, missing names and odd times are dropped or nulled, every
- *  string capped. Null when it is not a summary of this protocol. */
+ *  string cleaned and capped. Null when it is not a summary of this protocol. */
 export function summaryOf(raw) {
   if (!raw || typeof raw !== 'object' || raw.protocol !== PROTOCOL) return null;
-  const agent = (v) => (AGENTS.has(v) ? v : 'claude');
+  const agent = (v) => (AGENTS.has(v) ? v : null);
   return {
-    app: str(raw.app, MAX_ID),
+    app: shown(raw.app, MAX_ID),
     at: time(raw.at),
-    outside: list(raw.outside).filter((o) => str(o?.name, MAX_ID)).map((o) => ({
-      name: str(o.name, MAX_ID), dept: str(o.dept, MAX_ID), agent: agent(o.agent), status: str(o.status, MAX_ID),
-      sinceMs: time(o.sinceMs), title: str(o.title, MAX_TITLE),
+    outside: list(raw.outside).filter((o) => shown(o?.name, MAX_ID)).map((o) => ({
+      name: shown(o.name, MAX_ID), dept: shown(o.dept, MAX_ID), agent: agent(o.agent), status: shown(o.status, MAX_ID),
+      sinceMs: time(o.sinceMs), title: shown(o.title, MAX_TITLE),
     })),
-    petitions: list(raw.petitions).filter((p) => str(p?.name, MAX_ID)).map((p) => ({
-      name: str(p.name, MAX_ID), dept: str(p.dept, MAX_ID), agent: agent(p.agent), sinceMs: time(p.sinceMs),
-      asks: str(p.asks, MAX_TITLE), terminalId: terminal(p.terminalId),
+    petitions: list(raw.petitions).filter((p) => shown(p?.name, MAX_ID)).map((p) => ({
+      name: shown(p.name, MAX_ID), dept: shown(p.dept, MAX_ID), agent: agent(p.agent), sinceMs: time(p.sinceMs),
+      asks: shown(p.asks, MAX_TITLE), terminalId: terminal(p.terminalId),
     })),
     vigil: { armed: raw.vigil?.armed === true, deadline: time(raw.vigil?.deadline) },
     quiet: raw.quiet === true,
+    theme: typeof raw.theme === 'string' && THEME.test(raw.theme) ? raw.theme : null,
+    palette: paletteOf(raw.palette),
   };
 }
 

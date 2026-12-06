@@ -28,8 +28,7 @@
         "id": "hall",
         "title": "Administratum",
         "icon": "bot",
-        "entry": "src/panel.tsx",
-        "ui": "components"
+        "entry": "panel/index.html"
       }
     ],
     "statusBarItems": [

@@ -63,13 +63,15 @@ and goes back to the CLI.
 
 ## The Administratum tab
 
-Plugin 0.2.0 adds a tab at the end of the icon row of Orca's right sidebar (the `bot` icon). It shows, read-only:
+Plugin 0.2.0 adds a tab at the end of the icon row of Orca's right sidebar (the `bot` icon). It wears the theme you
+chose in Administratum: its colours and fonts, under a banner of the hall (a theme pack gets its colours and the Ordo
+Administratum banner). It shows, read-only:
 
 - **Petitions**: every session waiting on you, the same count as the tray. Click a row with an Orca terminal to go
   to it.
 - **Outside Orca**: the sessions Administratum sees that Orca does not host (another terminal, an IDE, the desktop
   app).
-- **Administratum**: Night Vigil (and its deadline), quiet hours, the app version.
+- **Status**: Night Vigil (and its deadline), quiet hours; the app version below.
 
 The tab asks Administratum every 2 seconds while you can see it, and not at all while it is hidden. An Administratum
 older than 0.20.0 answers nothing: the tab says so. Orca has no way for a plugin to open its own tab, so the

@@ -5,6 +5,9 @@ import { invoke, REMOTE } from './bridge.js';
 // The page follows the theme: its chrome colours (CSS variables, T.ui), its marked texts (data-t, data-t-title,
 // data-t-aria), and the wording of the PC's toasts (main.rs set_toast_text).
 let chromeSet = [];
+// The chrome colours the Orca plugin's panel paints with (src-tauri/src/orcabridge/look.rs PALETTE, a test reads this
+// line): sent resolved on start and on each theme change, so the panel follows any theme, a pack's included.
+export const ORCA_PALETTE = ['--bg', '--bar', '--ink', '--dim', '--light', '--edge', '--btn', '--copper', '--outline', '--bone', '--iron', '--green', '--red', '--pink', '--blood', '--glow', '--wax', '--alarm', '--flame', '--on-blood', '--plaque', '--yes', '--paper', '--paper-edge', '--paper-hi', '--paper-line', '--paper-shade', '--paper-ink', '--paper-ink-2', '--paper-accent', '--leather', '--rod-hi', '--rod', '--rod-lo', '--rod-edge', '--display'];
 export function applyChrome() {
   const root = document.documentElement.style;
   for (const k of chromeSet) root.removeProperty(k);
@@ -18,6 +21,10 @@ export function applyChrome() {
   if (!REMOTE) invoke('set_toast_text', { petition: t('toast.petition'), question: t('toast.question'), stale: t('toast.stale'), needed: t('toast.needed'),
     limit: t('toast.limit'), limitMany: t('toast.limitMany'), failed: t('toast.failed'),
     tokens: t('toast.tokens'), stuck: t('toast.stuck') }).catch(() => {});
+  if (!REMOTE) {
+    const css = getComputedStyle(document.documentElement);
+    invoke('set_orca_palette', { palette: Object.fromEntries(ORCA_PALETTE.map((k) => [k, css.getPropertyValue(k).trim()])) }).catch(() => {});
+  }
 }
 
 // Riveted iron plates behind the scene instead of plain black (40x40 art px tile), redrawn per theme.
