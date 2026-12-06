@@ -227,6 +227,24 @@ console.log('overlay ok');
   assert.ok(!ov.children.some(e => e.textContent.startsWith('room:')), 'the placeholder has none');
 }
 console.log('overlay rooms ok');
+// The break-out room's name, under its fence: upright in the flat view; in 39° on the floor as its departments' plaques
+// (standing, it covered the plaque of the department packed last).
+{
+  const { hallOf } = await import('./layout.js'), { renderPlaques } = await import('./overlay.js'), { view } = await import('./view.js');
+  const H = hallOf(0), ov = document.createElement('div'), blocks = [{ name: 'Temp', color: '#00ff00', x: 20, y: 120, w: 50, h: 20, temp: true }];
+  initOverlay({ cast: { actors: new Map() }, canvas, overlay: ov, at: (x, y) => [x, y], feet: () => [0, 0], strip: () => false, hall: () => H, layout: () => ({ blocks }),
+    roster: () => [{ id: 'x1', dept: 'Temp', cwd: 'C:\\tmp', sinceMs: 1, temp: true }], mouse: () => null, actorAt: () => null, paused: () => false, hhmm: () => '' });
+  const transforms = () => ['breakout', 'Temp'].map(c => ov.children.find(e => e.classList.contains(c) || e.textContent === c)?.style.transform);
+  try {
+    view.mode = 'flat'; renderPlaques(blocks);
+    assert.deepEqual(transforms(), ['', ''], 'flat: both upright');
+    view.mode = '39'; renderPlaques(blocks);
+    const [breakout, dept] = transforms();
+    assert.ok(dept.startsWith('matrix('), '39°: the department on the floor');
+    assert.equal(breakout, dept, '39°: the break-out name on the floor too');
+  } finally { view.mode = 'flat'; }
+}
+console.log('overlay breakout ok');
 // I6b: two kinds of lit CI lamp. A scribe's (its own push, Session.ci) beside its desk, a department's main lamp (its
 // default branch, the ci-lamps list) at its block's east end. Each shows the card's line as the hover tip and opens its
 // checks page (the session id, the department name); an unlit lamp does neither; each lit lamp has a focusable button.
