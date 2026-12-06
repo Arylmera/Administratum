@@ -7,14 +7,14 @@ Spec: `docs/superpowers/specs/2026-12-06-orca-panel-design.md`. Branch `orca-pan
   `orca plugin dev load`, removed with `orca plugin dev unload` at the end. Also Q-P4: the bridge's agents against the
   live roster (F37). Answer Q-P1 (timers while hidden), Q-P2 (status bar opens the panel), Q-P3 (`orca plugin
   shot`). Confirm `orca.panels.handle` and `window.orca.plugin.request` on host API 1.10. Findings go in the spec.
-- [ ] **P1 Summary (Rust).** `orcabridge::summary` (pure: roster + vigil + quiet in, summary out; D21, D22) and
+- [x] **P1 Summary (Rust).** `orcabridge::summary` (pure: roster + vigil + quiet in, summary out; D21, D22) and
   `publish` from the poll loop; route `GET /orca/summary` in `server.rs`. Tests: the fixture; a sentinel in every path field of a session never reaches the serialized summary (D22, seen red
   by copying `cwd`); `asks` and `title` masked and capped; a session with a handle or a plugin agent never in `outside` (F37); `petitions` by the tray's predicate (moved where both use it); `terminalId` only when valid, the route's auth like the others. `PROTOCOL` stays 1 (D25). Constants gated against `protocol.mjs`.
-- [ ] **P2 Plugin 0.2.0.** Manifest: `contributes.panels` (`hall`), version 0.2.0 (`PLUGIN_VERSION` follows; the gate
+- [x] **P2 Plugin 0.2.0.** Manifest: `contributes.panels` (`hall`), version 0.2.0 (`PLUGIN_VERSION` follows; the gate
   checks it). Handlers `adm.summary` (GET with the secret; a 404 is "too old for the panel", D25) and `adm.focus` (`terminal.focus`)
   in `bridge.mjs` with injected dependencies; `worker.ts` only registers them with `orca.panels.handle`. `src/panel.tsx`, `src/panelview.mjs` (pure rendering).
   Tests: node for `panelview.mjs` (sections, empty states, order O5 O4 O7, the 404 line; plain strings, no DOM), and the handlers in `bridge.test.mjs`; `orca plugin test` and `orca plugin check` locally.
-- [ ] **P3 Bundle and docs.** `tauri.conf.json` `bundle.resources` adds the panel files; `the_bundle_ships_a_whole_plugin`
+- [x] **P3 Bundle and docs.** `tauri.conf.json` `bundle.resources` adds the panel files; `the_bundle_ships_a_whole_plugin`
   also follows the manifest's panel `entry` and the page's scripts. Docs: `docs/orca-plugin.md` (the panel),
   `privacy.md` (what the summary carries), `DEVELOPMENT.md`, plugin README, spec status.
 - [ ] **P4 Live check.** The dev build bundles 0.2.0: Settings > System offers Update 0.1.0 → 0.2.0; the request says

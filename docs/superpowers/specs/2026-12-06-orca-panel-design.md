@@ -5,7 +5,7 @@ Orca what Administratum knows and Orca does not. Read-only in v1. Built on the O
 ([spec](2026-12-05-orca-plugin-bridge-design.md)); ships as plugin 0.2.0, installed through Settings > System > Orca
 plugin (D10 revised).
 
-**Status: designed; not built.** Plan: `docs/superpowers/plans/2026-12-06-orca-panel.md`.
+**Status: built (P1–P3); live check P4 pending.** Plan: `docs/superpowers/plans/2026-12-06-orca-panel.md`.
 
 ## Content (user, Q31: O4 + O5 + O7)
 

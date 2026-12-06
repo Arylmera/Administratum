@@ -277,8 +277,14 @@ mod tests {
         assert!(shipped.contains_key("orca-plugin.json"));
         let main = manifest["main"].as_str().unwrap();
         assert!(shipped.contains_key(main), "the worker entry {main}");
+        let panels = manifest["contributes"]["panels"].as_array().unwrap();
+        assert!(!panels.is_empty(), "the panel is contributed");
+        for panel in panels {
+            let entry = panel["entry"].as_str().unwrap();
+            assert!(shipped.contains_key(entry), "the panel entry {entry}");
+        }
         let mut checked = 0;
-        for file in shipped.keys().filter(|f| f.ends_with(".ts") || f.ends_with(".mjs")) {
+        for file in shipped.keys().filter(|f| f.ends_with(".ts") || f.ends_with(".tsx") || f.ends_with(".mjs")) {
             let text = std::fs::read_to_string(root.join("../orca-plugin").join(file)).unwrap();
             let dir = std::path::Path::new(file).parent().unwrap();
             for import in text.lines().filter_map(|l| l.split(" from './").nth(1)).map(|r| r.trim_end_matches([';', '\'', ' '])) {
@@ -287,7 +293,7 @@ mod tests {
                 checked += 1;
             }
         }
-        assert!(checked >= 2, "the imports were found ({checked})");
+        assert!(checked >= 3, "the imports were found ({checked})");
         assert!(!shipped.keys().any(|f| f.contains("test") || f.starts_with("fixtures")), "no tests or fixtures in the bundle");
     }
 
