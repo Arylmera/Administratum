@@ -26,17 +26,19 @@ What it does **not** change:
 ## Install
 
 1. Start Administratum once. It creates the listener's port and secret by itself; there is nothing to set up.
-2. Open **Settings > Status**. The `orca plugin` entry shows the command to run, with the plugin folder that ships
-   inside Administratum, for example:
-
-   ```sh
-   orca plugin install "C:\Program Files\Administratum\orca-plugin"
-   ```
-
-3. Run it. Orca lists the access the plugin asks for and prints a fingerprint; approve it in Orca (or run the same
-   command again with `--approve <fingerprint>`). Administratum never installs, enables or approves the plugin.
+2. Open **Settings > Status** and click **Install the Orca plugin…**. Nothing is installed yet: Administratum asks
+   Orca what installing would grant.
+3. Read Orca's request, shown in Orca's own words: what the plugin may do, the access it asks for, and a
+   fingerprint bound to exactly these files and this access. Click **Approve** to install it, or **Cancel**.
+   Administratum installs only the plugin that ships inside it, and approves only on your click, once per version.
 4. The status bar of Orca shows **Administratum ✓**, and the `orca plugin` entry in Settings > Status says
    `connected: plugin <version>, Orca <api>; <n> agents, <m> worktrees`.
+
+By hand instead: the `orca plugin` entry shows the command, with the plugin folder that ships inside Administratum,
+for example `orca plugin install "C:\Program Files\Administratum\orca-plugin"`. Orca lists the access and prints a
+fingerprint; run the same command again with `--approve <fingerprint>`.
+
+Orca copies the plugin into its own folder: updating Administratum never changes the installed plugin by itself.
 
 The access it asks for: agent status (`agent:read`); your projects, workspaces and their terminals (`workspace:read`);
 focusing a terminal (`workspace:write`, which Orca describes broadly: it also covers opening and renaming
@@ -44,9 +46,10 @@ workspaces, which the plugin never does); and reading a terminal's output (`term
 
 ## Update
 
-The plugin has its own version and changes rarely. When an Administratum update ships a new plugin version, run the
-install command again: Orca asks you to approve it again, because an approval is bound to the plugin's exact files
-and access.
+The plugin has its own version and changes rarely. When an Administratum update ships a newer plugin than the one
+connected, the `orca plugin` entry says so and Settings > Status shows **Update the Orca plugin <old> → <new>…**.
+Orca asks you to approve it again, because an approval is bound to the plugin's exact files and access; the request
+says which access, if any, the new version adds.
 
 ## Remove
 

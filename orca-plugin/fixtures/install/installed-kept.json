@@ -1,0 +1,80 @@
+{
+  "ok": true,
+  "result": {
+    "pluginKey": "local.administratum",
+    "version": "0.1.0",
+    "previousVersion": "0.1.0",
+    "contentHash": "2be4a3ccbd1da64d86aa81de74b42111b2db567dfd9377c8b78a55cc6b786dd1",
+    "resolvedCommit": null,
+    "approval": "kept",
+    "source": {
+      "kind": "local-path",
+      "official": false,
+      "publisher": "local",
+      "repository": null,
+      "url": null,
+      "ref": null,
+      "commit": null,
+      "path": "C:\\Program Files\\Administratum-old\\orca-plugin",
+      "catalog": null
+    },
+    "plugin": {
+      "pluginKey": "local.administratum",
+      "consentFingerprint": "sha256-oQnkQfqvvX1Dg9VSgRDmcjIaGVdhvjdutjLgcajr0A0=",
+      "name": "Administratum",
+      "version": "0.1.0",
+      "publisher": "local",
+      "description": "Sends Orca's agent and workspace states to Administratum, the desktop agent roster, over its local loopback listener.",
+      "execution": "trusted-worker",
+      "types": [
+        "worker"
+      ],
+      "status": "running",
+      "needsReconsent": false,
+      "isDev": false,
+      "official": false,
+      "bundled": false,
+      "capabilities": [
+        {
+          "kind": "agent:read",
+          "description": "Get notified when agent status changes"
+        },
+        {
+          "kind": "workspace:read",
+          "description": "Read your projects and workspaces (names, branches, paths and agent status) and the terminals in them, and get notified when they change"
+        },
+        {
+          "kind": "workspace:write",
+          "description": "Open and rename your workspaces, hide projects from the sidebar or show them again, focus their terminals, open their files in Orca, and run its built-in commands"
+        },
+        {
+          "kind": "terminal:read",
+          "description": "Read the output of your terminals, local and SSH"
+        }
+      ],
+      "panels": [],
+      "customEditors": [],
+      "newFiles": [],
+      "fonts": [],
+      "commands": [],
+      "statusBarItems": [
+        {
+          "id": "adm",
+          "text": "Administratum · off",
+          "icon": "bot"
+        }
+      ],
+      "hooks": [],
+      "hasWorker": true,
+      "mcpServers": [],
+      "vmRecipes": [],
+      "restarts": 0,
+      "source": {
+        "kind": "local-path",
+        "reference": "C:\\Program Files\\Administratum-old\\orca-plugin",
+        "resolvedCommit": null,
+        "contentHash": "2be4a3ccbd1da64d86aa81de74b42111b2db567dfd9377c8b78a55cc6b786dd1"
+      }
+    }
+  }
+}

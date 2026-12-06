@@ -5,7 +5,7 @@ workspace events to Administratum over a loopback-only listener. It also runs tw
 `src-tauri/src/orca.rs` runs today through the Orca CLI: focus a terminal and read its screen. Answering a
 permission dialog stays on the CLI (D13). Without the plugin, the CLI path stays as it is.
 
-**Status: P1 built (listener, protocol, state); P2 built and checked live (the plugin v1, events only); P3 built (outcome and terminal on the roster, D17); P4 built and checked live (focus and screen read through the plugin); P5 built (bundled plugin, install command, docs: `docs/orca-plugin.md`).** Plan: `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`.
+**Status: P1 built (listener, protocol, state); P2 built and checked live (the plugin v1, events only); P3 built (outcome and terminal on the roster, D17); P4 built and checked live (focus and screen read through the plugin); P5 built (bundled plugin, install command, docs: `docs/orca-plugin.md`); install and update from Settings built (D10 revised, F36).** Plan: `docs/superpowers/plans/2026-12-05-orca-plugin-bridge.md`.
 Spike done on 2026-12-05 against Orca 1.4.291 (host API 1.10), Windows 11. The findings below are observed, not
 documented, unless marked otherwise.
 
@@ -36,7 +36,7 @@ Orca already knows things the files cannot say, or say late:
 | **D7** | A fixed shared secret, generated once. Rotation only if the endpoint ever leaves loopback. |
 | **D8** | Its own listener, bound to `127.0.0.1` only, whatever the LAN remote view setting is. |
 | **D9** | Commands reach the plugin by long-poll: the worker holds `GET /orca/next` open. |
-| **D10** | Administratum never installs or approves the plugin. The user installs it once and approves it in Orca. |
+| **D10** | *(revised 2026-12-06, user Q27 "O1")* Settings > Status installs and updates the bundled plugin on the user's click. Administratum runs `orca plugin install <bundled folder> --json`, shows Orca's approval request in Orca's words, and passes `--approve <fingerprint>` only when the user clicks **Approve**, with the fingerprint shown, once per version. It never installs another folder and never approves without that click. *Was:* Administratum never installs or approves the plugin. |
 | **D11** | The plugin has its own version, bumped only when the plugin changes (F20: each version needs a new approval). Compatibility rides on the protocol number in `hello`, not on the app version. |
 | **D12** | The bridge keys are backend keys: `settings::public` and `merge_ui` treat them as they treat `remote.*` (F19). |
 | **D17** | The files decide every status, waiting included, as before the plugin (user, 2026-12-05, Q19 a; F32–F34). The plugin only adds what the files lack: the outcome of a turn and a missing terminal handle. When it is off, nothing changes. |
@@ -119,6 +119,15 @@ that has not read `settings.json`, and a web page (see "Listener").
 - **F34** (P3.0) A terminal Claude Code at a permission prompt: its record said `waiting` 19 ms before Orca did.
   Both are read on the same 1 s poll tick, so the plugin makes no wait show sooner.
 - **F35** (P3.3) There is no `turn-end` Chronicon event; the outcome goes on the session only.
+- **F36** (2026-12-06, Orca 1.4.291) `orca plugin install <folder> --json` copies the plugin into Orca's own folder
+  (`%APPDATA%\orca\plugins\local.administratum\<content hash>\`); it keeps no link to the source folder, so an app
+  update never changes an installed plugin. A plugin that runs code: the first call exits 3 with `approval_required`
+  and writes nothing; `error.data` has `version`, `approvalFingerprint` (`ap1-` and 32 hex), `grants`
+  (`executionDescription`, `capabilities[{kind, description}]`, `contributions`), `update.fromVersion` and
+  `update.growth.capabilities` (new access) for an update, and `why`. The same call with `--approve <fingerprint>`
+  installs (exit 0, `result.approval`); a fingerprint that no longer matches exits 3 with `approval_stale` and a new
+  request. The same files installed again answer exit 0 with `approval: "kept"`. Real outputs:
+  `orca-plugin/fixtures/install/` (machine paths replaced).
 - **F25** (P0.3) A worker held a 25 s `fetch` to a loopback listener in a loop for 10 minutes: 24 long-polls, each
   answered in 24 994–25 027 ms, no error, no timeout imposed by Orca.
 
@@ -267,8 +276,20 @@ GitHub tree page, then approves its access in Orca. A repo subfolder does not in
 plugin's runtime files in its bundle, and Settings shows `orca plugin install "<that folder>"`. The other way, an
 `orca-catalog.json` with a `source.path` entry that the user adds once, was set aside. Each new plugin version needs a
 new approval (F20), so the plugin changes version rarely (D11). Settings > Integrations shows whether the plugin is
-connected, and the install command when it is not. Administratum never runs `orca plugin install`, `enable` or `--approve`. A new capability in a
-later version needs a new approval in Orca; the release notes say so.
+connected, and the install command when it is not. A new capability in a later version needs a new approval in Orca;
+the release notes say so.
+
+Installed from Settings (D10 as revised, `src-tauri/src/orcabridge/install.rs`, F36):
+
+- `orca_plugin_offer`: **Install** while no plugin is connected, **Update** while the connected plugin's version (from
+  `hello`) is older than the bundled manifest's, compared as numbers. A test gates `PLUGIN_VERSION` in `bridge.mjs`
+  against the manifest's `version`, so an update always clears.
+- `orca_plugin_preview` runs `orca plugin install <bundled folder> --json` (never `--approve`) and returns Orca's
+  request: the grants as Orca words them, the new access of an update, the fingerprint. The UI shows them as text.
+- `orca_plugin_approve(fingerprint)` passes `--approve` only with the fingerprint the last preview returned, once;
+  any other value, or a second click, is refused and needs a new preview. A stale answer is a new request to show.
+- Guards: the folder is always the bundled one; only the main window may call them; one run at a time; the remote
+  view has no route to them. `enable` is never run.
 
 ### Chat-native sessions (D6)
 

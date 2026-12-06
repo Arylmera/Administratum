@@ -671,6 +671,11 @@ mod tests {
         assert_eq!(get_acting("/api/peek_petition?handle=%zz", &a), Route::Status(400));
         assert_eq!(get("/api/open_session?target=x", &a), Route::Status(404));
         assert_eq!(get("/api/answer_petition", &a), Route::Status(404));
+        // Installing the Orca plugin is the host's own (orcabridge/install.rs): never a remote call.
+        for c in ["orca_plugin_offer", "orca_plugin_preview", "orca_plugin_approve"] {
+            assert_eq!(get_acting(&format!("/api/{c}"), &a), Route::Status(404), "{c}");
+            assert!(matches!(post_to(&format!("/api/{c}"), &a, true), Route::Status(404 | 405)), "{c}: refused, never routed");
+        }
         assert_eq!(get("/remote.js", &a), Route::RemoteJs);
         assert_eq!(get("/events", &a), Route::Events);
         assert_eq!(get("/fonts/x.woff2", &a), Route::Asset("fonts/x.woff2".into()));

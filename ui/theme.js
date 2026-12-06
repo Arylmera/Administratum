@@ -158,6 +158,13 @@ export const TEXT = {
     update: { percent: 'Downloading the update… {percent}%', bytes: 'Downloading the update… {size}' },
     test: { button: 'Send a test notification', sending: 'Sending…', sent: 'Test notification sent.', failed: 'Not sent: {error}' },
     sprites: { button: 'Sprite gallery', failed: 'The gallery did not open: {error}' },
+    // Settings > Status: the bundled Orca plugin, installed or updated on the user's click (orcabridge/install.rs).
+    orcaPlugin: { install: 'Install the Orca plugin {version}…', update: 'Update the Orca plugin {from} → {to}…', asking: 'Asking Orca…',
+      ask: 'Orca asks you to approve this access. Read it, then Approve or Cancel.', stale: 'The plugin changed since it was shown: read this new request.',
+      head: 'Approving {name} {version} grants:', headUpdate: 'Approving {name} {version} (update from {from}) grants:',
+      newNone: 'This version asks for no new access.', newSome: 'New access in this version: {list}', fingerprint: 'Fingerprint: {fp}',
+      installing: 'Installing…', installed: 'Installed: Orca plugin {version}.', kept: 'Already installed: Orca plugin {version}.',
+      refused: 'Orca refused: {code}: {message}', failed: 'The install failed: {error}', approve: 'Approve', cancel: 'Cancel', cancelled: 'Nothing was installed.' },
     ci: { label: 'Show the CI result after a push', hint: 'Asks GitHub, through your own gh, whether a push passes its checks. Off: nothing is asked.', none: 'gh: not checked yet' } },
   // Windows notifications (main.rs, set_toast_text): {name} the session, then the body as today
   toast: { petition: 'Petition from {name}', question: 'Question from {name}', stale: 'Petition still waiting: {name}', needed: 'input needed',
