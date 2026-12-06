@@ -93,9 +93,9 @@ button.petition .meta::after { content: '\2192'; flex: none; color: var(--paper-
 .ledger { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 14px; margin: 0; padding: var(--pad-y) var(--pad-x); background: var(--bar); border: 1px solid var(--edge); border-radius: 3px; }
 .ledger dt { color: color-mix(in srgb, var(--dim) 80%, var(--ink)); } /* a touch lighter than --dim: 4.5:1 on the bar in every theme (F73) */
 .ledger dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
-.ledger dd::before { content: '\25CB\00a0'; color: var(--dim); } /* off: a hollow mark; on: a full one, so colour is not the only sign (F78) */
-.ledger dd.lit { color: var(--green); text-shadow: 0 0 6px color-mix(in srgb, var(--green) 45%, transparent); }
-.ledger dd.lit::before { content: '\25CF\00a0'; color: inherit; }
+.ledger dd .value::before { content: '\25CB\00a0'; color: var(--dim); } /* off: a hollow mark; on: a full one, so colour is not the only sign (F78); on the value, so a button beside it never strands the mark */
+.ledger dd.lit .value { color: var(--green); text-shadow: 0 0 6px color-mix(in srgb, var(--green) 45%, transparent); }
+.ledger dd.lit .value::before { content: '\25CF\00a0'; color: inherit; }
 
 /* a button that acts (actions spec): a small brass stud, beside the line it acts on */
 .act {
