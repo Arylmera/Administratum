@@ -31,7 +31,7 @@ All three agent families appear side by side in the same hall with zero configur
 |---|---|---|---|---|
 | Live scribe, status, task, model, context | Yes | Yes | Yes | Yes (Windows & Linux) |
 | Subagents shown as adepts | Yes | Yes | Not yet | Not yet |
-| Forked child sessions (Suzerain lineage) | Yes | — | — | — |
+| Child sessions (Suzerain lineage) | Yes (desktop forks, Orca workers) | — | — | — |
 | Permission petitions & desktop toasts | Yes | Yes | Yes | Yes |
 | Answer petitions from widget / toast / phone | Yes (in Orca) | Yes (via local service) | Yes (in Orca) | No (answer in the app's window) |
 | **Open in Orca** button & click-to-focus | Yes (in Orca) | No | Yes (in Orca) | No |
@@ -196,7 +196,7 @@ In Settings → Hall → **Layout**, switch the hall between **Open space** (one
 
 ## What it shows
 
-Each active session is a **scribe** seated in its project's **department** (or a custom room matching its path, or the fenced **break-out room** for temporary folders). Its subagents sit at consoles as **adepts**; a session that forked child sessions sits on a **Suzerain** dais connected to its children by a pulsing floor cable.
+Each active session is a **scribe** seated in its project's **department** (or a custom room matching its path, or the fenced **break-out room** for temporary folders). Its subagents sit at consoles as **adepts**; a session that forked child sessions, or dispatched Orca workers, sits on a **Suzerain** dais connected to its children by a pulsing floor cable.
 
 | In the hall | Meaning |
 |---|---|
