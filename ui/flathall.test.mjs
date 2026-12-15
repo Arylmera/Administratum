@@ -55,7 +55,7 @@ for (const id of ['tier2', 'vault']) {
 const { setHallPlan } = await import('./hallplan.js');
 const CELLS = [{ kind: 'room', id: 'a', color: '#c8a040', open: true, empty: false, name: 'Alpha', x: 5, y: 80, w: 160, h: 58 },
   { kind: 'room', id: 'hors', color: '#8a8f98', open: true, empty: true, name: 'Elsewhere', x: 360, y: 80, w: 160, h: 58 }];
-const FLAT_ROOMS = { 'tier2 rooms day': '6b4da25136f3', 'tier2 rooms night': 'b6c4ce7d5d9d', 'vault rooms day': '1e97ed35376a', 'vault rooms night': '80bf36e2cba2' }; // a room's name small in its bottom right corner
+const FLAT_ROOMS = { 'tier2 rooms day': 'f18202515713', 'tier2 rooms night': '39c26a25d110', 'vault rooms day': '3f0112f3fb48', 'vault rooms night': 'fe64159c77ee' }; // a room's name small, centred along its top
 setHallPlan('rooms');
 for (const id of ['tier2', 'vault']) {
   setTheme(id);

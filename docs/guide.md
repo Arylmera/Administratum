@@ -231,7 +231,7 @@ Open Settings with the gear icon in the header. Changes apply immediately. The p
 | Setting | Default | Effect |
 |---|---|---|
 | Layout *(Hall plan)* | Open space | **Open space:** one shared scriptorium with the cogitator bank and Refectorium, the Sanctum to the east, and custom rooms in a west wing. **Rooms:** only rooms arranged around a central Sanctum column, each room with its own computer on the Sanctum side; scribes nap at their desks (`💤 12 min`) and only leave their room to petition or exit |
-| Soft tint floors | on | In the Rooms plan, draws each room's floor as a soft tint of its colour with its name painted small in the bottom-right corner. Off: draws standard floor tiles |
+| Soft tint floors | on | In the Rooms plan, draws each room's floor as a soft tint of its colour with its name painted small along its top. Off: draws standard floor tiles |
 | Rooms *(up to 8 rules)* | none | Groups repositories matching a folder pattern into a named, coloured room. Patterns accept case-insensitive globs (`**/git/Terra/**`, where `*` stays within one segment and `?` matches one character) or regular expressions prefixed with `re:` matched against `/`-separated paths (`re:git/(terra\|geneseed)$`). First matching rule wins; invalid patterns turn red and are not saved; temporary folders stay in the break-out room. Use `↑` / `↓` to reorder and `✕` to delete |
 | Idle to the Refectorium after *(PC only)* | 2 min (1–120) | How long an idle scribe stays at its desk before going to nap |
 | Stay at the cogitator for *(PC only)* | 10 s (0–120) | How long a scribe stays at the cogitator (or room computer) after its last shell command |
