@@ -203,7 +203,7 @@ export function sitLevel(e, down, now) {
 // A seated scribe, or an adept at its console, at the furniture's front: layout.js seats them 9 / 12 px south of it
 // (the flat frames' height covers that gap), which in the 39° view would leave a scribe far from its desk and an adept
 // against the back of the console south of it. Drawn FRONT_GAP floor px south of the front instead, eased (sitLevel).
-const FRONT_GAP = 2;
+export const FRONT_GAP = 2;
 export const frontShift = (p, a) => Math.max(0, Math.round(a.y) - p.yb - FRONT_GAP);
 
 // The custom rooms' open cells (layout.js zonesOf, Z.open) on the floor, as drawScene39's floor pass projects them: app.js

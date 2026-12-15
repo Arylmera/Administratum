@@ -61,10 +61,19 @@ export function plaqueRoom(b, blocks) {
   const next = blocks.filter(o => o !== b && o.zone === b.zone && o.y === b.y && o.x > b.x).map(o => o.x - 4);
   return Math.max(b.w - 4, Math.min(b.zone.x + b.zone.w - 2, ...next) - (b.x + 2));
 }
+// 3D: a department's plaque lies on the floor inside its block, along its bottom (under its scribes, as the flat view's),
+// painted by hall3d.js (plaques3d) on its layer a pixel over the floor, so the desks, the cast and the walls hide it.
+// An open cell's name is painted on its floor, centred along its top (plaques3d, room: true). The break-out room's
+// plaque lies on the floor as HTML. floor3d: a floor plaque's key -> [x, y], laid on it by the
+// camera's projection of the floor's x and y axes there (an affine CSS matrix, as FLOOR39 is the 39° view's)
+const floor3d = new Map();
+// 3D: the departments' floor plaques for hall3d.js to paint, their HTML hidden: [{ at, text, branch, color, maxWidth }]
+export const plaques3d = [];
+const floorMatrix = ([x, y]) => { const p = at(x, y), a = at(x + 1, y), b = at(x, y + 1); return `matrix(${a[0] - p[0]}, ${a[1] - p[1]}, ${b[0] - p[0]}, ${b[1] - p[1]}, 0, 0)`; };
 export function renderPlaques(blocks) {
   // In the strip the plaque hangs above its lecterns (they stand FLOOR - 30 high), its bottom STRIP_PAD over them.
   // In the column (H.column) it lies on its floor's slab, under the floor line (the block's mat ends 1 px over it).
-  const col = hall().column, place = b => (col ? [b.x + 2, b.y + b.h + 1] : strip() ? [b.x + 2, FLOOR - 30 - STRIP_PAD] : at(b.x + 2, b.y + b.h - 7));
+  const col = hall().column, place = b => (col ? [b.x + 2, b.y + b.h + 1] : strip() ? [b.x + 2, FLOOR - 30 - STRIP_PAD] : (view.three ? (floor3d.set(`b:${b.name}`, [b.x + 2, b.y + b.h - 2, b.w - 4]), at(b.x + 2, b.y + b.h - 11)) : at(b.x + 2, b.y + b.h - 7)));
   // the rooms plan: a plaque may run past its block, to the next block on its row or its room's edge (a one-desk block is
   // 50 px wide, most names are longer)
   const depts = blocks.filter(b => !b.empty && !b.cell); // an empty room's placeholder, a strip room's cell: the room's plaque only
@@ -75,13 +84,15 @@ export function renderPlaques(blocks) {
   // its only department's own plaque (name, branch, opens the folder), else the room's name, dim while empty. In the
   // strip a room's name hangs over its leading cell (strip.js layoutStrip), as a department's.
   const nameOf = id => { const r = rooms.list.find(q => q.id === id); return r ? r.name || r.pattern : ''; };
+  const rooms3d = [];
   for (const Z of strip() ? [] : zonesOf(blocks, hall())) {
-    if (Z.kind === 'temp') want.set('breakout', ['plaque breakout', t('breakout'), ...at(Z.x + 2, Z.y + Z.h + 1), undefined, Z.w - 4]);
+    if (Z.kind === 'temp') { floor3d.set('breakout', [Z.x + 2, Z.y + Z.h + 1]); want.set('breakout', ['plaque breakout', t('breakout'), ...at(Z.x + 2, Z.y + Z.h + 1), undefined, Z.w - 4]); }
+    else if (Z.open && view.three) { if (nameOf(Z.id)) rooms3d.push({ room: true, at: [Z.x, Z.y, Z.w], text: nameOf(Z.id), color: Z.color, dim: Z.empty }); } // 3D: on its floor, centred along its top (hall3d.js)
     else if (!Z.open) want.set(`r:${Z.id}`, [`plaque room${Z.empty ? ' dim' : ''}`, nameOf(Z.id), ...at(Z.x + 4, Z.y - ROOM_UP), Z.color, Z.w - 8]); // an open cell's name is on its floor (scene.js zoneName)
   }
   for (const R of strip() ? [] : wingZones(hall(), blocks)) {
     // 39°: a sign over the room's door on the wall's hall face (centred on the doorway, its foot on the jambs)
-    const sign = view.mode === '39', top = sign ? at(hall().wx, R.doorOut.y - 8, JAMB_UP) : at(R.x + 4, R.plaqueY), inside = depts.filter(b => b.room === R.id);
+    const sign = view.mode === '39' && !view.three, top = sign ? at(hall().wx, R.doorOut.y - 8, JAMB_UP) : at(R.x + 4, R.plaqueY), inside = depts.filter(b => b.room === R.id);
     const fit = (branch = '') => (sign ? [undefined, branch, SIGN_W, false, true] : [R.w - 8, branch]); // maxWidth, branch, width, up, wall
     if (inside.length === 1) want.set(`b:${inside[0].name}`, ['plaque', inside[0].name, ...top, R.color, ...fit(shownBranch(deptHead(inside[0].name)?.branch))]);
     else want.set(`r:${R.id}`, [`plaque room${R.empty ? ' dim' : ''}`, nameOf(R.id), ...top, R.color, ...fit()]);
@@ -96,6 +107,9 @@ export function renderPlaques(blocks) {
     const y = 120 + WALL_DY + (hall().h - SCENE.h) / 2, wx = hall().wx ?? 0, [x0] = at(wx, y), [x1] = at(hall().sw, y), [mx, my] = at((wx + hall().sw) / 2, y);
     want.set('empty', ['empty', t('empty'), mx - (x1 - x0) / 2, my, undefined, undefined, '', x1 - x0]);
   }
+  plaques3d.length = 0;
+  plaques3d.push(...rooms3d);
+  if (view.three) for (const [k, [, text, , , color, maxWidth, branch = '']] of want) if (k.startsWith('b:') && floor3d.has(k)) plaques3d.push({ at: floor3d.get(k), text, branch, color });
   for (const [k, el] of plaques) if (!want.has(k)) { el.remove(); plaques.delete(k); }
   for (const [k, [cls, text, x, y, color, maxWidth, branch = '', width, up, wall]] of want) {
     let el = plaques.get(k);
@@ -106,14 +120,15 @@ export function renderPlaques(blocks) {
     if (k.startsWith('r:')) el.classList.toggle('dim', cls.endsWith(' dim')); // a room fills or empties under its plaque
     // in 39° a department's name lies on the floor (P39's floor axes), and so does the break-out room's under its fence:
     // standing upright it would cover the floor plaque of the department packed last in the room
-    const floor = !wall && (k.startsWith('b:') || k === 'breakout') && view.mode === '39' && !strip();
+    const floor = !wall && (k.startsWith('b:') || k === 'breakout') && view.mode === '39' && !view.three && !strip();
     const css = { left: `${x * scale}px`, top: `${y * scale}px`, maxWidth: maxWidth ? `${maxWidth * scale}px` : '', borderColor: color ?? '', color: color ?? '',
-      width: width ? `${width * scale}px` : '', transform: wall ? WALL39 : up ? 'translateY(-100%)' : floor ? FLOOR39 : '', transformOrigin: floor || wall ? '0 0' : '', textAlign: wall ? 'center' : '' };
+      width: width ? `${width * scale}px` : '', transform: view.three ? (floor3d.has(k) ? floorMatrix(floor3d.get(k)) : 'translate(-50%, -100%)') : wall ? WALL39 : up ? 'translateY(-100%)' : floor ? FLOOR39 : '', transformOrigin: floor || wall || (view.three && floor3d.has(k)) ? '0 0' : '', textAlign: wall ? 'center' : '' };
     if (el.dataset.text !== `${text}|${branch}`) {
       el.dataset.text = `${text}|${branch}`;
       const sub = document.createElement('span'); sub.className = 'branch'; sub.textContent = branch;
       el.replaceChildren(text, ...(branch ? [sub] : []));
     }
+    css.display = view.three && k.startsWith('b:') ? 'none' : ''; // 3D: painted into the floor (plaques3d)
     setStyle(el, css);
   }
 }
@@ -216,7 +231,7 @@ export function syncLabels() {
     }
     // Adjacent queue labels alternate height so their text doesn't overlap. In the hall they hang under the feet: the
     // queue faces the lord's desk, so above the heads they hid its seals. The strip has no floor below, so above there.
-    const odd = a.target?.queueIdx % 2 === 1, below = !strip();
+    const odd = a.target?.queueIdx % 2 === 1, below = !strip() && !view.three; // 3D: over the heads
     el.classList.toggle('below', below);
     const [lx, ly] = at(...feet(a), below ? (odd ? -14 : -2) : odd ? 30 : 18);
     setStyle(el, { left: `${lx * scale}px`, top: `${ly * scale}px` });
@@ -391,6 +406,11 @@ export const stuckText = a => (!a.h && !a.leaving && a.s?.stuck && !a.s.limit &&
 // Two sessions on one file (backend `sameFile`); a seal, a stuck tag or a petition label says more, so it yields.
 export const sameTags = new Map();
 export const sameText = a => (!a.h && !a.leaving && a.s?.sameFile && !a.s.limit && !a.s.stuck && !labels.has(a.id) ? sameFileLine(a.s) : '');
+
+// 3D: a dozing scribe's z's (the 2D views draw them on the canvas, actors.js dozing), rising over its head. A napper on a
+// bench, or an idle scribe dozing at its desk (actors.js dozes).
+export const dozeTags = new Map();
+export const dozeText = a => (view.three && !sleepText(a) && !a.h && !a.watch && !a.leaving && (a.pose === 'nap' || (a.pose === 'desk' && a.s?.status === 'idle' && !a.s.background)) ? 'z Z' : '');
 
 // The Watchman at the gate: the countdown's seconds over him.
 export const watchTags = new Map();

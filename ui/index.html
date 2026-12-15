@@ -55,6 +55,7 @@
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>
   </button>
 </header>
+<canvas id="scene3d" hidden></canvas>
 <main id="stage">
   <div id="world">
     <canvas id="scene"></canvas>
@@ -143,7 +144,7 @@
             <div class="foot"><button type="button" class="clear place-clear">Clear</button></div>
           </fieldset>
           <fieldset><legend>View and size</legend>
-            <label><span>View</span><select name="view"><option value="flat">Flat</option><option value="39">2.5D</option><option value="strip" class="host-only" hidden>Desktop strip</option><option value="vstrip" class="host-only" hidden>Desktop column</option></select></label>
+            <label><span>View</span><select name="view"><option value="flat">Flat</option><option value="39">2.5D</option><option value="3d">3D</option><option value="strip" class="host-only" hidden>Desktop strip</option><option value="vstrip" class="host-only" hidden>Desktop column</option></select></label>
             <label class="column-only" hidden><span>Column side</span><select name="stripSide"><option value="left">Left</option><option value="right">Right</option></select></label>
             <label class="strip-only" hidden><span>Strip size</span><select name="stripSize"><option value="S">Small</option><option value="M">Medium</option><option value="L">Large</option></select></label>
             <label class="strip-only" hidden><span>Strip backdrop</span><input type="checkbox" name="stripBackdrop"></label>
@@ -160,6 +161,7 @@
             <label><span>Layout</span><select name="hallPlan"><option value="open">Open space</option><option value="rooms">Rooms</option></select></label>
             <p class="hint">Open space: one hall, the rooms a west wing. Rooms: only rooms, round the Sanctum, each with its own computer.</p>
             <label><span>Soft tint floors</span><input type="checkbox" name="roomTint"></label>
+            <label><span>Low walls (3D)</span><input type="checkbox" name="roomWalls"></label>
           </fieldset>
           <fieldset><legend data-t="prefs.cat.rooms">Rooms</legend>
             <p class="desc">A room gathers the departments whose sessions work in a folder matching its pattern. The first matching rule wins.</p>

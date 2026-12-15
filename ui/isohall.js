@@ -12,7 +12,7 @@ import { sheetOf, build39 } from './faces.js';
 import { aoBands } from './depth.js';
 import { T, rgb, blendInto } from './theme.js';
 
-const SLAB_Z = 8; // a cutaway inner wall: 4 logical px, walls down (the rooms behind stay in view)
+export const SLAB_Z = 8; // a cutaway inner wall: 4 logical px, walls down (the rooms behind stay in view)
 export const JAMB_UP = (SLAB_Z + 4) / 2; // a doorway jamb's top, logical px over the floor (wingPlan): a room's sign stands on it (overlay.js)
 const FOOT = 8; // the wall foot, art rows (flat: 4 logical px)
 const STRIP = Math.ceil(4 * VS39); // a 4-row floor strip (channel, sill) across v: 4 screen rows
@@ -215,7 +215,7 @@ export function placeProps(hall) {
   return out;
 }
 
-const ID = { floor: 1, strip: 2, wall: 3, slab: 4, box: 5, window: 6, decal: 7, prop: 10 };
+export const ID = { floor: 1, strip: 2, wall: 3, slab: 4, box: 5, window: 6, decal: 7, prop: 10 };
 
 // The grand gate at the scriptorium's bottom edge, from its face sheet (piers, spires, arch, keystone, emblem), its frame
 // column 0 at u0, its back at v0, the flat frame's bottom row on the floor: the dynamic layer (scene39.js) builds it,
@@ -226,11 +226,25 @@ export function gateOf(hall) {
   return { sheet, u0: fx(hall.entry.x - PROP_AT.GATE.entry[0]), v0: fy(hall.h) - depthOf(sheet), leaves: sheet.details.find(p => p.name === 'leaves') };
 }
 
-// The z-buffer of the hall (pure: no DOM) and its shading per pixel (0..0.8, the shadow colour's alpha).
-export function renderHall39(hall, day = true) {
-  const { w, h, ox: bx, oy: by } = bounds(hall);
-  const buf = new IsoBuf(2 * w, 2 * h, bx, by, P39, { VS: VS39, asym: true }), plan = roomPlan(hall), Z = plan.Z;
-  for (const s of plan.surfaces) {
+// The 3D view's two other walls (hall3d.js; the 39° view has none: they would hide the hall): the south wall along the
+// plan's far edge and the east wall along its right one, the north wall's tiles, foot and height. -> { south, east, U, V }
+// as surfaces' boxes for buf.box, U and V the planes they stand on.
+export function outerWalls(hall) {
+  const plan = roomPlan(hall), Z = plan.Z, U = Math.max(...plan.surfaces.map(s => s.u1)), V = Math.max(...plan.surfaces.map(s => s.v1));
+  const tex = wallTex('wall', true, Z);
+  return {
+    U, V,
+    south: { u0: 0, u1: U + 1, v0: V, v1: V + 1, z0: 0, z1: Z, id: ID.wall, top: () => CAP, front: tex },
+    east: { u0: U, u1: U + 1, v0: 0, v1: V, z0: 0, z1: Z, id: ID.wall, top: () => CAP, side: (j, r, J) => tex(J - 1 - j, r) },
+  };
+}
+
+// The hall's static part built into buf (an IsoBuf, or anything with its box, decal, bill and put: the 3D view's
+// voxels, hall3d.js): the room's surfaces, the windows on the north wall, every prop where placeProps puts it.
+// -> { plan, ids: the props' ids (outlined), feet: the standing props' footprints (contact shadows) }
+export function buildHallInto(buf, hall, adapt = s => s) { // adapt: a surface as this view builds it (hall3d.js)
+  const plan = roomPlan(hall), Z = plan.Z;
+  for (const s of plan.surfaces.map(adapt)) {
     if (s.kind === 'door') continue; // the dynamic layer's
     const box = { u0: s.u0, u1: s.u1, v0: s.v0, v1: s.v1, z0: s.z0, z1: s.z1, id: ID[s.kind] }, tx = s.kind === 'wall' ? null : texOf(s.tex);
     if (s.kind === 'floor' || s.kind === 'strip') buf.box({ ...box, z0: -1, top: (i, j, W, J) => tx(i, j, W, J), tdz: s.kind === 'floor' ? -3 : -2.5 });
@@ -253,6 +267,14 @@ export function renderHall39(hall, day = true) {
     else { b.bill(p.map, p.u0 + (p.map[0].length >> 1), p.v0, 0, id); ids.add(id++); }
     if (p.on === 'floor' && !p.z0 && STANDING.has(p.name)) feet.push(p.foot);
   }
+  return { plan, ids, feet };
+}
+
+// The z-buffer of the hall (pure: no DOM) and its shading per pixel (0..0.8, the shadow colour's alpha).
+export function renderHall39(hall, day = true) {
+  const { w, h, ox: bx, oy: by } = bounds(hall);
+  const buf = new IsoBuf(2 * w, 2 * h, bx, by, P39, { VS: VS39, asym: true });
+  const { plan, ids, feet } = buildHallInto(buf, hall);
   // the grand gate moves (its leaves slide between its arch and the void): the dynamic layer draws it (gateOf)
   const anchors = { doors: plan.surfaces.filter(s => s.kind === 'door') };
   // the Magos and the servo-skulls move: the dynamic layer (scene39.js) draws them
