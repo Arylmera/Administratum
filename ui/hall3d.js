@@ -107,6 +107,7 @@ export function makeHall3D(canvas) {
     gl.attachShader(prog, sh);
   }
   gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`hall3d: ${gl.getProgramInfoLog(prog)}`); // app.js make3d: 2.5D then
   const fprog = gl.createProgram();
   for (const [t, s] of [[gl.VERTEX_SHADER, FLOOR_VS], [gl.FRAGMENT_SHADER, FLOOR_FS]]) {
     const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
@@ -114,6 +115,7 @@ export function makeHall3D(canvas) {
     gl.attachShader(fprog, sh);
   }
   gl.linkProgram(fprog);
+  if (!gl.getProgramParameter(fprog, gl.LINK_STATUS)) throw new Error(`hall3d floor: ${gl.getProgramInfoLog(fprog)}`);
   const fu = { lift: gl.getUniformLocation(fprog, 'lift'), plates: gl.getUniformLocation(fprog, 'plates'), mvp: gl.getUniformLocation(fprog, 'mvp'), size: gl.getUniformLocation(fprog, 'size'), night: gl.getUniformLocation(fprog, 'night'), sun: gl.getUniformLocation(fprog, 'sun') };
   const fvao = gl.createVertexArray(), fbuf = gl.createBuffer(), ftex = gl.createTexture(), ptex = gl.createTexture();
   gl.bindVertexArray(fvao); gl.bindBuffer(gl.ARRAY_BUFFER, fbuf);

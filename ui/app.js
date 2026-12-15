@@ -38,13 +38,18 @@ await switchTheme(store.get('adm.theme', 'tier2')); // its art loads first (spri
 const saved = store.get('adm.view', 'flat');
 setView(hallView(stripKind(saved) ? store.get('adm.hallView', 'flat') : saved));
 document.documentElement.classList.toggle('iso', viewMode.mode === '39'); // the 39° view: no frame round the stage (index.html)
-// The 3D view (hall3d.js): its own canvas under the header, the stage hidden; made on first use (WebGL2, else the
-// 39° view draws as before: view.three stays on its layout).
+// The 3D view (hall3d.js): its own canvas under the header, the stage hidden; made on first use. No WebGL2, or its
+// shaders fail: hall3d is false for good and the view falls back to 2.5D (saved as adm.view), once, outside the frame.
 const canvas3d = document.getElementById('scene3d');
 let hall3d;
 const drag3d = () => !!hall3d?.dragging?.();
-const three = () => viewMode.three && (hall3d ??= makeHall3D(canvas3d) ?? false) !== false;
+const three = () => viewMode.three && !!hall3d;
+function make3d() {
+  if (hall3d === undefined) try { hall3d = makeHall3D(canvas3d) ?? false; } catch (e) { console.warn('hall3d', e); hall3d = false; }
+  return hall3d;
+}
 function show3d() {
+  if (viewMode.three && !make3d()) { queueMicrotask(() => { store.set('adm.view', '39'); setView('39'); }); return; } // after the listeners of this switch
   const on = viewMode.three;
   document.documentElement.classList.toggle('three', on);
   canvas3d.hidden = !on;
@@ -164,6 +169,7 @@ const centreFloor = prev => (viewW ? toFloor((viewW / 2 - pan.x) / scale, (viewH
 // The view changed (adm.view, Settings): drop the cached background like a theme change, and re-fit (the 39°
 // view's canvas is the projected hall's size: the next frame resizes it) on the floor point the old view centred.
 onView((mode, prev) => {
+  show3d(); // first, also into the strip or the column: leaving 3D there must drop html.three (its fixed stage)
   if (stripKind(mode) || stripKind(prev)) { // another world: the cast starts over (walks in from the gate)
     if (stripKind(mode) && !stripKind(prev)) { hallFloor = centreFloor(prev); refloor = false; }
     document.documentElement.classList.toggle('strip', stripKind(mode));
@@ -181,7 +187,6 @@ onView((mode, prev) => {
   }
   const c = centreFloor(prev);
   document.documentElement.classList.toggle('iso', mode === '39');
-  show3d();
   for (const k in bg) delete bg[k];
   fit(c); relayout(); // the 39° view keeps the cogitator's front clear (layIso)
 });
