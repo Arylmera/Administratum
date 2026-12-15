@@ -351,9 +351,8 @@ export function zoneFloor(g, Z) {
   const F = zoneArt(Z, 'FLOOR'), o = tintOfZone(Z);
   faded(Z, g1 => clipped(g1, Z.x, Z.y, Z.w, Z.h, g2 => { for (let y = Z.y; y < Z.y + Z.h; y += artH(F)) for (let x = Z.x; x < Z.x + Z.w; x += artW(F)) blit(g2, F, x, y, o); }))(g);
 }
-// An open cell's name (Z.name), painted small on its floor in its bottom right corner, in its rule's colour, dim while
-// empty: the plaque font, upper case. In the corner the desks never stand on it (they pack from the cell's top left, the
-// departments' plaques start at their block's left).
+// An open cell's name (Z.name), painted small on its floor centred along its top, in its rule's colour, dim while
+// empty: the plaque font, upper case. In the band over its first desks, the rugs starting under it (drawRugs ZONE_RUG_TOP)
 const darker = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 export const ZONE_NAME_PX = 8;
 export function zoneName(g, Z) {
@@ -361,10 +360,10 @@ export function zoneName(g, Z) {
   const text = Z.name.toUpperCase();
   g.save();
   g.font = `${ZONE_NAME_PX}px VT323`;
-  g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+  g.textAlign = 'center'; g.textBaseline = 'top';
   const tint = Z.open && settings.roomTint; // on a tinted floor the name is the colour darkened, so it reads on its own tint
   g.fillStyle = tint ? darker(Z.color ?? '#8a8f98', 0.5) : Z.color; g.globalAlpha *= Z.empty ? 0.4 : tint ? 0.75 : 0.85;
-  g.fillText(text, Z.x + Z.w - 4, Z.y + Z.h - 3, Z.w - 8); // never wider than the cell
+  g.fillText(text, Z.x + Z.w / 2, Z.y + 1, Z.w - 8); // never wider than the cell
   g.restore();
 }
 // Its fence, depth sorted with everyone (items: { y, draw }): rails along the top and bottom, sides down the west and
@@ -398,10 +397,12 @@ function stripZone(Z, actors, items) {
   }
 }
 
+// The rooms plan: a block's rug from its desks' backs, so its cell's name (zoneName) has the band over its first row
+export const ZONE_RUG_TOP = 10;
 export function drawRugs(g, blocks) {
   for (const b of blocks) {
     if (b.empty || b.cell) continue; // an empty room's placeholder, a strip room's plaque cell: no department, no rug
-    const [fill, line] = rugOf(b.color), top = b.room && H.wx ? 8 : 0; // a west wing room's: from its desks' top, under its divider
+    const [fill, line] = rugOf(b.color), top = b.zone ? ZONE_RUG_TOP : b.room && H.wx ? 8 : 0; // a west wing room's: from its desks' top, under its divider
     g.fillStyle = fill; g.fillRect(b.x, b.y + top, b.w, b.h - top);
     g.strokeStyle = line; g.lineWidth = 1; g.strokeRect(b.x + 0.5, b.y + top + 0.5, b.w - 1, b.h - top - 1);
   }
