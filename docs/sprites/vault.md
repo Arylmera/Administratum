@@ -144,7 +144,7 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="commit_tag"></a>`COMMIT_TAG` | 4×7.5 | The seal's strips before the wax lands. Source: `ui/art/vault/commits.png`, drawn by scene.js | <img src="vault/COMMIT_TAG.png" height="60"> |
 | <a id="commit_stamp"></a>`COMMIT_STAMP` | 4×6 | The stamp that seals a commit. Source: `ui/art/vault/commits.png`, drawn by scene.js | <img src="vault/COMMIT_STAMP.png" height="48"> |
 | <a id="breakout_floor"></a>`BREAKOUT_FLOOR` | 8×8 | Break-out room floor tile (temp-folder sessions). Source: `ui/art/vault/breakout.png`, drawn by scene.js | <img src="vault/BREAKOUT_FLOOR.png" height="64"> |
-| <a id="breakout_rail"></a>`BREAKOUT_RAIL` | 8×5 | Break-out room rail, front and back edges. Source: `ui/art/vault/breakout.png`, drawn by scene.js, scene39.js | <img src="vault/BREAKOUT_RAIL.png" height="40"> |
+| <a id="breakout_rail"></a>`BREAKOUT_RAIL` | 8×5 | Break-out room rail, front and back edges. Source: `ui/art/vault/breakout.png`, drawn by hall3d.js, scene.js, scene39.js | <img src="vault/BREAKOUT_RAIL.png" height="40"> |
 | <a id="breakout_side"></a>`BREAKOUT_SIDE` | 2×8 | Break-out room side rail, seen from above. Source: `ui/art/vault/breakout.png`, drawn by scene.js | <img src="vault/BREAKOUT_SIDE.png" height="64"> |
 | <a id="breakout_post"></a>`BREAKOUT_POST` | 3×7 | Break-out room post: corners and beside each gate. Source: `ui/art/vault/breakout.png`, drawn by scene.js | <img src="vault/BREAKOUT_POST.png" height="56"> |
 | <a id="breakout_gate"></a>`BREAKOUT_GATE` | 2×8 | Break-out room gate, closed, in the side. Source: `ui/art/vault/breakout.png`, drawn by scene.js | <img src="vault/BREAKOUT_GATE.png" height="64"> |

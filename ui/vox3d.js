@@ -1,0 +1,122 @@
+// The 3D view's voxels: what the 39° view projects into its z-buffer (iso.js IsoBuf), caught as voxels instead, then
+// meshed for WebGL (hall3d.js). Pure: no DOM.
+//
+// World (art px, as iso.js): u east, v toward the viewer, z up; the GL world is x = u, y = z, z = v.
+//   VoxBuf      speaks IsoBuf's building calls (put, box, decal, bill), so faces.js build39 and isohall.js
+//               buildHallInto fill it unchanged. Every flame of the art (a 'bill' part) glows and is a light.
+//   carve       a figure from its four 39° views (front S, back N, profiles E and W): the visual hull, each surface
+//               coloured from the view that faces it, at FIG times the art's size (the art draws a scribe a head under
+//               its desk's slate, which the 39° view hides by overlap).
+//   meshOf      the faces that touch the void, neighbours of one colour merged into one quad (greedy meshing):
+//               11 floats a quad (origin xyz, extent xyz, face 0..5, r, g, b, kind: 0 plain, 1 glows, 2 a window pane).
+import { VS39 } from './iso.js';
+
+const fl = Math.floor;
+export const FIG = 1.3; // the figures' scale in 3D
+export const DEPTH = 0.7; // a body's depth over its 39° profile's width (the profiles show it turned, near as wide as its front)
+
+export class VoxBuf {
+  constructor() { this.vox = new Map(); this.lights = []; this.VS = VS39; this.VX = VS39 / 2; }
+  // kind: true for a flame, 'pane' for a window's glass; id: the builder's (isohall.js ID: the windows' glass recolours)
+  put(u, v, z, c, id = 0, face = 1, kind = false) {
+    if (c == null || c === '.') return;
+    const U = Math.round(u), V = Math.round(v), Z = Math.round(z), k = `${U},${V},${Z}`;
+    if (!this.vox.has(k) || face === 1) this.vox.set(k, { u: U, v: V, z: Z, c, id, kind });
+  }
+  // a whole shell: the faces the art draws (top, front at v1 - 1, side at u1 - 1) and, mirrored, the hidden ones
+  box({ u0, u1, v0, v1, z0, z1, top, front, side, id = 0 }) {
+    const U = u1 - u0, J = Math.ceil((v1 - v0) / VS39), Z = z1 - z0;
+    const fr = (u, z) => front?.(u - u0, z1 - 1 - z, U, Z), sd = (v, z) => side?.(fl((v1 - 1 - v) / VS39), z1 - 1 - z, J, Z);
+    if (front || side) {
+      for (let u = u0; u < u1; u++) for (let z = z0; z < z1; z++) { const c = fr(u, z) ?? sd(v1 - 1, z); this.put(u, v1 - 1, z, c, id, 1); this.put(u, v0, z, c, id, 2); }
+      for (let v = v0; v < v1; v++) for (let z = z0; z < z1; z++) { const c = sd(v, z) ?? fr(u1 - 1, z); this.put(u1 - 1, v, z, c, id, 2); this.put(u0, v, z, c, id, 2); }
+    }
+    const zt = Z > 0 ? z1 - 1 : z1; // the top face is the plane z1: the top voxel's (a floor, z -1..0, lies under z = 0)
+    if (top) for (let u = u0; u < u1; u++) for (let v = v0; v < v1; v++) this.put(u, v, zt, top(u - u0, fl((v - v0) / VS39), U, J), id, 0);
+  }
+  decal(map, plane, at, from, ztop, id = 0) {
+    const w = map[0].length, kind = id === 6 ? 'pane' : false; // isohall.js ID.window
+    map.forEach((row, r) => { for (let c = 0; c < row.length; c++) {
+      if (plane === 'v') this.put(from + c, at, ztop - r, row[c], id, 1, kind && row[c] !== 'k' ? kind : false);
+      else this.put(at, from + (w - 1 - c) * this.VX, ztop - r, row[c], id, 2);
+    } });
+  }
+  bill(map, u, v, z, id = 0) { puff(this, map, u - (map[0].length >> 1), v, z, 2, id, true); this.lights.push([u, z + map.length * 0.7, v]); }
+  outline() {}
+}
+// A flat frame given volume: each pixel as deep as it is far from the silhouette's edge (capped), both ways from v.
+export function puff(buf, map, u0, v, z0, cap = 4, id = 0, kind = false) {
+  const h = map.length, w = map[0].length, on = (c, r) => r >= 0 && r < h && c >= 0 && c < w && map[r][c] !== '.';
+  map.forEach((row, r) => { for (let c = 0; c < w; c++) {
+    if (!on(c, r)) continue;
+    let d = 0; while (d < cap && on(c - d - 1, r) && on(c + d + 1, r) && on(c, r - d - 1) && on(c, r + d + 1)) d++;
+    for (let k = -d; k <= d; k++) buf.put(u0 + c, v + k, z0 + h - 1 - r, row[c], id, 1, kind);
+  } });
+}
+
+// A figure carved from its four views F.S/N/E/W[f] (frames of one size, feet on the bottom row): a voxel stays where
+// the front and the profile both have ink at its row, inside the row's superellipse; centred on (0, 0) at its feet,
+// facing +v. -> VoxBuf
+export function carve(F, f = 0, k = FIG) {
+  const S = F.S[f], N = F.N[f], E = F.E[f], Wf = F.W[f], h = S.length;
+  const mid = m => { let a = Infinity, b = -Infinity; for (const row of m) for (let c = 0; c < row.length; c++) if (row[c] !== '.') { a = Math.min(a, c); b = Math.max(b, c); } return (a + b) / 2; };
+  const cS = mid(S), cN = mid(N), cE = mid(E), cW = mid(Wf), K = 1 / DEPTH, R = Math.max(S[0].length, E[0].length) / 2 + 1;
+  const at = (m, r, c) => { const ch = m[r]?.[Math.round(c)]; return ch && ch !== '.' ? ch : null; };
+  const ext = (m, c0) => m.map(row => { let a = Infinity, b = -Infinity; for (let c = 0; c < row.length; c++) if (row[c] !== '.') { a = Math.min(a, c); b = Math.max(b, c); } return a > b ? null : [a - c0 - 0.5, b - c0 + 0.5]; });
+  const xS = ext(S, cS), xE = ext(E, cE), P = 2.6;
+  const inside = (t, [a, b]) => Math.abs((t - (a + b) / 2) / ((b - a) / 2)) ** P;
+  const on = (u, v, z) => { if (z < 0 || z >= h) return false; const r = h - 1 - z;
+    return !!(at(S, r, cS + u) && at(E, r, cE + v * K) && xS[r] && xE[r] && inside(u, xS[r]) + inside(v * K, xE[r]) <= 1); };
+  const b = new VoxBuf(), Z = Math.round(h * k), Rk = Math.round(R * k), d = 1 / k;
+  for (let z = 0; z < Z; z++) for (let u = -Rk; u <= Rk; u++) for (let v = -Rk; v <= Rk; v++) {
+    const fu = u / k, fv = v / k, fz = fl(z / k); // the frames' point this voxel samples
+    if (!on(fu, fv, fz)) continue;
+    const r = h - 1 - fz;
+    const c = (!on(fu, fv + d, fz) && at(S, r, cS + fu)) || (!on(fu, fv - d, fz) && at(N, r, cN - fu)) || (!on(fu - d, fv, fz) && at(E, r, cE + fv * K))
+      || (!on(fu + d, fv, fz) && at(Wf, r, cW - fv * K)) || at(S, r, cS + fu);
+    b.put(u, v, z, c, 0, 1);
+  }
+  return b;
+}
+
+const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]; // GL: x = u, y = z (up), z = v
+const AXES = [[0, 1, 2], [0, 1, 2], [1, 0, 2], [1, 0, 2], [2, 0, 1], [2, 0, 1]]; // per face: its normal's axis, the plane's two
+// The voxels of bufs ([{ b, ox, oy, oz }]) meshed: colourOf(voxel) -> [r, g, b] (0..1) or null (left out). skipFloorUnder:
+// no bottom faces at z = -1 (the floor's underside). -> { data: Float32Array, n: quads, faces, voxels, lights }
+export function meshOf(bufs, colourOf) {
+  const cols = [], colIx = new Map(), grid = new Map(), key = (x, y, z) => (x + 2048) * 16777216 + (y + 256) * 8192 + (z + 4096);
+  const lights = [];
+  for (const { b, ox = 0, oy = 0, oz = 0 } of bufs) {
+    for (const p of b.vox.values()) {
+      const c = colourOf(p); if (!c) continue;
+      const kind = p.kind === 'pane' ? 2 : p.kind ? 1 : 0, ck = `${c[0]},${c[1]},${c[2]},${kind}`;
+      let i = colIx.get(ck); if (i === undefined) colIx.set(ck, i = cols.push([c[0], c[1], c[2], kind]) - 1);
+      grid.set(key(p.u + ox, p.z + oz, p.v + oy), [p.u + ox, p.z + oz, p.v + oy, i]);
+    }
+    for (const [u, z, v] of b.lights) lights.push(u + ox + 0.5, z + oz, v + oy + 0.5);
+  }
+  const out = [];
+  let faces = 0;
+  DIRS.forEach(([dx, dy, dz], f) => {
+    const [a, bA, cA] = AXES[f], slices = new Map();
+    for (const [x, y, z, i] of grid.values()) {
+      if (grid.has(key(x + dx, y + dy, z + dz)) || (f === 3 && y <= -1)) continue;
+      const p = [x, y, z]; let sl = slices.get(p[a]); if (!sl) slices.set(p[a], sl = []); sl.push(p[bA], p[cA], i); faces++;
+    }
+    for (const [at, sl] of slices) {
+      let b0 = Infinity, b1 = -Infinity, c0 = Infinity, c1 = -Infinity;
+      for (let k = 0; k < sl.length; k += 3) { b0 = Math.min(b0, sl[k]); b1 = Math.max(b1, sl[k]); c0 = Math.min(c0, sl[k + 1]); c1 = Math.max(c1, sl[k + 1]); }
+      const nb = b1 - b0 + 1, nc = c1 - c0 + 1, g = new Int32Array(nb * nc).fill(-1);
+      for (let k = 0; k < sl.length; k += 3) g[(sl[k + 1] - c0) * nb + sl[k] - b0] = sl[k + 2];
+      for (let c = 0; c < nc; c++) for (let b = 0; b < nb; b++) {
+        const v = g[c * nb + b]; if (v < 0) continue;
+        let w = 1; while (b + w < nb && g[c * nb + b + w] === v) w++;
+        let h = 1; grow: while (c + h < nc) { for (let k = 0; k < w; k++) if (g[(c + h) * nb + b + k] !== v) break grow; h++; }
+        for (let r = 0; r < h; r++) g.fill(-1, (c + r) * nb + b, (c + r) * nb + b + w);
+        const o = [0, 0, 0], e = [1, 1, 1]; o[a] = at; o[bA] = b0 + b; o[cA] = c0 + c; e[bA] = w; e[cA] = h;
+        out.push(o[0], o[1], o[2], e[0], e[1], e[2], f, ...cols[v]);
+      }
+    }
+  });
+  return { data: new Float32Array(out), n: out.length / 11, faces, voxels: grid.size, lights };
+}

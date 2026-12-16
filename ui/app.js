@@ -26,8 +26,9 @@ import { hhmmLocale } from './format.js';
 import { initCard, fillOf, renderCard, answerable, probeActions, pick, closeCard, actionsOn, noActions } from './card.js';
 import { vigil, onVigil, secondsLeft, bellDue } from './vigil.js';
 import { initViewport, scale, size, pan, lag, viewW, viewH, drag, dragged, coarse, fit, stepPan, settleLag, setViewW, setDragged } from './viewport.js';
-import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncTags, syncHover, syncEdges, sealTags, sealText, stuckTags, stuckText, sheetTags, sheetText, sleepTags, sleepText, watchTags, watchText, syncLampKeys, litLamps, lampHit, openLamp, syncMailSeal } from './overlay.js';
+import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncTags, syncHover, syncEdges, sealTags, sealText, stuckTags, stuckText, sheetTags, sheetText, sleepTags, sleepText, dozeTags, dozeText, watchTags, watchText, plaques3d, syncLampKeys, litLamps, lampHit, openLamp, syncMailSeal } from './overlay.js';
 import { rooms } from './rooms.js';
+import { makeHall3D } from './hall3d.js';
 import { initStripWin, switchStrip, stripHit, setThrough, growStrip, toggleStrip, showMenu, applyColumn, colScale, colHeight } from './stripwin.js';
 
 // The saved theme first: everything below draws in its colours and words (Settings changes it, adm.theme).
@@ -37,6 +38,24 @@ await switchTheme(store.get('adm.theme', 'tier2')); // its art loads first (spri
 const saved = store.get('adm.view', 'flat');
 setView(hallView(stripKind(saved) ? store.get('adm.hallView', 'flat') : saved));
 document.documentElement.classList.toggle('iso', viewMode.mode === '39'); // the 39° view: no frame round the stage (index.html)
+// The 3D view (hall3d.js): its own canvas under the header, the stage hidden; made on first use. No WebGL2, or its
+// shaders fail: hall3d is false for good and the view falls back to 2.5D (saved as adm.view), once, outside the frame.
+const canvas3d = document.getElementById('scene3d');
+let hall3d;
+const drag3d = () => !!hall3d?.dragging?.();
+const three = () => viewMode.three && !!hall3d;
+function make3d() {
+  if (hall3d === undefined) try { hall3d = makeHall3D(canvas3d) ?? false; } catch (e) { console.warn('hall3d', e); hall3d = false; }
+  return hall3d;
+}
+function show3d() {
+  if (viewMode.three && !make3d()) { queueMicrotask(() => { store.set('adm.view', '39'); setView('39'); }); return; } // after the listeners of this switch
+  const on = viewMode.three;
+  document.documentElement.classList.toggle('three', on);
+  canvas3d.hidden = !on;
+  if (on) document.documentElement.style.setProperty('--head3d', `${document.querySelector('header')?.getBoundingClientRect().bottom ?? 44}px`);
+}
+show3d();
 if (stripKind(saved) && !REMOTE) invoke('strip_supported').then(ok => ok && setView(saved), () => {});
 // the page's chrome in the theme's colours, behind the second net as the frames are (themes.js guarded)
 const chrome = guarded(applyChrome);
@@ -70,9 +89,13 @@ const layColumn = (plan, o) => layoutColumn(plan, { ...o, side: settings.stripSi
 let settleNext = false; // entering the column: the cast snaps to its places on the next roster (Cast.settle)
 // Where a floor point (x, y), up logical px above the floor, is drawn: itself in the flat view (up: straight up the
 // screen), projected in the 39° view (view.js). Overlays and hit tests place themselves through it.
-const at = (x, y, up = 0) => (iso() ? toScreen(x, y, up) : [x, y - up]);
+// 3D: the camera's projection (hall3d.js) in the overlay's units (logical px x scale = CSS px), off screen behind it.
+const at = (x, y, up = 0) => {
+  if (viewMode.three && hall3d) { const p = hall3d.project(x, y, up); return p ? [p[0] / scale, p[1] / scale] : [-9999, -9999]; }
+  return iso() ? toScreen(x, y, up) : [x, y - up];
+};
 // Where a character's feet are drawn on the floor: its position, a seated 39° scribe's shifted north (scene39.js).
-const feet = a => (iso() ? feetOf(a, spriteOf(a)) : [a.x, a.y]);
+const feet = a => (iso() && !viewMode.three ? feetOf(a, spriteOf(a)) : [a.x, a.y]);
 function sizeCanvas() {
   const S = scene();
   canvas.width = S.w * RES;
@@ -146,6 +169,7 @@ const centreFloor = prev => (viewW ? toFloor((viewW / 2 - pan.x) / scale, (viewH
 // The view changed (adm.view, Settings): drop the cached background like a theme change, and re-fit (the 39°
 // view's canvas is the projected hall's size: the next frame resizes it) on the floor point the old view centred.
 onView((mode, prev) => {
+  show3d(); // first, also into the strip or the column: leaving 3D there must drop html.three (its fixed stage)
   if (stripKind(mode) || stripKind(prev)) { // another world: the cast starts over (walks in from the gate)
     if (stripKind(mode) && !stripKind(prev)) { hallFloor = centreFloor(prev); refloor = false; }
     document.documentElement.classList.toggle('strip', stripKind(mode));
@@ -259,6 +283,23 @@ const draw = guarded(now => {
   const dt = Math.min(0.25, (now - drawn) / 1000);
   drawn = now;
   cast.update(dt);
+  if (three()) { // the 3D view: the same layout, its own drawing (hall3d.js); the overlay's labels, tags and tip
+    const view = glide(layout, now);
+    view.hall = hall; view.level = level; view.plaques3d = plaques3d;
+    hall3d.draw(view, cast.actors, now);
+    renderPlaques(view.blocks);
+    syncLabels();
+    syncTags(sealTags, 'sealed', sealText, 0, -18);
+    syncTags(stuckTags, 'stuck', stuckText, 0, -18);
+    syncTags(sheetTags, 'sheets', sheetText, 10, -2);
+    syncTags(sleepTags, 'sleep', sleepText, 0, -22); // over the head, as every tag in 3D
+    syncTags(watchTags, 'petition', watchText, 0, -22);
+    syncTags(dozeTags, 'doze', dozeText, 4, -22);
+    syncHover();
+    const cur = drag3d() ? 'grabbing' : mouse && actorAt(mouse) ? 'pointer' : 'grab';
+    if (canvas3d.style.cursor !== cur) canvas3d.style.cursor = cur;
+    return;
+  }
   const S = scene();
   if (canvas.width !== S.w * RES || canvas.height !== S.h * RES) { sizeCanvas(); fit(); } // a bay came or went, a resize, the view
   const back = strip() ? null : background(level.beams);
@@ -390,6 +431,7 @@ let mouse = null; // the last pointer position (pointermove, strip-cursor): over
 // view tests the drawn frame's pixels at its projected place (scene39.js).
 function actorAt(e) {
   const r = canvas.getBoundingClientRect(), px = (e.clientX - r.left) / scale, py = (e.clientY - r.top) / scale;
+  if (viewMode.three && hall3d) { const q = canvas3d.getBoundingClientRect(); return hall3d.actorAt(e.clientX - q.left, e.clientY - q.top); }
   if (iso()) return actorAt39(px, py, cast.actors.values(), coarse.matches ? 4 : 1);
   let best = null;
   for (const a of cast.actors.values()) {
@@ -403,6 +445,7 @@ function actorAt(e) {
 // gets a wider margin.
 const lampPad = () => (coarse.matches ? 5 : 2);
 function lampAt(e) {
+  if (viewMode.three) return null; // 3D: no lamps yet
   const r = canvas.getBoundingClientRect();
   return lampHit(litLamps(), (e.clientX - r.left) / scale, (e.clientY - r.top) / scale, at, lampPad());
 }
@@ -423,6 +466,7 @@ function actorRects() {
 // The mailbox's or its shelf's panel tab under a pointer (mailbox.js mailboxHit: the board, the archive), through `at`
 // as the lamps; nothing while the feature is off.
 function mailAt(e) {
+  if (viewMode.three) return null; // 3D: no mailbox yet
   const r = canvas.getBoundingClientRect();
   return mailboxHit(mailboxDrawn(hall), (e.clientX - r.left) / scale, (e.clientY - r.top) / scale, at, lampPad(), iso(), mailboxArt39);
 }
@@ -433,8 +477,16 @@ canvas.onclick = e => {
 };
 // Any click outside the card (header, backdrop) closes it; canvas and petition labels handle their own. The event's
 // path, not its target's ancestors: a kin link or "+N more" is removed by its own click (the card re-renders).
-addEventListener('click', e => { const path = e.composedPath(); if (!path.includes(canvas) && !path.some(n => n.matches?.('#card, .lbl, .edge'))) closeCard(); });
+// The 3D view's canvas: a click (not the end of a turn or a pan) picks an actor on its drawn column (hall3d.js).
+canvas3d.onclick = e => {
+  if (!hall3d || hall3d.dragged()) return;
+  const r = canvas3d.getBoundingClientRect(), a = hall3d.actorAt(e.clientX - r.left, e.clientY - r.top);
+  if (a) pick(a.id); else closeCard();
+};
+addEventListener('click', e => { const path = e.composedPath(); if (!path.includes(canvas) && !path.includes(canvas3d) && !path.some(n => n.matches?.('#card, .lbl, .edge'))) closeCard(); });
 canvas.onpointerleave = () => { mouse = null; };
+canvas3d.addEventListener('pointermove', e => { mouse = e; });
+canvas3d.addEventListener('pointerleave', () => { mouse = null; });
 addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
 
 let audio = null;

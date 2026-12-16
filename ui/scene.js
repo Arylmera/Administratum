@@ -352,7 +352,8 @@ export function zoneFloor(g, Z) {
   faded(Z, g1 => clipped(g1, Z.x, Z.y, Z.w, Z.h, g2 => { for (let y = Z.y; y < Z.y + Z.h; y += artH(F)) for (let x = Z.x; x < Z.x + Z.w; x += artW(F)) blit(g2, F, x, y, o); }))(g);
 }
 // An open cell's name (Z.name), painted small on its floor centred along its top, in its rule's colour, dim while
-// empty: the plaque font, upper case. In the band over its first desks, the rugs starting under it (drawRugs ZONE_RUG_TOP)
+// empty: the plaque font, upper case. In the band over its first desks, the rugs starting under it (drawRugs ZONE_RUG_TOP);
+// the 3D view paints it the same place (hall3d.js)
 const darker = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 export const ZONE_NAME_PX = 8;
 export function zoneName(g, Z) {
