@@ -276,7 +276,8 @@ const draw = guarded(now => {
   last = now;
   stepPan(ms);
   settleLag(ms);
-  const step = 1 / (busy(now) ? FPS : perf.idleFps);
+  // 3D, the camera moving (hall3d.js moving): every display frame, a turn at 12 or 30 fps judders
+  const step = three() && hall3d.moving() ? 0 : 1 / (busy(now) ? FPS : perf.idleFps);
   // Keep the remainder (a 60 Hz pair of 16.6 ms vsyncs counts as one 1/30 step, not three), backlog capped at a step.
   if (acc < step - 0.004) return;
   acc = Math.min(acc - step, step);
