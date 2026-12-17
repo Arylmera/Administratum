@@ -1,6 +1,6 @@
 // The 3D view's voxels (vox3d.js): a buffer's cells and their greedy mesh.
 import assert from 'node:assert/strict';
-import { VoxBuf, meshOf } from './vox3d.js';
+import { VoxBuf, meshOf, vkey } from './vox3d.js';
 
 const grey = () => [0.5, 0.5, 0.5];
 { // a solid cube of one colour: its 54 outer cell faces merged into 6 quads, the inner ones never drawn
@@ -27,6 +27,14 @@ const grey = () => [0.5, 0.5, 0.5];
 { // a front face (face 1) wins its cell over a hidden one; a hidden one never overwrites
   const b = new VoxBuf();
   b.put(0, 0, 0, 'back', 0, 2); b.put(0, 0, 0, 'front', 0, 1); b.put(0, 0, 0, 'late', 0, 2);
-  assert.equal(b.vox.get('0,0,0').c, 'front');
+  assert.equal(b.vox.get(vkey(0, 0, 0)).c, 'front');
+}
+{ // cells at the corners of the key's range and their neighbours stay apart: no two cells share a key, each meshes alone
+  const b = new VoxBuf(), at = [[-4096, -8192, -1024], [4095, 8191, 1023], [4095, -8192, 1023], [0, 8191, -1024], [1500, 1200, 200], [1500, 1201, 200]];
+  for (const [u, v, z] of at) b.put(u, v, z, 'a');
+  assert.equal(b.vox.size, at.length);
+  const m = meshOf([{ b }], grey);
+  assert.equal(m.voxels, at.length);
+  assert.equal(m.faces, 6 * at.length - 2 - 2, 'the two touching cells share a face; the two under the floor (z -1024) show no bottom');
 }
 console.log('vox3d ok');

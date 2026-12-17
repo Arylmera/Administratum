@@ -13,7 +13,7 @@
 //               and an east one (isohall.js outerWalls, the gate's opening cut in the south one); each hidden while
 //               the camera is on its outer side, so the hall is never seen through a wall
 //   light       a sun and the sky by day; by night the moon and every flame (the art's 'bill' parts) as a point light
-//   the floor  the rooms' floors, names and rugs drawn by scene.js on a flat canvas, laid on the floor as a texture
+//   the floor  its art (no voxels: RoomBuf), the rooms' floors, names and rugs (scene.js) on one texture, lit as the voxels
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again; a click picks an actor (actorAt).
 import { VoxBuf, carve, meshOf, FIG } from './vox3d.js';
 import { buildHallInto, gateOf, outerWalls, ID, SLAB_Z } from './isohall.js';
@@ -21,6 +21,7 @@ import { placeOf, FRONT_GAP } from './scene39.js';
 import { build39 } from './faces.js';
 import { WALL, zonesOf, wingZones } from './layout.js';
 import { RES } from './sprites.js';
+import { VS39 } from './iso.js';
 import { T, rgb } from './theme.js';
 import { SCRIBE39, ADEPT39, WATCH39, MAPS, MAGOS, MAGOS_AT, MAGOS39, MAGOS39_AT } from './sprites.js';
 import { rankOf } from './ranks.js';
@@ -30,6 +31,24 @@ import { settings } from './settings.js';
 
 const MAXL = 64;
 const WALL_Z = () => 2 * WALL; // isohall.js roomPlan Z: the walls' height (art px)
+const FOV = 0.7; // the camera's vertical field of view (rad)
+// The light on a surface (its colour vc, normal vn, world point wp) for the voxels and the floor alike: the sun and the
+// sky by day, the moon and every flame (lp, nl of them) by night. kind: 0 plain, 1 glows, 2 a window pane.
+const LIGHT = `uniform vec3 sun; uniform float night; uniform int nl; uniform vec3 lp[${MAXL}];
+vec3 lit(vec3 vc, vec3 vn, vec3 wp, float kind) {
+  float d = max(dot(vn, sun), 0.0), sky = 0.5 + 0.5 * vn.y;
+  vec3 day = vc * (0.42 * sky + 0.30 + 0.55 * d);
+  if (kind > 1.5) day = vc * 1.3; // a window pane, lit from outside
+  if (night <= 0.0) return day;
+  vec3 L = vec3(0.05, 0.06, 0.10) * (0.6 + 0.4 * sky); // moonlight
+  for (int i = 0; i < ${MAXL}; i++) {
+    if (i >= nl) break;
+    vec3 r = lp[i] - wp; float dist = length(r);
+    L += vec3(1.0, 0.62, 0.30) * (0.25 + 0.75 * max(dot(vn, r / dist), 0.0)) * 0.9 / (1.0 + dist * dist / 500.0);
+  }
+  vec3 dark = kind > 1.5 ? vc * 0.22 + vc * L : kind > 0.5 ? vc * 1.25 : vc * L;
+  return mix(day, dark, night);
+}`;
 const VS_SRC = `#version 300 es
 layout(location=0) in vec3 at; layout(location=1) in vec3 ext; layout(location=2) in float face; layout(location=3) in vec4 col;
 uniform mat4 mvp; uniform vec3 off; uniform int rot;
@@ -51,35 +70,24 @@ void main() {
 }`;
 const FS_SRC = `#version 300 es
 precision highp float; in vec3 vc; in vec3 vn; in vec3 wp; in float kind; out vec4 o;
-uniform vec3 sun; uniform float night; uniform int nl; uniform vec3 lp[${MAXL}];
-void main() {
-  float d = max(dot(vn, sun), 0.0), sky = 0.5 + 0.5 * vn.y;
-  vec3 day = vc * (0.42 * sky + 0.30 + 0.55 * d);
-  if (kind > 1.5) day = vc * 1.3; // a window pane, lit from outside
-  vec3 L = vec3(0.05, 0.06, 0.10) * (0.6 + 0.4 * sky); // moonlight
-  if (night > 0.0) for (int i = 0; i < ${MAXL}; i++) {
-    if (i >= nl) break;
-    vec3 r = lp[i] - wp; float dist = length(r);
-    L += vec3(1.0, 0.62, 0.30) * (0.25 + 0.75 * max(dot(vn, r / dist), 0.0)) * 0.9 / (1.0 + dist * dist / 500.0);
-  }
-  vec3 dark = kind > 1.5 ? vc * 0.22 + vc * L : kind > 0.5 ? vc * 1.25 : vc * L;
-  o = vec4(mix(day, dark, night), 1.0);
-}`;
+${LIGHT}
+void main() { o = vec4(lit(vc, vn, wp, kind), 1.0); }`;
 
-// The floor decal: one textured quad just over the floor (y 0.02), lit like the voxels' tops (no point lights).
+// The floor: one opaque textured quad on the plane y = 0 (the floor's art, the rooms' floors and rugs painted over it),
+// lit as the voxels' tops, flames included; no voxel lies on it, so nothing fights it for depth.
 const FLOOR_VS = `#version 300 es
-layout(location=0) in vec2 p; uniform mat4 mvp; uniform vec2 size; uniform float lift; out vec2 uv;
-void main() { uv = p; gl_Position = mvp * vec4(p.x * size.x, lift, p.y * size.y, 1.0); }`;
+layout(location=0) in vec2 p; uniform mat4 mvp; uniform vec2 size; uniform float lift; out vec2 uv; out vec3 wp;
+void main() { uv = p; wp = vec3(p.x * size.x, lift, p.y * size.y); gl_Position = mvp * vec4(wp, 1.0); }`;
 const FLOOR_FS = `#version 300 es
-precision highp float; in vec2 uv; out vec4 o; uniform sampler2D tex; uniform sampler2D ptex; uniform float night; uniform vec3 sun; uniform int plates;
+precision highp float; in vec2 uv; in vec3 wp; out vec4 o; uniform sampler2D tex; uniform sampler2D ptex; uniform int plates;
+${LIGHT}
 void main() {
   if (plates == 1) { // the plaques' layer, a pixel over the floor, enamel: always readable
     vec4 p = texture(ptex, uv); if (p.a < 0.5) discard;
     o = vec4(p.rgb * mix(1.0, 0.85, night), 1.0); return;
   }
-  vec4 c = texture(tex, uv); if (c.a < 0.01) discard; // the floor, lit by the hour
-  vec3 day = c.rgb * (0.72 + 0.55 * sun.y), dark = c.rgb * vec3(0.05, 0.06, 0.10) * 1.4;
-  o = vec4(mix(day, dark, night) * c.a, c.a);
+  vec4 c = texture(tex, uv); if (c.a < 0.5) discard; // outside the hall's floor
+  o = vec4(lit(c.rgb, vec3(0.0, 1.0, 0.0), wp, 0.0), 1.0);
 }`;
 const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; };
 const persp = (f, a, n, z) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (z + n) / (n - z), -1, 0, 0, 2 * z * n / (n - z), 0]); };
@@ -90,15 +98,42 @@ function look(e, c) {
   return new Float32Array([s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot(s, e), -dot(u, e), dot(f, e), 1]);
 }
 // The room's voxels, its rooms' low walls (the 39° view's cutaway slabs, SLAB_Z) raised to a third of the wall: in 3D
-// nothing needs to see over them from one fixed angle. The sanctum's rails (lower) stay.
+// nothing needs to see over them from one fixed angle. The sanctum's rails (lower) stay. The floor and its strips
+// (channels, sills) are no voxels: kept in floors, painted on the floor's texture (paintFloors), a fraction of the room's
+// voxels otherwise (a hall's floor alone is some 460k).
 class RoomBuf extends VoxBuf {
-  box(b) { super.box(b.id === ID.slab && b.z1 === SLAB_Z ? { ...b, z1: Math.round(WALL_Z() / 3) } : b); }
+  constructor() { super(); this.floors = []; }
+  box(b) {
+    if (b.id === ID.floor || b.id === ID.strip) { this.floors.push(b); return; }
+    super.box(b.id === ID.slab && b.z1 === SLAB_Z ? { ...b, z1: Math.round(WALL_Z() / 3) } : b);
+  }
 }
+// The floors' top texels (RoomBuf floors, as VoxBuf.box lays a top: i along u, j a row of VS39 v's) -> a canvas of
+// U x V art px (u east, v south), the first surface laid on a texel keeping it (as VoxBuf.put keeps a cell's first top);
+// transparent where no floor lies.
+function paintFloors(floors, U, V, hex) {
+  const c = document.createElement('canvas'); c.width = U; c.height = V;
+  const g = c.getContext('2d'), img = g.createImageData(U, V), d = img.data, rgbOf = new Map();
+  for (const { u0, u1, v0, v1, top } of floors) {
+    const W = u1 - u0, J = Math.ceil((v1 - v0) / VS39);
+    for (let v = Math.max(0, v0); v < Math.min(V, v1); v++) for (let u = Math.max(0, u0); u < Math.min(U, u1); u++) {
+      const i = 4 * (v * U + u); if (d[i + 3]) continue;
+      const ch = top(u - u0, Math.floor((v - v0) / VS39), W, J); if (ch == null || ch === '.') continue;
+      let c3 = rgbOf.get(ch);
+      if (c3 === undefined) rgbOf.set(ch, c3 = hex[ch] ? rgb(hex[ch]) : null);
+      if (!c3) continue;
+      d[i] = c3[0]; d[i + 1] = c3[1]; d[i + 2] = c3[2]; d[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+const SUN = (s => s.map(x => x / Math.hypot(...s)))([0.45, 0.8, 0.35]); // the sun's direction (GL world, normalised)
 const ROT = { S: 0, E: 1, N: 2, W: 3 }; // a figure facing +v (S), turned to face +u (E), -v (N), -u (W)
 const colourOf = (pal, over) => p => { const hex = over?.[p.c] ?? pal[p.c]; if (!hex) return null; const c = rgb(hex); return [c[0] / 255, c[1] / 255, c[2] / 255]; };
 
 export function makeHall3D(canvas) {
-  const gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true });
+  const gl = canvas.getContext('webgl2', { antialias: true }); // no preserveDrawingBuffer: nothing reads the canvas back, and keeping it costs a copy a frame
   if (!gl) return null;
   const prog = gl.createProgram();
   for (const [t, s] of [[gl.VERTEX_SHADER, VS_SRC], [gl.FRAGMENT_SHADER, FS_SRC]]) {
@@ -116,7 +151,7 @@ export function makeHall3D(canvas) {
   }
   gl.linkProgram(fprog);
   if (!gl.getProgramParameter(fprog, gl.LINK_STATUS)) throw new Error(`hall3d floor: ${gl.getProgramInfoLog(fprog)}`);
-  const fu = { lift: gl.getUniformLocation(fprog, 'lift'), plates: gl.getUniformLocation(fprog, 'plates'), mvp: gl.getUniformLocation(fprog, 'mvp'), size: gl.getUniformLocation(fprog, 'size'), night: gl.getUniformLocation(fprog, 'night'), sun: gl.getUniformLocation(fprog, 'sun') };
+  const fu = Object.fromEntries(['lift', 'plates', 'mvp', 'size', 'night', 'sun', 'nl', 'lp'].map(n => [n, gl.getUniformLocation(fprog, n)]));
   const fvao = gl.createVertexArray(), fbuf = gl.createBuffer(), ftex = gl.createTexture(), ptex = gl.createTexture();
   gl.bindVertexArray(fvao); gl.bindBuffer(gl.ARRAY_BUFFER, fbuf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0]), gl.STATIC_DRAW);
@@ -125,14 +160,16 @@ export function makeHall3D(canvas) {
   gl.bindTexture(gl.TEXTURE_2D, tx);
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   }
+  const aniso = gl.getExtension('EXT_texture_filter_anisotropic'); // the floor at a grazing angle: sharp, not smeared
+  if (aniso) for (const tx of [ftex, ptex]) { gl.bindTexture(gl.TEXTURE_2D, tx); gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
   gl.useProgram(fprog); gl.uniform1i(gl.getUniformLocation(fprog, 'tex'), 0); gl.uniform1i(gl.getUniformLocation(fprog, 'ptex'), 1);
   let floorKey = '', floorSize = [0, 0];
   document.fonts?.ready.then(() => { floorKey = ''; }); // the rooms' names' font: paint again once it is in
   // the rooms' floors (a closed room's tiles, an open cell's tint and name) and the rugs, as the 39° view lays them
-  function floorDecal(view, now) {
+  function floorDecal(view, now, r) {
     const hall = view.hall, blocks = view.blocks ?? [], Zs = wingZones(hall, blocks).concat(zonesOf(blocks, hall));
     const P = view.plaques3d ?? [];
-    const k = `${T.id}:${hall.w}x${hall.h}:${JSON.stringify(P)}:${Zs.map(Z => `${Z.id},${Z.x},${Z.y},${Z.w},${Z.h},${Z.color},${+Z.open},${Z.name}`).join(';')}:${blocks.map(b => `${b.name},${b.x},${b.y},${b.w},${b.h}`).join(';')}`;
+    const k = `${roomKey}:${JSON.stringify(P)}:${Zs.map(Z => `${Z.id},${Z.x},${Z.y},${Z.w},${Z.h},${Z.color},${+Z.open},${Z.name}`).join(';')}:${blocks.map(b => `${b.name},${b.x},${b.y},${b.w},${b.h}`).join(';')}`;
     if (k === floorKey) return;
     floorKey = k;
     const K = hall.w * (hall.h - WALL) * 16 <= 16e6 ? 4 : RES; // 4 px a logical px while it fits: the rooms' names stay sharp
@@ -140,6 +177,7 @@ export function makeHall3D(canvas) {
     c.width = W; c.height = H;
     const g = c.getContext('2d');
     g.imageSmoothingEnabled = false; g.setTransform(K, 0, 0, K, 0, -WALL * K);
+    g.drawImage(r.floor, 0, WALL, r.floor.width / 2, r.floor.height / 2); // the floor's own art (RoomBuf floors), 2 art px a logical px
     S.beginFrame(view, now);
     for (const Z of Zs) S.zoneFloor(g, Z);
     S.drawRugs(g, blocks); // the rooms plan's from its desks' backs (ZONE_RUG_TOP), its cell's name in the band over its first row
@@ -203,9 +241,10 @@ export function makeHall3D(canvas) {
 
   // ---- the meshes, cached: the room by theme/size/day, furniture by theme/kind, figures by theme/frame/palette ----
   let room = null, roomKey = '', furn = new Map(), figs = new Map(), theme = '';
+  // the room, built once a theme and hall; only its window panes are meshed again at dawn and dusk (panesOf)
   function roomMesh(hall, day) {
-    const k = `${T.id}:${hall.key ?? `${hall.w}x${hall.h}`}:${day}`;
-    if (k === roomKey) return room;
+    const k = `${T.id}:${hall.key ?? `${hall.w}x${hall.h}`}`;
+    if (k === roomKey) return panesOf(room, day);
     drop(room);
     const b = new RoomBuf();
     // the mirror hall's east wall, a cutaway slab in the 39° view, is floor here: the outer east wall stands behind it
@@ -220,20 +259,28 @@ export function makeHall3D(canvas) {
     let g0 = Infinity, g1 = -Infinity, gz = 0;
     for (const p of gate.vox.values()) { g0 = Math.min(g0, p.u); g1 = Math.max(g1, p.u); gz = Math.max(gz, p.z); }
     for (const [key, p] of south.vox) if (p.u >= g0 && p.u <= g1 && p.z <= gz) south.vox.delete(key);
-    const glass = { ...T.px, ...(day ? T.ink.windowDay : T.ink.windowNight) }, plain = colourOf(T.px), win = colourOf(glass);
-    // the walls apart (the cutaway): a wall's own voxels, its windows and decals
-    const north = new VoxBuf(), west = new VoxBuf(), rest = new VoxBuf();
+    const plain = colourOf(T.px);
+    // the walls apart (the cutaway): a wall's own voxels, its windows and decals; the panes on their own (by the hour)
+    const north = new VoxBuf(), west = new VoxBuf(), rest = new VoxBuf(), panes = new VoxBuf();
     // not the standing props (a shelf against the wall keeps its back), but the boxes along it (the pipe, its brackets)
     // and what hangs high on it
     const hung = p => p.id === ID.wall || p.id === ID.window || p.id === ID.decal || p.id === ID.box || p.z >= 0.75 * WALL_Z();
-    for (const [key, p] of b.vox) (hung(p) && p.v <= 4 && p.u > 4 ? north : hung(p) && p.u <= 4 ? west : rest).vox.set(key, p);
+    for (const [key, p] of b.vox) (p.kind === 'pane' ? panes : hung(p) && p.v <= 4 && p.u > 4 ? north : hung(p) && p.u <= 4 ? west : rest).vox.set(key, p);
     rest.lights = b.lights;
-    const colour = p => (p.kind === 'pane' ? win(p) : plain(p));
-    for (const m of room ? [room.north, room.west, room.south, room.east] : []) drop(m);
-    room = { ...upload(meshOf([{ b: rest }], colour)), north: upload(meshOf([{ b: north }], colour)), west: upload(meshOf([{ b: west }], colour)),
-      south: upload(meshOf([{ b: south }], colour)), east: upload(meshOf([{ b: east }], colour)), U: O.U, V: O.V };
+    for (const m of room ? [room.north, room.west, room.south, room.east, room.panes] : []) drop(m);
+    room = { ...upload(meshOf([{ b: rest }], plain)), north: upload(meshOf([{ b: north }], plain)), west: upload(meshOf([{ b: west }], plain)),
+      south: upload(meshOf([{ b: south }], plain)), east: upload(meshOf([{ b: east }], plain)), U: O.U, V: O.V,
+      paneBuf: panes, panes: null, day: null, floor: paintFloors(b.floors, 2 * hall.w, 2 * (hall.h - WALL), T.px) };
     roomKey = k;
-    return room;
+    return panesOf(room, day);
+  }
+  // the windows' glass in the hour's colours (the theme's windowDay or windowNight), on the north wall
+  function panesOf(r, day) {
+    if (r.day === day) return r;
+    drop(r.panes);
+    r.panes = upload(meshOf([{ b: r.paneBuf }], colourOf({ ...T.px, ...(day ? T.ink.windowDay : T.ink.windowNight) })));
+    r.day = day;
+    return r;
   }
   function furniture(kind) {
     let m = furn.get(kind);
@@ -322,38 +369,62 @@ export function makeHall3D(canvas) {
   canvas.addEventListener('pointerup', () => { drag = null; keep(); });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   // a double click: back to the first view (the default angle, the whole hall in sight)
-  canvas.addEventListener('dblclick', () => { cam.yaw = 0.55; cam.pitch = 0.75; cam.hall = ''; kept = null; localStorage.removeItem('adm.cam3d'); });
+  canvas.addEventListener('dblclick', () => { cam.yaw = 0.55; cam.pitch = 0.75; cam.dist = 0; kept = null; localStorage.removeItem('adm.cam3d'); stir(); });
+  // the last time the camera was moved: app.js draws every display frame meanwhile (moving), not the scene's 30 or idle fps
+  let stirred = -Infinity;
+  const stir = () => { stirred = performance.now(); };
   canvas.addEventListener('pointermove', e => {
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4) moved = true;
+    stir();
     if (drag.pan) { const k = cam.dist / 900, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); cam.target = [cam.target[0] - dx * c * k, cam.target[1], cam.target[2] + dx * s * k - dy * k]; }
     else { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.05, Math.min(1.5, cam.pitch + dy * 0.006)); }
   });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(40, Math.min(4000, cam.dist * Math.exp(e.deltaY * 0.001))); keep(); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(40, Math.min(4000, cam.dist * Math.exp(e.deltaY * 0.001))); keep(); stir(); }, { passive: false });
 
   const draws = [];
   function put(m, x, y, z, rot = 0) { if (m?.n) draws.push({ m, x, y, z, rot }); }
 
+  // the camera's projection x view at distance dist (aspect a), round cam.target at cam.yaw and cam.pitch; near and far
+  // by the distance: a fixed near of 4 left the far floor some 0.02 art px of depth precision
+  function viewOf(dist, a) {
+    const t = cam.target, cp = Math.cos(cam.pitch);
+    const eye = [t[0] + dist * cp * Math.sin(cam.yaw), t[1] + dist * Math.sin(cam.pitch), t[2] + dist * cp * Math.cos(cam.yaw)];
+    return mul(persp(FOV, a, Math.max(0.5, dist / 60), dist * 4 + 4000), look(eye, t));
+  }
   // view: the 39° layout of the frame (app.js glide), hall and level in it; actors: the cast's
   let last = null; // the frame's projection and the actors' drawn spots (actorAt)
   function draw(view, actors, now = performance.now()) {
     newTheme();
-    floorDecal(view, now);
     const hall = view.hall, day = !!view.level?.beams, night = Math.min(1, Math.max(0, ((view.level?.dark ?? 0.18) - 0.18) / 0.6));
-    const hk = `${hall.w}x${hall.h}`;
-    if (cam.hall !== hk) {
-      cam.hall = hk;
-      if (kept?.hall === hk && !q.has('yaw3d')) { cam.target = kept.target; cam.dist = kept.dist; } // the last run's view of this hall
-      else { cam.target = [hall.w, 16, hall.h - WALL]; cam.dist = Math.max(hall.w, hall.h) * 2.2; }
+    const hk = `${hall.w}x${hall.h}`, HU = 2 * hall.w, HV = 2 * (hall.h - WALL);
+    const dpr = devicePixelRatio || 1, W = Math.max(1, canvas.clientWidth * dpr | 0), H = Math.max(1, canvas.clientHeight * dpr | 0);
+    if (!cam.dist) { // the first view: the last run's of this hall, else the whole hall in sight
+      if (kept?.hall === hk && !q.has('yaw3d')) { cam.target = kept.target; cam.dist = kept.dist; }
+      else {
+        cam.target = [HU / 2, 16, HV / 2];
+        // the nearest distance at which the hall's eight corners (floor to wall top) all project inside the view
+        const box = [0, HU].flatMap(x => [0, WALL_Z()].flatMap(y => [0, HV].map(z => [x, y, z])));
+        let lo = 40, hi = 4000;
+        for (let k = 0; k < 24; k++) {
+          const d = (lo + hi) / 2, m = viewOf(d, W / H);
+          if (box.every(([x, y, z]) => { const [cx, cy, w] = clip(m, x, y, z); return w > 0 && Math.abs(cx) <= 0.92 && Math.abs(cy) <= 0.92; })) hi = d; else lo = d;
+        }
+        cam.dist = hi;
+      }
       kept = null;
+    } else if (cam.hall !== hk) { // the hall grew or shrank (a window's size, a bay): the camera stays, its target kept on the floor
+      cam.target = [Math.max(0, Math.min(HU, cam.target[0])), cam.target[1], Math.max(0, Math.min(HV, cam.target[2]))];
     }
+    cam.hall = hk;
     draws.length = 0;
     const lights = [];
     const r = roomMesh(hall, day);
+    floorDecal(view, now, r);
     put(r, 0, 0, 0); lights.push(...r.lights);
     const t0 = cam.target, cp0 = Math.cos(cam.pitch), ex = t0[0] + cam.dist * cp0 * Math.sin(cam.yaw), ez = t0[2] + cam.dist * cp0 * Math.cos(cam.yaw);
-    if (ez > 0) put(r.north, 0, 0, 0); // the camera south of the north wall: inside the hall's side of it
+    if (ez > 0) { put(r.north, 0, 0, 0); put(r.panes, 0, 0, 0); } // the camera south of the north wall: inside the hall's side of it
     if (ex > 0) put(r.west, 0, 0, 0);
     if (ez < r.V) put(r.south, 0, 0, 0);
     if (ex < r.U) put(r.east, 0, 0, 0);
@@ -385,34 +456,30 @@ export function makeHall3D(canvas) {
       spots.push({ a, x: Math.round(x), z: Math.round(z) });
     }
 
-    const dpr = devicePixelRatio || 1, W = Math.max(1, canvas.clientWidth * dpr | 0), H = Math.max(1, canvas.clientHeight * dpr | 0);
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     gl.viewport(0, 0, W, H);
     const bg = rgb(T.ink?.backdrop ?? '#15171c'); gl.clearColor(bg[0] / 255, bg[1] / 255, bg[2] / 255, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
-    const t = cam.target, cp = Math.cos(cam.pitch);
-    const eye = [t[0] + cam.dist * cp * Math.sin(cam.yaw), t[1] + cam.dist * Math.sin(cam.pitch), t[2] + cam.dist * cp * Math.cos(cam.yaw)];
+
     gl.useProgram(prog);
-    const mvp = mul(persp(0.7, W / H, 4, 8000), look(eye, t));
+    const mvp = viewOf(cam.dist, W / H);
     last = { mvp, W, H, spots };
     gl.uniformMatrix4fv(u.mvp, false, mvp);
-    const sn = [0.45, 0.8, 0.35], l = Math.hypot(...sn); gl.uniform3f(u.sun, sn[0] / l, sn[1] / l, sn[2] / l);
-    gl.uniform1f(u.night, night);
-    const n = Math.min(MAXL, lights.length / 3); gl.uniform1i(u.nl, n); if (n) gl.uniform3fv(u.lp, new Float32Array(lights.slice(0, 3 * n)));
+    const n = Math.min(MAXL, lights.length / 3), lp = n && new Float32Array(lights.slice(0, 3 * n));
+    const light = U => { gl.uniform3f(U.sun, SUN[0], SUN[1], SUN[2]); gl.uniform1f(U.night, night); gl.uniform1i(U.nl, n); if (n) gl.uniform3fv(U.lp, lp); };
+    light(u);
     for (const d of draws) {
       gl.uniform3f(u.off, d.x, d.y, d.z); gl.uniform1i(u.rot, d.rot);
       gl.bindVertexArray(d.m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, d.m.n);
     }
-    // the floor decal over the voxel floor, blended
+    // the floor (opaque, on y = 0), then the plaques 1 art px over it
     gl.useProgram(fprog); gl.uniformMatrix4fv(fu.mvp, false, mvp); gl.uniform2f(fu.size, floorSize[0], floorSize[1]);
-    gl.uniform1f(fu.night, night); gl.uniform3f(fu.sun, sn[0] / l, sn[1] / l, sn[2] / l);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.CULL_FACE);
+    light(fu); gl.disable(gl.CULL_FACE);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ptex); gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, ftex); gl.bindVertexArray(fvao);
-    gl.uniform1f(fu.lift, 0.02); gl.uniform1i(fu.plates, 0); gl.drawArrays(gl.TRIANGLES, 0, 6);
-    gl.disable(gl.BLEND);
-    gl.uniform1f(fu.lift, 1); gl.uniform1i(fu.plates, 1); gl.drawArrays(gl.TRIANGLES, 0, 6); // the plaques, 1 art px up
+    gl.uniform1f(fu.lift, 0); gl.uniform1i(fu.plates, 0); gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.uniform1f(fu.lift, 1); gl.uniform1i(fu.plates, 1); gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.bindVertexArray(null);
   }
   // A floor point (logical x, y) raised by up logical px (a figure's: FIG x the art's) -> CSS px in the canvas, or null
@@ -437,5 +504,6 @@ export function makeHall3D(canvas) {
     }
     return best?.a ?? null;
   }
-  return { draw, actorAt, project, dragged: () => moved, dragging: () => !!drag, gl };
+  // moving: the camera turned, panned or zoomed in the last 300 ms, or a press is held
+  return { draw, actorAt, project, dragged: () => moved, dragging: () => !!drag, moving: () => !!drag || performance.now() - stirred < 300, gl };
 }
