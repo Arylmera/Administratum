@@ -15,12 +15,16 @@ const fl = Math.floor;
 export const FIG = 1.3; // the figures' scale in 3D
 export const DEPTH = 0.7; // a body's depth over its 39° profile's width (the profiles show it turned, near as wide as its front)
 
+// A cell's key in a VoxBuf (and meshOf's grid): u -4096..4095, z -1024..1023, v -8192..8191 packed in one number,
+// exact under 2^53 (a string key cost the room's build most of its time).
+export const vkey = (u, v, z) => ((u + 4096) * 2048 + (z + 1024)) * 16384 + (v + 8192);
+
 export class VoxBuf {
   constructor() { this.vox = new Map(); this.lights = []; this.VS = VS39; this.VX = VS39 / 2; }
   // kind: true for a flame, 'pane' for a window's glass; id: the builder's (isohall.js ID: the windows' glass recolours)
   put(u, v, z, c, id = 0, face = 1, kind = false) {
     if (c == null || c === '.') return;
-    const U = Math.round(u), V = Math.round(v), Z = Math.round(z), k = `${U},${V},${Z}`;
+    const U = Math.round(u), V = Math.round(v), Z = Math.round(z), k = vkey(U, V, Z);
     if (!this.vox.has(k) || face === 1) this.vox.set(k, { u: U, v: V, z: Z, c, id, kind });
   }
   // a whole shell: the faces the art draws (top, front at v1 - 1, side at u1 - 1) and, mirrored, the hidden ones
@@ -81,27 +85,41 @@ export function carve(F, f = 0, k = FIG) {
 
 const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]; // GL: x = u, y = z (up), z = v
 const AXES = [[0, 1, 2], [0, 1, 2], [1, 0, 2], [1, 0, 2], [2, 0, 1], [2, 0, 1]]; // per face: its normal's axis, the plane's two
-// The voxels of bufs ([{ b, ox, oy, oz }]) meshed: colourOf(voxel) -> [r, g, b] (0..1) or null (left out). skipFloorUnder:
-// no bottom faces at z = -1 (the floor's underside). -> { data: Float32Array, n: quads, faces, voxels, lights }
+const STEP = [2048 * 16384, -2048 * 16384, 16384, -16384, 1, -1]; // vkey's change one cell along each of DIRS
+// The voxels of bufs ([{ b, ox, oy, oz }]: u + ox, v + oy, z + oz) meshed: colourOf(voxel) -> [r, g, b] (0..1) or null
+// (left out), asked once a colour character (a voxel's c: the colour must follow from it alone). No bottom faces at
+// z = -1 (a floor's underside). -> { data: Float32Array, n: quads, faces, voxels, lights }
 export function meshOf(bufs, colourOf) {
-  const cols = [], colIx = new Map(), grid = new Map(), key = (x, y, z) => (x + 2048) * 16777216 + (y + 256) * 8192 + (z + 4096);
-  const lights = [];
+  const cols = [], colIx = new Map(), byChar = new Map(), grid = new Map(), lights = [];
   for (const { b, ox = 0, oy = 0, oz = 0 } of bufs) {
     for (const p of b.vox.values()) {
-      const c = colourOf(p); if (!c) continue;
-      const kind = p.kind === 'pane' ? 2 : p.kind ? 1 : 0, ck = `${c[0]},${c[1]},${c[2]},${kind}`;
-      let i = colIx.get(ck); if (i === undefined) colIx.set(ck, i = cols.push([c[0], c[1], c[2], kind]) - 1);
-      grid.set(key(p.u + ox, p.z + oz, p.v + oy), [p.u + ox, p.z + oz, p.v + oy, i]);
+      const kind = p.kind === 'pane' ? 2 : p.kind ? 1 : 0, chk = `${kind}${p.c}`;
+      let i = byChar.get(chk);
+      if (i === undefined) {
+        const c = colourOf(p);
+        if (c) { const ck = `${c[0]},${c[1]},${c[2]},${kind}`; i = colIx.get(ck); if (i === undefined) colIx.set(ck, i = cols.push([c[0], c[1], c[2], kind]) - 1); }
+        else i = -1;
+        byChar.set(chk, i);
+      }
+      if (i >= 0) grid.set(vkey(p.u + ox, p.v + oy, p.z + oz), i);
     }
     for (const [u, z, v] of b.lights) lights.push(u + ox + 0.5, z + oz, v + oy + 0.5);
   }
+  // the cells as flat arrays: key, GL x (u), y (z), z (v), colour
+  const N = grid.size, K = new Float64Array(N), P = new Int32Array(3 * N), C = new Int32Array(N);
+  let n = 0;
+  for (const [k, i] of grid) {
+    K[n] = k; C[n] = i;
+    const v = k % 16384, zu = (k - v) / 16384, z = zu % 2048;
+    P[3 * n] = (zu - z) / 2048 - 4096; P[3 * n + 1] = z - 1024; P[3 * n + 2] = v - 8192; n++;
+  }
   const out = [];
   let faces = 0;
-  DIRS.forEach(([dx, dy, dz], f) => {
-    const [a, bA, cA] = AXES[f], slices = new Map();
-    for (const [x, y, z, i] of grid.values()) {
-      if (grid.has(key(x + dx, y + dy, z + dz)) || (f === 3 && y <= -1)) continue;
-      const p = [x, y, z]; let sl = slices.get(p[a]); if (!sl) slices.set(p[a], sl = []); sl.push(p[bA], p[cA], i); faces++;
+  DIRS.forEach((_, f) => {
+    const [a, bA, cA] = AXES[f], slices = new Map(), d = STEP[f];
+    for (let n = 0; n < N; n++) {
+      if (grid.has(K[n] + d) || (f === 3 && P[3 * n + 1] <= -1)) continue;
+      const o = 3 * n, at = P[o + a]; let sl = slices.get(at); if (!sl) slices.set(at, sl = []); sl.push(P[o + bA], P[o + cA], C[n]); faces++;
     }
     for (const [at, sl] of slices) {
       let b0 = Infinity, b1 = -Infinity, c0 = Infinity, c1 = -Infinity;
