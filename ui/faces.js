@@ -116,7 +116,7 @@ export function composeFlat(s, { retouch = true } = {}) {
 // ---- the 39° builder (reference; the static hall renderer calls it) ---------------------------------------------------
 // buf is a z-buffer with the trial's Buf API (tools/iso.mjs): put(u, v, z, c, id, face, dz), face 0 top, 1 front
 // (faces +v), 2 side (faces +u), 3 billboard; box({ u0, u1, v0, v1, z0, z1, front(i, r), side(j, r), top(i, j), id,
-// own }); bill(map, u, v, z, id, dz). Builds sheet s with its frame's column 0 at u = u0 and its back at v = v0.
+// own }); bill(map, u, v, z, id, dz, name). Builds sheet s with its frame's column 0 at u = u0 and its back at v = v0.
 const solid = c => c !== '.' && c !== 'k';
 const edge = row => [...row].reverse().find(solid) ?? (row.includes('k') ? 'k' : '.'); // a side from the front's right edge
 const lid = (map, i) => map.map(r => r[i]).find(solid) ?? (map.some(r => r[i] === 'k') ? 'k' : '.'); // a top from the front's first colour
@@ -171,7 +171,7 @@ function part(buf, p, u0, v0, id) {
     const w = p.map[0].length, h = p.map.length;
     buf.box({ u0: U, u1: U + w, v0: V, v1: V + Math.ceil(h * VS), z0: Z, z1: Z, top: (i, j) => p.map[j]?.[i], id, tdz: 1 });
   }
-  else if (p.kind === 'bill') buf.bill(p.map, U, V, Z, id, 100);
+  else if (p.kind === 'bill') buf.bill(p.map, U, V, Z, id, 100, p.name);
   else if (p.kind === 'spire') p.parts.forEach(q => part(buf, q, u0, v0, id));
   else throw new Error(`faces: ${p.name}: unknown kind '${p.kind}'`);
 }

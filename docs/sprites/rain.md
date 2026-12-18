@@ -105,28 +105,28 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="console"></a>`CONSOLE` | 14×10 | Adept console, one per subagent. Source: `ui/art/cyber/workstations.png`, drawn by scene.js | <img src="rain/CONSOLE.png" height="80"> |
 | <a id="console-unlit"></a>`CONSOLE.unlit` | 14×10 | CONSOLE, unlit. Source: `ui/art/cyber/workstations.png` | <img src="rain/CONSOLE.unlit.png" height="80"> |
 | <a id="cogitator"></a>`COGITATOR` | 82×50 | Cogitator bank on the back wall: where shell commands run. Source: `ui/art/cyber/cogitator.png`, drawn by props.js, scene.js, scene39.js | <img src="rain/COGITATOR.png" height="160"> |
-| <a id="throne"></a>`THRONE` | 20×20 | The Magos's throne (Sanctum). Source: `ui/art/cyber/sanctum.png`, drawn by props.js, scene.js | <img src="rain/THRONE.png" height="160"> |
-| <a id="lord_desk"></a>`LORD_DESK` | 44×13 | The Magos's desk, petitions queue before it. Source: `ui/art/cyber/sanctum.png`, drawn by props.js, scene.js | <img src="rain/LORD_DESK.png" height="104"> |
+| <a id="throne"></a>`THRONE` | 20×20 | The Magos's throne (Sanctum). Source: `ui/art/cyber/sanctum.png`, drawn by hall3d.js, props.js, scene.js | <img src="rain/THRONE.png" height="160"> |
+| <a id="lord_desk"></a>`LORD_DESK` | 44×13 | The Magos's desk, petitions queue before it. Source: `ui/art/cyber/sanctum.png`, drawn by isohall.js, props.js, scene.js | <img src="rain/LORD_DESK.png" height="104"> |
 | <a id="cog_mech"></a>`COG_MECH` | 20×18 | Cog Mechanicus above the throne. Source: `ui/art/cyber/sanctum.png`, drawn by props.js, scene.js | <img src="rain/COG_MECH.png" height="144"> |
-| <a id="seal"></a>`SEAL` | 6×10 | Purity seals on the lord desk. Source: `ui/art/cyber/sanctum.png`, drawn by props.js | <img src="rain/SEAL.png" height="80"> |
+| <a id="seal"></a>`SEAL` | 6×10 | Purity seals on the lord desk. Source: `ui/art/cyber/sanctum.png`, drawn by isohall.js, props.js | <img src="rain/SEAL.png" height="80"> |
 | <a id="gate"></a>`GATE` | 32×30 | Grand gate frame: sessions enter and leave here. Source: `ui/art/cyber/gate.png`, drawn by isohall.js, scene.js | <img src="rain/GATE.png" height="160"> |
 | <a id="gate_l"></a>`GATE_L` | 8×22 | Grand gate, left leaf (slides open). Source: `ui/art/cyber/gate.png`, drawn by scene.js, scene39.js | <img src="rain/GATE_L.png" height="160"> |
 | <a id="gate_r"></a>`GATE_R` | 8×22 | Grand gate, right leaf (slides open). Source: `ui/art/cyber/gate.png`, drawn by scene.js, scene39.js | <img src="rain/GATE_R.png" height="160"> |
 | <a id="gate_void"></a>`GATE_VOID` | 16×22 | Grand gate, the ember-lit void beyond the leaves. Source: `ui/art/cyber/gate.png`, drawn by scene.js, scene39.js | <img src="rain/GATE_VOID.png" height="160"> |
 | <a id="recaff"></a>`RECAFF` | 16×18 | Recaff dispenser (Refectorium), first stop of an idle scribe. Source: `ui/art/cyber/refectorium.png`, drawn by props.js, scene.js | <img src="rain/RECAFF.png" height="144"> |
 | <a id="table"></a>`TABLE` | 46×8 | Refectorium table. Source: `ui/art/cyber/refectorium.png`, drawn by props.js, scene.js | <img src="rain/TABLE.png" height="64"> |
-| <a id="bench"></a>`BENCH` | 46×4 | Refectorium bench: long-idle scribes sleep here. Source: `ui/art/cyber/refectorium.png`, drawn by props.js, scene.js | <img src="rain/BENCH.png" height="32"> |
+| <a id="bench"></a>`BENCH` | 46×4 | Refectorium bench: long-idle scribes sleep here. Source: `ui/art/cyber/refectorium.png`, drawn by props.js, scene.js, vox3d.js | <img src="rain/BENCH.png" height="32"> |
 | <a id="window"></a>`WINDOW` | 16×17 | Window: day or night glass, casts a beam by day. Source: `ui/art/cyber/walls.png`, drawn by backwall.js, scene.js, theme.js, wallart.js | <img src="rain/WINDOW.png" height="136"> |
 | <a id="window-day"></a>`WINDOW.day` | 16×17 | WINDOW, day. Source: `ui/art/cyber/walls.png` | <img src="rain/WINDOW.day.png" height="136"> |
 | <a id="window-night"></a>`WINDOW.night` | 16×17 | WINDOW, night. Source: `ui/art/cyber/walls.png` | <img src="rain/WINDOW.night.png" height="136"> |
-| <a id="banner"></a>`BANNER` | 12×15 | Wall banner (the Sanctum wall; the back walls of a world without its own hangings). Source: `ui/art/cyber/walls.png`, drawn by isohall.js, props.js, scene.js, wallart.js | <img src="rain/BANNER.png" height="120"> |
+| <a id="banner"></a>`BANNER` | 12×15 | Wall banner (the Sanctum wall; the back walls of a world without its own hangings). Source: `ui/art/cyber/walls.png`, drawn by hall3d.js, isohall.js, props.js, scene.js, wallart.js | <img src="rain/BANNER.png" height="120"> |
 | <a id="shelf"></a>`SHELF` | 32×21 | Bookshelf on the back wall. Source: `ui/art/cyber/walls.png`, drawn by isohall.js, props.js, scene.js, wallart.js | <img src="rain/SHELF.png" height="160"> |
 | <a id="gauge"></a>`GAUGE` | 6×6 | Pressure gauge on the Sanctum pillars. Source: `ui/art/cyber/walls.png`, drawn by scene.js | <img src="rain/GAUGE.png" height="48"> |
 | <a id="censer"></a>`CENSER` | 5×10 | Censer. Source: `ui/art/cyber/walls.png`, drawn by props.js | <img src="rain/CENSER.png" height="80"> |
 | <a id="window_tall"></a>`WINDOW_TALL` | 18×42 | Tall gothic window on the back walls: day or night glass, casts a beam by day. Source: `ui/art/cyber/walls.png`, drawn by wallart.js | <img src="rain/WINDOW_TALL.png" height="160"> |
 | <a id="window_tall-day"></a>`WINDOW_TALL.day` | 18×42 | WINDOW_TALL, day. Source: `ui/art/cyber/walls.png` | <img src="rain/WINDOW_TALL.day.png" height="160"> |
 | <a id="window_tall-night"></a>`WINDOW_TALL.night` | 18×42 | WINDOW_TALL, night. Source: `ui/art/cyber/walls.png` | <img src="rain/WINDOW_TALL.night.png" height="160"> |
-| <a id="hanging"></a>`HANGING` | 13×50 | Full-height hanging on the back walls. Source: `ui/art/cyber/walls.png`, drawn by isohall.js, props.js, scene.js, wallart.js | <img src="rain/HANGING.png" height="160"> |
+| <a id="hanging"></a>`HANGING` | 13×50 | Full-height hanging on the back walls. Source: `ui/art/cyber/walls.png`, drawn by hall3d.js, isohall.js, props.js, scene.js, wallart.js | <img src="rain/HANGING.png" height="160"> |
 | <a id="paper_stack"></a>`PAPER_STACK` | 8×12 | Paper tower (decor). Source: `ui/art/cyber/clutter.png`, drawn by props.js, scene.js | <img src="rain/PAPER_STACK.png" height="96"> |
 | <a id="scroll_pile"></a>`SCROLL_PILE` | 18×7 | Scroll pile (decor). Source: `ui/art/cyber/clutter.png`, drawn by props.js | <img src="rain/SCROLL_PILE.png" height="56"> |
 | <a id="books"></a>`BOOKS` | 10×9 | Book pile (decor). Source: `ui/art/cyber/clutter.png`, drawn by props.js, scene.js | <img src="rain/BOOKS.png" height="72"> |
@@ -153,9 +153,9 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="breakout_gate_front_open"></a>`BREAKOUT_GATE_FRONT_OPEN` | 8×10 | Break-out room gate facing the viewer, open. Source: `ui/art/rain/breakout.png`, drawn by scene.js | <img src="rain/BREAKOUT_GATE_FRONT_OPEN.png" height="80"> |
 | <a id="dais"></a>`DAIS` | 40×27 | Suzerain dais under a desk: a session that forked live child sessions. Source: `ui/art/cyber/suzerain.png`, drawn by scene.js | <img src="rain/DAIS.png" height="160"> |
 | <a id="dais_c"></a>`DAIS_C` | 30×27 | Suzerain dais under a lectern (crowded hall). Source: `ui/art/cyber/suzerain.png`, drawn by scene.js | <img src="rain/DAIS_C.png" height="160"> |
-| <a id="link_h"></a>`LINK_H` | 4×3 | Suzerain link tile, across: from the dais to a forked child. Source: `ui/art/cyber/suzerain.png`, drawn by (not referenced by name) | <img src="rain/LINK_H.png" height="24"> |
-| <a id="link_v"></a>`LINK_V` | 3×4 | Suzerain link tile, down. Source: `ui/art/cyber/suzerain.png`, drawn by (not referenced by name) | <img src="rain/LINK_V.png" height="32"> |
-| <a id="link_end"></a>`LINK_END` | 5×4 | Suzerain link end at the child's feet. Source: `ui/art/cyber/suzerain.png`, drawn by (not referenced by name) | <img src="rain/LINK_END.png" height="32"> |
+| <a id="link_h"></a>`LINK_H` | 4×3 | Suzerain link tile, across: from the dais to a forked child. Source: `ui/art/cyber/suzerain.png`, drawn by hall3d.js | <img src="rain/LINK_H.png" height="24"> |
+| <a id="link_v"></a>`LINK_V` | 3×4 | Suzerain link tile, down. Source: `ui/art/cyber/suzerain.png`, drawn by hall3d.js | <img src="rain/LINK_V.png" height="32"> |
+| <a id="link_end"></a>`LINK_END` | 5×4 | Suzerain link end at the child's feet. Source: `ui/art/cyber/suzerain.png`, drawn by hall3d.js | <img src="rain/LINK_END.png" height="32"> |
 | <a id="doze_z"></a>`DOZE_Z` | 3.5×3.5 | The Z drifting up over a dozing scribe (on the bench, or idle at the desk), drawn twice, fading. Source: `ui/art/cyber/refectorium.png`, drawn by actors.js | <img src="rain/DOZE_Z.png" height="28"> |
 | <a id="shell_cog"></a>`SHELL_COG` | 6×6 | Cog turning on a desk corner while a background shell runs, 16 frames a revolution (~3 s). Source: `ui/art/cyber/workstations.png`, drawn by (not referenced by name) | <img src="rain/SHELL_COG.png" height="48"> |
 | <a id="honours"></a>`HONOURS` | 36×48 | Hall of Honours plaque in the scriptorium's first back-wall alcove (a wide hall): the week's four marks are written over it. Source: `ui/art/cyber/honours.png`, drawn by props.js | <img src="rain/HONOURS.png" height="160"> |
