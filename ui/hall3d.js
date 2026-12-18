@@ -17,7 +17,7 @@
 //   the floor  its art (no voxels: RoomBuf), the rooms' floors, names and rugs (scene.js) on one texture, lit as the voxels;
 //               the Suzerains' daises on it too; their links cables of voxels (cableInto), a glowing bead running on them
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again; a click picks an actor (actorAt).
-import { VoxBuf, carve, seated, seatOf, meshOf, halfOf, standOff, reliefOf, cableInto, FIG, DEPTH, TILT } from './vox3d.js';
+import { VoxBuf, carve, seated, seatOf, meshOf, halfOf, standOff, benchUnder, reliefOf, cableInto, FIG, DEPTH, TILT } from './vox3d.js';
 import { buildHallInto, placeProps, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z } from './isohall.js';
 import { placeOf, FRONT_GAP } from './scene39.js';
 import { build39 } from './faces.js';
@@ -522,7 +522,7 @@ export function makeHall3D(canvas) {
       // anywhere else at rest (a room computer, the RECAFF, a bench, the queue), out of what it would stand in; seated
       // and walking figures keep their spot
       const hu = turned ? m.hv : m.hu, hv = turned ? m.hu : m.hv;
-      const bed = a.pose === 'nap' && r.feet.find(f => f.z1 && x > f.u0 && x < f.u1 && z + hv > f.v0 && z - hv < f.v1); // a nap: on the bench
+      const bed = a.pose === 'nap' && benchUnder(x, z, hv, r.feet); // a nap: on the bench, not a table beside it
       if (!p && !bed && a.pose !== 'walk') [x, z] = standOff(x, z, hu, hv, feet);
       put(m, Math.round(x), bed ? bed.z1 : 0, Math.round(z), ROT[face], m.scl);
       spots.push({ a, x: Math.round(x), z: Math.round(z) });

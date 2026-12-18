@@ -115,7 +115,7 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="gate_void"></a>`GATE_VOID` | 16×22 | Grand gate, the ember-lit void beyond the leaves. Source: `ui/art/cyber/gate.png`, drawn by scene.js, scene39.js | <img src="rain/GATE_VOID.png" height="160"> |
 | <a id="recaff"></a>`RECAFF` | 16×18 | Recaff dispenser (Refectorium), first stop of an idle scribe. Source: `ui/art/cyber/refectorium.png`, drawn by props.js, scene.js | <img src="rain/RECAFF.png" height="144"> |
 | <a id="table"></a>`TABLE` | 46×8 | Refectorium table. Source: `ui/art/cyber/refectorium.png`, drawn by props.js, scene.js | <img src="rain/TABLE.png" height="64"> |
-| <a id="bench"></a>`BENCH` | 46×4 | Refectorium bench: long-idle scribes sleep here. Source: `ui/art/cyber/refectorium.png`, drawn by props.js, scene.js | <img src="rain/BENCH.png" height="32"> |
+| <a id="bench"></a>`BENCH` | 46×4 | Refectorium bench: long-idle scribes sleep here. Source: `ui/art/cyber/refectorium.png`, drawn by props.js, scene.js, vox3d.js | <img src="rain/BENCH.png" height="32"> |
 | <a id="window"></a>`WINDOW` | 16×17 | Window: day or night glass, casts a beam by day. Source: `ui/art/cyber/walls.png`, drawn by backwall.js, scene.js, theme.js, wallart.js | <img src="rain/WINDOW.png" height="136"> |
 | <a id="window-day"></a>`WINDOW.day` | 16×17 | WINDOW, day. Source: `ui/art/cyber/walls.png` | <img src="rain/WINDOW.day.png" height="136"> |
 | <a id="window-night"></a>`WINDOW.night` | 16×17 | WINDOW, night. Source: `ui/art/cyber/walls.png` | <img src="rain/WINDOW.night.png" height="136"> |

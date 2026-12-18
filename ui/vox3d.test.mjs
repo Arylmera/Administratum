@@ -1,6 +1,6 @@
 // The 3D view's voxels (vox3d.js): a buffer's cells and their greedy mesh.
 import assert from 'node:assert/strict';
-import { VoxBuf, meshOf, vkey, halfOf, standOff, reliefOf, cableInto, ink, seated, seatOf, carve, DEPTH } from './vox3d.js';
+import { VoxBuf, meshOf, vkey, halfOf, standOff, benchUnder, reliefOf, cableInto, ink, seated, seatOf, carve, DEPTH } from './vox3d.js';
 import { magosVox } from './hall3d.js';
 import { hallOf } from './layout.js';
 import { setTheme } from './theme.js';
@@ -51,6 +51,9 @@ const grey = () => [0.5, 0.5, 0.5];
   const cog = { u0: 0, u1: 40, v0: 0, v1: 10 };
   assert.deepEqual(standOff(20, 12, 16, 10, [cog]), [20, 21], 'in front of a room computer, not 8 px inside it');
   assert.deepEqual(standOff(20, -3, 16, 10, [cog]), [20, -11], 'behind it when that is shorter');
+  const table = { u0: 0, u1: 40, v0: 0, v1: 20, z1: 14, name: 'TABLE' }, bench = { u0: 0, u1: 40, v0: 22, v1: 30, z1: 8, name: 'BENCH' };
+  assert.equal(benchUnder(20, 26, 10, [table, bench]), bench, 'a napper overlapping a table first lies on its bench, not on the table');
+  assert.equal(benchUnder(60, 26, 10, [table, bench]), undefined, 'none off the bench');
   assert.deepEqual(standOff(20, 40, 16, 10, [cog]), [20, 40], 'clear: unmoved');
   assert.deepEqual(standOff(20, 12, 16, 10, [cog, { u0: 0, u1: 40, v0: 15, v1: 25 }]), [20, 36], 'out of the next one too');
   const b = new VoxBuf(); b.put(-3, -1, 0, 'a'); b.put(2, 1, 5, 'a');

@@ -278,7 +278,7 @@ export function buildHallInto(buf, hall, adapt = s => s, adaptProps = ps => ps) 
     const b = p.z0 ? lift(buf, p.z0) : buf;
     if (p.sheet) { build39(b, p.sheet, p.u0, p.v0, id); ids.add(id).add(id + 1); id += 2; }
     else { b.bill(p.map, p.u0 + (p.map[0].length >> 1), p.v0, 0, id); ids.add(id++); }
-    if (p.on === 'floor' && !p.z0 && STANDING.has(p.name)) feet.push({ ...p.foot, z1: p.z1 }); // z1: its top (hall3d.js: a nap on a bench)
+    if (p.on === 'floor' && !p.z0 && STANDING.has(p.name)) feet.push({ ...p.foot, z1: p.z1, name: p.name }); // z1, name: its top, what it is (hall3d.js: a nap on a bench)
   }
   return { plan, ids, feet };
 }

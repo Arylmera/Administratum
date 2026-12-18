@@ -5,8 +5,9 @@
 //   VoxBuf      speaks IsoBuf's building calls (put, box, decal, bill), so faces.js build39 and isohall.js
 //               buildHallInto fill it unchanged. Every flame of the art (a 'bill' part) glows and is a light.
 //   carve       a figure from its four 39° views (front S, back N, profiles E and W): the front's ink given the
-//               profiles' depth, row by row, each surface coloured from the view that faces it, at FIG times the art's
-//               size (the art draws a scribe a head under its desk's slate, which the 39° view hides by overlap).
+//               profiles' depth, row by row, each surface coloured from the view that faces it, at k times the art's
+//               size (the 3D view carves at 1 and scales in its shader; the art draws a scribe a head under its desk's slate,
+//               which the 39° view hides by overlap).
 //   seated      a figure from one view (the Magos) sitting: thighs on a seat, shins down before it (seatOf: the seat).
 //   meshOf      the faces that touch the void, neighbours of one colour merged into one quad (greedy meshing):
 //               11 floats a quad (origin xyz, extent xyz, face 0..5, r, g, b, kind: 0 plain, 1 glows, 2 a window pane).
@@ -113,6 +114,8 @@ export function standOff(x, z, hu, hv, feet) {
   }
   return [x, z];
 }
+// The bench a napper at (x, z), hv deep, lies on: a BENCH's footprint under it (not a table or another prop beside it). -> foot | undefined
+export const benchUnder = (x, z, hv, feet) => feet.find(f => f.name === 'BENCH' && f.z1 && x > f.u0 && x < f.u1 && z + hv > f.v0 && z - hv < f.v1);
 // A flat frame given volume: each pixel as deep as it is far from the silhouette's edge (capped), both ways from v.
 export function puff(buf, map, u0, v, z0, cap = 4, id = 0, kind = false) {
   const h = map.length, w = map[0].length, on = (c, r) => r >= 0 && r < h && c >= 0 && c < w && map[r][c] !== '.';
@@ -172,7 +175,7 @@ export function legsOf(map, lap, [c0, c1] = [0, map[0].length]) {
   return { leg, foot, top }; // leg[r][c]: a leg's pixel; foot, top: the legs' last and first rows (-1: none)
 }
 export function seated(map, { cap = 7, seat = 0, lap = 0, front = cap + 1, span, thigh = 4, shin = 3, back, tilt = 0 } = {}) {
-  const b = new VoxBuf(), h = map.length, w = map[0].length, { leg, foot, top: rT } = legsOf(map, lap, span), up = seat - lap, cu = w >> 1;
+  const b = new VoxBuf(), h = map.length, w = map[0].length, { leg, foot, top: rT } = legsOf(map, lap, span), up = Math.max(0, seat - lap), cu = w >> 1;
   const on = (c, r) => r >= 0 && r < h && c >= 0 && c < w && map[r][c] !== '.' && !leg[r][c];
   const D = [...Array(w)].map((_, c) => { let m = -1; for (let r = 0; r < h; r++) if (on(c, r)) { let d = 0; while (d < cap && on(c - d - 1, r) && on(c + d + 1, r) && on(c, r - d - 1) && on(c, r + d + 1)) d++; m = Math.max(m, d); } return m; });
   const top = [...Array(w)].map((_, c) => { for (let r = 0; r < h; r++) if (on(c, r)) return h - 1 - r - tilt * D[c]; return -1; });
