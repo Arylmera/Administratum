@@ -1,6 +1,6 @@
 // The 3D view's voxels (vox3d.js): a buffer's cells and their greedy mesh.
 import assert from 'node:assert/strict';
-import { VoxBuf, meshOf, vkey, halfOf, standOff } from './vox3d.js';
+import { VoxBuf, meshOf, vkey, halfOf, standOff, reliefOf } from './vox3d.js';
 
 const grey = () => [0.5, 0.5, 0.5];
 { // a solid cube of one colour: its 54 outer cell faces merged into 6 quads, the inner ones never drawn
@@ -50,5 +50,19 @@ const grey = () => [0.5, 0.5, 0.5];
   assert.deepEqual(standOff(20, 12, 16, 10, [cog, { u0: 0, u1: 40, v0: 15, v1: 25 }]), [20, 36], 'out of the next one too');
   const b = new VoxBuf(); b.put(-3, -1, 0, 'a'); b.put(2, 1, 5, 'a');
   assert.deepEqual(halfOf(b), { hu: 3, hv: 2 }, "a cell spans u..u + 1");
+}
+{ // a wall's relief: the glass recessed in its frame, the tracery between, the sill out furthest; a banner's rod out,
+  // its cloth hanging off it in folds; a plaque 1 proud
+  const win = [...Array(10)].map((_, r) => (r === 5 ? 'kllkuukukllk' : 'kllkuuuukllk')).concat(['kkkkkkkkkkkk', 'MMMMMMMMMMMM']);
+  const R = reliefOf(win, 'window');
+  assert.deepEqual(R(5, 5), [0, 0, true], 'glass on the wall plane');
+  assert.deepEqual(R(6, 5), [0, 1, false], 'tracery');
+  assert.deepEqual(R(1, 5), [0, 2, false], 'frame');
+  assert.deepEqual(R(5, 11), [0, 3, false], 'sill');
+  const C = reliefOf(['kkkkkkk', 'kkkkkkk', 'kkkkkkk', 'kkkkkkk', '.xxxxx.', '.xxxxx.'], 'cloth');
+  assert.deepEqual(C(3, 2), [0, 2, false], 'rod');
+  const folds = [0, 1, 2, 3, 4, 5, 6].map(c => C(c, 5)[1]);
+  assert.ok(folds.every(d => d >= 1 && d <= 3) && new Set(folds).size === 3, `folds 1..3 off the wall: ${folds}`);
+  assert.deepEqual(reliefOf(['kk'], 'board')(0, 0), [0, 1, false]);
 }
 console.log('vox3d ok');

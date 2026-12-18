@@ -55,6 +55,23 @@ export class VoxBuf {
   }
   outline() {}
 }
+// What hangs on a wall given relief (hall3d.js RoomBuf.decal): each pixel of map -> [d0, d1, pane], its cells from
+// d0 to d1 off the wall (v), whether it is a window's glass.
+//   window  the glass on the wall's plane, the tracery (an inner 'k') 1 proud, the stone frame (the outer FRAME px) 2,
+//           the sill (the rows under the last glass) 3: the glass sits recessed in its frame
+//   cloth   a banner: its rod (its top ROD rows, as HANGING and BANNER draw it) 2 proud, the cloth hanging off it in folds, 1 to 3 off the wall
+//   board   anything else (a plaque): 1 proud
+const FRAME = 4, ROD = 4;
+export function reliefOf(map, kind) {
+  const h = map.length, w = map[0].length, on = (c, r) => r >= 0 && r < h && c >= 0 && c < w && map[r][c] !== '.';
+  if (kind === 'board') return () => [0, 1, false];
+  if (kind === 'cloth') return (c, r) => (r < ROD ? [0, 2, false] : [1, 1 + Math.round(1 - Math.cos(2 * Math.PI * c / 7)), false]);
+  // window: each pixel's distance (in px, capped at FRAME) to the outside (a transparent pixel or the frame's edge)
+  const d = map.map((row, r) => [...row].map((_, c) => { let k = 0; while (k < FRAME && [-1, 0, 1].every(i => [-1, 0, 1].every(j => on(c + i * (k + 1), r + j * (k + 1))))) k++; return k; }));
+  let last = -1;
+  for (let r = 0; r < h; r++) if (d[r].some(k => k >= FRAME)) last = r;
+  return (c, r) => (r > last ? [0, 3, false] : d[r][c] < FRAME ? [0, 2, false] : map[r][c] === 'k' ? [0, 1, false] : [0, 0, true]);
+}
 // A buffer's half extents round its origin (a carved figure's): hu across u, hv across v.
 export function halfOf(buf) {
   let hu = 0, hv = 0;

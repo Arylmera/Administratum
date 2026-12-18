@@ -16,7 +16,7 @@
 //   the floor  its art (no voxels: RoomBuf), the rooms' floors, names and rugs (scene.js) on one texture, lit as the voxels;
 //               the Suzerains' daises and links on it too (repainted as the links change), their pulse a glowing bead
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again; a click picks an actor (actorAt).
-import { VoxBuf, carve, meshOf, halfOf, standOff, FIG } from './vox3d.js';
+import { VoxBuf, carve, meshOf, halfOf, standOff, reliefOf, FIG } from './vox3d.js';
 import { buildHallInto, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z } from './isohall.js';
 import { placeOf, FRONT_GAP } from './scene39.js';
 import { build39 } from './faces.js';
@@ -107,6 +107,16 @@ class RoomBuf extends VoxBuf {
   box(b) {
     if (b.id === ID.floor || b.id === ID.strip) { this.floors.push(b); return; }
     super.box(b.id === ID.slab && b.z1 === SLAB_Z ? { ...b, z1: Math.round(WALL_Z() / 3) } : b);
+  }
+  // the north wall's windows and hangings in relief (vox3d.js reliefOf), not painted on its plane
+  decal(map, plane, at, from, ztop, id = 0) {
+    if (plane !== 'v' || (id !== ID.window && id !== ID.decal)) return super.decal(map, plane, at, from, ztop, id);
+    const R = reliefOf(map, id === ID.window ? 'window' : [MAPS.HANGING, MAPS.HANGING_B, MAPS.BANNER].includes(map) ? 'cloth' : 'board');
+    map.forEach((row, r) => { for (let c = 0; c < row.length; c++) {
+      if (row[c] === '.') continue;
+      const [d0, d1, pane] = R(c, r);
+      for (let v = d0; v <= d1; v++) this.put(from + c, at + v, ztop - r, row[c], id, 1, pane ? 'pane' : false);
+    } });
   }
 }
 // The floors' top texels (RoomBuf floors, as VoxBuf.box lays a top: i along u, j a row of VS39 v's) -> a canvas of
