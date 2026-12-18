@@ -1,6 +1,6 @@
 // The 3D view's voxels (vox3d.js): a buffer's cells and their greedy mesh.
 import assert from 'node:assert/strict';
-import { VoxBuf, meshOf, vkey, halfOf, standOff, reliefOf, cableInto, ink, seated } from './vox3d.js';
+import { VoxBuf, meshOf, vkey, halfOf, standOff, reliefOf, cableInto, ink, seated, carve } from './vox3d.js';
 
 const grey = () => [0.5, 0.5, 0.5];
 { // a solid cube of one colour: its 54 outer cell faces merged into 6 quads, the inner ones never drawn
@@ -93,5 +93,13 @@ const grey = () => [0.5, 0.5, 0.5];
   assert.equal(at(0, -1, 2), 'r', 'back: the robe');
   assert.equal(at(-1, 5, 0), 'b', 'a leg before the seat');
   assert.equal(at(-1, 0, 0), undefined, 'not under the torso');
+}
+{ // seen from above (tilt): a frame's pixel lies along the line of sight, its front voxel higher than its back one, so
+  // the art's top band is the figure's top and its face comes up; level (tilt 0) as before
+  const map = ['aaaaa', 'aaaaa', 'aaXaa', 'aaaaa', 'aaaaa'], hi = (b, ch) => Math.max(...[...b.vox.values()].filter(p => p.c === ch && p.v > 0).map(p => p.z));
+  assert.equal(hi(seated(map, { cap: 2, seat: 0 }), 'X'), 2, 'level: at its row');
+  assert.equal(seated(map, { cap: 2, seat: 0, tilt: 1 }).vox.get(vkey(0, 2, 4))?.c, 'X', 'from above: its front 2 rows up');
+  const F = { S: [map], N: [map], E: [map], W: [map] };
+  assert.ok(hi(carve(F, 0, 1, 1, 1), 'X') > hi(carve(F, 0, 1, 1, 0), 'X'), 'carved from above: the front comes up');
 }
 console.log('vox3d ok');

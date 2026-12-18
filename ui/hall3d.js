@@ -16,7 +16,7 @@
 //   the floor  its art (no voxels: RoomBuf), the rooms' floors, names and rugs (scene.js) on one texture, lit as the voxels;
 //               the Suzerains' daises on it too; their links cables of voxels (cableInto), a glowing bead running on them
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again; a click picks an actor (actorAt).
-import { VoxBuf, carve, seated, meshOf, halfOf, standOff, reliefOf, cableInto, FIG, DEPTH } from './vox3d.js';
+import { VoxBuf, carve, seated, meshOf, halfOf, standOff, reliefOf, cableInto, FIG, DEPTH, TILT } from './vox3d.js';
 import { buildHallInto, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z } from './isohall.js';
 import { placeOf, FRONT_GAP } from './scene39.js';
 import { build39 } from './faces.js';
@@ -354,7 +354,7 @@ export function makeHall3D(canvas) {
     const f = rows.map(r => r.join('')), n = new Map();
     for (const ch of f.join('')) if (ch !== '.' && ch !== 'k') n.set(ch, (n.get(ch) ?? 0) + 1);
     const robe = [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; // the most drawn colour: the robe
-    magosM = upload(meshOf([{ b: seated(f, { seat: SEAT, legs: LEGS, back: robe }) }], colourOf(T.px)));
+    magosM = upload(meshOf([{ b: seated(f, { seat: SEAT, legs: LEGS, back: robe, tilt: TILT }) }], colourOf(T.px)));
     return magosM;
   }
   // the Suzerains' links as cables (vox3d.js cableInto, the world's link art), one mesh, rebuilt as the links change
@@ -386,7 +386,7 @@ export function makeHall3D(canvas) {
     const k = `${sets.get(F)}:${i}:${own ? `${face}${sets.get(map)}` : ''}:${over ? JSON.stringify(over) : ''}`;
     let m = figs.get(k);
     if (!m) {
-      const V = own ? { S: [F.S[i]], N: [F.N[i]], E: [F.E[i]], W: [F.W[i]], [face]: [map] } : F, b = carve(V, own ? 0 : i, 1, 1), { hu, hv } = halfOf(b);
+      const V = own ? { S: [F.S[i]], N: [F.N[i]], E: [F.E[i]], W: [F.W[i]], [face]: [map] } : F, b = carve(V, own ? 0 : i, 1, 1, TILT), { hu, hv } = halfOf(b);
       figs.set(k, m = { ...upload(meshOf([{ b }], colourOf(T.px, over))), hu, hv });
     }
     return { ...m, hu: m.hu * s, hv: m.hv * s * DEPTH, scl: [s, s, s * DEPTH] };

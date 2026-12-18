@@ -9,7 +9,7 @@
 //               its desk's slate, which the 39° view hides by overlap).
 //   meshOf      the faces that touch the void, neighbours of one colour merged into one quad (greedy meshing):
 //               11 floats a quad (origin xyz, extent xyz, face 0..5, r, g, b, kind: 0 plain, 1 glows, 2 a window pane).
-import { VS39 } from './iso.js';
+import { VS39, TAN39 } from './iso.js';
 
 const fl = Math.floor;
 export const FIG = 1.3; // the figures' scale in 3D
@@ -131,17 +131,30 @@ export function ink(m, r, c) {
   for (let d = 1; d <= 3; d++) for (const [dr, dc] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const q = at(r + dr * d, c + dc * d); if (q && q !== 'k') return q; }
   return ch;
 }
-// A seated figure from one frame (the Magos, who has only a front view): each pixel as deep as it is far from the
-// silhouette (puff, capped), its back half the robe's colour (back) and not the front again, the rows under the seat
-// (seat high) brought forward by legs; centred across u at 0, its torso on v 0, feet on z 0. -> VoxBuf
-export function seated(map, { cap = 7, seat = 12, legs = 14, back } = {}) {
+// The 39° art is drawn from above (iso.js P39: a point 1 art px nearer the viewer, +v, lies TAN39 / 2 of a row lower):
+// a frame's row for height z at depth w toward its viewer, the bottom row standing for the ground.
+export const TILT = TAN39 / 2;
+const rowAt = (h, t) => (z, w) => Math.min(h - 1, Math.round(h - 1 - z + t * w));
+// A seated figure from one frame (the Magos, who has only a front view), as the 39° view sees it (tilt: rows a unit of
+// depth): each pixel as deep, both ways, as it is far from the silhouette (capped), carved along the line of sight;
+// the front the art, the back the robe's colour (back) and not the front again, what lies under the seat (seat high)
+// brought forward by legs; centred across u at 0, its torso on v 0, feet on z 0. -> VoxBuf
+export function seated(map, { cap = 7, seat = 12, legs = 14, back, tilt = 0 } = {}) {
   const b = new VoxBuf(), h = map.length, w = map[0].length, on = (c, r) => r >= 0 && r < h && c >= 0 && c < w && map[r][c] !== '.';
-  map.forEach((row, r) => { for (let c = 0; c < w; c++) {
-    if (!on(c, r)) continue;
-    let d = 0; while (d < cap && on(c - d - 1, r) && on(c + d + 1, r) && on(c, r - d - 1) && on(c, r + d + 1)) d++;
-    const z = h - 1 - r, dv = z < seat ? legs : 0;
-    for (let k = -d; k <= d; k++) b.put(c - (w >> 1), k + dv, z, k < 0 && back ? back : row[c], 0, 1);
-  } });
+  const D = map.map((_, r) => [...map[r]].map((_, c) => { if (!on(c, r)) return -1; let d = 0; while (d < cap && on(c - d - 1, r) && on(c + d + 1, r) && on(c, r - d - 1) && on(c, r + d + 1)) d++; return d; }));
+  const row = rowAt(h, tilt), inn = (c, v, z) => { const r = row(z, v); return r >= 0 && D[r][c] >= Math.abs(v) ? r : -1; };
+  // each (column, height) run along v coloured from its front pixel (its sides take its face's colour, not a pixel of
+  // another row each: no speckle), its back the robe
+  for (let z = 0; z < h + Math.ceil(tilt * cap) + 1; z++) for (let c = 0; c < w; c++) {
+    let front = null;
+    for (let v = cap; v >= -cap; v--) {
+      const r = inn(c, v, z);
+      if (r < 0) continue;
+      front ??= map[r][c];
+      const ch = back && inn(c, v - 1, z) < 0 && inn(c, v + 1, z) >= 0 ? back : front; // the back, unless also the front
+      b.put(c - (w >> 1), v + (z < seat ? legs : 0), z, ch, 0, 1);
+    }
+  }
   return b;
 }
 // A figure carved from its four views F.S/N/E/W[f] (frames of one size, feet on the bottom row): a voxel stays where
@@ -149,23 +162,26 @@ export function seated(map, { cap = 7, seat = 12, legs = 14, back } = {}) {
 // facing +v. -> VoxBuf
 // k, depth: the voxels a frame pixel, the profile's squeeze (the 3D view carves at 1, 1 and scales in its shader: no
 // resampling speckle). A colour on the hull's rim is the view's ink inside its outline (ink), not the outline's black.
-export function carve(F, f = 0, k = FIG, depth = DEPTH) {
-  const S = F.S[f], N = F.N[f], E = F.E[f], Wf = F.W[f], h = S.length;
+// tilt: each view as the 39° view sees it (TILT, rows a unit of depth toward its viewer: the views' tops are the
+// figure's top, not a band above its face); 0 for views seen level.
+export function carve(F, f = 0, k = FIG, depth = DEPTH, tilt = 0) {
+  const S = F.S[f], N = F.N[f], E = F.E[f], Wf = F.W[f], h = S.length, row = rowAt(h, tilt);
   const mid = m => { let a = Infinity, b = -Infinity; for (const row of m) for (let c = 0; c < row.length; c++) if (row[c] !== '.') { a = Math.min(a, c); b = Math.max(b, c); } return (a + b) / 2; };
   const cS = mid(S), cN = mid(N), cE = mid(E), cW = mid(Wf), K = 1 / depth, R = Math.max(S[0].length, E[0].length) / 2 + 1;
   const at = (m, r, c) => { const ch = m[r]?.[Math.round(c)]; return ch && ch !== '.' ? ch : null; };
   const ext = (m, c0) => m.map(row => { let a = Infinity, b = -Infinity; for (let c = 0; c < row.length; c++) if (row[c] !== '.') { a = Math.min(a, c); b = Math.max(b, c); } return a > b ? null : [a - c0 - 0.5, b - c0 + 0.5]; });
   const xS = ext(S, cS), xE = ext(E, cE), P = 2.6;
   const inside = (t, [a, b]) => Math.abs((t - (a + b) / 2) / ((b - a) / 2)) ** P;
-  const on = (u, v, z) => { if (z < 0 || z >= h) return false; const r = h - 1 - z;
-    return !!(at(S, r, cS + u) && at(E, r, cE + v * K) && xS[r] && xE[r] && inside(u, xS[r]) + inside(v * K, xE[r]) <= 1); };
-  const b = new VoxBuf(), Z = Math.round(h * k), Rk = Math.round(R * k), d = 1 / k;
+  // the front's row (seen from +v), the profile's (the figure turned to +u: its -u toward the viewer)
+  const on = (u, v, z) => { if (z < 0) return false; const r = row(z, v), q = row(z, -u); if (r < 0 || q < 0) return false;
+    return !!(at(S, r, cS + u) && at(E, q, cE + v * K) && xS[r] && xE[q] && inside(u, xS[r]) + inside(v * K, xE[q]) <= 1); };
+  const b = new VoxBuf(), Rk = Math.round(R * k), Z = Math.round((h + tilt * R) * k) + 1, d = 1 / k;
   for (let z = 0; z < Z; z++) for (let u = -Rk; u <= Rk; u++) for (let v = -Rk; v <= Rk; v++) {
     const fu = u / k, fv = v / k, fz = fl(z / k); // the frames' point this voxel samples
     if (!on(fu, fv, fz)) continue;
-    const r = h - 1 - fz;
-    const c = (!on(fu, fv + d, fz) && ink(S, r, cS + fu)) || (!on(fu, fv - d, fz) && ink(N, r, cN - fu)) || (!on(fu - d, fv, fz) && ink(E, r, cE + fv * K))
-      || (!on(fu + d, fv, fz) && ink(Wf, r, cW - fv * K)) || ink(S, r, cS + fu);
+    // each face's colour from the view that faces it, at that view's row (N: the figure turned round, W: to -u)
+    const c = (!on(fu, fv + d, fz) && ink(S, row(fz, fv), cS + fu)) || (!on(fu, fv - d, fz) && ink(N, row(fz, -fv), cN - fu))
+      || (!on(fu - d, fv, fz) && ink(E, row(fz, -fu), cE + fv * K)) || (!on(fu + d, fv, fz) && ink(Wf, row(fz, fu), cW - fv * K)) || ink(S, row(fz, fv), cS + fu);
     b.put(u, v, z, c, 0, 1);
   }
   return b;
