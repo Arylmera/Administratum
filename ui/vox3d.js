@@ -136,22 +136,23 @@ export function ink(m, r, c) {
 export const TILT = TAN39 / 2;
 const rowAt = (h, t) => (z, w) => Math.min(h - 1, Math.round(h - 1 - z + t * w));
 // A seated figure from one frame (the Magos, who has only a front view), as the 39° view sees it (tilt: rows a unit of
-// depth): each pixel as deep, both ways, as it is far from the silhouette (capped), carved along the line of sight;
-// the front the art, the back the robe's colour (back) and not the front again, what lies under the seat (seat high)
-// brought forward by legs; centred across u at 0, its torso on v 0, feet on z 0. -> VoxBuf
+// depth): each column of the art as deep, both ways, as its thickest pixel is far from the silhouette (capped), each
+// pixel carved along its line of sight (a point nearer the viewer is higher), no higher than the column's top pixel
+// seen at the column's back: the art's top band (a top seen from above) lies on top, not standing over the face. A
+// top face takes its own pixel, a back the robe's colour (back), a side its run's front colour (no speckle); what
+// lies under the seat (seat high) comes forward by legs; centred across u at 0, its torso on v 0, feet on z 0.
 export function seated(map, { cap = 7, seat = 12, legs = 14, back, tilt = 0 } = {}) {
   const b = new VoxBuf(), h = map.length, w = map[0].length, on = (c, r) => r >= 0 && r < h && c >= 0 && c < w && map[r][c] !== '.';
-  const D = map.map((_, r) => [...map[r]].map((_, c) => { if (!on(c, r)) return -1; let d = 0; while (d < cap && on(c - d - 1, r) && on(c + d + 1, r) && on(c, r - d - 1) && on(c, r + d + 1)) d++; return d; }));
-  const row = rowAt(h, tilt), inn = (c, v, z) => { const r = row(z, v); return r >= 0 && D[r][c] >= Math.abs(v) ? r : -1; };
-  // each (column, height) run along v coloured from its front pixel (its sides take its face's colour, not a pixel of
-  // another row each: no speckle), its back the robe
+  const D = [...Array(w)].map((_, c) => { let m = -1; for (let r = 0; r < h; r++) if (on(c, r)) { let d = 0; while (d < cap && on(c - d - 1, r) && on(c + d + 1, r) && on(c, r - d - 1) && on(c, r + d + 1)) d++; m = Math.max(m, d); } return m; });
+  const top = [...Array(w)].map((_, c) => { for (let r = 0; r < h; r++) if (on(c, r)) return h - 1 - r - tilt * D[c]; return -1; });
+  const row = rowAt(h, tilt), inn = (c, v, z) => { if (z > top[c] + 0.5 || Math.abs(v) > D[c]) return -1; const r = row(z, v); return r >= 0 && on(c, r) ? r : -1; };
   for (let z = 0; z < h + Math.ceil(tilt * cap) + 1; z++) for (let c = 0; c < w; c++) {
     let front = null;
     for (let v = cap; v >= -cap; v--) {
       const r = inn(c, v, z);
       if (r < 0) continue;
       front ??= map[r][c];
-      const ch = back && inn(c, v - 1, z) < 0 && inn(c, v + 1, z) >= 0 ? back : front; // the back, unless also the front
+      const ch = inn(c, v, z + 1) < 0 ? map[r][c] : back && inn(c, v - 1, z) < 0 && inn(c, v + 1, z) >= 0 ? back : front;
       b.put(c - (w >> 1), v + (z < seat ? legs : 0), z, ch, 0, 1);
     }
   }

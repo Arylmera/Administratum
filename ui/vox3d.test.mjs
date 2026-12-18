@@ -98,7 +98,14 @@ const grey = () => [0.5, 0.5, 0.5];
   // the art's top band is the figure's top and its face comes up; level (tilt 0) as before
   const map = ['aaaaa', 'aaaaa', 'aaXaa', 'aaaaa', 'aaaaa'], hi = (b, ch) => Math.max(...[...b.vox.values()].filter(p => p.c === ch && p.v > 0).map(p => p.z));
   assert.equal(hi(seated(map, { cap: 2, seat: 0 }), 'X'), 2, 'level: at its row');
-  assert.equal(seated(map, { cap: 2, seat: 0, tilt: 1 }).vox.get(vkey(0, 2, 4))?.c, 'X', 'from above: its front 2 rows up');
+  // a block seen from above: its top band (T) lies on its top face, across its depth, and stands nowhere in front
+  const blk = ['TTTTTTT', 'TTTTTTT', 'aaaaaaa', 'aaaaaaa', 'aaaaaaa', 'aaaaaaa', 'aaaaaaa', 'aaaaaaa', 'aaaaaaa'];
+  const B = seated(blk, { cap: 3, seat: 0, tilt: 0.5 }), mid = [...B.vox.values()].filter(p => p.u === 0), zTop = Math.max(...mid.map(p => p.z));
+  const T = mid.filter(p => p.c === 'T');
+  assert.ok(T.length >= 3 && T.every(p => p.z === zTop), 'the band lies on the top face');
+  assert.ok(T.every(p => !B.vox.has(vkey(p.u, p.v, p.z + 1))), 'nothing over it');
+  assert.ok(T.some(p => p.v < 0), 'back to the column back');
+  assert.ok(mid.filter(p => p.v === 3).every(p => p.c === 'a'), 'the front is the face, not the band');
   const F = { S: [map], N: [map], E: [map], W: [map] };
   assert.ok(hi(carve(F, 0, 1, 1, 1), 'X') > hi(carve(F, 0, 1, 1, 0), 'X'), 'carved from above: the front comes up');
 }
