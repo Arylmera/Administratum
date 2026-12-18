@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { setTheme, T } from './theme.js';
 import './themes.js';
-import { roomPlan, bounds, renderHall39, buildHall39, placeProps, wingBands } from './isohall.js';
+import { roomPlan, bounds, renderHall39, buildHall39, placeProps, wingBands, sealsOnDesk } from './isohall.js';
 import { hung as hungOn } from './scene.js';
 import { hallOf, WALL, SCENE, MAX_W, WING_W } from './layout.js';
 import { P39 } from './iso.js';
@@ -166,4 +166,17 @@ for (const k in GRID) assert.equal(got[k], GRID[k], `${k}: the 39° background c
 setTheme('tier2');
 setView('flat');
 assert.equal(SCENE.w, hallOf(0).w);
+// the 3D view's seals (sealsOnDesk): each hangs on the Lord's desk's front, its top flush with the desk's; nothing
+// else moves
+{
+  const ps = placeProps(hallOf(0)), out = sealsOnDesk(ps), desk = ps.find(p => p.name === 'LORD_DESK');
+  const seals = out.filter(p => p.name === 'SEAL');
+  assert.ok(seals.length >= 2, 'the sanctum has its seals');
+  for (const s of seals) {
+    assert.equal(s.v0, desk.foot.v1, 'against the desk front');
+    assert.equal(s.z1, desk.z1, 'flush with its top');
+    assert.equal(s.z1 - s.z0, 20, 'its own height');
+  }
+  assert.deepEqual(out.filter(p => p.name !== 'SEAL'), ps.filter(p => p.name !== 'SEAL'));
+}
 console.log('isohall ok');

@@ -181,7 +181,7 @@ const sanctumBand = ({ split }) => ({ y0: split, y1: split + 30 });
 const lift = (buf, Z) => ({
   put: (u, v, z, c, id, face, dz) => buf.put(u, v, z + Z, c, id, face, dz),
   box: o => buf.box({ ...o, z0: o.z0 + Z, z1: o.z1 + Z }),
-  bill: (m, u, v, z, id, dz) => buf.bill(m, u, v, z + Z, id, dz),
+  bill: (m, u, v, z, id, dz, name) => buf.bill(m, u, v, z + Z, id, dz, name),
 });
 
 // Where each prop of propsOf(hall) goes, from its flat frame's bottom row yb = y + height (its floor contact):
@@ -215,6 +215,19 @@ export function placeProps(hall) {
   return out;
 }
 
+// The 3D view's props (buildHallInto's adaptProps, hall3d.js): a wax SEAL hangs on the front of the desk it stands
+// before (the flat art overlaps the desk, the 39° view shows it there; in 3D it stood alone on the floor), its back on
+// the desk's front, its top flush with the desk's top.
+export function sealsOnDesk(props) {
+  return props.map(p => {
+    if (p.name !== 'SEAL' || p.on !== 'floor') return p;
+    const mid = (p.foot.u0 + p.foot.u1) / 2, d = props.find(q => q.name === 'LORD_DESK' && q.foot.u0 <= mid && mid < q.foot.u1);
+    if (!d) return p;
+    const v0 = d.foot.v1, z0 = d.z1 - (p.z1 - p.z0);
+    return { ...p, v0, z0, z1: d.z1, foot: { ...p.foot, v0, v1: v0 + (p.foot.v1 - p.foot.v0) } };
+  });
+}
+
 export const ID = { floor: 1, strip: 2, wall: 3, slab: 4, box: 5, window: 6, decal: 7, prop: 10 };
 
 // The grand gate at the scriptorium's bottom edge, from its face sheet (piers, spires, arch, keystone, emblem), its frame
@@ -242,7 +255,7 @@ export function outerWalls(hall) {
 // The hall's static part built into buf (an IsoBuf, or anything with its box, decal, bill and put: the 3D view's
 // voxels, hall3d.js): the room's surfaces, the windows on the north wall, every prop where placeProps puts it.
 // -> { plan, ids: the props' ids (outlined), feet: the standing props' footprints (contact shadows) }
-export function buildHallInto(buf, hall, adapt = s => s) { // adapt: a surface as this view builds it (hall3d.js)
+export function buildHallInto(buf, hall, adapt = s => s, adaptProps = ps => ps) { // adapt, adaptProps: a surface, the props, as this view builds them (hall3d.js)
   const plan = roomPlan(hall), Z = plan.Z;
   for (const s of plan.surfaces.map(adapt)) {
     if (s.kind === 'door') continue; // the dynamic layer's
@@ -260,7 +273,7 @@ export function buildHallInto(buf, hall, adapt = s => s) { // adapt: a surface a
   for (const x of propsOf(hall).windows) buf.decal(art.win, 'v', 0, fx(x + art.winDx), 2 * (WALL - WIN_Y) - 1, ID.window);
   let id = ID.prop;
   const ids = new Set(), feet = [];
-  for (const p of placeProps(hall)) {
+  for (const p of adaptProps(placeProps(hall))) {
     if (p.on === 'wall' && !p.sheet) { buf.decal(p.map, 'v', p.v0, p.u0, p.z1 - 1, ID.decal); continue; }
     const b = p.z0 ? lift(buf, p.z0) : buf;
     if (p.sheet) { build39(b, p.sheet, p.u0, p.v0, id); ids.add(id).add(id + 1); id += 2; }

@@ -37,4 +37,9 @@ const grey = () => [0.5, 0.5, 0.5];
   assert.equal(m.voxels, at.length);
   assert.equal(m.faces, 6 * at.length - 2 - 2, 'the two touching cells share a face; the two under the floor (z -1024) show no bottom');
 }
+{ // a bill glows and is a light only when it is a flame (or a sheet-less prop's frame): a censer's chain does not
+  const lit = name => { const b = new VoxBuf(); b.bill(['aa', 'aa'], 4, 0, 0, 1, 100, name); return [b.lights.length, [...b.vox.values()].every(p => p.kind === true)]; };
+  for (const n of ['flame', 'flame 2', 'fire', 'lamp glow', 'holo', undefined]) assert.deepEqual(lit(n), [1, true], n);
+  for (const n of ['chain', 'microscope', 'typewriter', 'bubbles']) assert.deepEqual(lit(n), [0, false], n);
+}
 console.log('vox3d ok');

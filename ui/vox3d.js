@@ -13,6 +13,7 @@ import { VS39 } from './iso.js';
 
 const fl = Math.floor;
 export const FIG = 1.3; // the figures' scale in 3D
+const LIT = /flame|fire|glow|holo/; // a bill part that glows (VoxBuf.bill)
 export const DEPTH = 0.7; // a body's depth over its 39° profile's width (the profiles show it turned, near as wide as its front)
 
 // A cell's key in a VoxBuf (and meshOf's grid): u -4096..4095, z -1024..1023, v -8192..8191 packed in one number,
@@ -45,7 +46,13 @@ export class VoxBuf {
       else this.put(at, from + (w - 1 - c) * this.VX, ztop - r, row[c], id, 2);
     } });
   }
-  bill(map, u, v, z, id = 0) { puff(this, map, u - (map[0].length >> 1), v, z, 2, id, true); this.lights.push([u, z + map.length * 0.7, v]); }
+  // name: the face sheet's part (faces.js); only a flame (or a glow, a hologram) glows and is a light, not every
+  // upright part (a censer's chain, Darwin's microscope); a prop with no sheet (no name) is taken for a flame
+  bill(map, u, v, z, id = 0, dz, name) {
+    const glows = name === undefined || LIT.test(name);
+    puff(this, map, u - (map[0].length >> 1), v, z, 2, id, glows);
+    if (glows) this.lights.push([u, z + map.length * 0.7, v]);
+  }
   outline() {}
 }
 // A flat frame given volume: each pixel as deep as it is far from the silhouette's edge (capped), both ways from v.

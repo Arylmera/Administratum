@@ -17,7 +17,7 @@
 //               the Suzerains' daises and links on it too (repainted as the links change), their pulse a glowing bead
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again; a click picks an actor (actorAt).
 import { VoxBuf, carve, meshOf, FIG } from './vox3d.js';
-import { buildHallInto, gateOf, outerWalls, ID, SLAB_Z } from './isohall.js';
+import { buildHallInto, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z } from './isohall.js';
 import { placeOf, FRONT_GAP } from './scene39.js';
 import { build39 } from './faces.js';
 import { WALL, zonesOf, wingZones } from './layout.js';
@@ -254,7 +254,7 @@ export function makeHall3D(canvas) {
     drop(room);
     const b = new RoomBuf();
     // the mirror hall's east wall, a cutaway slab in the 39° view, is floor here: the outer east wall stands behind it
-    buildHallInto(b, hall, s => (hall.sanct && s.kind === 'slab' && s.name === 'east' ? { ...s, kind: 'floor', tex: 'floor', v0: 0, z0: 0, z1: 0 } : s));
+    buildHallInto(b, hall, s => (hall.sanct && s.kind === 'slab' && s.name === 'east' ? { ...s, kind: 'floor', tex: 'floor', v0: 0, z0: 0, z1: 0 } : s), sealsOnDesk);
     const G = gateOf(hall), gate = new VoxBuf();
     if (G.sheet) build39(gate, G.sheet, G.u0, G.v0, 1);
     for (const [key, p] of gate.vox) b.vox.set(key, p);
