@@ -33,6 +33,7 @@ import { settings } from './settings.js';
 const MAXL = 64;
 const WALL_Z = () => 2 * WALL; // isohall.js roomPlan Z: the walls' height (art px)
 const FOV = 0.7; // the camera's vertical field of view (rad)
+const ADEPT_FIG = 1.1; // an adept's scale (vox3d.js FIG the scribes'): at FIG it stood a barrel over its console
 const SEAT = 12, LEGS = 17; // the Magos on the throne: its seat's height, its legs that far before the torso (art px)
 // The light on a surface (its colour vc, normal vn, world point wp) for the voxels and the floor alike: the sun and the
 // sky by day, the moon and every flame (lp, nl of them) by night. kind: 0 plain, 1 glows, 2 a window pane.
@@ -377,12 +378,18 @@ export function makeHall3D(canvas) {
   }
   const sets = new WeakMap(); // frame set -> its own id (the figures' cache keys)
   let setN = 0;
-  function figure(F, i, over) {
-    if (!sets.has(F)) sets.set(F, ++setN);
-    const k = `${sets.get(F)}:${i}:${over ? JSON.stringify(over) : ''}`;
+  // F's frame i, the view it faces drawn as the 39° view draws it (map: actors.js bodyOf39, an adept's glyph, an agy
+  // mark, a gesture) when it differs and has the frames' size; s: its scale (FIG, an adept's ADEPT_FIG)
+  function figure(F, i, over, face, map, s) {
+    for (const o of [F, map]) if (o && !sets.has(o)) sets.set(o, ++setN);
+    const own = map && map !== F[face][i] && map.length === F[face][i].length && map[0].length === F[face][i][0].length;
+    const k = `${sets.get(F)}:${i}:${own ? `${face}${sets.get(map)}` : ''}:${over ? JSON.stringify(over) : ''}`;
     let m = figs.get(k);
-    if (!m) { const b = carve(F, i, 1, 1), { hu, hv } = halfOf(b); figs.set(k, m = { ...upload(meshOf([{ b }], colourOf(T.px, over))), hu: hu * FIG, hv: hv * FIG * DEPTH }); }
-    return m;
+    if (!m) {
+      const V = own ? { S: [F.S[i]], N: [F.N[i]], E: [F.E[i]], W: [F.W[i]], [face]: [map] } : F, b = carve(V, own ? 0 : i, 1, 1), { hu, hv } = halfOf(b);
+      figs.set(k, m = { ...upload(meshOf([{ b }], colourOf(T.px, over))), hu, hv });
+    }
+    return { ...m, hu: m.hu * s, hv: m.hv * s * DEPTH, scl: [s, s, s * DEPTH] };
   }
   function newTheme() {
     if (theme === T.id) return;
@@ -422,7 +429,7 @@ export function makeHall3D(canvas) {
   canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(40, Math.min(4000, cam.dist * Math.exp(e.deltaY * 0.001))); keep(); stir(); }, { passive: false });
 
   const draws = [];
-  const ONE = [1, 1, 1], FIGS = [FIG, FIG, FIG * DEPTH]; // a draw's scale: the meshes as built, a carved figure
+  const ONE = [1, 1, 1]; // a draw's scale: the meshes as built (a carved figure's: figure)
   function put(m, x, y, z, rot = 0, scl = ONE) { if (m?.n) draws.push({ m, x, y, z, rot, scl }); }
 
   // the camera's projection x view at distance dist (aspect a), round cam.target at cam.yaw and cam.pitch; near and far
@@ -499,13 +506,13 @@ export function makeHall3D(canvas) {
       let x = 2 * a.x, z = 2 * (a.y - WALL);
       const p = (a.pose === 'desk' || a.pose === 'console') && desks.get(a.id);
       if (p) z = Math.min(z, p.v0 + p.k.d + 2 * FRONT_GAP + 8); // at its desk's front (the 39° view's FRONT_GAP), not 9 px south
-      const m = figure(F, i, b.over), turned = ROT[face] % 2;
+      const m = figure(F, i, b.over, face, b.map, a.h ? ADEPT_FIG : FIG), turned = ROT[face] % 2;
       // anywhere else at rest (a room computer, the RECAFF, a bench, the queue), out of what it would stand in; seated
       // and walking figures keep their spot
       const hu = turned ? m.hv : m.hu, hv = turned ? m.hu : m.hv;
       const bed = a.pose === 'nap' && r.feet.find(f => f.z1 && x > f.u0 && x < f.u1 && z + hv > f.v0 && z - hv < f.v1); // a nap: on the bench
       if (!p && !bed && a.pose !== 'walk') [x, z] = standOff(x, z, hu, hv, feet);
-      put(m, Math.round(x), bed ? bed.z1 : 0, Math.round(z), ROT[face]);
+      put(m, Math.round(x), bed ? bed.z1 : 0, Math.round(z), ROT[face], m.scl);
       spots.push({ a, x: Math.round(x), z: Math.round(z) });
     }
 
