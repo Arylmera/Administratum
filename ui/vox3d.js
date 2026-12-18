@@ -55,6 +55,25 @@ export class VoxBuf {
   }
   outline() {}
 }
+// A buffer's half extents round its origin (a carved figure's): hu across u, hv across v.
+export function halfOf(buf) {
+  let hu = 0, hv = 0;
+  for (const p of buf.vox.values()) { hu = Math.max(hu, -p.u, p.u + 1); hv = Math.max(hv, -p.v, p.v + 1); } // a cell spans u..u + 1
+  return { hu, hv };
+}
+// A figure (its centre x, z, its half extents hu, hv) moved out of every footprint it stands in (feet: { u0, u1, v0,
+// v1 }), each time by the shortest way out, a gap of 1 kept: the flat spots of a room computer, the RECAFF, a bench
+// rely on the 2D overlap, in 3D they stood in the object. -> [x, z]
+export function standOff(x, z, hu, hv, feet) {
+  for (let n = 0; n < 4; n++) {
+    const f = feet.find(f => x + hu > f.u0 && x - hu < f.u1 && z + hv > f.v0 && z - hv < f.v1);
+    if (!f) break;
+    const ways = [[0, f.v1 + hv + 1 - z], [0, f.v0 - hv - 1 - z], [f.u1 + hu + 1 - x, 0], [f.u0 - hu - 1 - x, 0]];
+    const [dx, dz] = ways.reduce((a, b) => (Math.abs(b[0] + b[1]) < Math.abs(a[0] + a[1]) ? b : a));
+    x += dx; z += dz;
+  }
+  return [x, z];
+}
 // A flat frame given volume: each pixel as deep as it is far from the silhouette's edge (capped), both ways from v.
 export function puff(buf, map, u0, v, z0, cap = 4, id = 0, kind = false) {
   const h = map.length, w = map[0].length, on = (c, r) => r >= 0 && r < h && c >= 0 && c < w && map[r][c] !== '.';

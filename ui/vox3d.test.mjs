@@ -1,6 +1,6 @@
 // The 3D view's voxels (vox3d.js): a buffer's cells and their greedy mesh.
 import assert from 'node:assert/strict';
-import { VoxBuf, meshOf, vkey } from './vox3d.js';
+import { VoxBuf, meshOf, vkey, halfOf, standOff } from './vox3d.js';
 
 const grey = () => [0.5, 0.5, 0.5];
 { // a solid cube of one colour: its 54 outer cell faces merged into 6 quads, the inner ones never drawn
@@ -41,5 +41,14 @@ const grey = () => [0.5, 0.5, 0.5];
   const lit = name => { const b = new VoxBuf(); b.bill(['aa', 'aa'], 4, 0, 0, 1, 100, name); return [b.lights.length, [...b.vox.values()].every(p => p.kind === true)]; };
   for (const n of ['flame', 'flame 2', 'fire', 'lamp glow', 'holo', undefined]) assert.deepEqual(lit(n), [1, true], n);
   for (const n of ['chain', 'microscope', 'typewriter', 'bubbles']) assert.deepEqual(lit(n), [0, false], n);
+}
+{ // a figure out of what it stands in, the shortest way, a gap of 1; one clear of everything stays
+  const cog = { u0: 0, u1: 40, v0: 0, v1: 10 };
+  assert.deepEqual(standOff(20, 12, 16, 10, [cog]), [20, 21], 'in front of a room computer, not 8 px inside it');
+  assert.deepEqual(standOff(20, -3, 16, 10, [cog]), [20, -11], 'behind it when that is shorter');
+  assert.deepEqual(standOff(20, 40, 16, 10, [cog]), [20, 40], 'clear: unmoved');
+  assert.deepEqual(standOff(20, 12, 16, 10, [cog, { u0: 0, u1: 40, v0: 15, v1: 25 }]), [20, 36], 'out of the next one too');
+  const b = new VoxBuf(); b.put(-3, -1, 0, 'a'); b.put(2, 1, 5, 'a');
+  assert.deepEqual(halfOf(b), { hu: 3, hv: 2 }, "a cell spans u..u + 1");
 }
 console.log('vox3d ok');

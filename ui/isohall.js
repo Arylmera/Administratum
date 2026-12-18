@@ -254,7 +254,7 @@ export function outerWalls(hall) {
 
 // The hall's static part built into buf (an IsoBuf, or anything with its box, decal, bill and put: the 3D view's
 // voxels, hall3d.js): the room's surfaces, the windows on the north wall, every prop where placeProps puts it.
-// -> { plan, ids: the props' ids (outlined), feet: the standing props' footprints (contact shadows) }
+// -> { plan, ids: the props' ids (outlined), feet: the standing props' footprints and tops z1 (contact shadows) }
 export function buildHallInto(buf, hall, adapt = s => s, adaptProps = ps => ps) { // adapt, adaptProps: a surface, the props, as this view builds them (hall3d.js)
   const plan = roomPlan(hall), Z = plan.Z;
   for (const s of plan.surfaces.map(adapt)) {
@@ -278,7 +278,7 @@ export function buildHallInto(buf, hall, adapt = s => s, adaptProps = ps => ps) 
     const b = p.z0 ? lift(buf, p.z0) : buf;
     if (p.sheet) { build39(b, p.sheet, p.u0, p.v0, id); ids.add(id).add(id + 1); id += 2; }
     else { b.bill(p.map, p.u0 + (p.map[0].length >> 1), p.v0, 0, id); ids.add(id++); }
-    if (p.on === 'floor' && !p.z0 && STANDING.has(p.name)) feet.push(p.foot);
+    if (p.on === 'floor' && !p.z0 && STANDING.has(p.name)) feet.push({ ...p.foot, z1: p.z1 }); // z1: its top (hall3d.js: a nap on a bench)
   }
   return { plan, ids, feet };
 }

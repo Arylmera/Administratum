@@ -16,7 +16,7 @@
 //   the floor  its art (no voxels: RoomBuf), the rooms' floors, names and rugs (scene.js) on one texture, lit as the voxels;
 //               the Suzerains' daises and links on it too (repainted as the links change), their pulse a glowing bead
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again; a click picks an actor (actorAt).
-import { VoxBuf, carve, meshOf, FIG } from './vox3d.js';
+import { VoxBuf, carve, meshOf, halfOf, standOff, FIG } from './vox3d.js';
 import { buildHallInto, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z } from './isohall.js';
 import { placeOf, FRONT_GAP } from './scene39.js';
 import { build39 } from './faces.js';
@@ -254,7 +254,7 @@ export function makeHall3D(canvas) {
     drop(room);
     const b = new RoomBuf();
     // the mirror hall's east wall, a cutaway slab in the 39° view, is floor here: the outer east wall stands behind it
-    buildHallInto(b, hall, s => (hall.sanct && s.kind === 'slab' && s.name === 'east' ? { ...s, kind: 'floor', tex: 'floor', v0: 0, z0: 0, z1: 0 } : s), sealsOnDesk);
+    const { feet } = buildHallInto(b, hall, s => (hall.sanct && s.kind === 'slab' && s.name === 'east' ? { ...s, kind: 'floor', tex: 'floor', v0: 0, z0: 0, z1: 0 } : s), sealsOnDesk);
     const G = gateOf(hall), gate = new VoxBuf();
     if (G.sheet) build39(gate, G.sheet, G.u0, G.v0, 1);
     for (const [key, p] of gate.vox) b.vox.set(key, p);
@@ -276,7 +276,7 @@ export function makeHall3D(canvas) {
     for (const m of room ? [room.north, room.west, room.south, room.east, room.panes] : []) drop(m);
     room = { ...upload(meshOf([{ b: rest }], plain)), north: upload(meshOf([{ b: north }], plain)), west: upload(meshOf([{ b: west }], plain)),
       south: upload(meshOf([{ b: south }], plain)), east: upload(meshOf([{ b: east }], plain)), U: O.U, V: O.V,
-      paneBuf: panes, panes: null, day: null, floor: paintFloors(b.floors, 2 * hall.w, 2 * (hall.h - WALL), T.px) };
+      paneBuf: panes, panes: null, day: null, feet, floor: paintFloors(b.floors, 2 * hall.w, 2 * (hall.h - WALL), T.px) };
     roomKey = k;
     return panesOf(room, day);
   }
@@ -359,7 +359,7 @@ export function makeHall3D(canvas) {
     if (!sets.has(F)) sets.set(F, ++setN);
     const k = `${sets.get(F)}:${i}:${over ? JSON.stringify(over) : ''}`;
     let m = figs.get(k);
-    if (!m) figs.set(k, m = upload(meshOf([{ b: carve(F, i, FIG) }], colourOf(T.px, over))));
+    if (!m) { const b = carve(F, i, FIG); figs.set(k, m = { ...upload(meshOf([{ b }], colourOf(T.px, over))), ...halfOf(b) }); }
     return m;
   }
   function newTheme() {
@@ -445,14 +445,14 @@ export function makeHall3D(canvas) {
     if (ez < r.V) put(r.south, 0, 0, 0);
     if (ex < r.U) put(r.east, 0, 0, 0);
     for (const m of fencesOf(view)) put(m, 0, 0, 0);
-    const desks = new Map();
+    const desks = new Map(), feet = [...r.feet]; // feet: what a figure must not stand in (standOff)
     for (const d of view.desks ?? []) {
       const kind = S.kindOf(d), p = placeOf(kind, d), m = furniture(kind);
-      put(m, p.u0, 0, p.v0); desks.set(d.id, p);
+      put(m, p.u0, 0, p.v0); desks.set(d.id, p); feet.push(p.foot);
       if (d.id) for (let i = 0; i < m.lights.length; i += 3) lights.push(m.lights[i] + p.u0, m.lights[i + 1], m.lights[i + 2] + p.v0);
     }
-    for (const c of view.consoles ?? []) { const p = placeOf('console', c); put(furniture('console'), p.u0, 0, p.v0); desks.set(c.id, p); }
-    for (const spots of view.computers?.values() ?? []) { const p = placeOf('roomcog', S.computerAt(spots[0])); put(furniture('roomcog'), p.u0, 0, p.v0); }
+    for (const c of view.consoles ?? []) { const p = placeOf('console', c); put(furniture('console'), p.u0, 0, p.v0); desks.set(c.id, p); feet.push(p.foot); }
+    for (const spots of view.computers?.values() ?? []) { const p = placeOf('roomcog', S.computerAt(spots[0])); put(furniture('roomcog'), p.u0, 0, p.v0); feet.push(p.foot); }
     // a working Suzerain's pulse down each link (scene.js pulseAt), a glowing bead on the floor
     for (const L of S.linkRuns(view.desks ?? [], actors)) {
       const hit = L.busy && S.pulseAt(L.segs, now);
@@ -473,7 +473,13 @@ export function makeHall3D(canvas) {
       let x = 2 * a.x, z = 2 * (a.y - WALL);
       const p = (a.pose === 'desk' || a.pose === 'console') && desks.get(a.id);
       if (p) z = Math.min(z, p.v0 + p.k.d + 2 * FRONT_GAP + 8); // at its desk's front (the 39° view's FRONT_GAP), not 9 px south
-      put(figure(F, i, b.over), Math.round(x), 0, Math.round(z), ROT[face]);
+      const m = figure(F, i, b.over), turned = ROT[face] % 2;
+      // anywhere else at rest (a room computer, the RECAFF, a bench, the queue), out of what it would stand in; seated
+      // and walking figures keep their spot
+      const hu = turned ? m.hv : m.hu, hv = turned ? m.hu : m.hv;
+      const bed = a.pose === 'nap' && r.feet.find(f => f.z1 && x > f.u0 && x < f.u1 && z + hv > f.v0 && z - hv < f.v1); // a nap: on the bench
+      if (!p && !bed && a.pose !== 'walk') [x, z] = standOff(x, z, hu, hv, feet);
+      put(m, Math.round(x), bed ? bed.z1 : 0, Math.round(z), ROT[face]);
       spots.push({ a, x: Math.round(x), z: Math.round(z) });
     }
 
