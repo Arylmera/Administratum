@@ -173,15 +173,22 @@ export function carve(F, f = 0, k = FIG, depth = DEPTH, tilt = 0) {
   const ext = (m, c0) => m.map(row => { let a = Infinity, b = -Infinity; for (let c = 0; c < row.length; c++) if (row[c] !== '.') { a = Math.min(a, c); b = Math.max(b, c); } return a > b ? null : [a - c0 - 0.5, b - c0 + 0.5]; });
   const xS = ext(S, cS), xE = ext(E, cE), P = 2.6;
   const inside = (t, [a, b]) => Math.abs((t - (a + b) / 2) / ((b - a) / 2)) ** P;
+  // each view's column no higher than its top pixel seen at the head's back (the head's half depth from the other
+  // view, over its top quarter): the views' top band, a top seen from above, lies on top and does not stand over the face
+  const topOf = m => [...m[0]].map((_, c) => { for (let r = 0; r < h; r++) if (m[r][c] !== '.') return r; return h; });
+  const head = x => { const r0 = x.findIndex(Boolean); return Math.max(0, ...x.slice(r0, r0 + Math.ceil(h / 4)).filter(Boolean).map(([a, b]) => (b - a) / 2)); };
+  const tS = topOf(S), tE = topOf(E), hv = head(xE) / K, hu = head(xS);
+  const capS = u => h - 1 - (tS[Math.round(cS + u)] ?? h) - tilt * hv, capE = v => h - 1 - (tE[Math.round(cE + v * K)] ?? h) - tilt * hu;
   // the front's row (seen from +v), the profile's (the figure turned to +u: its -u toward the viewer)
-  const on = (u, v, z) => { if (z < 0) return false; const r = row(z, v), q = row(z, -u); if (r < 0 || q < 0) return false;
+  const on = (u, v, z) => { if (z < 0 || z > capS(u) + 0.5 || z > capE(v) + 0.5) return false; const r = row(z, v), q = row(z, -u); if (r < 0 || q < 0) return false;
     return !!(at(S, r, cS + u) && at(E, q, cE + v * K) && xS[r] && xE[q] && inside(u, xS[r]) + inside(v * K, xE[q]) <= 1); };
   const b = new VoxBuf(), Rk = Math.round(R * k), Z = Math.round((h + tilt * R) * k) + 1, d = 1 / k;
   for (let z = 0; z < Z; z++) for (let u = -Rk; u <= Rk; u++) for (let v = -Rk; v <= Rk; v++) {
     const fu = u / k, fv = v / k, fz = fl(z / k); // the frames' point this voxel samples
     if (!on(fu, fv, fz)) continue;
-    // each face's colour from the view that faces it, at that view's row (N: the figure turned round, W: to -u)
-    const c = (!on(fu, fv + d, fz) && ink(S, row(fz, fv), cS + fu)) || (!on(fu, fv - d, fz) && ink(N, row(fz, -fv), cN - fu))
+    // a top seen from above (seen tilted: the front view's row at its depth), else each face's colour from the view
+    // that faces it, at that view's row (N: the figure turned round, W: to -u)
+    const c = (tilt && !on(fu, fv, fz + d) && ink(S, row(fz, fv), cS + fu)) || (!on(fu, fv + d, fz) && ink(S, row(fz, fv), cS + fu)) || (!on(fu, fv - d, fz) && ink(N, row(fz, -fv), cN - fu))
       || (!on(fu - d, fv, fz) && ink(E, row(fz, -fu), cE + fv * K)) || (!on(fu + d, fv, fz) && ink(Wf, row(fz, fu), cW - fv * K)) || ink(S, row(fz, fv), cS + fu);
     b.put(u, v, z, c, 0, 1);
   }

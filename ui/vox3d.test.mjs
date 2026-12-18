@@ -106,7 +106,12 @@ const grey = () => [0.5, 0.5, 0.5];
   assert.ok(T.every(p => !B.vox.has(vkey(p.u, p.v, p.z + 1))), 'nothing over it');
   assert.ok(T.some(p => p.v < 0), 'back to the column back');
   assert.ok(mid.filter(p => p.v === 3).every(p => p.c === 'a'), 'the front is the face, not the band');
-  const F = { S: [map], N: [map], E: [map], W: [map] };
-  assert.ok(hi(carve(F, 0, 1, 1, 1), 'X') > hi(carve(F, 0, 1, 1, 0), 'X'), 'carved from above: the front comes up');
+  // carved from four views seen from above: the band only on top (no T with a voxel over it), the front the face
+  const head = ['..TTTTTTT..', '.TTTTTTTTT.', 'TTTTTTTTTTT', ...Array(9).fill('aaaaaaaaaaa')], H4 = { S: [head], N: [head], E: [head], W: [head] };
+  const C = carve(H4, 0, 1, 1, 0.5), cs = [...C.vox.values()], Tc = cs.filter(p => p.c === 'T');
+  assert.ok(Tc.length >= 10 && Tc.every(p => !C.vox.has(vkey(p.u, p.v, p.z + 1))), 'the band lies on top');
+  const vf = Math.max(...cs.filter(p => p.u === 0).map(p => p.v));
+  assert.ok(cs.filter(p => p.u === 0 && p.v === vf).every(p => p.c === 'a'), 'the front is the face');
+  assert.ok(Math.max(...cs.map(p => p.z)) < Math.max(...[...carve(H4, 0, 1, 1, 0).vox.values()].map(p => p.z)), 'lower than seen level: no halo');
 }
 console.log('vox3d ok');
