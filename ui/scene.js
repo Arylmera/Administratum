@@ -421,30 +421,45 @@ export function drawPlinths(g, desks, actors) {
 
 // The link: down to the lane under the parent's seat, along the slot edges, then up to the child's feet; its tiles
 // (LINK_H / LINK_V, 4 px long, 3 px thick) centred on the path.
-export function drawLinks(g, desks, actors, now) {
-  const at = new Map(desks.filter(d => d.id).map(d => [d.id, d])), { LINK_H: H, LINK_V: V, LINK_END: E } = MAPS;
-  for (const a of actors.values()) {
-    const p = at.get(a.s?.parent), c = at.get(a.id);
-    if (!p || !c || a.leaving) continue;
-    const lane = d => d.y + 37, mid = d => d.x + (d.compact ? 11 : 16), edge = d => d.x - 5;
-    const pts = [[mid(p), p.y + 33], [mid(p), lane(p)]];
-    if (lane(p) !== lane(c)) pts.push([edge(c), lane(p)], [edge(c), lane(c)]);
-    pts.push([mid(c), lane(c)], [mid(c), c.y + 34]);
-    const segs = pts.slice(1).map((q, i) => [pts[i], q, Math.abs(q[0] - pts[i][0]) + Math.abs(q[1] - pts[i][1])]).filter(s => s[2]);
+// pulse: false leaves the pulse out (the 3D view paints the links once on its floor and moves the pulse itself).
+export function drawLinks(g, desks, actors, now, pulse = true) {
+  const { LINK_H: H, LINK_V: V, LINK_END: E } = MAPS;
+  for (const { c, segs, busy } of linkRuns(desks, actors)) {
     for (const [[x0, y0], [x1, y1]] of segs) {
       const x = Math.min(x0, x1) - 1.5, y = Math.min(y0, y1) - 1.5, w = Math.abs(x1 - x0) + 3, h = Math.abs(y1 - y0) + 3, T = y0 === y1 ? H : V;
       clipped(g, x, y, w, h, g2 => { for (let ty = y; ty < y + h; ty += artH(T)) for (let tx = x; tx < x + w; tx += artW(T)) blit(g2, T, tx, ty); });
     }
-    blit(g, E, mid(c) - artW(E) / 2, c.y + 34 - artH(E) / 2);
-    if (actors.get(p.id)?.s?.status !== 'busy') continue;
-    const len = segs.reduce((n, s) => n + s[2], 0);
-    let k = (now / 40) % (len + 12), hit = null;
-    for (const [[x0, y0], [x1, y1], l] of segs) {
-      if (k <= l) { hit = [x0 + Math.sign(x1 - x0) * k, y0 + Math.sign(y1 - y0) * k]; break; }
-      k -= l;
-    }
+    blit(g, E, linkMid(c) - artW(E) / 2, c.y + 34 - artH(E) / 2);
+    const hit = pulse && busy && pulseAt(segs, now);
     if (hit) { rect(g, hit[0] - 1, hit[1] - 1, 2, 2, I.phosphor); rect(g, hit[0] - 0.5, hit[1] - 0.5, 1, 1, I.glint); }
   }
+}
+const linkMid = d => d.x + (d.compact ? 11 : 16);
+// Each live parent -> child link: the two desks, its path's segments ([from, to, length], flat coords) and whether the
+// parent works (its pulse runs).
+export function linkRuns(desks, actors) {
+  const at = new Map(desks.filter(d => d.id).map(d => [d.id, d])), runs = [];
+  for (const a of actors.values()) {
+    const p = at.get(a.s?.parent), c = at.get(a.id);
+    if (!p || !c || a.leaving) continue;
+    const lane = d => d.y + 37, mid = linkMid, edge = d => d.x - 5;
+    const pts = [[mid(p), p.y + 33], [mid(p), lane(p)]];
+    if (lane(p) !== lane(c)) pts.push([edge(c), lane(p)], [edge(c), lane(c)]);
+    pts.push([mid(c), lane(c)], [mid(c), c.y + 34]);
+    const segs = pts.slice(1).map((q, i) => [pts[i], q, Math.abs(q[0] - pts[i][0]) + Math.abs(q[1] - pts[i][1])]).filter(s => s[2]);
+    runs.push({ p, c, segs, busy: actors.get(p.id)?.s?.status === 'busy' });
+  }
+  return runs;
+}
+// The pulse's point on a link at now (flat coords), or null in its gap between two runs.
+export function pulseAt(segs, now) {
+  const len = segs.reduce((n, s) => n + s[2], 0);
+  let k = (now / 40) % (len + 12);
+  for (const [[x0, y0], [x1, y1], l] of segs) {
+    if (k <= l) return [x0 + Math.sign(x1 - x0) * k, y0 + Math.sign(y1 - y0) * k];
+    k -= l;
+  }
+  return null;
 }
 
 // A full desk or, in a crowded hall, a compact lectern (layout.js GRID.compact): sprite, width, and where its

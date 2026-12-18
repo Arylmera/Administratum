@@ -382,3 +382,26 @@ setTheme('tier2');
     }
   } finally { setHallPlan('open'); setView('flat'); if (had) globalThis.document = had; else delete globalThis.document; }
 }
+
+// The Suzerain's links (scene.js linkRuns, pulseAt; the 3D view paints them on its floor and moves the pulse itself):
+// one run a live child at a desk, none for a leaving child or one with no desk; the pulse on the path, then its gap.
+{
+  const { linkRuns, pulseAt } = await import('./scene.js');
+  const desks = [{ id: 'P', x: 40, y: 60 }, { id: 'C', x: 120, y: 120 }, { id: 'L', x: 200, y: 60, compact: true }];
+  const actors = new Map([
+    ['P', { id: 'P', s: { status: 'busy' } }],
+    ['C', { id: 'C', s: { parent: 'P' } }],
+    ['L', { id: 'L', s: { parent: 'P' }, leaving: true }],
+    ['X', { id: 'X', s: { parent: 'P' } }], // no desk
+  ]);
+  const runs = linkRuns(desks, actors);
+  assert.deepEqual(runs.map(r => [r.p.id, r.c.id, r.busy]), [['P', 'C', true]]);
+  const segs = runs[0].segs, len = segs.reduce((n, s) => n + s[2], 0);
+  assert.deepEqual(segs[0][0], [56, 93], 'from under the parent\'s seat');
+  assert.deepEqual(segs.at(-1)[1], [136, 154], 'to the child\'s feet');
+  assert.deepEqual(pulseAt(segs, 0), [56, 93]);
+  assert.deepEqual(pulseAt(segs, 40 * len), segs.at(-1)[1]);
+  assert.equal(pulseAt(segs, 40 * (len + 6)), null, 'the gap between two pulses');
+  actors.get('P').s.status = 'idle';
+  assert.equal(linkRuns(desks, actors)[0].busy, false);
+}
