@@ -386,7 +386,7 @@ export function makeHall3D(canvas) {
     const k = `${sets.get(F)}:${i}:${own ? `${face}${sets.get(map)}` : ''}:${over ? JSON.stringify(over) : ''}`;
     let m = figs.get(k);
     if (!m) {
-      const V = own ? { S: [F.S[i]], N: [F.N[i]], E: [F.E[i]], W: [F.W[i]], [face]: [map] } : F, b = carve(V, own ? 0 : i, 1, 1, TILT), { hu, hv } = halfOf(b);
+      const V = own ? { S: [F.S[i]], N: [F.N[i]], E: [F.E[i]], W: [F.W[i]], [face]: [map] } : F, b = carve(V, own ? 0 : i, 1, 1), { hu, hv } = halfOf(b);
       figs.set(k, m = { ...upload(meshOf([{ b }], colourOf(T.px, over))), hu, hv });
     }
     return { ...m, hu: m.hu * s, hv: m.hv * s * DEPTH, scl: [s, s, s * DEPTH] };
