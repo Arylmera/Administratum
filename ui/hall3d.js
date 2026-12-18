@@ -14,9 +14,9 @@
 //               the camera is on its outer side, so the hall is never seen through a wall
 //   light       a sun and the sky by day; by night the moon and every flame (the art's 'bill' parts) as a point light
 //   the floor  its art (no voxels: RoomBuf), the rooms' floors, names and rugs (scene.js) on one texture, lit as the voxels;
-//               the Suzerains' daises and links on it too (repainted as the links change), their pulse a glowing bead
+//               the Suzerains' daises on it too; their links cables of voxels (cableInto), a glowing bead running on them
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again; a click picks an actor (actorAt).
-import { VoxBuf, carve, meshOf, halfOf, standOff, reliefOf, FIG } from './vox3d.js';
+import { VoxBuf, carve, meshOf, halfOf, standOff, reliefOf, cableInto, FIG } from './vox3d.js';
 import { buildHallInto, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z } from './isohall.js';
 import { placeOf, FRONT_GAP } from './scene39.js';
 import { build39 } from './faces.js';
@@ -177,13 +177,13 @@ export function makeHall3D(canvas) {
   let floorKey = '', floorSize = [0, 0];
   document.fonts?.ready.then(() => { floorKey = ''; }); // the rooms' names' font: paint again once it is in
   // the rooms' floors (a closed room's tiles, an open cell's tint and name) and the rugs, as the 39° view lays them
-  // and the Suzerains' daises and links (scene.js drawPlinths, drawLinks: their pulse is a voxel, pulses)
+  // and the Suzerains' daises (scene.js drawPlinths; their links are voxels, linksMesh)
   function floorDecal(view, actors, now, r) {
     const hall = view.hall, blocks = view.blocks ?? [], Zs = wingZones(hall, blocks).concat(zonesOf(blocks, hall));
     const P = view.plaques3d ?? [], desks = view.desks ?? [], at = d => `${d.x},${d.y},${+!!d.compact}`;
     const lords = new Set([...actors.values()].map(a => a.s?.parent).filter(Boolean));
-    const links = `${desks.filter(d => lords.has(d.id)).map(at).join(';')}|${S.linkRuns(desks, actors).map(L => `${at(L.p)}>${at(L.c)}`).join(';')}`;
-    const k = `${roomKey}:${links}:${JSON.stringify(P)}:${Zs.map(Z => `${Z.id},${Z.x},${Z.y},${Z.w},${Z.h},${Z.color},${+Z.open},${Z.name}`).join(';')}:${blocks.map(b => `${b.name},${b.x},${b.y},${b.w},${b.h}`).join(';')}`;
+    const daises = desks.filter(d => lords.has(d.id)).map(at).join(';');
+    const k = `${roomKey}:${daises}:${JSON.stringify(P)}:${Zs.map(Z => `${Z.id},${Z.x},${Z.y},${Z.w},${Z.h},${Z.color},${+Z.open},${Z.name}`).join(';')}:${blocks.map(b => `${b.name},${b.x},${b.y},${b.w},${b.h}`).join(';')}`;
     if (k === floorKey) return;
     floorKey = k;
     const K = hall.w * (hall.h - WALL) * 16 <= 16e6 ? 4 : RES; // 4 px a logical px while it fits: the rooms' names stay sharp
@@ -196,7 +196,6 @@ export function makeHall3D(canvas) {
     for (const Z of Zs) S.zoneFloor(g, Z);
     S.drawRugs(g, blocks); // the rooms plan's from its desks' backs (ZONE_RUG_TOP), its cell's name in the band over its first row
     S.drawPlinths(g, desks, actors);
-    S.drawLinks(g, desks, actors, now, false);
     // the departments' plaques (overlay.js plaques3d), on their own layer (lit apart: readable by night), as the HTML
     // .plaque: a plate, a border, the name in its colour; flat, read as the other labels
     const pc = document.createElement('canvas'); pc.width = W; pc.height = H;
@@ -354,6 +353,16 @@ export function makeHall3D(canvas) {
     magosM = upload(meshOf([{ b: carve({ S: f, N: f, E: f, W: f }, 0, FIG) }], colourOf(T.px)));
     return magosM;
   }
+  // the Suzerains' links as cables (vox3d.js cableInto, the world's link art), one mesh, rebuilt as the links change
+  let linksM = null, linksKey = '';
+  function linksMesh(runs) {
+    const at = d => `${d.x},${d.y},${+!!d.compact}`, k = `${T.id}:${runs.map(L => `${at(L.p)}>${at(L.c)}`).join(';')}`;
+    if (k === linksKey) return linksM;
+    linksKey = k; drop(linksM);
+    const b = new VoxBuf(), art = { H: MAPS.LINK_H, V: MAPS.LINK_V, E: MAPS.LINK_END }, uv = ([x, y]) => [Math.round(2 * x), Math.round(2 * (y - WALL))];
+    for (const L of runs) cableInto(b, L.segs.map(([a, c]) => [uv(a), uv(c)]), uv(L.segs.at(-1)[1]), art);
+    return linksM = upload(meshOf([{ b }], colourOf(T.px)));
+  }
   // the links' pulse: a phosphor bead 4 art px wide, its glint on top (scene.js drawLinks' 2 and 1 logical px)
   let pulseM = null;
   function pulseMesh() {
@@ -375,7 +384,7 @@ export function makeHall3D(canvas) {
   function newTheme() {
     if (theme === T.id) return;
     theme = T.id; roomKey = ''; fenceKey = ''; magosKey = '';
-    drop(pulseM); pulseM = null;
+    drop(pulseM); pulseM = null; linksKey = '';
     for (const m of furn.values()) drop(m);
     for (const m of figs.values()) drop(m);
     furn = new Map(); figs = new Map();
@@ -463,10 +472,12 @@ export function makeHall3D(canvas) {
     }
     for (const c of view.consoles ?? []) { const p = placeOf('console', c); put(furniture('console'), p.u0, 0, p.v0); desks.set(c.id, p); feet.push(p.foot); }
     for (const spots of view.computers?.values() ?? []) { const p = placeOf('roomcog', S.computerAt(spots[0])); put(furniture('roomcog'), p.u0, 0, p.v0); feet.push(p.foot); }
-    // a working Suzerain's pulse down each link (scene.js pulseAt), a glowing bead on the floor
-    for (const L of S.linkRuns(view.desks ?? [], actors)) {
+    // the links, and a working Suzerain's pulse down each (scene.js pulseAt), a glowing bead on the cable's top
+    const runs = S.linkRuns(view.desks ?? [], actors);
+    if (runs.length) put(linksMesh(runs), 0, 0, 0);
+    for (const L of runs) {
       const hit = L.busy && S.pulseAt(L.segs, now);
-      if (hit) put(pulseMesh(), Math.round(2 * hit[0]), 0, Math.round(2 * (hit[1] - WALL)));
+      if (hit) put(pulseMesh(), Math.round(2 * hit[0]), 2, Math.round(2 * (hit[1] - WALL)));
     }
     const mg = magosMesh();
     if (mg) { // seated mid-throne, raised SEAT art px, as scene39.js magos

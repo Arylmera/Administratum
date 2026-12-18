@@ -1,6 +1,6 @@
 // The 3D view's voxels (vox3d.js): a buffer's cells and their greedy mesh.
 import assert from 'node:assert/strict';
-import { VoxBuf, meshOf, vkey, halfOf, standOff, reliefOf } from './vox3d.js';
+import { VoxBuf, meshOf, vkey, halfOf, standOff, reliefOf, cableInto } from './vox3d.js';
 
 const grey = () => [0.5, 0.5, 0.5];
 { // a solid cube of one colour: its 54 outer cell faces merged into 6 quads, the inner ones never drawn
@@ -64,5 +64,18 @@ const grey = () => [0.5, 0.5, 0.5];
   const folds = [0, 1, 2, 3, 4, 5, 6].map(c => C(c, 5)[1]);
   assert.ok(folds.every(d => d >= 1 && d <= 3) && new Set(folds).size === 3, `folds 1..3 off the wall: ${folds}`);
   assert.deepEqual(reliefOf(['kk'], 'board')(0, 0), [0, 1, false]);
+}
+{ // a link as a cable: 6 thick across its run, 2 high but its edges, its tiles' colours; a plug 3 high, its light glows
+  const H = ['kkkkkkkk', 'hhhhhhhh', 'gggggggg', 'GGGGGGGG', 'VVVVVVVV', 'kkkkkkkk'], V = Array(8).fill('khgGVk');
+  const E = ['kkkkkkkkkk', 'kmmmmmmmmk', 'kmmmcmmmmk', 'kmmmmmmmmk', 'kkkkkkkkkk'];
+  const b = cableInto(new VoxBuf(), [[[0, 0], [20, 0]], [[20, 0], [20, 30]]], [20, 30], { H, V, E });
+  const at = (u, v, z) => b.vox.get(vkey(u, v, z));
+  assert.equal(at(10, -2, 1).c, 'h', 'along u: the tile row across');
+  assert.equal(at(10, -3, 0).c, 'k'); assert.equal(at(10, -3, 1), undefined, 'its edge 1 high');
+  assert.equal(at(10, 3, 0), undefined, '6 thick, centred');
+  assert.equal(at(19, 12, 1).c, 'g', 'along v: the tile column across');
+  assert.equal(at(20, 30, 2).c, 'm', 'the plug, 3 high');
+  assert.equal(at(19, 30, 2).kind, true, 'its light glows');
+  assert.equal(at(20, 30, 2).kind, false);
 }
 console.log('vox3d ok');

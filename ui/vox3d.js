@@ -72,6 +72,27 @@ export function reliefOf(map, kind) {
   for (let r = 0; r < h; r++) if (d[r].some(k => k >= FRAME)) last = r;
   return (c, r) => (r > last ? [0, 3, false] : d[r][c] < FRAME ? [0, 2, false] : map[r][c] === 'k' ? [0, 1, false] : [0, 0, true]);
 }
+// A Suzerain's link as a cable on the floor (hall3d.js): segs [[u0, v0], [u1, v1]] (art px, its path's runs, as
+// scene.js linkRuns), the art's tiles laid along it (H across a run along u, V along v, 6 px thick, centred on the
+// path), its outer rows 1 high, the rest 2; end [u, v]: the plug at the child's feet (E), 3 high, its light ('c')
+// glowing.
+export function cableInto(b, segs, end, { H, V, E }) {
+  const mod = (a, n) => ((a % n) + n) % n;
+  for (const [[u0, v0], [u1, v1]] of segs) {
+    const along = v0 === v1, a0 = Math.min(along ? u0 : v0, along ? u1 : v1) - 3, a1 = Math.max(along ? u0 : v0, along ? u1 : v1) + 3;
+    for (let a = a0; a < a1; a++) for (let k = 0; k < 6; k++) {
+      const ch = along ? H[k][mod(a, H[0].length)] : V[mod(a, V.length)][k], hi = k === 0 || k === 5 ? 0 : 1;
+      for (let z = 0; z <= hi; z++) along ? b.put(a, v0 - 3 + k, z, ch, 0, 1) : b.put(u0 - 3 + k, a, z, ch, 0, 1);
+    }
+  }
+  if (!end) return b;
+  const w = E[0].length, h = E.length;
+  E.forEach((row, r) => { for (let c = 0; c < w; c++) {
+    const hi = r === 0 || r === h - 1 || c === 0 || c === w - 1 ? 1 : 2;
+    for (let z = 0; z <= hi; z++) b.put(end[0] - (w >> 1) + c, end[1] - (h >> 1) + r, z, row[c], 0, 1, row[c] === 'c');
+  } });
+  return b;
+}
 // A buffer's half extents round its origin (a carved figure's): hu across u, hv across v.
 export function halfOf(buf) {
   let hu = 0, hv = 0;
