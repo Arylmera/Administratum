@@ -1,6 +1,6 @@
 // The 3D view's voxels (vox3d.js): a buffer's cells and their greedy mesh.
 import assert from 'node:assert/strict';
-import { VoxBuf, meshOf, vkey, halfOf, standOff, reliefOf, cableInto } from './vox3d.js';
+import { VoxBuf, meshOf, vkey, halfOf, standOff, reliefOf, cableInto, ink, seated } from './vox3d.js';
 
 const grey = () => [0.5, 0.5, 0.5];
 { // a solid cube of one colour: its 54 outer cell faces merged into 6 quads, the inner ones never drawn
@@ -77,5 +77,21 @@ const grey = () => [0.5, 0.5, 0.5];
   assert.equal(at(20, 30, 2).c, 'm', 'the plug, 3 high');
   assert.equal(at(19, 30, 2).kind, true, 'its light glows');
   assert.equal(at(20, 30, 2).kind, false);
+}
+{ // a frame's ink: its outline's black taken for the colour inside it; an inner black (an eye, a seam) kept
+  const m = ['.kkkk.', 'krrkrk', 'krrrrk', '.kkkk.'];
+  assert.equal(ink(m, 1, 0), 'r', 'the outline at the edge');
+  assert.equal(ink(m, 0, 2), 'r', 'the outline on top');
+  assert.equal(ink(m, 1, 3), 'k', 'a black inside');
+  assert.equal(ink(m, 1, 1), 'r');
+  assert.equal(ink(m, 0, 0), null);
+}
+{ // a seated figure: centred, its front the art, its back the robe, its legs (under the seat) brought forward
+  const map = ['.aaa.', 'aaaaa', 'aaaaa', 'aaaaa', '.b.b.'], b = seated(map, { cap: 1, seat: 1, legs: 5, back: 'r' });
+  const at = (u, v, z) => b.vox.get(vkey(u, v, z))?.c;
+  assert.equal(at(0, 1, 2), 'a', 'front: the art');
+  assert.equal(at(0, -1, 2), 'r', 'back: the robe');
+  assert.equal(at(-1, 5, 0), 'b', 'a leg before the seat');
+  assert.equal(at(-1, 0, 0), undefined, 'not under the torso');
 }
 console.log('vox3d ok');

@@ -16,7 +16,7 @@
 //   the floor  its art (no voxels: RoomBuf), the rooms' floors, names and rugs (scene.js) on one texture, lit as the voxels;
 //               the Suzerains' daises on it too; their links cables of voxels (cableInto), a glowing bead running on them
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again; a click picks an actor (actorAt).
-import { VoxBuf, carve, meshOf, halfOf, standOff, reliefOf, cableInto, FIG } from './vox3d.js';
+import { VoxBuf, carve, seated, meshOf, halfOf, standOff, reliefOf, cableInto, FIG, DEPTH } from './vox3d.js';
 import { buildHallInto, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z } from './isohall.js';
 import { placeOf, FRONT_GAP } from './scene39.js';
 import { build39 } from './faces.js';
@@ -33,6 +33,7 @@ import { settings } from './settings.js';
 const MAXL = 64;
 const WALL_Z = () => 2 * WALL; // isohall.js roomPlan Z: the walls' height (art px)
 const FOV = 0.7; // the camera's vertical field of view (rad)
+const SEAT = 12, LEGS = 17; // the Magos on the throne: its seat's height, its legs that far before the torso (art px)
 // The light on a surface (its colour vc, normal vn, world point wp) for the voxels and the floor alike: the sun and the
 // sky by day, the moon and every flame (lp, nl of them) by night. kind: 0 plain, 1 glows, 2 a window pane.
 const LIGHT = `uniform vec3 sun; uniform float night; uniform int nl; uniform vec3 lp[${MAXL}];
@@ -52,7 +53,7 @@ vec3 lit(vec3 vc, vec3 vn, vec3 wp, float kind) {
 }`;
 const VS_SRC = `#version 300 es
 layout(location=0) in vec3 at; layout(location=1) in vec3 ext; layout(location=2) in float face; layout(location=3) in vec4 col;
-uniform mat4 mvp; uniform vec3 off; uniform int rot;
+uniform mat4 mvp; uniform vec3 off; uniform int rot; uniform vec3 scl;
 out vec3 vc; out vec3 vn; out vec3 wp; out float kind;
 const vec3 N[6] = vec3[6](vec3(1,0,0), vec3(-1,0,0), vec3(0,1,0), vec3(0,-1,0), vec3(0,0,1), vec3(0,0,-1));
 const vec3 C[24] = vec3[24](
@@ -66,7 +67,7 @@ vec3 turn(vec3 p) { // quarter turns about the up axis: +z (facing the viewer) t
 }
 void main() {
   int f = int(face); vc = col.rgb; kind = col.a; vn = turn(N[f]);
-  wp = turn(at + C[f * 4 + I[gl_VertexID]] * ext) + off;
+  wp = turn((at + C[f * 4 + I[gl_VertexID]] * ext) * scl) + off; // scl: a figure carved 1:1, drawn FIG times and squeezed in depth
   gl_Position = mvp * vec4(wp, 1.0);
 }`;
 const FS_SRC = `#version 300 es
@@ -242,7 +243,7 @@ export function makeHall3D(canvas) {
     floorSize = [2 * hall.w, 2 * (hall.h - WALL)]; // art px: u = 2x, v = 2(y - WALL)
   }
 
-  const U = n => gl.getUniformLocation(prog, n), u = { mvp: U('mvp'), off: U('off'), rot: U('rot'), sun: U('sun'), night: U('night'), nl: U('nl'), lp: U('lp') };
+  const U = n => gl.getUniformLocation(prog, n), u = { mvp: U('mvp'), off: U('off'), rot: U('rot'), scl: U('scl'), sun: U('sun'), night: U('night'), nl: U('nl'), lp: U('lp') };
 
   // a mesh on the GPU: its own buffer and vertex array (11 floats an instance, vox3d.js meshOf)
   function upload(m) {
@@ -339,7 +340,7 @@ export function makeHall3D(canvas) {
     });
     return fenceMeshes;
   }
-  // the Magos: one frame, its arm laid over it, as the four views of a figure
+  // the Magos: one frame, its arm laid over it, seated (vox3d.js seated: the front in relief, a plain robe behind)
   let magosM = null, magosKey = '';
   function magosMesh() {
     const own = MAGOS39.body, body = own ?? MAGOS.body, arm = own ? MAGOS39.arm : MAGOS.arm, A = own ? MAGOS39_AT : MAGOS_AT;
@@ -349,8 +350,10 @@ export function makeHall3D(canvas) {
     magosKey = k; drop(magosM);
     const rows = body.map(r => r.split(''));
     if (arm) arm.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const Y = y + Math.round(2 * A.arm.y), X = x + Math.round(2 * A.arm.x); if (r[x] !== '.' && rows[Y]?.[X] !== undefined) rows[Y][X] = r[x]; } });
-    const f = [rows.map(r => r.join(''))];
-    magosM = upload(meshOf([{ b: carve({ S: f, N: f, E: f, W: f }, 0, FIG) }], colourOf(T.px)));
+    const f = rows.map(r => r.join('')), n = new Map();
+    for (const ch of f.join('')) if (ch !== '.' && ch !== 'k') n.set(ch, (n.get(ch) ?? 0) + 1);
+    const robe = [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; // the most drawn colour: the robe
+    magosM = upload(meshOf([{ b: seated(f, { seat: SEAT, legs: LEGS, back: robe }) }], colourOf(T.px)));
     return magosM;
   }
   // the Suzerains' links as cables (vox3d.js cableInto, the world's link art), one mesh, rebuilt as the links change
@@ -378,7 +381,7 @@ export function makeHall3D(canvas) {
     if (!sets.has(F)) sets.set(F, ++setN);
     const k = `${sets.get(F)}:${i}:${over ? JSON.stringify(over) : ''}`;
     let m = figs.get(k);
-    if (!m) { const b = carve(F, i, FIG); figs.set(k, m = { ...upload(meshOf([{ b }], colourOf(T.px, over))), ...halfOf(b) }); }
+    if (!m) { const b = carve(F, i, 1, 1), { hu, hv } = halfOf(b); figs.set(k, m = { ...upload(meshOf([{ b }], colourOf(T.px, over))), hu: hu * FIG, hv: hv * FIG * DEPTH }); }
     return m;
   }
   function newTheme() {
@@ -419,7 +422,8 @@ export function makeHall3D(canvas) {
   canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(40, Math.min(4000, cam.dist * Math.exp(e.deltaY * 0.001))); keep(); stir(); }, { passive: false });
 
   const draws = [];
-  function put(m, x, y, z, rot = 0) { if (m?.n) draws.push({ m, x, y, z, rot }); }
+  const ONE = [1, 1, 1], FIGS = [FIG, FIG, FIG * DEPTH]; // a draw's scale: the meshes as built, a carved figure
+  function put(m, x, y, z, rot = 0, scl = ONE) { if (m?.n) draws.push({ m, x, y, z, rot, scl }); }
 
   // the camera's projection x view at distance dist (aspect a), round cam.target at cam.yaw and cam.pitch; near and far
   // by the distance: a fixed near of 4 left the far floor some 0.02 art px of depth precision
@@ -480,9 +484,10 @@ export function makeHall3D(canvas) {
       if (hit) put(pulseMesh(), Math.round(2 * hit[0]), 2, Math.round(2 * (hit[1] - WALL)));
     }
     const mg = magosMesh();
-    if (mg) { // seated mid-throne, raised SEAT art px, as scene39.js magos
+    if (mg) { // on the throne (its seat SEAT high, from 12 art px north of its middle to its front): the torso over the
+      // seat, against its back, the legs before it
       const MX = S.MAG.x + (hall.ox ?? 0), MY = S.MAG.y + (hall.sd ?? 0), fw = MAGOS.body[0].length;
-      put(mg, 2 * MX + (fw >> 1), 4, 2 * (MY + 24 - WALL) - 12, 0);
+      put(mg, 2 * MX + (fw >> 1), 0, 2 * (MY + 24 - WALL) - 14, 0);
     }
     const spots = [];
     for (const a of actors.values()) {
@@ -518,7 +523,7 @@ export function makeHall3D(canvas) {
     const light = U => { gl.uniform3f(U.sun, SUN[0], SUN[1], SUN[2]); gl.uniform1f(U.night, night); gl.uniform1i(U.nl, n); if (n) gl.uniform3fv(U.lp, lp); };
     light(u);
     for (const d of draws) {
-      gl.uniform3f(u.off, d.x, d.y, d.z); gl.uniform1i(u.rot, d.rot);
+      gl.uniform3f(u.off, d.x, d.y, d.z); gl.uniform1i(u.rot, d.rot); gl.uniform3f(u.scl, d.scl[0], d.scl[1], d.scl[2]);
       gl.bindVertexArray(d.m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, d.m.n);
     }
     // the floor (opaque, on y = 0), then the plaques 1 art px over it

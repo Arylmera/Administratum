@@ -122,13 +122,37 @@ export function puff(buf, map, u0, v, z0, cap = 4, id = 0, kind = false) {
   } });
 }
 
+// A frame's colour at (r, c), its outline's black (a 'k' on the silhouette's edge) taken for the nearest colour inside
+// it: carved, an outline pixel lies on the hull's rim, where it showed as black bands and speckle.
+export function ink(m, r, c) {
+  c = Math.round(c);
+  const at = (rr, cc) => { const ch = m[rr]?.[cc]; return ch && ch !== '.' ? ch : null; }, ch = at(r, c);
+  if (ch !== 'k' || [[0, 1], [0, -1], [1, 0], [-1, 0]].every(([dr, dc]) => at(r + dr, c + dc))) return ch;
+  for (let d = 1; d <= 3; d++) for (const [dr, dc] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const q = at(r + dr * d, c + dc * d); if (q && q !== 'k') return q; }
+  return ch;
+}
+// A seated figure from one frame (the Magos, who has only a front view): each pixel as deep as it is far from the
+// silhouette (puff, capped), its back half the robe's colour (back) and not the front again, the rows under the seat
+// (seat high) brought forward by legs; centred across u at 0, its torso on v 0, feet on z 0. -> VoxBuf
+export function seated(map, { cap = 7, seat = 12, legs = 14, back } = {}) {
+  const b = new VoxBuf(), h = map.length, w = map[0].length, on = (c, r) => r >= 0 && r < h && c >= 0 && c < w && map[r][c] !== '.';
+  map.forEach((row, r) => { for (let c = 0; c < w; c++) {
+    if (!on(c, r)) continue;
+    let d = 0; while (d < cap && on(c - d - 1, r) && on(c + d + 1, r) && on(c, r - d - 1) && on(c, r + d + 1)) d++;
+    const z = h - 1 - r, dv = z < seat ? legs : 0;
+    for (let k = -d; k <= d; k++) b.put(c - (w >> 1), k + dv, z, k < 0 && back ? back : row[c], 0, 1);
+  } });
+  return b;
+}
 // A figure carved from its four views F.S/N/E/W[f] (frames of one size, feet on the bottom row): a voxel stays where
 // the front and the profile both have ink at its row, inside the row's superellipse; centred on (0, 0) at its feet,
 // facing +v. -> VoxBuf
-export function carve(F, f = 0, k = FIG) {
+// k, depth: the voxels a frame pixel, the profile's squeeze (the 3D view carves at 1, 1 and scales in its shader: no
+// resampling speckle). A colour on the hull's rim is the view's ink inside its outline (ink), not the outline's black.
+export function carve(F, f = 0, k = FIG, depth = DEPTH) {
   const S = F.S[f], N = F.N[f], E = F.E[f], Wf = F.W[f], h = S.length;
   const mid = m => { let a = Infinity, b = -Infinity; for (const row of m) for (let c = 0; c < row.length; c++) if (row[c] !== '.') { a = Math.min(a, c); b = Math.max(b, c); } return (a + b) / 2; };
-  const cS = mid(S), cN = mid(N), cE = mid(E), cW = mid(Wf), K = 1 / DEPTH, R = Math.max(S[0].length, E[0].length) / 2 + 1;
+  const cS = mid(S), cN = mid(N), cE = mid(E), cW = mid(Wf), K = 1 / depth, R = Math.max(S[0].length, E[0].length) / 2 + 1;
   const at = (m, r, c) => { const ch = m[r]?.[Math.round(c)]; return ch && ch !== '.' ? ch : null; };
   const ext = (m, c0) => m.map(row => { let a = Infinity, b = -Infinity; for (let c = 0; c < row.length; c++) if (row[c] !== '.') { a = Math.min(a, c); b = Math.max(b, c); } return a > b ? null : [a - c0 - 0.5, b - c0 + 0.5]; });
   const xS = ext(S, cS), xE = ext(E, cE), P = 2.6;
@@ -140,8 +164,8 @@ export function carve(F, f = 0, k = FIG) {
     const fu = u / k, fv = v / k, fz = fl(z / k); // the frames' point this voxel samples
     if (!on(fu, fv, fz)) continue;
     const r = h - 1 - fz;
-    const c = (!on(fu, fv + d, fz) && at(S, r, cS + fu)) || (!on(fu, fv - d, fz) && at(N, r, cN - fu)) || (!on(fu - d, fv, fz) && at(E, r, cE + fv * K))
-      || (!on(fu + d, fv, fz) && at(Wf, r, cW - fv * K)) || at(S, r, cS + fu);
+    const c = (!on(fu, fv + d, fz) && ink(S, r, cS + fu)) || (!on(fu, fv - d, fz) && ink(N, r, cN - fu)) || (!on(fu - d, fv, fz) && ink(E, r, cE + fv * K))
+      || (!on(fu + d, fv, fz) && ink(Wf, r, cW - fv * K)) || ink(S, r, cS + fu);
     b.put(u, v, z, c, 0, 1);
   }
   return b;
