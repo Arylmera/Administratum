@@ -3,7 +3,8 @@
 //   the room    isohall.js buildHallInto (surfaces, windows, props) and the gate, one mesh a theme/size/day
 //   furniture   a mesh a kind (desk, lectern, console, room computer), drawn at each placeOf spot
 //   the Magos   on the throne (scene39.js magos): its one view (the theme's 39° art, else the flat one) with its arm,
-//               carved as if seen the same from every side, seated where the 39° view seats it
+//               seated where the 39° view seats it (vox3d.js seated): its thighs on the throne's seat, its shins
+//               down before it, the seat measured on the throne's own voxels (seatOf)
 //   the cast    each actor carved from its four 39° views (vox3d.js carve), a mesh a frame/rank/palette, turned to face
 //   low walls   the rooms' walls a third of the wall high (RoomBuf), not the 39° view's ankle-high slabs; the custom
 //               rooms' fences (scene39.js fenceItems) as low walls of that height too, their rail frame stretched up,
@@ -16,8 +17,8 @@
 //   the floor  its art (no voxels: RoomBuf), the rooms' floors, names and rugs (scene.js) on one texture, lit as the voxels;
 //               the Suzerains' daises on it too; their links cables of voxels (cableInto), a glowing bead running on them
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again; a click picks an actor (actorAt).
-import { VoxBuf, carve, seated, meshOf, halfOf, standOff, reliefOf, cableInto, FIG, DEPTH, TILT } from './vox3d.js';
-import { buildHallInto, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z } from './isohall.js';
+import { VoxBuf, carve, seated, seatOf, meshOf, halfOf, standOff, reliefOf, cableInto, FIG, DEPTH, TILT } from './vox3d.js';
+import { buildHallInto, placeProps, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z } from './isohall.js';
 import { placeOf, FRONT_GAP } from './scene39.js';
 import { build39 } from './faces.js';
 import { WALL, zonesOf, wingZones } from './layout.js';
@@ -34,7 +35,10 @@ const MAXL = 64;
 const WALL_Z = () => 2 * WALL; // isohall.js roomPlan Z: the walls' height (art px)
 const FOV = 0.7; // the camera's vertical field of view (rad)
 const ADEPT_FIG = 1.1; // an adept's scale (vox3d.js FIG the scribes'): at FIG it stood a barrel over its console
-const SEAT = 12, LEGS = 17; // the Magos on the throne: its seat's height, its legs that far before the torso (art px)
+// The Magos on the throne (art px): its torso SEAT_V behind the throne's front (scene39.js magos seats it there); its
+// art's last LAP rows are its legs (the 39° view lifts the art 4 px over the floor: the row over them on a seat 12
+// high); SEAT: a throne with no seat under him (seatOf null), as the base art's
+const SEAT_V = 14, LAP = 8, SEAT = { seat: 12, front: SEAT_V };
 // The light on a surface (its colour vc, normal vn, world point wp) for the voxels and the floor alike: the sun and the
 // sky by day, the moon and every flame (lp, nl of them) by night. kind: 0 plain, 1 glows, 2 a window pane.
 const LIGHT = `uniform vec3 sun; uniform float night; uniform int nl; uniform vec3 lp[${MAXL}];
@@ -144,6 +148,25 @@ function paintFloors(floors, U, V, hex) {
 const SUN = (s => s.map(x => x / Math.hypot(...s)))([0.45, 0.8, 0.35]); // the sun's direction (GL world, normalised)
 const ROT = { S: 0, E: 1, N: 2, W: 3 }; // a figure facing +v (S), turned to face +u (E), -v (N), -u (W)
 const colourOf = (pal, over) => p => { const hex = over?.[p.c] ?? pal[p.c]; if (!hex) return null; const c = rgb(hex); return [c[0] / 255, c[1] / 255, c[2] / 255]; };
+
+// The Magos as voxels: one frame (the world's 39° art, else the flat one), its arm laid over it, seated (vox3d.js
+// seated: the front in relief, a plain robe behind, the legs over the seat's front) on the throne as this hall and
+// world build it (seatOf, on the throne's own voxels). -> { b, u, v: where its torso stands, seat: seatOf's } or null
+export function magosVox(hall) {
+  const own = MAGOS39.body, body = own ?? MAGOS.body, arm = own ? MAGOS39.arm : MAGOS.arm, A = own ? MAGOS39_AT : MAGOS_AT;
+  if (!body) return null;
+  // on the throne: the torso over the seat, SEAT_V behind its front, against its back
+  const MX = S.MAG.x + (hall.ox ?? 0), MY = S.MAG.y + (hall.sd ?? 0), u = 2 * MX + (MAGOS.body[0].length >> 1), v = 2 * (MY + 24 - WALL) - SEAT_V;
+  const rows = body.map(r => r.split(''));
+  if (arm) arm.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const Y = y + Math.round(2 * A.arm.y), X = x + Math.round(2 * A.arm.x); if (r[x] !== '.' && rows[Y]?.[X] !== undefined) rows[Y][X] = r[x]; } });
+  const f = rows.map(r => r.join('')), n = new Map();
+  for (const ch of f.join('')) if (ch !== '.' && ch !== 'k') n.set(ch, (n.get(ch) ?? 0) + 1);
+  const robe = [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; // the most drawn colour: the robe
+  const throne = placeProps(hall).find(p => p.name === 'THRONE' && p.sheet), tb = new VoxBuf(), w = f[0].length;
+  if (throne) build39(tb, throne.sheet, throne.u0, throne.v0);
+  const seat = seatOf(tb, u, v) ?? SEAT, span = seat.span?.map(x => x - u + (w >> 1)); // the room between the armrests, in the frame's columns
+  return { b: seated(f, { seat: seat.seat, lap: LAP, front: seat.front, span, back: robe, tilt: TILT }), u, v, seat };
+}
 
 export function makeHall3D(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: true }); // no preserveDrawingBuffer: nothing reads the canvas back, and keeping it costs a copy a frame
@@ -341,21 +364,14 @@ export function makeHall3D(canvas) {
     });
     return fenceMeshes;
   }
-  // the Magos: one frame, its arm laid over it, seated (vox3d.js seated: the front in relief, a plain robe behind)
+  // the Magos (magosVox), one mesh a world and hall
   let magosM = null, magosKey = '';
-  function magosMesh() {
-    const own = MAGOS39.body, body = own ?? MAGOS.body, arm = own ? MAGOS39.arm : MAGOS.arm, A = own ? MAGOS39_AT : MAGOS_AT;
-    if (!body) return null;
-    const k = `${T.id}:${own ? 39 : 'flat'}`;
+  function magosMesh(hall) {
+    const k = `${T.id}:${MAGOS39.body ? 39 : 'flat'}:${hall.key ?? `${hall.w}x${hall.h}`}:${hall.ox ?? 0},${hall.sd ?? 0}`;
     if (k === magosKey) return magosM;
+    const m = magosVox(hall);
     magosKey = k; drop(magosM);
-    const rows = body.map(r => r.split(''));
-    if (arm) arm.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const Y = y + Math.round(2 * A.arm.y), X = x + Math.round(2 * A.arm.x); if (r[x] !== '.' && rows[Y]?.[X] !== undefined) rows[Y][X] = r[x]; } });
-    const f = rows.map(r => r.join('')), n = new Map();
-    for (const ch of f.join('')) if (ch !== '.' && ch !== 'k') n.set(ch, (n.get(ch) ?? 0) + 1);
-    const robe = [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; // the most drawn colour: the robe
-    magosM = upload(meshOf([{ b: seated(f, { seat: SEAT, legs: LEGS, back: robe, tilt: TILT }) }], colourOf(T.px)));
-    return magosM;
+    return magosM = m && { ...upload(meshOf([{ b: m.b }], colourOf(T.px))), u: m.u, v: m.v };
   }
   // the Suzerains' links as cables (vox3d.js cableInto, the world's link art), one mesh, rebuilt as the links change
   let linksM = null, linksKey = '';
@@ -490,12 +506,8 @@ export function makeHall3D(canvas) {
       const hit = L.busy && S.pulseAt(L.segs, now);
       if (hit) put(pulseMesh(), Math.round(2 * hit[0]), 2, Math.round(2 * (hit[1] - WALL)));
     }
-    const mg = magosMesh();
-    if (mg) { // on the throne (its seat SEAT high, from 12 art px north of its middle to its front): the torso over the
-      // seat, against its back, the legs before it
-      const MX = S.MAG.x + (hall.ox ?? 0), MY = S.MAG.y + (hall.sd ?? 0), fw = MAGOS.body[0].length;
-      put(mg, 2 * MX + (fw >> 1), 0, 2 * (MY + 24 - WALL) - 14, 0);
-    }
+    const mg = magosMesh(hall);
+    if (mg) put(mg, mg.u, 0, mg.v, 0);
     const spots = [];
     for (const a of actors.values()) {
       if (a.leaving) continue;

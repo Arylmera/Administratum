@@ -4,9 +4,10 @@
 // World (art px, as iso.js): u east, v toward the viewer, z up; the GL world is x = u, y = z, z = v.
 //   VoxBuf      speaks IsoBuf's building calls (put, box, decal, bill), so faces.js build39 and isohall.js
 //               buildHallInto fill it unchanged. Every flame of the art (a 'bill' part) glows and is a light.
-//   carve       a figure from its four 39° views (front S, back N, profiles E and W): the visual hull, each surface
-//               coloured from the view that faces it, at FIG times the art's size (the art draws a scribe a head under
-//               its desk's slate, which the 39° view hides by overlap).
+//   carve       a figure from its four 39° views (front S, back N, profiles E and W): the front's ink given the
+//               profiles' depth, row by row, each surface coloured from the view that faces it, at FIG times the art's
+//               size (the art draws a scribe a head under its desk's slate, which the 39° view hides by overlap).
+//   seated      a figure from one view (the Magos) sitting: thighs on a seat, shins down before it (seatOf: the seat).
 //   meshOf      the faces that touch the void, neighbours of one colour merged into one quad (greedy meshing):
 //               11 floats a quad (origin xyz, extent xyz, face 0..5, r, g, b, kind: 0 plain, 1 glows, 2 a window pane).
 import { VS39, TAN39 } from './iso.js';
@@ -135,37 +136,169 @@ export function ink(m, r, c) {
 // a frame's row for height z at depth w toward its viewer, the bottom row standing for the ground.
 export const TILT = TAN39 / 2;
 const rowAt = (h, t) => (z, w) => Math.min(h - 1, Math.round(h - 1 - z + t * w));
-// A seated figure from one frame (the Magos, who has only a front view), as the 39° view sees it (tilt: rows a unit of
-// depth): each column of the art as deep, both ways, as its thickest pixel is far from the silhouette (capped), each
-// pixel carved along its line of sight (a point nearer the viewer is higher), no higher than the column's top pixel
-// seen at the column's back: the art's top band (a top seen from above) lies on top, not standing over the face. A
-// top face takes its own pixel, a back the robe's colour (back), a side its run's front colour (no speckle); what
-// lies under the seat (seat high) comes forward by legs; centred across u at 0, its torso on v 0, feet on z 0.
-export function seated(map, { cap = 7, seat = 12, legs = 14, back, tilt = 0 } = {}) {
-  const b = new VoxBuf(), h = map.length, w = map[0].length, on = (c, r) => r >= 0 && r < h && c >= 0 && c < w && map[r][c] !== '.';
+// A seated figure from one frame (the Magos, who has only a front view), in two parts.
+//   the legs   the art's bottom rows (lap of them) under the sitter: from the lowest row with ink between the armrests
+//              (span [c0, c1), the frame's columns), each row up keeps the runs that stand on the legs under them (a
+//              run GROW wider than them on a side is cut there: a staff, a box drawn against the leg; one that stands
+//              on them by less than half its width is not theirs: a hand beside the lap). Their
+//              shins stand on the floor before the seat (front: its edge, from the torso), the art's rows from the
+//              floor up, as deep as a pixel is far from its run's edge (shin at most), the feet (two rows) TOE before them;
+//              from the last row to the knee each column keeps its first colour, and the thighs lie on the seat (seat
+//              high, thigh thick, their outer columns a voxel lower) from the torso to the knees.
+//   the rest   seat - lap higher (the row over the legs on the seat; what stood on the art's ground reaches down to the
+//              floor), as the 39° view sees it (tilt: rows a unit of depth): each column of the art as deep, both ways,
+//              as its thickest pixel is far from the silhouette (capped), each pixel carved along its line of sight (a
+//              point nearer the viewer is higher), no higher than the column's top pixel seen at the column's back: the
+//              art's top band (a top seen from above) lies on top, not standing over the face. A top face takes its own
+//              pixel, a back the robe's colour (back), a side its run's front colour (no speckle).
+// Centred across u at 0, its torso on v 0, feet on z 0. lap 0: no legs, the whole frame as the rest.
+const GROW = 4, TOE = 2;
+export function legsOf(map, lap, [c0, c1] = [0, map[0].length]) {
+  const h = map.length, w = map[0].length, r0 = Math.max(0, h - lap), leg = map.map(() => new Uint8Array(w));
+  const runs = r => { const o = []; for (let c = 0; c < w; c++) if (map[r][c] !== '.') { const a = c; while (c + 1 < w && map[r][c + 1] !== '.') c++; o.push([a, c]); } return o; };
+  let foot = -1;
+  for (let r = h - 1; r >= r0 && foot < 0; r--) for (const [a, b] of runs(r)) {
+    const x0 = c0 - a > GROW ? c0 : a, x1 = b - (c1 - 1) > GROW ? c1 - 1 : b;
+    if (Math.min(x1, c1 - 1) - Math.max(x0, c0) + 1 >= Math.min(3, b - a + 1)) { leg[r].fill(1, x0, x1 + 1); foot = r; }
+  }
+  let top = foot;
+  for (let r = foot - 1; r >= r0 && foot >= 0; r--) for (const [a, b] of runs(r)) {
+    let lo = -1, hi = -1;
+    for (let c = a; c <= b; c++) if (leg[r + 1][c]) { if (lo < 0) lo = c; hi = c; }
+    if (lo < 0) continue;
+    const x0 = lo - a > GROW ? lo : a, x1 = b - hi > GROW ? hi : b;
+    if (2 * (hi - lo + 1) >= x1 - x0 + 1) { leg[r].fill(1, x0, x1 + 1); top = r; }
+  }
+  return { leg, foot, top }; // leg[r][c]: a leg's pixel; foot, top: the legs' last and first rows (-1: none)
+}
+export function seated(map, { cap = 7, seat = 0, lap = 0, front = cap + 1, span, thigh = 4, shin = 3, back, tilt = 0 } = {}) {
+  const b = new VoxBuf(), h = map.length, w = map[0].length, { leg, foot, top: rT } = legsOf(map, lap, span), up = seat - lap, cu = w >> 1;
+  const on = (c, r) => r >= 0 && r < h && c >= 0 && c < w && map[r][c] !== '.' && !leg[r][c];
   const D = [...Array(w)].map((_, c) => { let m = -1; for (let r = 0; r < h; r++) if (on(c, r)) { let d = 0; while (d < cap && on(c - d - 1, r) && on(c + d + 1, r) && on(c, r - d - 1) && on(c, r + d + 1)) d++; m = Math.max(m, d); } return m; });
   const top = [...Array(w)].map((_, c) => { for (let r = 0; r < h; r++) if (on(c, r)) return h - 1 - r - tilt * D[c]; return -1; });
   const row = rowAt(h, tilt), inn = (c, v, z) => { if (z > top[c] + 0.5 || Math.abs(v) > D[c]) return -1; const r = row(z, v); return r >= 0 && on(c, r) ? r : -1; };
   for (let z = 0; z < h + Math.ceil(tilt * cap) + 1; z++) for (let c = 0; c < w; c++) {
-    let front = null;
+    let first = null;
     for (let v = cap; v >= -cap; v--) {
       const r = inn(c, v, z);
       if (r < 0) continue;
-      front ??= map[r][c];
-      const ch = inn(c, v, z + 1) < 0 ? map[r][c] : back && inn(c, v - 1, z) < 0 && inn(c, v + 1, z) >= 0 ? back : front;
-      b.put(c - (w >> 1), v + (z < seat ? legs : 0), z, ch, 0, 1);
+      first ??= map[r][c];
+      const ch = inn(c, v, z + 1) < 0 ? map[r][c] : back && inn(c, v - 1, z) < 0 && inn(c, v + 1, z) >= 0 ? back : first;
+      for (let q = z ? z + up : 0; q <= z + up; q++) b.put(c - cu, v, q, ch, 0, 1);
     }
+  }
+  if (foot < 0) return b;
+  const half = (r, c) => { let e = 0; while (e < shin && leg[r][c - e - 1] && leg[r][c + e + 1]) e++; return e; }; // a leg pixel's half depth
+  const hue = c => { for (let r = rT; r <= foot; r++) if (leg[r][c] && map[r][c] !== 'k') return map[r][c]; return back ?? ink(map, rT, c); };
+  const knee = seat + thigh, vc = front + shin, n = foot - rT + 1; // the knees' top, the shins' middle, the legs' rows
+  for (let z = 0; z < Math.min(n, knee); z++) for (let c = 0; c < w; c++) { // the shins and feet: the art's rows from the floor
+    const r = foot - z;
+    if (!leg[r][c]) continue;
+    const e = half(r, c), ch = ink(map, r, c);
+    for (let v = vc - e; v <= (z < 2 ? vc + shin + TOE : vc + e); v++) b.put(c - cu, v, z, ch, 0, 2);
+  }
+  for (let c = 0; c < w; c++) { // from there to the knees, and the thighs back to the torso
+    if (!leg[rT][c]) continue;
+    const e = half(rT, c), ch = hue(c), zt = knee - (e ? 0 : 1);
+    for (let z = Math.min(n, knee); z < zt; z++) for (let v = vc - e; v <= vc + e - (z === knee - 1 ? 1 : 0); v++) b.put(c - cu, v, z, ch, 0, 2);
+    for (let z = seat; z < zt; z++) for (let v = 0; v < vc - e; v++) b.put(c - cu, v, z, ch, 0, 2);
   }
   return b;
 }
-// A figure carved from its four views F.S/N/E/W[f] (frames of one size, feet on the bottom row): a voxel stays where
-// the front and the profile both have ink at its row, inside the row's superellipse; centred on (0, 0) at its feet,
-// facing +v. -> VoxBuf
+// A seat as its sitter needs it (the Magos's throne): b its voxels, (u, v) where the sitter's torso stands. -> seat: its
+// top under the torso; front: its foremost voxel under that top, from the torso (the shins hang before it); span
+// [u0, u1): the room between its armrests (what stands on the seat beside the torso), round u. null: nothing under (u, v).
+export function seatOf(b, u, v) {
+  let seat = 0, u0 = Infinity, u1 = -Infinity;
+  const P = [...b.vox.values()];
+  for (const p of P) { u0 = Math.min(u0, p.u); u1 = Math.max(u1, p.u + 1); if (Math.abs(p.u - u) <= 1 && p.v >= v && p.v <= v + 2) seat = Math.max(seat, p.z + 1); }
+  if (!seat) return null;
+  const arm = new Set(P.filter(p => p.z >= seat && p.z < seat + 3 && p.v >= v && p.v <= v + 4).map(p => p.u));
+  let a = u, c = u;
+  while (a > u0 && !arm.has(a - 1)) a--;
+  while (c < u1 - 1 && !arm.has(c + 1)) c++;
+  let front = 0;
+  for (const p of P) if (p.z < seat && p.u >= a && p.u <= c) front = Math.max(front, p.v + 1 - v);
+  return { seat, front, span: [a, c + 1] };
+}
+// A figure carved from its four views F.S/N/E/W[f] (frames of one size, feet on the bottom row), level; centred on
+// (0, 0) at its feet, facing +v. -> VoxBuf
+//   across   each run of ink of the front's row is a part (the body, a foot): its width the front's (S) at the part's
+//            front half, narrowing or widening to the back's (N, seen from behind: mirrored) at its back; N's row only where
+//            it has the front's runs within AGREE px of them (a foot the back view draws elsewhere keeps S's)
+//   deep     the row's front and back depths, each its own, from the profiles: E's row (the figure turned to +u, its
+//            front on the right) and W's (turned to -u, its front on the left), their mean where they agree within AGREE
+//            px, else E's; a part no deeper than it is wide (as drawn: DEPTH), so a foot is no slab the body's depth
+//   round    a part's section is a superellipse in that box: no voxel but under the front's ink, none missing there
+//   legs     the rows under the hem (the last row at least HEM of the widest): the 39° art draws feet that stand
+//            forward to the left of the body; here they stand under the hem's middle (moved only by 2 px or more)
+// Each surface is coloured from the view that faces it (S the front, N the back, E the -u side, W the +u side), a
+// column outside that view's row taking its nearest; the back of a part from N's own run for it (stretched over the
+// part where N draws it elsewhere), mirrored, or not when N is drawn as the front's twin.
 // k, depth: the voxels a frame pixel, the profile's squeeze (the 3D view carves at 1, 1 and scales in its shader: no
 // resampling speckle). A colour on the hull's rim is the view's ink inside its outline (ink), not the outline's black.
-// tilt: each view as the 39° view sees it (TILT, rows a unit of depth toward its viewer: the views' tops are the
-// figure's top, not a band above its face); 0 for views seen level.
+// tilt: each view as the 39° view sees it (carveSeen); 0, the 3D view's, for views seen level.
+const AGREE = 2, HEM = 0.75, ROUND = 2.6;
+const runsOf = row => { const o = []; for (let c = 0; c < row.length; c++) if (row[c] !== '.') { const a = c; while (c + 1 < row.length && row[c + 1] !== '.') c++; o.push([a, c]); } return o; };
+const midOf = m => { let a = Infinity, b = -Infinity; for (const row of m) for (let c = 0; c < row.length; c++) if (row[c] !== '.') { a = Math.min(a, c); b = Math.max(b, c); } return (a + b) / 2; };
 export function carve(F, f = 0, k = FIG, depth = DEPTH, tilt = 0) {
+  if (tilt) return carveSeen(F, f, k, depth, tilt);
+  const S = F.S[f], N = F.N[f], E = F.E[f], Wf = F.W[f], h = S.length, K = 1 / depth;
+  const cS = midOf(S), cN = midOf(N), cE = midOf(E), cW = midOf(Wf), rS = S.map(runsOf), rN = N.map(runsOf), rE = E.map(runsOf), rW = Wf.map(runsOf);
+  const ext = runs => (runs.length ? [runs[0][0], runs.at(-1)[1]] : null), clamp = (x, [a, b]) => Math.max(a, Math.min(b, x));
+  // the legs' rows, and how far they move to stand under the hem
+  const wide = Math.max(...rS.map(x => (x.length ? x.at(-1)[1] - x[0][0] + 1 : 0)));
+  let hem = h - 1;
+  while (hem > 0 && (!rS[hem].length || rS[hem].at(-1)[1] - rS[hem][0][0] + 1 < HEM * wide)) hem--;
+  const legs = ext(rS.slice(hem + 1).flat().sort((p, q) => p[0] - q[0] || p[1] - q[1])), feet = legs && [legs[0], Math.max(...rS.slice(hem + 1).flat().map(x => x[1]))];
+  const off = feet && rS[hem].length ? (rS[hem][0][0] + rS[hem].at(-1)[1] - feet[0] - feet[1]) / 2 : 0, shift = Math.abs(off) >= 2 ? off : 0;
+  // a row's depths from the profiles, about the profiles' middle (px, the front positive); a row they leave empty takes its nearest
+  const dep = S.map((_, r) => {
+    const e = ext(rE[r]), w = ext(rW[r]), a = e && [e[0] - cE - 0.5, e[1] - cE + 0.5], b = w && [cW - w[1] - 0.5, cW - w[0] + 0.5];
+    return a && b && Math.abs(a[0] - b[0]) <= AGREE && Math.abs(a[1] - b[1]) <= AGREE ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : a ?? b;
+  });
+  for (let r = 0; r < h; r++) for (let d = 1; !dep[r] && d < h; d++) dep[r] = dep[r - d] ?? dep[r + d] ?? null;
+  // a back view drawn as the front's twin (the watchman's: its lantern on the same side of the frame) is not seen from
+  // behind: its columns are the front's, not their mirror. So when the rows' ends say, plainly
+  let em = 0, eu = 0;
+  rS.forEach((runs, r) => { const s = ext(runs), n = ext(rN[r]); if (!s || !n) return;
+    em += Math.abs(cN - n[1] - (s[0] - cS)) + Math.abs(cN - n[0] - (s[1] - cS)); eu += Math.abs(n[0] - cN - (s[0] - cS)) + Math.abs(n[1] - cN - (s[1] - cS)); });
+  const twin = eu < em / 2 && em - eu > h / 2, nAt = twin ? x => x - cS + cN : x => cS + cN - x; // S's column x in N
+  // the parts of a row: the front's run [a, b], the back's run for it (nb: N's columns, for its colours), its box
+  // across at the front (x0, x1: S's columns) and at the back (y0, y1), deep (v0, v1: profile px)
+  const parts = rS.map((runs, r) => runs.map(([a, b], i) => {
+    const same = rN[r].length === runs.length, nb = same ? rN[r][twin ? i : runs.length - 1 - i] : ext(rN[r]), sh = r > hem ? shift : 0;
+    const m = same ? [nb[0], nb[1]].map(nAt).sort((p, q) => p - q).map((x, j) => x + j - 0.5 + sh) : null, x0 = a - 0.5 + sh, x1 = b + 0.5 + sh; // N's run in S's columns
+    const near = m && Math.abs(m[0] - x0) <= AGREE + 1 && Math.abs(m[1] - x1) <= AGREE + 1, [d0, d1] = dep[r] ?? [-(b - a + 1) / 2, (b - a + 1) / 2];
+    const half = Math.min((d1 - d0) / 2, (b - a + 1) / DEPTH / 2), vc = (d0 + d1) / 2;
+    const far = (b - a) && nb ? (nb[1] - nb[0]) / (b - a) : 0; // N's run stretched over the part
+    return { a, b, nb, sh, nOf: c => (near ? Math.round(nAt(c)) : twin ? nb[0] + Math.round((c - a) * far) : nb[1] - Math.round((c - a) * far)), x0, x1, y0: near ? m[0] : x0, y1: near ? m[1] : x1, v0: vc - half, v1: vc + half };
+  }));
+  const inside = (t, a, b) => Math.abs((t - (a + b) / 2) / ((b - a) / 2)) ** ROUND;
+  // the part a point of the frames lies in (u, v: px off the middle, z: px up), or undefined
+  // (a voxel is the pixel it samples in the front and in the profile: tested at that pixel's middle, so a part is as
+  // round on its left as on its right)
+  const partAt = (u, v, z) => { const y = Math.round(cE + v * K) - cE; return parts[h - 1 - z]?.find(p => { const c = Math.round(cS + u - p.sh); if (c < p.a || c > p.b) return false;
+    const t = Math.max(0, Math.min(1, 2 * (y - p.v0) / (p.v1 - p.v0))); // the front's width from the part's middle on
+    return inside(c + p.sh, p.y0 + (p.x0 - p.y0) * t, p.y1 + (p.x1 - p.y1) * t) + inside(y, p.v0, p.v1) <= 1; }); };
+  const R = Math.max(S[0].length, E[0].length) / 2 + 1 + Math.abs(shift), b = new VoxBuf(), Rk = Math.round(R * k), Z = Math.round(h * k) + 1, d = 1 / k;
+  for (let z = 0; z < Z; z++) for (let u = -Rk; u <= Rk; u++) for (let v = -Rk; v <= Rk; v++) {
+    const fu = u / k, fv = v / k, fz = fl(z / k), p = partAt(fu, fv, fz); // the frames' point this voxel samples
+    if (!p) continue;
+    const r = h - 1 - fz, cs = clamp(Math.round(cS + fu - p.sh), [p.a, p.b]), eE = ext(rE[r]), eW = ext(rW[r]);
+    // each face's colour from the view that faces it, at that view's row (N: the figure turned round, W: to -u)
+    const c = (!partAt(fu, fv + d, fz) && ink(S, r, cs))
+      || (!partAt(fu, fv - d, fz) && p.nb && ink(N, r, clamp(p.nOf(cs), p.nb)))
+      || (!partAt(fu - d, fv, fz) && eE && ink(E, r, clamp(Math.round(cE + fv * K), eE))) || (!partAt(fu + d, fv, fz) && eW && ink(Wf, r, clamp(Math.round(cW - fv * K), eW)))
+      || ink(S, r, cs);
+    b.put(u, v, z, c, 0, 1);
+  }
+  return b;
+}
+// The same seen from above (tilt: TILT, rows a unit of depth toward each view's viewer): a voxel stays where the front
+// and the profile both have ink at its row, inside the row's superellipse; the views' tops are the figure's top, not a
+// band above its face. Not the 3D view's: its figures' faces came out broken.
+function carveSeen(F, f, k, depth, tilt) {
   const S = F.S[f], N = F.N[f], E = F.E[f], Wf = F.W[f], h = S.length, row = rowAt(h, tilt);
   const mid = m => { let a = Infinity, b = -Infinity; for (const row of m) for (let c = 0; c < row.length; c++) if (row[c] !== '.') { a = Math.min(a, c); b = Math.max(b, c); } return (a + b) / 2; };
   const cS = mid(S), cN = mid(N), cE = mid(E), cW = mid(Wf), K = 1 / depth, R = Math.max(S[0].length, E[0].length) / 2 + 1;

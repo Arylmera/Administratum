@@ -1,6 +1,11 @@
 // The 3D view's voxels (vox3d.js): a buffer's cells and their greedy mesh.
 import assert from 'node:assert/strict';
-import { VoxBuf, meshOf, vkey, halfOf, standOff, reliefOf, cableInto, ink, seated, carve } from './vox3d.js';
+import { VoxBuf, meshOf, vkey, halfOf, standOff, reliefOf, cableInto, ink, seated, seatOf, carve, DEPTH } from './vox3d.js';
+import { magosVox } from './hall3d.js';
+import { hallOf } from './layout.js';
+import { setTheme } from './theme.js';
+import { SCRIBE39, ADEPT39, WATCH39, loadAllArt } from './sprites.js';
+await loadAllArt(); // sprites.js loads the active theme's art only: the Magos is checked in every world that draws its own
 
 const grey = () => [0.5, 0.5, 0.5];
 { // a solid cube of one colour: its 54 outer cell faces merged into 6 quads, the inner ones never drawn
@@ -86,13 +91,64 @@ const grey = () => [0.5, 0.5, 0.5];
   assert.equal(ink(m, 1, 1), 'r');
   assert.equal(ink(m, 0, 0), null);
 }
-{ // a seated figure: centred, its front the art, its back the robe, its legs (under the seat) brought forward
-  const map = ['.aaa.', 'aaaaa', 'aaaaa', 'aaaaa', '.b.b.'], b = seated(map, { cap: 1, seat: 1, legs: 5, back: 'r' });
-  const at = (u, v, z) => b.vox.get(vkey(u, v, z))?.c;
-  assert.equal(at(0, 1, 2), 'a', 'front: the art');
-  assert.equal(at(0, -1, 2), 'r', 'back: the robe');
-  assert.equal(at(-1, 5, 0), 'b', 'a leg before the seat');
-  assert.equal(at(-1, 0, 0), undefined, 'not under the torso');
+{ // a seated figure: the art over its legs sits on the seat, its front the art, its back the robe; the legs are a
+  // real pose: thighs lying on the seat from the torso to the knees, shins down to the floor before the seat's front,
+  // feet on the floor. A hand drawn against the lap stays with the arm; a staff outside the armrests reaches the floor
+  const map = [
+    '....aaaaaaaa..s.',
+    '....aaaaaaaa..s.',
+    '....aaaaaaaa..s.',
+    'hhhhaaaaaaaa..s.',
+    'hhhhhkkkkkk...s.', // the lap's first row, an outline: the hand's run touches the legs
+    '.....bccccb...s.',
+    '.....ff..ff...s.'];
+  const seat = 5, lap = 3, front = 4, thigh = 2, shin = 1, b = seated(map, { cap: 1, seat, lap, front, thigh, shin, span: [4, 12], back: 'r' });
+  const at = (u, v, z) => b.vox.get(vkey(u, v, z))?.c, all = [...b.vox.values()], knee = front + shin; // the shins' middle
+  assert.equal(at(0, 1, seat + 2), 'a', 'front: the art');
+  assert.equal(at(0, -1, seat + 2), 'r', 'back: the robe');
+  assert.equal(Math.min(...all.filter(p => p.c === 'a').map(p => p.z)), seat, 'the row over the legs sits on the seat');
+  for (let v = 2; v < front; v++) {
+    assert.equal(at(0, v, seat), 'c', `a thigh lies on the seat at v ${v}, its colour the leg's first under the lap's outline`);
+    assert.equal(at(0, v, seat - 1), undefined, `nothing hangs under the thigh at v ${v}: the seat is there`);
+    assert.equal(at(0, v, seat + thigh), undefined, `a thigh is ${thigh} thick at v ${v}`);
+  }
+  for (let z = 0; z < seat + thigh; z++) assert.ok(at(0, knee, z) || at(-2, knee, z), `a shin stands at z ${z}, before the seat's front`);
+  assert.ok(all.filter(p => p.z < seat && p.u >= -3 && p.u < 3).every(p => p.v >= front), 'no leg under the seat (the legs: columns 5 to 10): the shins are before its front');
+  assert.equal(at(-3, knee, 0), 'f', 'a foot on the floor');
+  assert.equal(at(-3, knee + shin + 2, 0), 'f', 'its toe before the shin');
+  assert.equal(at(-3, knee + shin + 2, 2), undefined, 'the shin above it is no longer than drawn');
+  assert.equal(at(0, knee, 1), 'c', "the art's rows from the floor up");
+  const hands = all.filter(p => p.c === 'h');
+  assert.ok(hands.length && hands.every(p => p.v <= 1), 'the hand against the lap stays with the arm, not on the knees');
+  assert.equal(at(6, 0, 0), 's', 'what stood on the ground (a staff) reaches the floor');
+  assert.equal(at(6, 0, 6 + seat - lap), 's', 'and is lifted with the torso');
+  assert.equal(seated(map, { cap: 1 }).vox.size, seated(map, { cap: 1, seat: 0, lap: 0 }).vox.size, 'no lap: the whole frame as it stands');
+}
+{ // a seat as its sitter needs it: its top under the torso, its front edge, the room between the armrests
+  const t = new VoxBuf(), fill = (u0, u1, v0, v1, z0, z1) => { for (let u = u0; u < u1; u++) for (let v = v0; v < v1; v++) for (let z = z0; z < z1; z++) t.put(u, v, z, 'w'); };
+  fill(0, 20, 0, 12, 0, 6); fill(0, 3, 2, 10, 6, 9); fill(17, 20, 2, 10, 6, 9); fill(4, 16, 0, 2, 6, 14); fill(6, 14, 12, 14, 0, 2); // seat, armrests, back, a step before it
+  assert.deepEqual(seatOf(t, 10, 5), { seat: 6, front: 9, span: [3, 17] });
+  assert.equal(seatOf(t, 40, 5), null, 'nothing under the sitter');
+}
+{ // the Magos of every world on its throne (hall3d.js magosVox, the real art and the real throne): the art over the
+  // legs sits on the seat, thighs lie on it up to the shins, the shins stand on the floor before the seat's front
+  const hall = hallOf(0);
+  let n = 0;
+  for (const id of ['tier2', 'cyber', 'orbital', 'tower', 'vault', 'darwin']) {
+    setTheme(id);
+    const m = magosVox(hall), { seat, front } = m.seat, P = [...m.b.vox.values()], has = (u, v, z) => m.b.vox.has(vkey(u, v, z));
+    assert.ok(seat >= 10 && front >= 10, `${id}: the throne has a seat under the Magos (${seat} high, ${front} to its front)`);
+    const shins = P.filter(p => p.z === 0 && p.v >= front), us = [...new Set(shins.map(p => p.u))];
+    assert.ok(us.length >= 6, `${id}: feet on the floor before the seat (${us.length} columns)`);
+    const legs = us.filter(u => { const v = Math.min(...shins.filter(p => p.u === u).map(p => p.v)); for (let z = 0; z < seat; z++) if (!has(u, v, z) && !has(u, v + 1, z) && !has(u, v + 2, z)) return false; return true; });
+    assert.ok(legs.length >= 6, `${id}: shins from the floor to the seat's height (${legs.length} columns)`);
+    const lying = us.filter(u => { for (let v = 3; v < front; v++) if (!has(u, v, seat)) return false; return true; });
+    assert.ok(lying.length >= 6, `${id}: thighs on the seat from the torso to its front (${lying.length} columns)`);
+    assert.ok(!P.some(p => p.z < seat && p.v > 7 && p.v < front), `${id}: nothing of the Magos inside the seat's front`);
+    n++;
+  }
+  assert.equal(n, 6);
+  setTheme('tier2');
 }
 { // seen from above (tilt): a frame's pixel lies along the line of sight, its front voxel higher than its back one, so
   // the art's top band is the figure's top and its face comes up; level (tilt 0) as before
@@ -113,5 +169,54 @@ const grey = () => [0.5, 0.5, 0.5];
   const vf = Math.max(...cs.filter(p => p.u === 0).map(p => p.v));
   assert.ok(cs.filter(p => p.u === 0 && p.v === vf).every(p => p.c === 'a'), 'the front is the face');
   assert.ok(Math.max(...cs.map(p => p.z)) < Math.max(...[...carve(H4, 0, 1, 1, 0).vox.values()].map(p => p.z)), 'lower than seen level: no halo');
+}
+// ---- a figure carved level from its four views (the 3D view's scribes, adepts and watchman) ----
+const line = (n, a, b, ch = 'a') => '.'.repeat(a) + ch.repeat(b - a + 1) + '.'.repeat(n - 1 - b);
+const ends = (b, z, u = 0) => { const vs = [...b.vox.values()].filter(p => p.z === z && p.u === u).map(p => p.v); return [Math.min(...vs), Math.max(...vs)]; };
+{ // deep as the profiles say, row by row, the front and the back each its own: E's row (the front on its right) and
+  // W's (the front on its left) agree on a belly at the front of one row, a hump at the back of another
+  const S = [...Array(6)].map(() => line(12, 2, 9)), prof = (belly, hump) => [...Array(6)].map((_, r) => (r === 2 ? belly : r === 3 ? hump : line(12, 3, 8)));
+  const F = { S: [S], N: [S], E: [prof(line(12, 3, 10), line(12, 1, 8))], W: [prof(line(12, 1, 8), line(12, 3, 10))] }, b = carve(F, 0, 1, 1);
+  const [back, front] = ends(b, 5), [bellyBack, belly] = ends(b, 3), [hump, humpFront] = ends(b, 2);
+  assert.equal(front - back + 1, 6, "a plain row: the profile's 6 px deep");
+  assert.deepEqual([belly - front, bellyBack - back], [2, 0], 'the belly: 2 further forward, the back where it was');
+  assert.deepEqual([hump - back, humpFront - front], [-2, 0], 'the hump: 2 further back, the front where it was');
+}
+{ // the legs: feet the 39° art draws forward to the left stand under the hem's middle, forward as E draws them (W, that
+  // draws them where E does, would have them behind: where the profiles disagree E alone is believed); a foot is no
+  // deeper than it is wide, not a slab of the profile's depth; two feet, each whole
+  const S = [0, 1, 2, 3].map(() => line(12, 2, 9)).concat(Array(2).fill('ff.ff.......')), prof = [0, 1, 2, 3].map(() => line(12, 3, 8)).concat(Array(2).fill(line(12, 6, 10, 'f')));
+  const b = carve({ S: [S], N: [S.map(r => [...r].reverse().join(''))], E: [prof], W: [prof] }, 0, 1, 1), P = [...b.vox.values()], mean = (ps, k) => ps.reduce((a, p) => a + p[k], 0) / ps.length;
+  const feet = P.filter(p => p.z < 2), body = P.filter(p => p.z >= 2), us = [...new Set(feet.map(p => p.u))].sort((a, c) => a - c);
+  assert.ok(feet.every(p => p.c === 'f') && body.every(p => p.c === 'a'), 'each part its own art');
+  assert.ok(Math.abs(mean(feet, 'u') - mean(body, 'u')) <= 0.5, `the feet under the body's middle (${mean(feet, 'u')} against ${mean(body, 'u')})`);
+  assert.deepEqual(us, [-1, 0, 2, 3], 'two feet, 2 wide, 1 apart (the body: -3 to 4)');
+  assert.ok(mean(feet, 'v') - mean(body, 'v') >= 1, `forward, as E draws them (${mean(feet, 'v') - mean(body, 'v')})`);
+  for (const u of us) { const [v0, v1] = ends(b, 0, u); assert.ok(v1 - v0 + 1 <= Math.ceil(2 / DEPTH) && feet.filter(p => p.u === u && p.z === 0).length === v1 - v0 + 1, `the foot at ${u}: whole, ${v1 - v0 + 1} deep, the profile draws 5`); }
+}
+{ // the back from N. A true back view (mirrored: a bump on the front's right is on N's left) and a back drawn as the
+  // front's twin (the watchman's lantern: on N's right too) both colour the bump's back with N's bump
+  const S = [0, 1, 2, 3, 4, 5].map(r => line(8, 2, 7) + (r === 2 || r === 3 ? 'LL' : '..')), E = [...Array(6)].map(() => line(10, 2, 7));
+  const mirrored = [0, 1, 2, 3, 4, 5].map(r => (r === 2 || r === 3 ? 'QQ' + line(8, 0, 5, 'n') : '..' + line(8, 0, 5, 'n')));
+  const twin = [0, 1, 2, 3, 4, 5].map(r => line(8, 2, 7, 'n') + (r === 2 || r === 3 ? 'QQ' : '..'));
+  for (const [tag, N] of [['mirrored', mirrored], ['twin', twin]]) {
+    const b = carve({ S: [S], N: [N], E: [E], W: [E] }, 0, 1, 1), rear = (u, z) => [...b.vox.values()].filter(p => p.u === u && p.z === z).sort((p, q) => p.v - q.v)[0]?.c;
+    const [bump] = [...b.vox.values()].filter(p => p.c === 'L').map(p => p.u).sort((p, q) => q - p);
+    assert.equal(rear(bump - 1, 3), 'Q', `${tag}: the bump's back is N's bump`);
+    assert.equal(rear(bump - 5, 3), 'n', `${tag}: the body's back is N's body`);
+    assert.equal(rear(bump - 5, 0), 'n', `${tag}: a plain row`);
+  }
+}
+{ // the shipped figures, every frame and rank: from the front the figure is the front view's ink, pixel for pixel (no
+  // hole, no stray voxel), its feet on the floor
+  let n = 0;
+  for (const [name, B] of Object.entries({ SCRIBE39, ADEPT39, WATCH39 })) for (const [rank, F] of Object.entries({ base: B, ...B.rank })) F.S.forEach((S, i) => {
+    const b = carve(F, i, 1, 1), P = [...b.vox.values()], h = S.length, tag = `${name} ${rank} ${i}`;
+    const shown = [...Array(h)].map((_, r) => new Set(P.filter(p => p.z === h - 1 - r).map(p => p.u)).size), drawn = S.map(row => row.replace(/\./g, '').length);
+    assert.deepEqual(shown, drawn, `${tag}: a voxel column a pixel of the front view, row by row`);
+    assert.ok(P.every(p => p.z >= 0 && p.z < h && p.c), `${tag}: inside the frame's height, every voxel coloured`);
+    n++;
+  });
+  assert.ok(n >= 21, `the frames carved: ${n}`);
 }
 console.log('vox3d ok');

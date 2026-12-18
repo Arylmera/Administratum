@@ -105,7 +105,7 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="console"></a>`CONSOLE` | 14×10 | Adept console, one per subagent. Source: `ui/art/tower/workstations.png`, drawn by scene.js | <img src="tower/CONSOLE.png" height="80"> |
 | <a id="console-unlit"></a>`CONSOLE.unlit` | 14×10 | CONSOLE, unlit. Source: `ui/art/tower/workstations.png` | <img src="tower/CONSOLE.unlit.png" height="80"> |
 | <a id="cogitator"></a>`COGITATOR` | 82×50 | Cogitator bank on the back wall: where shell commands run. Source: `ui/art/tower/cogitator.png`, drawn by props.js, scene.js, scene39.js | <img src="tower/COGITATOR.png" height="160"> |
-| <a id="throne"></a>`THRONE` | 20×20 | The Magos's throne (Sanctum). Source: `ui/art/tower/sanctum.png`, drawn by props.js, scene.js | <img src="tower/THRONE.png" height="160"> |
+| <a id="throne"></a>`THRONE` | 20×20 | The Magos's throne (Sanctum). Source: `ui/art/tower/sanctum.png`, drawn by hall3d.js, props.js, scene.js | <img src="tower/THRONE.png" height="160"> |
 | <a id="lord_desk"></a>`LORD_DESK` | 44×13 | The Magos's desk, petitions queue before it. Source: `ui/art/tower/sanctum.png`, drawn by isohall.js, props.js, scene.js | <img src="tower/LORD_DESK.png" height="104"> |
 | <a id="cog_mech"></a>`COG_MECH` | 20×18 | Cog Mechanicus above the throne. Source: `ui/art/tower/sanctum.png`, drawn by props.js, scene.js | <img src="tower/COG_MECH.png" height="144"> |
 | <a id="seal"></a>`SEAL` | 6×10 | Purity seals on the lord desk. Source: `ui/art/tower/sanctum.png`, drawn by isohall.js, props.js | <img src="tower/SEAL.png" height="80"> |
