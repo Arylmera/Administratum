@@ -29,4 +29,55 @@ planet low in the sky, far stations. No city and no ground (`vista3d: "none"`).
 
 ## As built
 
-(filled at the end)
+- **Layers** (`tools/vista_art/orbital.mjs`): far, seven tiny distant stations; mid, a ring station seen nearly edge on
+  (the layer's landmark), a modular station on a truss spine with two solar wing pairs, a node tower and dish, a docking
+  arm with a shuttle, a transfer ship; near, a cruiser passing, a solar array on a truss with a radiator, cargo pods, a
+  utility craft; low, the station's own lower girder across the layer (periodic in 544), the void under it. Nothing
+  stands on a ground. 'f' only for engine glows and beacons.
+- **Sky** (the `sky` export, merged by `tools/vista_art.mjs` since d812251): an Earth 128 px (ocean '5', cloud '6',
+  land '7', a curved terminator, the dark side in '1'), `x 0.72, up 52, az 160, el 12`; a moon 14 px, `x 0.2, up 150,
+  az 230, el 34`; stars at density 0.003.
+- **Inks**: space near black, a faint blue nebula glow at the horizon (`sky[1]`) so the stations read as silhouettes;
+  slots 1 to 3 darker than the haze (the gate), slot 4 the sunlit edges, slots 5 to 7 the planet, the same slots by day
+  and night. `vista3d: "none"`.
+- **Landmarks** (`tools/vista39_art/orbital.mjs`): cruiser (S, E, N with lit engines, T wedge plan), ring (a torus by
+  its T plan, hub, masts), spar (a truss mast with module arms at three heights, solar wings, a beacon). They **float**:
+  their views keep clear bottom rows (40 to 62), so the carved hull starts that high above the sea. No mechanism change.
+- **Window** (coordinator Q2 a): the walls art is unchanged. The porthole keeps its own Earth; the glass silhouette
+  darkens that Earth where the mid and near stations stand behind it (checked in the browser: 36 to 192 glass px
+  covered per window). `windowVistaDay` / `windowVistaNight` were not needed.
+
+### Proof
+
+Each perturbation was made, seen red, and reverted:
+
+| # | Perturbation | Red |
+|---|---|---|
+| P1 | an extra slot `8` by day only | `orbital: ink.vistaNight has the same extra slots as vistaDay` |
+| P2 | night slot 3 lighter than the haze | `orbital: ink.vistaNight.haze #070a11 lighter than slot 3 #202838` |
+| P3 | night lit `#ff2010` | `orbital: ink.vistaNight.lit #ff2010 is not red` |
+| P4 | the low lamps on an odd column | `orbital vista low: the window at 25,6 is a whole 2x2 cell on the even grid` |
+| P5 | beacons 40x20 of 'f' | the write refused: `'mid': 2402 'f' pixels, 37.2 % of its ink: at most 1.5 %` |
+| P6 | one landmark only | `orbital/vista39: 1 landmarks, 2 to 4` |
+| P7 | `vista3d` removed | `orbital vista far: the tower at x 14..35 stands on one base` (the tower contract applies again) |
+| P8 | night lit `#202428`, under the hazed cloud slot | the write refused: `'sky earth': slot '6', hazed, is brighter than the ink's lit or red` |
+
+A white cloud slot (`6` `#ffffff`) alone did not turn P8 red: hazed, it stays under the night lit. The gate is
+correct; the perturbation had to cross the limit.
+
+Whole suite: 63 test files (`ui/*.test.mjs`, `orca-plugin/*.test.mjs`), 63 passed.
+
+### Deltas from the spec
+
+- The planet is an Earth, not "a banded or cratered world", so it agrees with the porthole's Earth and the theme's
+  "Low Earth Orbit" (coordinator Q2 a).
+- A floating landmark is open underneath (`ui/vista3d.js` `landBoxesOf` draws no underside). The default camera looks
+  down and never shows it.
+- In 3D the void below the horizon is the haze sea, a flat near-black blue: the stars show only above the horizon (the
+  sky pass). Looking down, there are no stars under the station.
+
+### Open questions
+
+- In 3D, the Earth looks taller than it is wide at a low pitch (the sky body's projection); the mechanism's, not the
+  art's.
+- The night share of lit windows (D20) is left to the user's eye.
