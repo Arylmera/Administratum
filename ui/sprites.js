@@ -275,8 +275,9 @@ export const SKULL39 = {}, SKULL39_AT = {};
 export const WATCH39 = {}, WATCH39_AT = {};
 export const MAILBOX39 = {}, MAILBOX39_AT = {};
 // The vista, the world outside the hall (spec 2026-12-19-vista-design.md): its layers, back to front, by layer
-// { rows, horizon } (horizon: the frame's row on the view's horizon, art px). Whole: the sheet of the folder that draws the
-// window (wallart.js pairs it the same way), never merged with the base's; empty for a theme whose own window has no vista.
+// { rows, horizon } (horizon: the frame's row on the view's horizon, art px). Whole, never merged with the base's: the
+// theme's own vista always (its folder's, else the folder it borrows, artOf: D18); without one, the base's where its
+// window is the base's, and empty (the plates) where its window is its own. The window glass samples whichever it is.
 export { VISTA_LAYERS }; // artcheck.js holds the list (it checks the names)
 export const VISTA = {};
 const walker39 = sheet => Object.fromEntries(DIRS39.map(d => [d, walk39(sheet, d)]));
@@ -318,7 +319,7 @@ function useArt(id) {
   refill(ADEPT, { ...walker(S.adept), marks: marksOf(S.adept.frames, n => own('adept', n, 'down 0')), rank: rankLayer('adept', S.adept.frames, same('adept')) }); refill(ADEPT_AT, { ...anchorsOf(S.adept), rank: rankAt('adept', 'down 0') });
   refill(MAGOS, { body: S.magos.frames.body, arm: S.magos.frames.arm, claw: own('magos', 'claw', 'body') ? S.magos.frames.claw : undefined }); refill(MAGOS_AT, anchorsOf(S.magos));
   refill(WATCH, { ...walker(S.watch), ring: S.watch.frames.ring }); refill(WATCH_AT, anchorsOf(S.watch));
-  const winDir = src('walls', 'WINDOW'), vista = winDir === 'walls' ? base.vista : themed[winDir.slice(0, winDir.indexOf('/'))]?.vista;
+  const vista = themed[id]?.vista ?? themed[dir]?.vista ?? (src('walls', 'WINDOW') === 'walls' ? base.vista : undefined);
   refill(VISTA, Object.fromEntries(VISTA_LAYERS.filter(l => vista?.frames[l]).map(l => [l, { rows: vista.frames[l], horizon: vista.anchors[l]?.horizon }])));
   for (const f of FAMILIES39) {
     const sheet = resolve39(f, themed[dir]?.[f], base[f], `theme '${id}'`), [obj, at] = EXPORT39[f], complete = Object.keys(sheet.frames).length > 0;

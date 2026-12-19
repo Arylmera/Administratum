@@ -133,8 +133,9 @@ for (const l of VISTA_LAYERS) {
   rows.forEach((r, j) => { const bad = r.replace(/[1234w.]/g, ''); assert.equal(bad, '', `vista ${l}: row ${j} has '${bad[0]}', not a layer char`); });
 }
 assert.ok(!FAMILIES39.includes('vista'), 'the vista is not a 39° family');
-// Which themes show it: the vista drawn by the folder that draws WINDOW (base art: B-E; own windows: none yet). The
-// sheet is whole: the base's own rows, never a merge.
+// Which vista a theme shows (D18): its own (its folder's, else the folder it borrows) always; without one, the base's
+// where its windows are the base's (B-E today), none where its windows are its own (the plates). The sheet is whole:
+// one sheet's own rows, never a merge.
 await loadAllArt();
 const was = T.id, baseVista = ids => ids.forEach(id => {
   setTheme(id);
@@ -150,16 +151,16 @@ baseVista(WITH);
 for (const id of WITHOUT) { setTheme(id); assert.equal(Object.keys(VISTA).length, 0, `${id}: own windows, no vista yet`); }
 {
   const one = { frames: { far: ['11..', '1111'] }, anchors: { far: { horizon: 1 } }, tiles: {}, meta: {} };
-  ART.themed.forge.vista = one; // a theme with the base window and a vista of its own: the base vista, unmerged
-  try { baseVista(['forge']); } finally { delete ART.themed.forge.vista; }
-  ART.themed.cyber.vista = one; // the window from cyber/: that folder's vista, whole (cyber, and corpo through artOf)
-  try {
-    for (const id of ['cyber', 'corpo']) {
-      setTheme(id);
-      assert.deepEqual(Object.keys(VISTA), ['far'], `${id}: only the frame its folder draws`);
-      assert.equal(VISTA.far.rows, one.frames.far); assert.equal(VISTA.far.horizon, 1);
-    }
-  } finally { delete ART.themed.cyber.vista; }
+  const ownVista = id => {
+    setTheme(id);
+    assert.deepEqual(Object.keys(VISTA), ['far'], `${id}: its own vista, whole: only the frame it draws`);
+    assert.equal(VISTA.far.rows, one.frames.far, `${id}: its own rows`); assert.equal(VISTA.far.horizon, 1, `${id}: its own horizon`);
+  };
+  assert.equal(ART.themed.forge.walls?.frames.WINDOW, undefined, 'forge keeps the base window (the fixture needs it)');
+  ART.themed.forge.vista = one; // the base window and a vista of its own: its own wins, unmerged
+  try { ownVista('forge'); baseVista(['xenos']); } finally { delete ART.themed.forge.vista; }
+  ART.themed.cyber.vista = one; // its own window and its own vista: its own (cyber, and corpo through artOf)
+  try { for (const id of ['cyber', 'corpo']) ownVista(id); } finally { delete ART.themed.cyber.vista; }
 }
 setTheme(was);
 console.log('sprites ok');
