@@ -329,4 +329,11 @@ setTheme('tier2');
     assert.notEqual(own.prefs.cat.status, TEXT.prefs.cat.status, `${id}: its own Status tab`);
   }
 }
+// vista3d (spec D17) rides from the theme to T: "none" for a world with no city, unset elsewhere (the reader's default)
+defineTheme({ id: 'test-void', name: 'Void', vista3d: 'none' });
+assert.equal(resolve(THEMES['test-void']).vista3d, 'none');
+setTheme('test-void');
+assert.equal(T.vista3d, 'none', 'T carries the vista3d of the theme');
+setTheme('tier2');
+assert.equal(T.vista3d, undefined, 'and drops it on a theme without one');
 console.log('theme ok');

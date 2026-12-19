@@ -232,7 +232,7 @@ export function resolve(t) {
   for (const [k, r] of Object.entries((t.world ?? 'w40k') === 'w40k' ? TIER_II.rank : RANK_BASE)) rank[k] = { robe: { ...r.robe, ...t.rank?.[k]?.robe }, adept: { ...r.adept, ...t.rank?.[k]?.adept } };
   const ink = inkOf(px);
   if (t.ink) Object.assign(ink, typeof t.ink === 'function' ? t.ink(px) : t.ink);
-  return { id: t.id, name: t.name, px, sash: t.sash ?? [...TIER_II.sash], rank, ink, light: { ...LIGHT, ...t.light }, ui: { ...t.ui }, text: { ...merge(TEXT, t.text), inRooms: roomsWords(t.text) } };
+  return { id: t.id, name: t.name, px, sash: t.sash ?? [...TIER_II.sash], rank, ink, light: { ...LIGHT, ...t.light }, ui: { ...t.ui }, text: { ...merge(TEXT, t.text), inRooms: roomsWords(t.text) }, vista3d: t.vista3d };
 }
 
 // The active theme, read at draw time (T.ink.brass). T.px, T.ink and T.light are the same objects for the app's
@@ -246,7 +246,7 @@ export function setTheme(id) {
   const next = resolve(THEMES[id] ?? TIER_II);
   if (next.id === T.id) return;
   Object.assign(T.px, next.px); Object.assign(T.ink, next.ink); Object.assign(T.light, next.light);
-  Object.assign(T, { id: next.id, name: next.name, sash: next.sash, rank: next.rank, ui: next.ui, text: next.text, gen: T.gen + 1 });
+  Object.assign(T, { id: next.id, name: next.name, sash: next.sash, rank: next.rank, ui: next.ui, text: next.text, vista3d: next.vista3d, gen: T.gen + 1 });
   for (const f of listeners) f(T);
 }
 // Switches to theme `id` once what it draws with is in: a loader (beforeTheme: sprites.js, its art) returns a promise while
