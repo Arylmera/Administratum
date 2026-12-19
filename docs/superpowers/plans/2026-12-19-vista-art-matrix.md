@@ -96,7 +96,7 @@ No new test: the existing gates walk every themed vista and vista39 once `matrix
   the theme's flame`); P9 day lit `#ff2e2e` (`is not red`); P10 night haze `#08100a` (`lighter than slot 3`); P11
   slot 5 dropped from night (`same extra slots`); P12 a `windowVistaDay` key `q` (`a slot of ink.windowDay`). P1-P3
   and P7 are refused by the generators first; the sheet was written past them to prove the art test's own red.
-- Shots in `%LOCALAPPDATA%\Tempista-p1\shots\` (`matrix-*`). Sprite viewer: `matrix-sprites-far.jpg`,
+- Shots in `%LOCALAPPDATA%\Temp\vista-p1\shots\` (`matrix-*`). Sprite viewer: `matrix-sprites-far.jpg`,
   `matrix-sprites-mid-pass2.jpg`, `matrix-sprites-low.jpg`, `matrix-sprites-vista39-spire.jpg`,
   `matrix-sprites-vista39-monolith-before.jpg`, `matrix-sprites-vista39-monolith-after.png`,
   `matrix-sprites-vista39-relay.jpg`. 39°: `matrix-39-day-pass1-corner.png`, `matrix-39-day-pass2-corner.png`,
