@@ -82,7 +82,7 @@ const inkOf = px => ({
   // the haze, the deep shadow, a lit window (ui/art/vista; themepack.js checkTheme wants each complete, #rrggbb)
   // the vista is a dark backdrop at every hour (user 2026-12-19): day is a smoggy dusk, night near black
   vistaDay: { 1: '#1c1a1c', 2: '#262326', 3: '#322d30', 4: '#3e383a', sky: ['#211c20', '#4e3c32'], haze: '#3f342f', deep: '#110f11', lit: '#c4974f' },
-  vistaNight: { 1: '#060709', 2: '#0a0b0f', 3: '#0f1015', 4: '#14161c', sky: ['#030407', '#0b0d13'], haze: '#0b0c11', deep: '#020203', lit: '#a87c3c' },
+  vistaNight: { 1: '#060709', 2: '#0a0b0f', 3: '#0f1015', 4: '#14161c', sky: ['#030407', '#0b0d13'], haze: '#13151a', deep: '#020203', lit: '#a87c3c' },
   // the riveted iron tile behind the scene (chrome.js)
   backdrop: '#17181b', backdropLit: '#24262a', backdropEdge: '#202226', backdropDark: '#0b0b0c',
   backdropSeam: '#101113', backdropSeamLit: '#1f2124', backdropRivet: '#3a3d42', backdropRivetLit: px.m,

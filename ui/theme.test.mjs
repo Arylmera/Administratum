@@ -75,6 +75,16 @@ for (const id of Object.keys(THEMES)) {
 }
 assert.deepEqual([...outshine].sort(), [...OUTSHINE].sort(), 'at night a lit vista window is dimmer than the theme\'s flame (but the known phase 2 themes)');
 assert.ok(luma(tier.ink.vistaNight.lit) < luma(tier.ink.flame), 'Ordo Administratum: lit dimmer than its flame');
+// The smog a step lighter than the towers (spec D13): the 3D fog goes toward the haze, so a haze darker than the towers'
+// lit faces (slot 3) sinks the far towers into black at night. Resolved inks: a style's bands could push it back under.
+{
+  const ids = Object.keys(THEMES);
+  assert.ok(ids.length >= 5, 'the haze rule walks the shipped themes');
+  for (const id of ids) for (const v of ['vistaDay', 'vistaNight']) {
+    const ink = resolve(THEMES[id]).ink[v];
+    assert.ok(luma(ink.haze) > luma(ink[3]), `${id}: ink.${v}.haze ${ink.haze} lighter than slot 3 ${ink[3]}`);
+  }
+}
 
 // Switching: the T objects stay, their colours change, listeners and themed() follow; unknown ids fall back.
 const ink = T.ink, seen = [];
