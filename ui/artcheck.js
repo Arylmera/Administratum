@@ -245,7 +245,7 @@ export function checkVista(own, { day, night } = {}) {
 // N as wide as S (U), W as wide as E (V); T, the plan, V rows of U. At most VISTA39_MAX.count landmarks (the frame's
 // budget: one instanced draw), each at most w x w in plan and h tall. No anchor. Chars: the vista's slots and 'w'.
 export const VISTA39_VIEWS = ['S', 'N', 'E', 'W', 'T'];
-export const VISTA39_MAX = { count: 4, w: 96, h: 160 };
+export const VISTA39_MAX = { count: 6, w: 96, h: 160 }; // 6: a world with no city (Orbital, spec D21) shows more
 const LANDMARK = /^([a-z0-9-]+) ([A-Z])$/;
 // A pack's vista39 without the frames this version does not know (a name not `<name> <view>`, or another view): as
 // knownVista.

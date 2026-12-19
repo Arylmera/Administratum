@@ -401,7 +401,7 @@ and live in the `vista` sheet; the default vista has neither (the hive's sky is 
 
 ### Landmarks
 
-The 3D view extrudes your vista's layers into a field of towers. **Landmarks** are what stands out among them: 2 to 4
+The 3D view extrudes your vista's layers into a field of towers. **Landmarks** are what stands out among them: 2 to 6
 buildings of your world (a cathedral, a reactor, a lighthouse), true 3D models carved from small views you draw. They
 are 3D only (the flat and 2.5D views already show your landmarks in the `mid` layer). Optional: a theme without them
 has none.
