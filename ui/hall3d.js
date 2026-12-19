@@ -33,7 +33,7 @@ import { rankOf } from './ranks.js';
 import { bodyOf39 } from './actors.js';
 import * as S from './scene.js';
 import { settings } from './settings.js';
-import { vistaOn } from './vista.js';
+import { vistaOn, windowInk } from './vista.js';
 import { FIELD, texelOf, centreOf, seaOf, vistaEye, innerOf, inksAt, codesOf, boxesOf, spireOf, cityOf, fieldOf, landmarksOf, landBoxesOf, clearOf, skyOf, starAt, SKY_N } from './vista3d.js';
 
 const MAXL = 64;
@@ -566,12 +566,14 @@ export function makeHall3D(canvas) {
     roomKey = k;
     return panesOf(room, day);
   }
-  // the windows' glass in the hour's colours (the theme's windowDay or windowNight), on the north wall
+  // the windows' glass in the hour's colours (vista.js windowInk: the theme's windowDay or windowNight, under the vista
+  // its windowVistaDay or windowVistaNight over them), on the north wall
   function panesOf(r, day) {
-    if (r.day === day) return r;
+    const k = `${day} ${vistaOn()}`;
+    if (r.day === k) return r;
     drop(r.panes);
-    r.panes = upload(meshOf([{ b: r.paneBuf }], colourOf({ ...T.px, ...(day ? T.ink.windowDay : T.ink.windowNight) })));
-    r.day = day;
+    r.panes = upload(meshOf([{ b: r.paneBuf }], colourOf({ ...T.px, ...windowInk(day) })));
+    r.day = k;
     return r;
   }
   function furniture(kind) {

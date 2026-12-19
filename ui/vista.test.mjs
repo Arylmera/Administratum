@@ -12,7 +12,7 @@ await loadAllArt(); // before the fixture: no late art load refills VISTA over i
 setTheme('tier2');
 const { settings } = await import('./settings.js');
 const { WIN_Y, wallArt } = await import('./wallart.js');
-const { vistaOn, layerImage, coverAt, glassMap, glassOver, HAZE, LIT_SHARE, GLASS_DARK, SMOKE, smokeOf } = await import('./vista.js');
+const { vistaOn, windowInk, layerImage, coverAt, glassMap, glassOver, HAZE, LIT_SHARE, GLASS_DARK, SMOKE, smokeOf } = await import('./vista.js');
 const { checkVista, FIRE_MAX } = await import('./artcheck.js');
 const { THEMES, resolve } = await import('./theme.js');
 
@@ -112,6 +112,18 @@ assert.equal(vistaOn(), true, 'a vista and the Vista setting');
     assert.equal(glassOver(day), o, 'stable');
     assert.deepEqual(o, { ...glass, U: mixHex(glass.u, GLASS_DARK), V: mixHex(glass.v, GLASS_DARK) });
   }
+  // windowInk: a window that paints its own scene sets windowVistaDay / Night, laid over its glass inks under the vista
+  // only (Plates keeps the window's own, spec R2); glassOver follows it
+  const keep = [T.ink.windowVistaDay, T.ink.windowVistaNight];
+  T.ink.windowVistaDay = { u: '#101820', g: '#101820' }; T.ink.windowVistaNight = { u: '#05080c' };
+  try {
+    for (const day of [true, false]) {
+      const own = day ? T.ink.windowDay : T.ink.windowNight, over = day ? T.ink.windowVistaDay : T.ink.windowVistaNight;
+      assert.deepEqual(windowInk(day), { ...own, ...over }, `${day ? 'day' : 'night'}: the vista's glass over the window's`);
+      T.gen++; assert.equal(glassOver(day).u, over.u, 'glassOver takes it'); assert.equal(glassOver(day).v, own.v, 'a slot it leaves keeps the window glass');
+      settings.backdrop = 'plates'; assert.deepEqual(windowInk(day), own, 'Plates: the window own inks'); settings.backdrop = 'vista';
+    }
+  } finally { [T.ink.windowVistaDay, T.ink.windowVistaNight] = keep; if (!keep[0]) delete T.ink.windowVistaDay; if (!keep[1]) delete T.ink.windowVistaNight; T.gen++; }
 }
 // F/S: the always-lit char 'f' (fires, pours, glows, signs) and the smoke char 's' (plumes, steam)
 {

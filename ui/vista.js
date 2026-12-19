@@ -29,6 +29,10 @@ export const GLASS_SKY = 0.35;
 
 // The vista shows: the Vista setting, and the theme resolves a vista (sprites.js VISTA, empty otherwise).
 export const vistaOn = () => settings.backdrop === 'vista' && Object.keys(VISTA).length > 0;
+// The window's glass inks for the hour: a world whose window paints a scene of its own (a sky, hills, a sun) may set
+// ink.windowVistaDay / windowVistaNight, laid over windowDay / windowNight while the vista shows; Plates keeps the
+// window's own inks (spec R2).
+export const windowInk = day => ({ ...(day ? T.ink.windowDay : T.ink.windowNight), ...(vistaOn() && (day ? T.ink.windowVistaDay : T.ink.windowVistaNight)) });
 
 const mod = (a, n) => ((a % n) + n) % n;
 const mixRgb = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * t));
@@ -129,7 +133,7 @@ export const glassOver = day => {
   const key = `${T.id} ${T.gen} ${day}`, hit = overs.get(key);
   if (hit && hit.bodies === SKY.bodies) return hit.over;
   for (const k of overs.keys()) if (!k.startsWith(`${T.id} ${T.gen} `)) overs.delete(k); // another theme or generation
-  const over = overOf(day ? T.ink.windowDay : T.ink.windowNight, day);
+  const over = overOf(windowInk(day), day);
   overs.set(key, { bodies: SKY.bodies, over });
   return over;
 };
