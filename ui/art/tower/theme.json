@@ -2,6 +2,7 @@
   "format": 1,
   "name": "Arcane Tower",
   "world": "arcane",
+  "vista3d": "none",
   "art": [
     "scribe",
     "adept",
@@ -33,7 +34,9 @@
     "lift",
     "enclave",
     "roomcog",
-    "cimain"
+    "cimain",
+    "vista",
+    "vista39"
   ],
   "px": {
     "0": "#14151f",
@@ -165,6 +168,10 @@
     "searchlight": "#3ad8c8",
     "windowDay": { "u": "#5a8cc8", "v": "#4a7a48", "g": "#ffe080", "h": "#ffe080", "x": "#5a8cc8" },
     "windowNight": { "u": "#181a3c", "v": "#10122a", "g": "#e8e4d0", "h": "#181a3c", "x": "#c8c8f0" },
+    "vistaDay": { "1": "#15161f", "2": "#1e202c", "3": "#2a2d3c", "4": "#535a72", "5": "#7a8098", "sky": ["#15162a", "#3c3a4e"], "haze": "#363b4c", "deep": "#10121b", "lit": "#c89a5c" },
+    "vistaNight": { "1": "#05060a", "2": "#090a10", "3": "#0f1119", "4": "#272b3b", "5": "#4a5068", "sky": ["#030409", "#0b0d17"], "haze": "#151824", "deep": "#030305", "lit": "#9c7444" },
+    "windowVistaDay": { "u": "#34364a", "v": "#34364a", "g": "#34364a", "h": "#34364a", "x": "#34364a" },
+    "windowVistaNight": { "u": "#0e1019", "v": "#0e1019", "g": "#0e1019", "h": "#0e1019", "x": "#0e1019" },
     "backdrop": "#141024",
     "backdropLit": "#201a38",
     "backdropEdge": "#1a1630",

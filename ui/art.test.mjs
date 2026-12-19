@@ -130,7 +130,7 @@ for (const [id, fams] of Object.entries(ART.themed)) for (const [fam, sh] of Obj
   const inks = id => { const k = resolve(THEMES[id]).ink; return { day: k.vistaDay, night: k.vistaNight }; };
   assert.deepEqual(checkVista(ART.base.vista, inks('tier2')), [], 'the base vista (artcheck.js checkVista)');
   for (const [id, fams] of Object.entries(ART.themed)) if (fams.vista) assert.deepEqual(checkVista(fams.vista, inks(id)), [], `${id}/vista (artcheck.js checkVista)`);
-  // the landmarks (vista39, spec D15): strict, each world's with its inks; 2 to 4 a world (at most VISTA39_MAX.count is
+  // the landmarks (vista39, spec D15, D21): strict, each world's with its inks; 2 to 6 a world (at most VISTA39_MAX.count is
   // the pack's limit); every window a whole 2x2 cell on the even grid of its view (the 3D lit hash's cell, bottom up)
   const sheets39 = [['tier2', ART.base.vista39], ...Object.entries(ART.themed).filter(([, f]) => f.vista39).map(([id, f]) => [id, f.vista39])];
   assert.ok(Object.keys(ART.base.vista39.frames).length, 'ui/art/vista39.*: the base landmarks');

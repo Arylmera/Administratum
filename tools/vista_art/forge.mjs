@@ -4,8 +4,9 @@
 // stepped up to a tower crowned by a cog. The 3D view extrudes far, mid and near into towers (ui/art.test.mjs
 // towersOf): every structure a separate run above the horizon, 2 clear columns apart, on one base, one span per row
 // (a cog's tooth gaps and hub are painted dark, never cut out). Windows (furnace vents) are whole 2x2 cells on the even
-// grid. Pipes run only below the horizon, in the band. The pour's glow is a small patch of slot 4 against slot 1 low in
-// near, below the horizon (2D only; no slot is emissive). Seeded, so every run writes the same bytes.
+// grid. Pipes run only below the horizon, in the band. The pour's glow is a small patch of 'f' (always lit) against
+// slot 1 low in near, below the horizon; smoke and steam plumes in 's' rise off the stacks and cooling towers (clear in
+// 3D). Seeded, so every run writes the same bytes.
 // Helpers spansOf, windows and layout are copied from tools/vista_art/tier2.mjs (paint adapted).
 import { SIZES, HORIZON, lcg, int, pick, Layer } from './kit.mjs';
 
@@ -228,7 +229,7 @@ function world(name, seed) {
     make = () => {
       const k = r();
       if (k < 0.4) { const bw = int(r, 3, 5); return { bw, rows: stack(r, bw, Math.min(maxH, int(r, 40, 90))) }; }
-      if (k < 0.6) { const bw = int(r, 14, 22); return { bw, rows: cooling(bw, Math.round(bw * (1.2 + 0.4 * r()))) }; }
+      if (k < 0.6) { const bw = int(r, 14, 22); return { bw, kind: 'cool', rows: cooling(bw, Math.round(bw * (1.2 + 0.4 * r()))) }; }
       if (k < 0.85) { const bw = int(r, 12, 20); return { bw, rows: works(r, bw, Math.min(maxH, int(r, 40, 84)), side()) }; }
       const bw = int(r, 12, 18); return { bw, rows: hall(r, bw, Math.min(maxH, int(r, 34, 70)), side()) };
     };
@@ -241,7 +242,7 @@ function world(name, seed) {
       if (k < 0.3) { const bw = int(r, 5, 8); return { bw, rows: stack(r, bw, Math.min(maxH, int(r, 64, 104))) }; }
       if (k < 0.62) { const bw = int(r, 16, 28); return { bw, rows: works(r, bw, Math.min(maxH, int(r, 56, 100)), side()) }; }
       if (k < 0.74) { const bw = int(r, 16, 22) & ~1; return { bw, rows: holder(bw, Math.round(bw * (0.9 + 0.3 * r()))) }; }
-      if (k < 0.86) { const bw = int(r, 22, 30); return { bw, rows: cooling(bw, Math.round(bw * (1.2 + 0.3 * r()))) }; }
+      if (k < 0.86) { const bw = int(r, 22, 30); return { bw, kind: 'cool', rows: cooling(bw, Math.round(bw * (1.2 + 0.3 * r()))) }; }
       const bw = int(r, 18, 26); return { bw, rows: hall(r, bw, Math.min(maxH, int(r, 50, 90)), side()) };
     };
     gap = () => int(r, 2, 8);
@@ -276,15 +277,37 @@ function world(name, seed) {
   }
   if (name !== 'far') windows(L, r, face, W, H, y => (y >= hz ? 0.35 : y >= hz - 20 ? 0.4 : y >= hz - 44 ? 0.22 : 0.1));
   if (name === 'near') pour(L, placed, hz, ink);
+  plumes(L, placed, hz, seed);
   return L.rows();
 }
 
-// The pour's glow: slot 4, dark enough for the 3D roofs, until the always-lit layer char 'f' lands (worker M's
-// mechanism); then GLOW = 'f', the one-line switch. Every glow pixel is painted with it.
-const GLOW = '4';
+// Plumes in 's' (smoke and steam: the haze toward slot 2, clear in 3D, so never a tower) off the stacks' lips and the
+// cooling towers' rims, painted only into clear cells: a plume passes behind any structure it meets. One wind (to the
+// right), smoke narrow and leaning, steam wide and short; each thins (dithered with clear) toward its end. A plume needs
+// room: a stack that reaches the frame's top gets none. Its own seeded stream, so the windows and the layout keep theirs.
+const GLOW = 'f';
+function plumes(L, placed, hz, seed) {
+  const r = lcg(seed ^ 0x5a0c);
+  for (const p of placed) {
+    const top = spansOf(p.rows, p.x0, p.bw, hz).at(-1), steam = p.kind === 'cool';
+    if (!steam && (top.role !== 'dark' || r() < 0.3)) continue; // stacks' lips only; some stacks cold
+    const room = top.y - 2, len = Math.min(room, steam ? int(r, 10, 18) : int(r, 18, 46));
+    if (len < 8) continue;
+    const cx = (top.l + top.r) / 2, lean = steam ? int(r, 2, 5) : int(r, 6, 16), w0 = top.r - top.l + 1, ph = r() * 6.28;
+    for (let t = 1; t <= len; t++) {
+      const u = t / len, y = top.y - t;
+      const w = Math.max(2, Math.round(steam ? w0 * (0.8 + 0.5 * Math.sqrt(u)) : w0 - 1 + u * 7 + 1.5 * Math.sin(t * 0.5 + ph)));
+      const c = Math.round(cx + lean * u ** 1.5 - w / 2);
+      for (let x = c; x < c + w; x++) {
+        const thin = u > 0.55 || x === c || x === c + w - 1; // the head and the edges thin out
+        if (L.get(x, y) === '.' && (!thin || (x + y) % 2 === 0) && !(u > 0.85 && (x + 2 * y) % 4 === 0)) L.set(x, y, 's');
+      }
+    }
+  }
+}
 
 // The pour's glow (near, below the horizon, small): at the foot of a furnace hall a dark mouth, a ladle tipping, the
-// metal's stream and its pool in GLOW against slot 1.
+// metal's stream and its pool in GLOW ('f', always lit: ink.lit) against slot 1.
 function pour(L, placed, hz, ink) {
   const p = placed.find(q => q.rows.some(o => o.role === 'wall') && q.bw >= 22);
   if (!p) return;

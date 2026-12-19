@@ -344,4 +344,10 @@ setTheme('test-void');
 assert.equal(T.vista3d, 'none', 'T carries the vista3d of the theme');
 setTheme('tier2');
 assert.equal(T.vista3d, undefined, 'and drops it on a theme without one');
+// an optional ink with no base value (ink.windowVistaDay) leaves with the theme that set it: the next theme never
+// inherits another world's glass
+THEMES['test-glass'] = { ...THEMES.forge, id: 'test-glass', art: [], ink: { ...THEMES.forge.ink, windowVistaDay: { u: '#101010' } } };
+setTheme('test-glass'); assert.equal(T.ink.windowVistaDay?.u, '#101010', 'the theme sets its glass');
+setTheme('tier2'); assert.equal(T.ink.windowVistaDay, undefined, 'and the next theme drops it');
+delete THEMES['test-glass'];
 console.log('theme ok');

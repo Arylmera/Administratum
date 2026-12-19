@@ -245,7 +245,9 @@ const listeners = new Set();
 export function setTheme(id) {
   const next = resolve(THEMES[id] ?? TIER_II);
   if (next.id === T.id) return;
-  Object.assign(T.px, next.px); Object.assign(T.ink, next.ink); Object.assign(T.light, next.light);
+  // a key the next theme lacks (an optional one with no base value: ink.windowVistaDay) goes, never left from the last
+  const swap = (o, n) => { for (const k of Object.keys(o)) if (!(k in n)) delete o[k]; Object.assign(o, n); };
+  swap(T.px, next.px); swap(T.ink, next.ink); swap(T.light, next.light);
   Object.assign(T, { id: next.id, name: next.name, sash: next.sash, rank: next.rank, ui: next.ui, text: next.text, vista3d: next.vista3d, gen: T.gen + 1 });
   for (const f of listeners) f(T);
 }
