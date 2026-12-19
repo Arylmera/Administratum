@@ -4,7 +4,7 @@
 // alone on the sea. Each is carved from its drawn views as a visual hull (ui/vox3d.js hull): a voxel stands where every
 // drawn view has ink on its line, so a part drawn in S and in E is square in plan unless a T plan rounds it.
 //   stack  a sea stack, a rock pillar with strata, a ruined round watchtower on its top (one window, lit at night)
-//   ship   a square-rigged ship at anchor: S its broadside, E its bow, T a pointed hull; tiers of sails on three masts
+//   ship   a square-rigged ship at anchor: S its broadside, E its bow, T a hull pointed at the bow, square at the stern; tiers of sails on three masts
 //   tree   a great jungle tree: a buttressed trunk under an umbrella crown in three tiers, round in plan
 // Chars: '1' dark trim, strata and shade, '2' body (the 3D view shades it by face), '3' a lit band, '4' ledges and
 // rims, 'w' a window (whole 2x2 cells on the even grid from the bottom left). No fire. The View helper follows
@@ -86,7 +86,7 @@ function ship() {
   E.bar(8, 10, 8, 16, 2, '1'); // the bowsprit, end on
   // the plan: a pointed hull; its centre line runs bow to stern so the bowsprit and the sails stand on it
   const T = Array.from({ length: Vw }, (_, j) => Array.from({ length: U }, (_, u) => {
-    const t = u / (U - 1), half = Math.max(1, (Vw / 2) * Math.min(1, Math.sin(Math.PI * Math.min(1, t * 1.15)) * 1.3));
+    const t = u / (U - 1), half = Math.max(1, (Vw / 2) * Math.min(1, 1.3 * Math.sin((Math.PI / 2) * Math.max(0, Math.min(1, (t - 0.05) / 0.45))))); // pointed at the bow only
     return Math.abs(j - (Vw - 1) / 2) <= half ? '2' : '.';
   }).join(''));
   return { 'ship S': S.rows(), 'ship E': E.rows(), 'ship T': T };
