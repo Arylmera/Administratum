@@ -17,7 +17,7 @@ import { SIZES, HORIZON, lcg, int, Layer } from './kit.mjs';
 const INK = {
   far: { shade: '1', lit: '2', rib: '1', snowShade: '2', snow: '3' },
   mid: { shade: '1', lit: '2', rib: '1', snowShade: '3', snow: '4' },
-  near: { shade: '1', lit: '2', rib: '1', snowShade: '2', snow: '3' },
+  near: { shade: '1', lit: '3', rib: '1', snowShade: '3', snow: '4' },
 };
 // Each layer's peaks: how many, their height above the horizon (px), their slope (px drop per px across), how jagged,
 // the share of the height under snow.
@@ -66,18 +66,27 @@ function heightAt(p, dx) {
 // shadow, east face lit by the moon; snow over the top `snow` rows (with a jagged line), streaks of snow down a few
 // gullies; ribs of darker rock across the lit face.
 function paintPeak(L, r, p, ink, hz) {
-  const gully = new Set();
-  for (let k = 0; k < Math.round(p.span / 6); k++) gully.add(int(r, -p.span, p.span));
+  // snow tongues: a few V-shaped couloirs below the snow line, each `depth` rows at its axis, narrowing 1 px a row
+  const tongues = Array.from({ length: Math.max(2, Math.round(p.span / 10)) }, () => ({ at: int(r, -p.span + 4, p.span - 4), depth: int(r, 3, Math.max(4, Math.round(p.snow * 1.4))) }));
+  const dip = dx => Math.max(0, ...tongues.map(g => g.depth - 2 * Math.abs(dx - g.at)));
+  // spurs: ridges running down a face, a facet in shadow on their west side (the moon is east), 2 to 4 px wide
+  const spurs = Array.from({ length: Math.max(1, Math.round(p.span / 14)) }, () => ({ at: int(r, 2, p.span - 2) * (r() < 0.7 ? 1 : -1), run: int(r, 2, 3), w: int(r, 2, 4) }));
+  // the main ridge down from the summit: the line between the shadow and the lit face wanders as it falls
+  const ridge = [];
+  for (let k = 0, v = 0; k <= p.ph; k++) { if (k % 2 === 1) v = Math.max(-Math.round(p.span / 4), Math.min(Math.round(p.span / 4), v + int(r, -1, 1) + (k % 6 === 1 ? 1 : 0))); ridge.push(v); }
   for (let dx = -p.span; dx <= p.span; dx++) {
     const t = heightAt(p, dx);
     if (t <= 0) continue;
-    const x = p.cx + dx, east = dx > 0;
-    const snowLine = p.ph - p.snow + p.snowEdge[dx + p.span], streak = gully.has(dx) ? Math.round(p.snow * 1.8) : 0;
+    const x = p.cx + dx;
+    const snowLine = p.ph - p.snow + p.snowEdge[dx + p.span] - dip(dx);
     for (let y = hz - t; y < hz; y++) {
-      const up = hz - y; // px above the horizon
-      let c = east ? ink.lit : ink.shade;
-      if (up >= snowLine || (streak && up >= snowLine - streak && (up + dx) % 3 !== 0)) c = east ? ink.snow : ink.snowShade;
-      else if (east && (up + Math.floor(dx * p.sr)) % 7 === 0) c = ink.rib; // strata across the lit face
+      const up = hz - y, down = hz - t - y; // px above the horizon; rows under this column's top (<= 0)
+      const east = dx > ridge[Math.max(0, Math.min(p.ph, p.ph - up))];
+      // the spur through this column at this row: it leans east as it falls, its west facet in shadow
+      const facet = spurs.some(s => { const sx = s.at + Math.floor(-down / s.run); return dx < sx && dx >= sx - s.w && heightAt(p, s.at) > 0 && -down > 1; });
+      let lit = east !== facet;
+      let c = lit ? ink.lit : ink.shade;
+      if (up >= snowLine) c = lit ? ink.snow : ink.snowShade;
       L.set(x, y, c);
     }
   }
@@ -182,3 +191,27 @@ function low(seed) {
 }
 
 export default () => ({ far: far(), mid: mid(), near: near(), low: low(0x70e4) });
+
+// The sky: a gibbous moon to the east (it lights the east faces), dim at every hour: its lit part in the extra slot
+// '5' (the vista inks' lighter slot, so it reads over the dark sky), the shadowed limb and the maria in '4'. Sparse
+// stars. docs/theme-packs.md "The sky".
+function moon(R = 11) {
+  const n = 2 * R + 1, rows = [];
+  const maria = [[-3, -3, 3], [2, -1, 2.5], [-1, 4, 2], [4, 4, 1.5]];
+  for (let y = 0; y < n; y++) {
+    let row = '';
+    for (let x = 0; x < n; x++) {
+      const dx = x - R, dy = y - R, d = Math.hypot(dx, dy);
+      if (d > R + 0.3) { row += '.'; continue; }
+      const shadow = Math.hypot(dx + R * 0.55, dy) > R * 1.05 && dx < 0; // the terminator: the west limb in shadow
+      const mare = maria.some(([mx, my, mr]) => Math.hypot(dx - mx, dy - my) <= mr);
+      row += shadow || mare ? '4' : '5';
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+export const sky = {
+  frames: { 'sky moon': moon() },
+  anchors: { 'sky moon': { x: 0.72, up: 72, az: 40, el: 22 }, stars: { density: 0.0015 } },
+};
