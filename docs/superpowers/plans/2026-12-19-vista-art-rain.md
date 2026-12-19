@@ -98,8 +98,12 @@ crowned tower and a needle mast show at the horizon, but the zoom limit keeps th
   a tower. A flyer as a sky body (fixed in the sky, slots only, no light) was considered and left out.
 - No sky body and no stars: a rain sky.
 
-## Open questions
+## The window's lower panes (resolved by the coordinator)
 
-- The Neon Grid `WINDOW_TALL` paints its rain streaks and a few lights in px chars (`l`, `a`, `c`, `o`), not in window
-  ink slots, so `windowVista*` cannot reach them: at night pale streaks and a red dot stay on the dark glass. Reaching
-  them means editing the shared walls art (five themes) or a mechanism change.
+The Neon Grid `WINDOW_TALL` paints its city in px chars (`W n c o F a`, and `l` streaks that are also its frame),
+out of reach of `windowVistaDay` / `windowVistaNight`. The coordinator's answer: a mechanism, `ink.windowVistaGlass`
+(vista-p1 255b0ec, `ui/vista.js` `glassOf`): the listed chars turn to glass (coloured and covered as `u`) under the
+vista. The Neon Grid world sets it in `ui/art/cyber/theme.json` (`W n c o F a`, not `l`), and Rain City inherits it
+through its base; Rain City does not set it. Merged here (f917ec4); at that merge the cyber setting was not yet on
+vista-p1 (`resolve(THEMES.rain).ink.windowVistaGlass` undefined), so the lower panes turn to glass once it lands.
+The `l` streaks stay on the glass by design. Rain's own `windowVistaDay` / `windowVistaNight` are kept.
