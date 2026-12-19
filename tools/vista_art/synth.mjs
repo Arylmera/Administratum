@@ -52,11 +52,11 @@ function block(r, ink, bw, h, { box = 0.5 } = {}) {
 function palm(r, ink, tw, th, cw) {
   const lean = (r() < 0.5 ? -1 : 1) * (0.15 + 0.25 * r()) * th, offs = [];
   for (let i = 0; i < th; i++) offs.push(Math.round(lean * (i / th) ** 2));
-  const prof = [0.5, 0.92, 1, 0.94, 0.78, 0.56, 0.34, 0.16]; // the crown's rows, bottom up, a share of cw
-  const ch = Math.max(5, Math.round(cw * 0.42)), rows = [];
+  const prof = [0.62, 1, 0.74, 0.92, 0.52, 0.66, 0.3, 0.14]; // the crown's rows, bottom up, a share of cw: long and short fronds by turns
+  const ch = Math.max(6, Math.round(cw * 0.4)), rows = [];
   for (let j = 0; j < ch; j++) {
     const f = prof[Math.min(prof.length - 1, Math.floor((j / ch) * prof.length))];
-    const w = Math.max(2, Math.round(cw * f) - (j % 2) * int(r, 0, 3)), sh = int(r, -1, 1);
+    const w = Math.max(2, Math.round(cw * f) - int(r, 0, 2)), sh = int(r, -2, 2);
     rows.push([-Math.floor(w / 2) + sh, Math.ceil(w / 2) - 1 + sh]);
   }
   const top = offs[th - 1], cx = top + Math.floor(tw / 2);
@@ -86,7 +86,7 @@ function lamp(r, ink, h) {
   return S;
 }
 
-// A sign board: a dark frame round rows of lit blocks ('f' letters 2 px wide, 1 apart, a gap between words) on a
+// A sign board: a dark frame round a row of lit dots ('f', a dot a letter, 3 apart, a gap between words) on a
 // short neck over the roof. Returns the rows to add on top of a roof bw wide: neck, then board.
 function signBoard(S, x0, z0, bw, ink, letters) {
   const nw = Math.max(2, Math.round(bw * 0.2)), nx = x0 + Math.floor((bw - nw) / 2);
@@ -94,12 +94,12 @@ function signBoard(S, x0, z0, bw, ink, letters) {
   const z1 = z0 + 2;
   for (let z = z1; z < z1 + 5; z++) S.span(x0, x0 + bw - 1, z, ink.frame);
   let x = x0 + 2;
-  for (const n of letters) { for (let k = 0; k < n && x + 1 < x0 + bw - 2; k++, x += 3) { S.span(x, x + 1, z1 + 2, 'f'); S.set(x + (k % 2), z1 + 1, 'f'); S.set(x + 1 - (k % 2), z1 + 3, 'f'); } x += 2; }
+  for (const n of letters) { for (let k = 0; k < n && x + 1 < x0 + bw - 2; k++, x += 3) { S.set(x + (k % 2), z1 + 2, 'f'); } x += 2; }
   return z1 + 5;
 }
 
 // The landmark (mid only): a tall hotel. A podium, a curved-cornered shaft banded every sixth floor, a setback crown,
-// the rooftop sign (the hotel's name in lit blocks on a dark board), a mast with a light on its tip; a vertical sign
+// the rooftop sign (the hotel's name in lit dots on a dark board), a mast with a light on its tip; a vertical sign
 // on the shaft's front, inset on a dark frame, high above the podium.
 function hotel(ink) {
   const W = 40, H = 104, S = new Shape(W, H), fac = (l, r, z) => { for (let x = l; x <= r; x++) S.set(x, z, x === l ? ink.lit : x === r ? ink.dark : 'F'); };
@@ -180,8 +180,8 @@ function scene(name, seed) {
   } else {
     make = () => {
       const k = r();
-      if (k < 0.4) return palm(r, ink, int(r, 3, 4), int(r, 40, 82), int(r, 22, 32));
-      if (k < 0.55) return lamp(r, ink, int(r, 30, 42));
+      if (k < 0.34) return palm(r, ink, int(r, 3, 4), int(r, 38, 66), int(r, 28, 38));
+      if (k < 0.5) return lamp(r, ink, int(r, 30, 42));
       if (k < 0.75) return diner(r, ink, int(r, 30, 44));
       return block(r, ink, int(r, 36, 58), int(r, 14, 24), { box: 0.7 });
     };
@@ -194,7 +194,7 @@ function scene(name, seed) {
     const base = [...Array(s.w).keys()].filter(i => s.get(i, 0) === 'F' || s.get(i, 0) === ink.body);
     if (base.length > 4) for (let y = hz; y < Math.min(H, hz + 14); y++) for (const i of base) L[y][x + i] = 'F';
   }
-  windows(L, r, ink, W, H, y => (y >= hz - 12 ? 0.5 : 0.36));
+  windows(L, r, ink, W, H, name === 'near' ? (y => (y >= hz - 12 ? 0.34 : 0.26)) : (y => (y >= hz - 12 ? 0.5 : 0.36)));
   return L.map(row => row.join(''));
 }
 
@@ -206,7 +206,7 @@ function far(seed) {
   const L = Array.from({ length: H }, (_, y) => Array(W).fill(y >= hz ? ink.body : '.'));
   const peaks = [];
   for (let x = 2; ;) {
-    const bw = int(r, 26, 58), h = Math.min(hz - 6, int(r, Math.round(bw * 0.55), Math.round(bw * 1.25)));
+    const bw = int(r, 34, 62), h = Math.min(hz - 6, int(r, Math.round(bw * 0.8), Math.round(bw * 1.45)));
     if (x + bw - 1 > W - 3) break;
     peaks.push({ x, bw, h });
     x += bw + int(r, 2, 6);
@@ -260,7 +260,7 @@ function low() {
 }
 
 // ---- the sky: the setting sun, banded: its upper part slot '6' (amber), its lower slot '7' (rose), cut by clear bands
-// that thicken toward the bottom. Low, its foot behind the mountains (up 30, el 10). ----------------------------------
+// that thicken toward the bottom. Low, its foot behind the mountains (up 30, el 12). ----------------------------------
 function sun(R) {
   const d = 2 * R + 1, rows = [];
   // the bands: from just below the centre, each gap a row thicker, each bar a row thinner
@@ -279,7 +279,7 @@ function sun(R) {
 
 export const sky = {
   frames: { 'sky sun': sun(28) },
-  anchors: { 'sky sun': { x: 0.58, up: 30, az: 20, el: 10 }, stars: { density: 0.0012 } },
+  anchors: { 'sky sun': { x: 0.58, up: 30, az: 330, el: 12 }, stars: { density: 0.0012 } },
 };
 
 export default () => ({ far: far(0x5d01), mid: scene('mid', 0x5d02), near: scene('near', 0x5d03), low: low() });

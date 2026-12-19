@@ -1,8 +1,8 @@
 // Sunset Drive's landmarks (ui/art/synth/vista39.*; spec docs/superpowers/specs/2026-12-19-vista-design.md D15, D19 row
 // K; plan docs/superpowers/plans/2026-12-19-vista-art-synth.md). Three buildings of the coast road, each carved from
 // its drawn views as a visual hull (ui/vox3d.js hull):
-//   hotel   the mid layer's landmark in the round: a podium, a banded shaft, a setback crown, the rooftop sign (lit
-//           blocks on a dark board, a thin slab seen from the side), a mast with a light on its tip
+//   hotel   the mid layer's landmark in the round: a podium, a banded shaft, a setback crown, the rooftop sign (lit dots
+//           on a dark board, a thin slab seen from the side), a mast with a light on its tip
 //   pylon   a roadside sign tower: a slim shaft carrying a big sign box (an arrow of lit blocks on its front) and a
 //           smaller box above it
 //   deco    a stepped tower: five setbacks under ledges, dark fins up its faces, a needle with a light
@@ -43,13 +43,13 @@ function hotel() {
     if (V === S) { S.fill(29, 31, 40, 60, '1'); for (let z = 41; z <= 59; z += 2) S.set(30, z, 'f'); }
     V.windows(0, V.W - 1, 0, 7, (x, z) => x % 4 === 2 && r() < 0.5);
     V.windows(Math.floor((V.W - 32 + k) / 2) + 2, Math.floor((V.W + 32 - k) / 2) - 3, 10, 74, (x, z) => x % 4 === 2 && (z - 10) % 6 < 4 && r() < 0.42);
-    // the rooftop sign: a neck, then the board (in S the name in lit blocks; in E its edge, 4 deep)
+    // the rooftop sign: a neck, then the board (in S the name in lit dots; in E its edge, 4 deep)
     span(V, 6, 85, 86, '1');
     span(V, V === S ? 30 : 4, 87, 92, '1');
     span(V, 2, 93, H - 2, '1'); for (let z = 97; z < H - 1; z += 5) span(V, 4, z, z, '4');
     span(V, 2, H - 1, H - 1, 'f');
   }
-  for (let x = 8; x < 32; x += 4) if (x !== 20) { S.set(x, 89, 'f'); S.set(x + 1, 89, 'f'); S.set(x + ((x / 4) % 2), 90, 'f'); }
+  for (let x = 8; x < 32; x += 4) if (x !== 20) S.set(x + ((x / 4) % 2), 89 + ((x / 4) % 2), 'f'); // the name: a lit dot a letter
   return { 'hotel S': S.rows(), 'hotel E': E.rows() };
 }
 
