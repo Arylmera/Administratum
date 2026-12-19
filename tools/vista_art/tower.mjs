@@ -195,7 +195,7 @@ export default () => ({ far: far(), mid: mid(), near: near(), low: low(0x70e4) }
 // The sky: a gibbous moon to the east (it lights the east faces), dim at every hour: its lit part in the extra slot
 // '5' (the vista inks' lighter slot, so it reads over the dark sky), the shadowed limb and the maria in '4'. Sparse
 // stars. docs/theme-packs.md "The sky".
-function moon(R = 11) {
+function moon(R = 13) {
   const n = 2 * R + 1, rows = [];
   const maria = [[-3, -3, 3], [2, -1, 2.5], [-1, 4, 2], [4, 4, 1.5]];
   for (let y = 0; y < n; y++) {
@@ -213,5 +213,5 @@ function moon(R = 11) {
 }
 export const sky = {
   frames: { 'sky moon': moon() },
-  anchors: { 'sky moon': { x: 0.72, up: 72, az: 40, el: 22 }, stars: { density: 0.0015 } },
+  anchors: { 'sky moon': { x: 0.72, up: 122, az: 40, el: 13 }, stars: { density: 0.0015 } },
 };
