@@ -79,13 +79,17 @@ and 3D night; each landmark framed in 3D at its bearing (yaw 0.55 helipad, 2.64 
 `landmarksOf`), the rival also at night. Pass 1 found `near` too plain (flat boxes) and the 3D logo the brightest thing: the roofs got plant
 rooms, bigger pads, gardens and crowns; the mid logo went from 8 to 6 px. Shots:
 `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\corpo-*`. Not seen: the margins round the hall (the preview's hall
-fills the window; `scale` did not shrink it), the rival's crown fins whole in 3D (above the frame at the lowest pitch).
+fills the window at first; seen later, after the merges, with the hall drawn smaller: the dusk skyline), the rival's
+crown fins whole in 3D (above the frame at the lowest pitch). After merging vista-p1 (cyber's `windowVistaGlass`
+`WnoFaxg`), the tall windows are dusk glass over their whole height with the vista behind, day and night.
 
 ### Open
 
 - `WINDOW_TALL`'s lower half paints its city in `px` chars, which `windowVistaDay` / `windowVistaNight` cannot reach.
   The mechanism `ink.windowVistaGlass` (vista-p1 255b0ec) turns them to glass; the Neon Grid worker sets it in
   `ui/art/cyber/theme.json` and corpo, a style of cyber, inherits it. Not set in corpo (the coordinator's call).
+  Seen merged: the city is gone. Scattered `l` specks (rain) stay light on the glass, day and night; `l` also draws
+  the frame's inner column, so listing it would recolour the frame. A cyber-side call, left open.
 - The pool reuses the mid layer's rival tower across the 3D field (as tier2's cathedral), so its logo shows several times.
 
 ### Deltas from the spec
