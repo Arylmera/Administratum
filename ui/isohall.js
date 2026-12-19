@@ -256,7 +256,8 @@ export function outerWalls(hall) {
 
 // The hall's static part built into buf (an IsoBuf, or anything with its box, decal, bill and put: the 3D view's
 // voxels, hall3d.js): the room's surfaces, the windows on the north wall, every prop where placeProps puts it.
-// -> { plan, ids: the props' ids (outlined), feet: the standing props' footprints and tops z1 (contact shadows) }
+// -> { plan, ids: the props' ids (outlined), feet: the standing props' footprints and tops z1 (contact shadows), placed: each
+// window ({ name: 'window', foot }) and prop as placed, with its ids (hall3d.js wallsOf) }
 export function buildHallInto(buf, hall, adapt = s => s, adaptProps = ps => ps) { // adapt, adaptProps: a surface, the props, as this view builds them (hall3d.js)
   const plan = roomPlan(hall), Z = plan.Z;
   for (const s of plan.surfaces.map(adapt)) {
@@ -272,17 +273,22 @@ export function buildHallInto(buf, hall, adapt = s => s, adaptProps = ps => ps) 
   // what hangs on the north wall: the windows (glass recoloured by day/night when painted); then every prop where
   // placeProps puts it: decals or face sheets on a wall plane, face sheets built in 3D or upright frames on the floor
   const art = wallArt();
-  for (const x of propsOf(hall).windows) buf.decal(art.win, 'v', 0, fx(x + art.winDx), 2 * (WALL - WIN_Y) - 1, ID.window);
+  const placed = []; // what was put where, for the 3D view (hall3d.js wallsOf): each window's columns, each prop with its ids
+  for (const x of propsOf(hall).windows) {
+    const u0 = fx(x + art.winDx);
+    buf.decal(art.win, 'v', 0, u0, 2 * (WALL - WIN_Y) - 1, ID.window);
+    placed.push({ name: 'window', on: 'wall', foot: { u0, u1: u0 + art.win[0].length, v0: 0, v1: 1 }, ids: [ID.window] });
+  }
   let id = ID.prop;
   const ids = new Set(), feet = [];
   for (const p of adaptProps(placeProps(hall))) {
-    if (p.on === 'wall' && !p.sheet) { buf.decal(p.map, 'v', p.v0, p.u0, p.z1 - 1, ID.decal); continue; }
+    if (p.on === 'wall' && !p.sheet) { buf.decal(p.map, 'v', p.v0, p.u0, p.z1 - 1, ID.decal); placed.push({ ...p, ids: [ID.decal] }); continue; }
     const b = p.z0 ? lift(buf, p.z0) : buf;
-    if (p.sheet) { build39(b, p.sheet, p.u0, p.v0, id); ids.add(id).add(id + 1); id += 2; }
-    else { b.bill(p.map, p.u0 + (p.map[0].length >> 1), p.v0, 0, id); ids.add(id++); }
+    if (p.sheet) { build39(b, p.sheet, p.u0, p.v0, id); ids.add(id).add(id + 1); placed.push({ ...p, ids: [id, id + 1] }); id += 2; }
+    else { b.bill(p.map, p.u0 + (p.map[0].length >> 1), p.v0, 0, id); ids.add(id); placed.push({ ...p, ids: [id] }); id++; }
     if (p.on === 'floor' && !p.z0 && STANDING.has(p.name)) feet.push({ ...p.foot, z1: p.z1, name: p.name }); // z1, name: its top, what it is (hall3d.js: a nap on a bench)
   }
-  return { plan, ids, feet };
+  return { plan, ids, feet, placed };
 }
 
 // The z-buffer of the hall (pure: no DOM) and its shading per pixel (0..0.8, the shadow colour's alpha).
