@@ -61,4 +61,4 @@ hour: a bruised violet dusk by day, near black by night; only the lit cells are 
   - The D16 aspect (1:3 to 1:8) is gated only on the base. Here mid bastions run 1:2.6 to 1:6.2, and near ones 1:2.6
     to 1:4.8 (squatter: a fortress).
 - **Seen**: the sprite viewer (column D, VISTA rows), and `tools/preview.html` in the flat, 39° and 3D views, day and
-  night, with the pilot in 3D by day. Screenshots: `%TEMP%ista-p1shots-night-*` (png and jpg).
+  night, with the pilot in 3D by day. Screenshots: `%TEMP%\vista-p1\shots-night-*` (png and jpg).
