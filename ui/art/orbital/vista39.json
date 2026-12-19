@@ -71,6 +71,38 @@
         "w": 64,
         "h": 160
       }
+    },
+    "freighter S": {
+      "frame": {
+        "x": 0,
+        "y": 393,
+        "w": 20,
+        "h": 100
+      }
+    },
+    "freighter N": {
+      "frame": {
+        "x": 21,
+        "y": 393,
+        "w": 20,
+        "h": 100
+      }
+    },
+    "freighter E": {
+      "frame": {
+        "x": 42,
+        "y": 393,
+        "w": 92,
+        "h": 100
+      }
+    },
+    "freighter T": {
+      "frame": {
+        "x": 135,
+        "y": 393,
+        "w": 20,
+        "h": 92
+      }
     }
   },
   "meta": {
@@ -79,7 +111,7 @@
     "format": "RGBA8888",
     "size": {
       "w": 242,
-      "h": 392
+      "h": 493
     },
     "palette": "key.gpl",
     "anchors": {}

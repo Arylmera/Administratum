@@ -6,6 +6,10 @@
 //   ring    a ring station: a torus seen in the plan (T), its hub and two crossed spokes, a docking mast up and down
 //   spar    a docking spar: a tall truss mast with crossed module arms at three heights, solar wings, a beacon
 //   cruiser a cruiser: a long wedge hull (its bow toward the hall), a bridge tower, its engines lit at the stern (N)
+//   freighter a cargo hauler: a truss spine carrying container blocks, a drive block lit at the stern
+//   solar   a solar platform: a cross of four array wings round a core module, its cells drawn in the plan (T)
+//   relay   a comms relay: an octagonal core, a long antenna mast, a dish on an arm, a beacon
+// The set shipped is the first VISTA39_MAX.count of ORDER (ui/artcheck.js: 4 today; spec D21 asks 4 to 6).
 // Chars: the vista slots ('1' trim, '2' body: the 3D view shades it by face, '4' ledges and the sunlit rims), 'w' a
 // window, whole 2x2 cells on the even grid, 'f' always lit (the beacons, the engines). The View class is copied from
 // tools/vista39_art/tier2.mjs, not shared, so the base's bytes never move with this world.
@@ -25,6 +29,8 @@ class View {
     }
   }
 }
+import { VISTA39_MAX } from '../../ui/artcheck.js';
+
 const plan = (U, V, inside) => Array.from({ length: V }, (_, j) => Array.from({ length: U }, (_, u) => (inside(u, j) ? '2' : '.')).join(''));
 const rng = seed => { let k = seed; return () => ((k = (k * 1103515245 + 12345) >>> 0) / 2 ** 32); };
 
@@ -105,6 +111,69 @@ function cruiser() {
 // Lower a landmark by n rows (its views' bottom rows are clear, so it still floats): the default 3D camera (pitch 0.75)
 // looks down past the horizon, so a landmark floating at the hall's height stays above its frame; lowered, the cruiser
 // behind the hall reaches into it. The plan T is a plan: unchanged. Lowest ink after it: cruiser row 18, ring 17, spar 10.
+// The freighter: 92 px long along v, 20 wide; a 6 px truss spine, five containers on it, a drive block at the stern.
+function freighter() {
+  const U = 20, V = 92, H = 100, S = new View(U, H), E = new View(V, H), N = new View(U, H), r = rng(41);
+  const boxes = [[8, 21], [24, 37], [40, 53], [56, 69]], drive = [76, 91]; // E columns (0 the bow side)
+  const inBox = x => boxes.some(([a, b]) => x >= a && x <= b);
+  // T: j 0 the stern (north): column V-1-j of E. The containers and the drive full width, the spine 6 wide
+  const T = plan(U, V, (u, j) => { const x = V - 1 - j; return inBox(x) || (x >= drive[0]) || x < 8 ? true : u >= 7 && u <= 12; });
+  for (let x = 0; x < V; x++) {
+    if (inBox(x)) { E.fill(x, x, 52, 69, (x - 8) % 16 === 0 || (x - 8) % 16 === 13 ? '1' : '2'); E.set(x, 69, '4'); }
+    else if (x >= drive[0]) { E.fill(x, x, 50, 71, '2'); E.set(x, 71, '4'); E.set(x, 50, '1'); }
+    else if (x < 8) { const h = 4 + x; E.fill(x, x, 60 - (h >> 1), 61 + (h >> 1), '2'); E.set(x, 61 + (h >> 1), '4'); } // the cab
+    else { E.fill(x, x, 58, 63, x % 3 ? '1' : '2'); E.set(x, 63, '4'); } // the spine
+  }
+  E.windows(0, 7, 56, 66, (x, z) => x === 2 && z === 60);
+  E.windows(78, 90, 52, 70, (x, z) => z === 64 && x % 4 === 2 && r() < 0.7);
+  E.fill(84, 85, 72, 80, '1'); E.set(84, 81, 'f'); // the mast light
+  S.fill(0, U - 1, 50, 71, '2'); S.fill(0, U - 1, 71, 71, '4'); S.fill(0, U - 1, 50, 50, '1');
+  for (let x = 4; x < U; x += 5) S.fill(x, x, 51, 70, '1'); // container ribs
+  S.fill(9, 10, 72, 80, '1'); S.set(9, 81, 'f');
+  N.px = S.px.map(row => [...row].reverse());
+  for (const x of [3, 9, 15]) { N.fill(x, x + 1, 56, 64, '1'); N.set(x, 60, 'f'); } // the drive bells
+  return { 'freighter S': S.rows(), 'freighter E': E.rows(), 'freighter N': N.rows(), 'freighter T': T };
+}
+
+// The solar platform: four array wings (each 30 long, 12 wide) round a core module, 2 rows thick; its cells in T.
+function solar() {
+  const U = 76, V = 76, H = 80, S = new View(U, H), E = new View(V, H), c = 38;
+  const core = (u, j) => Math.abs(u + 0.5 - c) <= 7 && Math.abs(j + 0.5 - c) <= 7;
+  const wing = (u, j) => (Math.abs(j + 0.5 - c) <= 6 && Math.abs(u + 0.5 - c) > 8) || (Math.abs(u + 0.5 - c) <= 6 && Math.abs(j + 0.5 - c) > 8);
+  const arm = (u, j) => Math.abs(u + 0.5 - c) <= 1 || Math.abs(j + 0.5 - c) <= 1;
+  const T = Array.from({ length: V }, (_, j) => Array.from({ length: U }, (_, u) => {
+    if (core(u, j)) return (u + j) % 4 === 0 ? '1' : '2';
+    if (wing(u, j)) return u % 4 === 0 || j % 4 === 0 ? '1' : '3'; // the cells, framed
+    if (arm(u, j)) return '2';
+    return '.';
+  }).join(''));
+  for (const W of [S, E]) {
+    W.fill(0, U - 1, 50, 51, '2'); W.fill(0, U - 1, 51, 51, '4'); // the wings, edge on
+    W.fill(31, 44, 44, 58, '2'); W.fill(31, 44, 58, 58, '4'); W.fill(31, 44, 44, 44, '1'); // the core
+    W.windows(32, 43, 45, 57, (x, z) => z === 54 && x % 4 === 0);
+    W.fill(37, 38, 59, 66, '1'); W.fill(36, 39, 67, 67, '4'); W.set(37, 68, 'f'); // the mast, its beacon
+  }
+  return { 'solar S': S.rows(), 'solar E': E.rows(), 'solar T': T };
+}
+
+// The comms relay: an octagonal core, a long antenna mast up, a dish on an arm (along u in S), a beacon.
+function relay() {
+  const U = 40, V = 20, H = 130, S = new View(U, H), E = new View(V, H);
+  const T = plan(U, V, (u, j) => { const cu = u + 0.5 - 10, cj = j + 0.5 - 10; return u >= 20 ? Math.abs(cj) <= 2 || (u >= 30 && Math.abs(cj) <= 8) : Math.abs(cu) + Math.abs(cj) <= 13 && Math.abs(cu) <= 9 && Math.abs(cj) <= 9; });
+  S.fill(1, 18, 40, 64, '2'); S.fill(1, 18, 64, 64, '4'); S.fill(1, 18, 40, 40, '1'); S.fill(1, 18, 52, 52, '1');
+  S.windows(2, 17, 41, 63, (x, z) => x % 4 === 2 && (z === 44 || z === 56));
+  S.fill(9, 10, 65, 120, '1'); for (let z = 70; z < 120; z += 8) S.fill(8, 11, z, z, '4'); S.set(9, 121, 'f'); // the mast
+  S.fill(19, 29, 56, 57, '1'); // the dish arm
+  for (let z = 44; z <= 72; z++) { const d = Math.abs(z - 58), x = 30 + Math.round((d * d) / 40); S.fill(x, 39, z, z, z === 72 || z === 44 ? '4' : '2'); } // the dish, opening outward
+  E.fill(1, 18, 40, 64, '2'); E.fill(1, 18, 64, 64, '4'); E.fill(1, 18, 40, 40, '1'); E.fill(1, 18, 52, 52, '1');
+  E.windows(2, 17, 41, 63, (x, z) => x % 4 === 2 && (z === 44 || z === 56));
+  E.fill(9, 10, 65, 120, '1'); for (let z = 70; z < 120; z += 8) E.fill(8, 11, z, z, '4'); E.set(9, 121, 'f');
+  E.fill(2, 17, 44, 72, '2'); E.fill(2, 17, 72, 72, '4'); E.fill(2, 17, 44, 44, '4'); // the dish, face on
+  return { 'relay S': S.rows(), 'relay E': E.rows(), 'relay T': T };
+}
+
 const lower = (views, n) => Object.fromEntries(Object.entries(views).map(([k, v]) => [k, k.endsWith(' T') ? v : [...Array(n).fill('.'.repeat(v[0].length)), ...v.slice(0, v.length - n)]]));
 
-export default () => ({ ...lower(cruiser(), 40), ...lower(ring(), 30), ...lower(spar(), 30) });
+// The landmarks by priority, each with its drop; the first VISTA39_MAX.count are shipped.
+const ORDER = [[cruiser, 40], [ring, 30], [spar, 30], [freighter, 36], [solar, 20], [relay, 26]];
+export default () => Object.assign({}, ...ORDER.slice(0, VISTA39_MAX.count).map(([f, n]) => lower(f(), n)));
