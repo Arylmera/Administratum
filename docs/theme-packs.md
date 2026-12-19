@@ -327,7 +327,7 @@ layers, back to front:
 | `far` | The farthest skyline, faded the most toward the haze |
 | `mid` | The main skyline; put your landmarks here |
 | `near` | Close structures, faded the least |
-| `low` | The top of the ground or the smog below the skyline |
+| `low` | The top of the ground or the smog below the skyline. In 2.5D it also fills the corners under the hall as a smog sea, repeated downward and fading into the depths; its less common pixels (ripples, crests) show there in the `haze` colour, so give it some variation |
 
 - **Free sizes.** Unlike the other families, a layer has no fixed size: any width and height up to 2048 x 512 art
   pixels. Each layer repeats along x. Give the layers different widths, each wider than the space between two
@@ -391,9 +391,13 @@ and live in the `vista` sheet; the default vista has neither (the hive's sky is 
   both `vistaDay` and `vistaNight`) in a lighter colour and draw the body in it. Each mixed colour must be no
   brighter than the ink's `lit` and never red; a brighter or red body is refused. The vista stays dark.
 - **Its anchor.** `meta.anchors["sky <name>"]`: `{ "x": 0.3, "up": 80, "az": 120, "el": 25 }`.
-  - `x` and `up` place it in the flat and 2.5D views: its centre at `x` of the scene's width (-1 to 2; 0 the scene's
-    left edge, 1 its right edge: in the flat view, the hall's) and `up` art pixels above the horizon (a whole number, 0 to 512). The window glass
-    in front of a body takes its tint where no building covers it.
+  - `x` and `up` place it in the flat and 2.5D views, `up` art pixels above the horizon (a whole number, 0 to 512).
+    In the flat view its centre stands at `x` of the hall's width (-1 to 2; 0 the left edge, 1 the right). In 2.5D
+    `x` runs across the hall's width (clamped to 0 to 1), and the body is kept inside the view, under the header and
+    clear of the hall's roof: one too low for its place slides along the roof until it shows. The window glass in
+    front of a body takes its tint where no building covers it.
+  - `hours`, optional: `"day"` or `"night"`, the only hour the body shows (absent: both). A sun is `"day"`: at night it
+    is not drawn in any view, and the glass in front of it keeps its plain colour.
   - `az` and `el` place it in the 3D view, fixed in the sky: `az` the compass bearing in degrees (0 north, the hall's
     back wall; 90 east; 0 to 360), `el` degrees above the horizon (0 to 90). Under about 8 degrees a body sinks into
     the haze: keep `el` above 10 for a body that shows whole.
