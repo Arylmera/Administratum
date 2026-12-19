@@ -11,7 +11,7 @@ import { MAPS, PROP_AT, ROOM, RES } from './sprites.js';
 import { sheetOf, build39 } from './faces.js';
 import { aoBands } from './depth.js';
 import { T, rgb, blendInto } from './theme.js';
-import { vistaOn, coverAt, glassOver, skyBodyAt, windowInk } from './vista.js';
+import { vistaOn, coverAt, glassOver, skyBodyAt, windowInk, glassOf } from './vista.js';
 import { SKY } from './sprites.js';
 
 export const SLAB_Z = 8; // a cutaway inner wall: 4 logical px, walls down (the rooms behind stay in view)
@@ -340,7 +340,7 @@ export function glassIn39(buf, W = 0) {
   const W3 = buf.world, sky = SKY.bodies.length > 0;
   for (let i = 0; i < out.length; i++) {
     const c = buf.ch[i];
-    if (buf.id[i] !== ID.window || (c !== 'u' && c !== 'v')) continue;
+    if (buf.id[i] !== ID.window || !glassOf(c)) continue;
     const px = W3[3 * i], py = 2 * WALL - 1 - W3[3 * i + 2];
     if (coverAt(px, py)) out[i] = 1;
     else if (sky && skyBodyAt(px, py, W) >= 0) out[i] = 2;
@@ -367,7 +367,7 @@ export function buildHall39(hall, day = true) {
   for (let i = 0; i < buf.ch.length; i++) {
     const c = buf.ch[i];
     if (c === '.' || !pal[c]) continue;
-    blendInto(D, i, over && behind[i] ? dark(c, behind[i]) : colour(c, buf.id[i] === ID.window), shade[i], shadow);
+    blendInto(D, i, over && behind[i] ? dark(glassOf(c), behind[i]) : colour(c, buf.id[i] === ID.window), shade[i], shadow);
   }
   g.putImageData(img, 0, 0);
   return { canvas: cv, ox, oy, anchors, ids: buf.id };

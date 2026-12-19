@@ -356,7 +356,9 @@ layers, back to front:
 - **A window that paints its own scene.** If your `WINDOW` paints a picture (a blue sky, hills, a sun), it fights
   the dark vista behind it. Set `ink.windowVistaDay` / `ink.windowVistaNight` (the same slots as your window's day and
   night inks, any of them): they are laid over your window's own colours while the vista shows, so the glass can turn
-  to dusk and let the vista through. Under *Plates* the window keeps its own colours.
+  to dusk and let the vista through. Under *Plates* the window keeps its own colours. If the scene is painted in
+  chars other than the glass's `u` and `v` (a city drawn in the pane), list them in `ink.windowVistaGlass`
+  (`"Wncoa"`): under the vista they become glass, coloured and covered by the vista's buildings as `u` is.
 
 **The colours.** `ink.vistaDay` and `ink.vistaNight` in `theme.json`, each a whole object (a partial one is refused:
 the app does not merge it with the default's):
