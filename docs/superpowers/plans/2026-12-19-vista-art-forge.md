@@ -113,3 +113,40 @@ One worker for the three wave-1 worlds; each plan gets its own section, this one
 | Windows whole 2x2 cells on the even grid | `node ui/art.test.mjs` | a stray `w` beside a cell |
 | Landmarks: 2 to 4, views valid, `f` share, no `s`, windows 2x2 | `checkVista39` and the art test's landmark loop | one `s` in a view; a world cut to 1 landmark |
 | Vista inks: keys, hex, lit not red, night lit under the flame, haze over slot 3 | `node ui/theme.test.mjs` | a night `lit` of `#c03020` |
+
+### Wave 2 as built (shared proof for the three worlds)
+
+- **Forge.** `GLOW = 'f'` (20 px, 0.05 % of near). Plumes in `s`: `plumes()` in `tools/vista_art/forge.mjs`, its own
+  seeded stream (the layout and the windows keep their bytes), painted only into clear cells, off 70 % of the stacks'
+  lips and every cooling tower that has 8 rows of room; far 1782, mid 1149, near 457 `s` px. Slot 4 kept (`#463024`
+  day): in 3D the stepped roofs read as rust, in keeping with the world. Landmarks: `manufactorum` (56x160, a cog
+  with open spokes, its furnace mouth in `f`), `refinery` (a round plan `T`), `titancrane` (a ladle brimming in `f`).
+- **Perturbations**, each red on its own, then restored with `git checkout` and regenerated (the tree came back clean:
+  the regenerated sheets are byte-identical), mutator `%TEMP%\vista-p1\perturb.py`:
+  - P1 `f` restraint, layer: the wave-1 Hereticus pyres in `f` (650 px, 1.8 %): `node ui/art.test.mjs` red,
+    `vista: 'near': 650 'f' pixels, 1.8 % of its ink: at most 1.5 %`.
+  - P1b `f` restraint, landmark: the witchpyre's flames x6: `node tools/vista39_art.mjs contrast` refuses,
+    `'witchpyre S': 92 'f' pixels, 5.2 % of its ink`.
+  - P2 tower contract: an `f` pixel one clear column off a near tower: `towers at x 67 and 86 at least 2 clear columns apart`.
+  - P3 smoke clear in 3D: Hereticus mid smoke as slot 2: `the tower at x 46..64, row 13: one span`.
+  - P4 no `s` in a landmark: `contrast/vista39 (artcheck.js checkVista39)`.
+  - P5 2 to 4 landmarks: Malleus cut to one: `night/vista39: 1 landmarks, 2 to 4`.
+  - P6 landmark windows: a stray `w`: `forge/vista39 manufactorum S: the window at 21, row 36 is a whole 2x2 cell`.
+  - P7 vista inks: Malleus night `lit` `#c03020`: `night: ink.vistaNight.lit #c03020 is not red`.
+- **Tests** (last line): `node ui/art.test.mjs` -> `art ok`; `node ui/theme.test.mjs` -> `theme ok`;
+  `node ui/sprites.test.mjs` -> `sprites ok`; `node ui/vista.test.mjs` -> `vista ok`; `node ui/vista39.test.mjs` ->
+  `vista39: ok`; `node ui/vista3d.test.mjs` -> `vista3d: ok`; `node ui/artcheck.test.mjs` -> `artcheck ok`;
+  `node orca-plugin/banner.test.mjs` -> `orca-plugin banner: ok` (the banners do not draw the vista). Every
+  `ui/*.test.mjs` and `orca-plugin/*.test.mjs` once, in sequence: 63 passed, 0 failed.
+- **Looked at** (served with `Cache-Control: no-store` on 127.0.0.1:8264: Chrome kept the old theme.json under plain
+  `http.server`): `ui/sprites.html` VISTA and VISTA39 rows; `tools/preview.html` 39° day and night, 3D day (default
+  pitch and a low pitch to see the landmarks) and night, flat day; the pilot in 3D day beside them. Shots in
+  `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\` (`forge-*`, `night-*`, `contrast-*`). Not seen: the flat view's
+  `#vista` margins (the window filled the stage).
+- **A trap for every world** (worth a line in `docs/theme-packs.md`, not in this write set): in 3D a tower's lowest
+  tier is stretched down to the sea (`vista3d.js` `boxesOf`). A tower whose base rows are `f` (a fire on the horizon
+  under a clear `s` plume) becomes a lit column the height of the field. Stand every fire on a dark row. And a flame
+  as wide as its tower lights whole tiers: keep `f` narrower than the tier it sits in.
+- **Catalogue rows.** Each new landmark name adds a VISTA39 row after the base ones (252 `refinery`, 253
+  `titancrane`, 254 `keep`, 255 `spire`, 256 `tribunal`, 257 `watchtower`, 258 `witchpyre`); `cathedral` and
+  `manufactorum` share the base rows. The galleries are the coordinator's to regenerate.

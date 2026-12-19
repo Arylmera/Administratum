@@ -106,3 +106,20 @@ Gates and their perturbations: the forge plan's Wave 2 section (shared by the th
 4. Landmarks `tools/vista39_art/contrast.mjs` -> `ui/art/contrast/vista39.*`, `vista39` in the art list: `tribunal`
    (the tribunal tower, sorts first: behind the hall), `watchtower`, `witchpyre` (a pyre on its scaffold, `f` flames).
 5. The browser passes.
+
+### Wave 2 as built
+
+- **Fire in `f`**: far 54 px (0.35 %), mid 52 (0.16 %), near 190 (0.55 %). The pyres' flames narrowed (10 at the
+  foot down to 2, a dark edge on each tongue, the stake dark through them), the ground glow one dithered row.
+- **Smoke in `s`**: one char, so a plume's shade is thin smoke (`K`, dithered with clear) on its right edge, its
+  waists and its head. In 3D the smoke is clear: the stair-stepped smoke towers of wave 1 are gone.
+- **The lit columns** (first 3D pass, `contrast-3d-day-pass1-litcolumns.jpg`): a far or mid plume's fire sat on the
+  horizon, so with the smoke clear its tower was only `f` rows, and the lowest tier stretches to the sea: huge lit
+  columns. Every fire now stands on a dark pile (2 rows).
+- **Slot 4** is no layer's any more (in 2D the layers never draw it): it is the 3D roofs' only. The ember brown
+  `#4a3424` / `#1c140f` gave orange roofs; now a neutral step over slot 3, `#433a37` / `#181413`.
+- **Landmarks** (`tools/vista39_art/contrast.mjs`): `tribunal` (48x132; a `T` plan cuts the gallows arm to its beam
+  and the cage to its own square), `watchtower` (octagonal), `witchpyre` (a braced trestle, the pile, the stake, 12 px
+  of fire per view). The witch-light on the tribunal's needle trimmed to 2x2 after the 3D look.
+- Q1 and Q2 above are answered by the mechanism (commit 211baf6). Q3 (fire at night) is gone: `f` is lit at night.
+- Proof, tests, shots: the forge plan's "Wave 2 as built".

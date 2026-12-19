@@ -75,3 +75,18 @@ Gates and their perturbations: the forge plan's Wave 2 section (shared by the th
    armoured cathedral under the hammer, sorts first: behind the hall), `keep` (a bastion keep), `spire` (a monastery
    spire).
 4. Slot 4 as the 3D roofs, checked; the browser passes.
+
+### Wave 2 as built
+
+- **Braziers**: the near bastions' parapets carry two witch-fires each (`f`, 2 px in the merlon row, a dark bowl
+  under), 40 px, 0.11 % of near, inside the parapet's span (the one-span rule holds). Lit in the pale violet `lit`.
+- **Night lit** kept `#7c6e9c` (day `#a898c8`), as the coordinator recommended; `theme.test.mjs` keeps it under the
+  flame and not red.
+- **Slot 4** (`#352c40` day, `#16121e` night) kept: in 3D the roofs read as dark violet slate, never brighter than the
+  witch-light.
+- **Landmarks** (`tools/vista39_art/night.mjs`): `cathedral` (44x156: plinth plated, low aisles, a rose window, the
+  great tower flush with the front, a belfry, a plated spire, the hammer), `keep` (36x112, four corner turrets as two
+  runs times two, a witch-fire brazier on the parapet), `spire` (octagonal `T`, two-cell lancets, the witch-light).
+- **Deltas**: no gable on the nave (with a tower over the front, a gable's runs and the tower's cross into a slab);
+  the parapets' merlons are shades (real crenels would grid the whole roof).
+- Proof, tests, shots: the forge plan's "Wave 2 as built".
