@@ -52,15 +52,19 @@ Spec: `docs/superpowers/specs/2026-12-19-vista-design.md` D21 (Q20), amending D1
 
 Branch `Arylmera/vista5-terrain`, on vista-p1 (595cb60, then 54cd439 and f6909a0 merged in).
 
-- **Rings** (`vista3d.js` `RELIEF`, Rh): near 2.4-4.3 (cell 0.11, base 0.45 over the sea, row 1 texel, 1 repeat), mid
+- **Rings** (`vista3d.js` `RELIEF`, Rh): near 2.5-4.3 (cell 0.11, base 0.45 over the sea, row 1 texel, 1 repeat), mid
   4.0-8.0 (0.2, 0.6, 1.0, 2), far 7.5-13.5 (0.38, 0.8, 1.7, 2). Ridge line 0.42 of the band, swinging ±0.28 (three
   periodic sines, seeded per ring and copy); the second copy half a period on, 0.75 as tall; profile `p^0.7`, heights
   rounded to whole rows (floor never reached the art's peak at a cell centre). Rows first tried at 1.4 (mid) and 2.4
   (far) texels: at a low pitch the mountains filled the sky; lowered after the first pass.
-- **Counts** (hall 692x372, Rh 393): relief 7682 + landmarks 2655 in one draw, pillar 16 in the second; the pilot draws
+- **The eye**: every ring starts past 2.42 Rh, the farthest the attenuated eye stands (`INSIDE` x the field's inner
+  radius); near first started at 2.4 Rh, inside that bound (TR8 now gates it strictly).
+- **Counts** (hall 692x372, Rh 393): relief 7620 + landmarks 2655 in one draw, pillar 16 in the second; the pilot draws
   8346 towers + 2970 landmarks. Without the x-run merge the relief is 8887 (TR3 red).
-- **Frame time** (Chrome, 1278x1270, dpr 1, orbiting by drag over 4 s): requestAnimationFrame interval median 16.8 ms,
-  p90 17.6 ms, max 25.7 ms: held at the display's 60 Hz. The GPU's own time was not measured (no timer query).
+- **Frame time** (Chrome, canvas 1278x1228, dpr 1): a synthetic drag on `#scene3d` (a pointermove every animation
+  frame, 4 s), the app's own clears and instanced draws counted. Arcane Tower: 240 frames drawn in 238 animation
+  frames, interval median 16.6 ms, p90 17.5 ms, max 18.9 ms. The pilot (Ordo Administratum): 238 in 236, 16.6 / 17.4 /
+  27.0 ms. Both held at the display's 60 Hz; the GPU's own time was not measured (no timer query).
 - **Faces**: kind 4 reads each row's slot from the codes texture's g channel (`slotsOf`); roofs mixed 0.4 toward slot 4,
   x faces x0.86, z faces x0.7 (added in pass 2: the first pass was one flat grey). `w` lit by the windows' hash, `f`
   always lit.
@@ -101,3 +105,27 @@ Branch `Arylmera/vista5-terrain`, on vista-p1 (595cb60, then 54cd439 and f6909a0
 - The art's holes under a column's top are filled (the slot below), not carved: the smoke streaks cross every
   ridge and would cut slits.
 - Merged runs show the first cell's art column on their faces.
+- Towers stay the same picture, not the same GL stream: the sky pass sets `space` 0, the codes texture carries the
+  relief's slots in its g channel, and the shader texts gained the kind 4 and 5 branches; kinds 0-3 read only `.r` and
+  take the same paths. The towers' boxes, landmarks and their tests are unchanged.
+- One existing assertion changed: under `none` 3 flat draws instead of 4 (no sea), the coordinator's ask
+  (msg_9cdbf2483cf8).
+
+### Seen in the browser
+
+`tools/preview.html` in 3D, Arcane Tower and the pilot, day (`mode=full`) and night (`mode=candles`): the default pitch,
+zoomed out, zoomed out at a near-level pitch, orbiting; Orbital under none at night. Passes: (1) flat grey relief, the
+pillar's ledges as plates; (2) lit roofs and shaded faces, the pillar's slabs offset; (3) mid and far rows lowered (the
+mountains filled the sky at a low pitch), the landmarks' lift capped at 1.0 Rh; (4) the near ring moved past the eye
+bound, the final shots. Shots: `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\T-*.png` (tower day default, zoomout,
+zoomout-low, orbit-1, orbit-2, night default, night low; pilot day and night default; orbital night void). Not looked
+at: the flat and 39° views and `ui/sprites.html` (no 2D art and no 2D code changed).
+
+### Gaps
+
+- The kind 4 and 5 colours and the `space` branch are gated by source-text checks and the draw stream; their colours
+  were judged by eye only.
+- The themepack perturbation went red at "tower: a shipped world as a pack" (the shipped tower theme), before the new
+  `terrain` assertion: the attribution is indirect.
+- Plateaus with 4 to 6 landmarks under terrain (Vault, Darwin) are not tested: only Arcane Tower's three.
+- Commit 20f1024's message names the plan, but holds only the near ring and TR8; the plan's text is in the next commit.
