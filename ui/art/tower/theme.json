@@ -2,7 +2,7 @@
   "format": 1,
   "name": "Arcane Tower",
   "world": "arcane",
-  "vista3d": "none",
+  "vista3d": "terrain",
   "art": [
     "scribe",
     "adept",
