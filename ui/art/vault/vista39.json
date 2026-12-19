@@ -1,0 +1,71 @@
+{
+  "frames": {
+    "arch S": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 92,
+        "h": 76
+      }
+    },
+    "arch E": {
+      "frame": {
+        "x": 93,
+        "y": 0,
+        "w": 26,
+        "h": 76
+      }
+    },
+    "pylon S": {
+      "frame": {
+        "x": 0,
+        "y": 77,
+        "w": 60,
+        "h": 150
+      }
+    },
+    "pylon E": {
+      "frame": {
+        "x": 61,
+        "y": 77,
+        "w": 30,
+        "h": 150
+      }
+    },
+    "watertower S": {
+      "frame": {
+        "x": 0,
+        "y": 228,
+        "w": 44,
+        "h": 108
+      }
+    },
+    "watertower E": {
+      "frame": {
+        "x": 45,
+        "y": 228,
+        "w": 44,
+        "h": 108
+      }
+    },
+    "watertower T": {
+      "frame": {
+        "x": 90,
+        "y": 228,
+        "w": 44,
+        "h": 44
+      }
+    }
+  },
+  "meta": {
+    "app": "tools/sheet_writer.mjs",
+    "image": "vista39.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 134,
+      "h": 336
+    },
+    "palette": "key.gpl",
+    "anchors": {}
+  }
+}

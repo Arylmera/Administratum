@@ -19,10 +19,18 @@ function fakeCanvas() {
 }
 globalThis.document = { createElement: () => fakeCanvas() };
 
-const { T, setTheme } = await import('./theme.js');
+const { T, setTheme, defineTheme } = await import('./theme.js');
 await import('./themes.js');
-const { VISTA, RES, loadAllArt } = await import('./sprites.js');
+const { VISTA, RES, ART, loadAllArt, loadArt } = await import('./sprites.js');
 await loadAllArt();
+// A world with no vista, defined here so no shipped world going vista makes it stale: its own window art (a copy of the
+// base WINDOW in its own walls sheet) and no vista of its own, so it shows none (sprites.js: the vista follows the window).
+const NO_VISTA = 'test-novista';
+defineTheme({ id: NO_VISTA, name: 'No vista' });
+ART.themed[NO_VISTA] = { walls: { frames: { WINDOW: [...ART.base.walls.frames.WINDOW] }, anchors: {}, tiles: {} } };
+await loadArt(NO_VISTA);
+setTheme(NO_VISTA);
+assert.equal(Object.keys(VISTA).length, 0, `${NO_VISTA}: its own window and no vista of its own, so no vista`);
 setTheme('tier2');
 const { settings } = await import('./settings.js');
 settings.backdrop = 'vista';
@@ -64,7 +72,7 @@ const drop = hall => { sceneSize(hall); const y0 = toScreen(0, 0)[1], y1 = toScr
   assert.notEqual(strip('mid', false), s, 'night is its own strip');
   assert.ok(s.log.some(e => e.op === 'putImageData'), 'the strip is the layer image');
   const gen = T.gen;
-  setTheme('vault'); setTheme('tier2'); // away and back: the same id is no switch
+  setTheme(NO_VISTA); setTheme('tier2'); // away and back: the same id is no switch
   assert.ok(T.gen > gen, 'a theme switch bumps the generation');
   assert.equal(VISTA.mid.rows[0].length, 544, 'the tier2 vista is back');
   assert.notEqual(strip('mid', true), s, 'a new generation, a new strip');
@@ -176,13 +184,16 @@ const reset = () => { view.mode = 'flat'; view.strip = view.three = false; setti
     assert.deepEqual([vcv.width, vcv.height], [1000, 558], 'the backing store is the element in device px');
   }
   const off = [['plates', () => { settings.backdrop = 'plates'; }], ['off', () => { view.mode = '39'; settings.backdrop = 'off'; }],
-    ['no vista', () => setTheme('vault')], ['strip', () => { view.strip = true; }], ['three', () => { view.three = true; }]];
+    ['no vista', () => setTheme(NO_VISTA)], ['strip', () => { view.strip = true; }], ['three', () => { view.three = true; }]];
   for (const [what, set] of off) {
     reset(); margins(); assert.ok(classes.has('vista'));
     set();
     assert.equal(margins(), false, `${what}: nothing drawn`);
     assert.ok(!classes.has('vista'), `${what}: no html.vista`);
   }
+  reset(); // the fixture world goes: later checks walk the built-in themes only
+  const { THEMES } = await import('./theme.js');
+  delete THEMES[NO_VISTA]; delete ART.themed[NO_VISTA];
 }
 // the draw: sky and depths fixed to the scene, each layer's horizon row on the scene's horizon, from the scene origin
 const odd = { w: 500, h: 301 }; // a hall whose corners' horizon falls between two art px (asserted below)
