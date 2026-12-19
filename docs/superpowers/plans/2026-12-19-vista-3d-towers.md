@@ -50,3 +50,19 @@ night haze), `ui/themepack.js`, `ui/themepack.test.mjs` (the `vista3d` key).
 | G2 | Vista: one program, made once; depth test and write on in the vista pass, one instanced box draw, depth cleared before the hall | Leave the depth uncleared before the hall |
 | G9 | The program fails: the plain clear for good | Retry the program each frame |
 | D17 | `vista3d: "none"`: no box draw, sky, sea and smog drawn | Ignore the key |
+
+## As built (2026-12-19)
+
+- All gates above went red under their perturbation (Python mutator on a copy, judged on the exit code) and green
+  after the revert. T2's perturbation (drop the last tier) trips T1's fixture first.
+- **The spire** is drawn in the vista's frame scaled by 1/m about its centre: the real camera's picture (checked
+  zoomed out, m = 2.29: the shaft stays under the hall) and one depth buffer with the towers.
+- **`vista3d: "none"`** draws no tower and no spire (the spec's "sky, sea and smog only", read literally).
+- **The sea** is the phase 1 quad, radius 40 Rh; under the horizon the sky pass is the haze. `low` is no longer drawn
+  (inksAt keeps it).
+- **Today's placeholder `near`** has a full-width gantry row: one tower wider than `MAXW`, left out of the pool. Worker
+  C's art keeps one span per row; a row with gaps renders as one solid tier by its extent.
+- **Scale.** Tower widths are in art texels (2 px), heights and the field in Rh: on a large hall (Rh 726 in the
+  preview) the towers look thinner against the field than in the mockups (Rh 385).
+- **Frame cost** (headless Chrome, software GL, `tools/perf_profile.mjs` with a `backdrop` setting, n = 9, 2 runs
+  each): Vista 895-897 ms tasks a second, Plates 834-848; script time equal (20-21 against 23-33 ms).
