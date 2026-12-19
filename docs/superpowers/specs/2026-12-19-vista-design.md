@@ -200,7 +200,8 @@ What changed from this design during phase 1 (plan `docs/superpowers/plans/2026-
 deltas" F1-F14 hold the details):
 
 - **The Backdrop setting** is one select, `backdrop`: *Vista* (default) / *Plates* in the flat and 39° views, *Off
-  (show the desktop)* in 39° only (`settings.js` `backdropOf` migrates `isoBackdrop`). Not shown in 3D, strip or column.
+  (show the desktop)* in 39° only (`settings.js` `backdropOf` migrates `isoBackdrop`). Shown in 3D too (Vista /
+  Plates; a saved *Off* shows as *Plates* there). Not shown in the strip or the column.
 - **The vignette.** The flat view keeps the plates' radial vignette, now over the `#vista` margins. The 39° margins
   have no vignette: the stage has no frame there and its corners are the vista too, so a vignette would outline the
   stage's rectangle (`hall.css` `html.iso #vista::after`).
@@ -208,10 +209,15 @@ deltas" F1-F14 hold the details):
   (`sprites.js` follows the folder that draws `WINDOW`). A pack with its own vista but the default windows never
   shows it: `tools/theme_pack.mjs check` warns (`vista: never shown`), and the guide says to add a `walls` sheet.
 - **The night lit colour.** The night `lit` stays dimmer than the theme's flame (`ink.flame`) and never red
-  (`theme.test.mjs`, every shipped theme; Night is the known exception until its phase 2 inks). For packs it is
+  (`theme.test.mjs`, every shipped theme, no exception since the darker inks). For packs it is
   art direction in the guide, not a check.
 - **Lit windows through the glass** and the moving parts are phase 2: in phase 1 the glass silhouette is dark only.
-- **The 3D view** is untouched (`hall3d.js`); its vista is phase 2.
+- **The 3D view** got its vista in the same branch (plan `docs/superpowers/plans/2026-12-19-vista-3d.md`): a sky and
+  depth view-ray pass, a smog sea 0.6 half diagonals under the floor (at one wall height the spires barely showed at
+  pitch 0.75), far / mid / near rings (4 / 3 / 3 repeats, so each texture stays within 2048 px), one unlit program.
+  "Translation attenuated" is an attenuated eye: past 0.8 x the near radius the vista is seen from an eye scaled
+  toward its centre, so zoom never clips it. Rows below `horizon` are not drawn in 3D; `low` is the sea's colour.
+  Plates keeps today's `clearColor` exactly.
 - **The sprite viewer** lists the vista last (`VISTA.<layer>`, a day and a night cell), so every earlier cell ref
   keeps its row; a world whose own windows have no vista lists none.
 
