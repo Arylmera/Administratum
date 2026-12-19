@@ -246,4 +246,41 @@ setTheme('tier2');
   assert.deepEqual(skyAt({ ...big, x: 0.5, up: 50 }, 1000, 500, null), skyAt({ ...big, x: 0.5, up: 50 }, 1000, 500));
   setTheme('tier2');
 }
+// ---- a body for one hour (round three, Fable B9, Antigravity B9: Vault's sun drawn at night) -----------------------------
+// The anchor's optional `hours`: "day" or "night" (absent: both). At the other hour the body is not drawn: bodyImage is
+// clear (so the 2D corners, the margins and the 3D atlas, vista3d.js skyOf, all follow), and the glass in front of it
+// keeps its plain colour (skyMean counts only the bodies shown).
+{
+  for (const hours of ['day', 'night']) assert.deepEqual(checkVista(vs({ 'sky moon': moon }, { 'sky moon': { ...at, hours } }), inks), [], `hours ${hours}`);
+  for (const hours of ['dusk', 'Day', true, 1, null]) one(vs({ 'sky moon': moon }, { 'sky moon': { ...at, hours } }), '.hours');
+  const sun = { name: 'sun', rows: fill(6, 6, () => '4'), x: 0.5, up: 40, az: 0, el: 10 };
+  const opaque = img => img.data.some((v, k) => k % 4 === 3 && v);
+  for (const [hours, byDay, byNight] of [[undefined, true, true], ['day', true, false], ['night', false, true]]) {
+    const b = { ...sun, ...(hours && { hours }) };
+    for (const [day, want] of [[true, byDay], [false, byNight]]) {
+      const img = bodyImage(b, day);
+      assert.deepEqual([img.width, img.height], [6, 6], 'the same size at every hour');
+      assert.equal(opaque(img), want, `hours ${hours}, ${day ? 'day' : 'night'}: ${want ? 'drawn' : 'clear'}`);
+    }
+  }
+  const was = { bodies: SKY.bodies, stars: SKY.stars };
+  try {
+    const dayOnly = { ...sun, hours: 'day' };
+    Object.assign(SKY, { bodies: [dayOnly], stars: 0 });
+    assert.ok(skyMean(true), 'by day the body tints the glass');
+    assert.equal(skyMean(false), null, 'at night no body is shown: no mean');
+    const night = glassOver(false), glass = T.ink.windowNight;
+    assert.equal(night.Q, glass.u, 'at night the glass in front of it is plain glass');
+    assert.equal(night.R, glass.v);
+    // 3D: the atlas's night half clear, its day half the body
+    const { skyOf } = await import('./vista3d.js'), k = skyOf(), W = k.atlas.width;
+    const half = y0 => Array.from({ length: 6 * 6 }, (_, p) => k.atlas.data[4 * ((y0 + Math.floor(p / 6)) * W + (p % 6)) + 3]);
+    assert.ok(half(0).some(Boolean), '3D: drawn by day');
+    assert.ok(half(k.nightOff).every(v => v === 0), '3D: clear at night');
+  } finally { Object.assign(SKY, was); }
+  // Vault's veiled sun is a day body (B9)
+  setTheme('vault');
+  assert.deepEqual(SKY.bodies.map(b => [b.name, b.hours]), [['sun', 'day']], 'vault: the sun by day only');
+  setTheme('tier2');
+}
 console.log('vistasky: ok');
