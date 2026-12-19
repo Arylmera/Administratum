@@ -47,3 +47,57 @@ Spec: `docs/superpowers/specs/2026-12-19-vista-design.md` D21 (Q20), amending D1
 | G-L6 landmarks 4..6: each at least 50° from the default camera azimuth; n <= 3 unchanged | even spread for every n |
 | G-P themepack: "terrain" accepted, "rings" rejected | drop "terrain" from the list |
 | art contract skip | skip only "none" (tower art breaks the contract) |
+
+## As built (2026-12-19)
+
+Branch `Arylmera/vista5-terrain`, on vista-p1 (595cb60, then 54cd439 and f6909a0 merged in).
+
+- **Rings** (`vista3d.js` `RELIEF`, Rh): near 2.4-4.3 (cell 0.11, base 0.45 over the sea, row 1 texel, 1 repeat), mid
+  4.0-8.0 (0.2, 0.6, 1.0, 2), far 7.5-13.5 (0.38, 0.8, 1.7, 2). Ridge line 0.42 of the band, swinging ±0.28 (three
+  periodic sines, seeded per ring and copy); the second copy half a period on, 0.75 as tall; profile `p^0.7`, heights
+  rounded to whole rows (floor never reached the art's peak at a cell centre). Rows first tried at 1.4 (mid) and 2.4
+  (far) texels: at a low pitch the mountains filled the sky; lowered after the first pass.
+- **Counts** (hall 692x372, Rh 393): relief 7682 + landmarks 2655 in one draw, pillar 16 in the second; the pilot draws
+  8346 towers + 2970 landmarks. Without the x-run merge the relief is 8887 (TR3 red).
+- **Frame time** (Chrome, 1278x1270, dpr 1, orbiting by drag over 4 s): requestAnimationFrame interval median 16.8 ms,
+  p90 17.6 ms, max 25.7 ms: held at the display's 60 Hz. The GPU's own time was not measured (no timer query).
+- **Faces**: kind 4 reads each row's slot from the codes texture's g channel (`slotsOf`); roofs mixed 0.4 toward slot 4,
+  x faces x0.86, z faces x0.7 (added in pass 2: the first pass was one flat grey). `w` lit by the windows' hash, `f`
+  always lit.
+- **Pillar** (`pillarOf`, kind 5): slabs 0.16-0.34 Rh, the top inset 4 % of the hall, the foot 30 %, each slab two
+  boxes offset by up to 0.06 Rh. The first pass had side ledges: they read as pale plates and were dropped.
+- **Landmarks**: under terrain at [4.7, 5.9] Rh (on the mid ring's front slope), lifted onto the relief, capped at 1.0
+  Rh over the sea (1.6 first: the spire dominated the sky), snapped down to the row grid of the ring under the centre;
+  relief cells over a footprint cut to that plateau. Under none (coordinator, msg_71f918744ee5): r = max([3.4, 4.4][i %
+  2] Rh, 2.42 Rh + R + 0.1 Rh); Orbital's six stand 3.4-4.4 Rh at 60° to 300° from the camera's azimuth. From 4
+  landmarks on, the spread covers the arc outside a ±60° wedge round the default camera's azimuth; n <= 3 unchanged.
+- **The void** (coordinator, msg_9cdbf2483cf8): under none the sky pass's `space` uniform: below level the sky's bottom
+  colour with the stars, no haze band; the sea is not drawn.
+
+### Perturbations (each red, then restored green)
+
+| Perturbation | Red at |
+|---|---|
+| profile forced 1 | TR1 "the band's front edge low: a slope, not a wall (24 of 24)" |
+| slots leave clear 0 | TR2 slots |
+| no x-run merge | TR3 "8887 relief + 2655 landmark boxes within the pilot's 11316" |
+| ridge swing 0 | TR4 "the mid ridge from 5.52 to 6.13 Rh" |
+| no plateau cap | TR5 "a relief box 0.88 Rh into arch" |
+| pillar kind 1 | TR6 "kind 5" |
+| spire key on the hall size only | TR7 "the relief with the landmarks, then the pillar" |
+| near ring from 1.8 Rh | TR8 |
+| even spread for every n | TL6 "n 4: 0° at least from the camera" |
+| none radius not pushed out | TL7 "cruiser: 3.40 Rh, beyond the farthest eye" |
+| sea drawn under none | D17 none "the sky and two sheets" |
+| no stars below level under none | TN |
+| kind 4 branch removed | TR7 source check |
+| themepack without "terrain" | "tower: a shipped world as a pack" |
+| art contract skipping only "none" | "tower vista far: columns 0 and 415 clear above the horizon" |
+
+### Deltas from the brief
+
+- A cell spans several art columns (near about 3.6): its height is the highest of them, its face the tallest one's
+  column. One voxel column per art column would cost about 25k boxes.
+- The art's holes under a column's top are filled (the slot below), not carved: the smoke streaks cross every
+  ridge and would cut slits.
+- Merged runs show the first cell's art column on their faces.
