@@ -91,11 +91,27 @@ shading seams dithered away, gullies drawn instead of a column pattern, the ship
 lit cliff face swapped to the west wall; the ship's plan fixed at the stern). `tools/preview.html` darwin: 39° day and
 night (pass 1: the headland lowered and rounded so the volcano shows, the moon moved off the plume; pass 2: the sea
 stacks read as chimneys, redrawn eroded; the canopy made uneven), flat day and night (the window glass), the pilot 39°
-day beside it, 3D day (the ship and the stack stand on the sea; the hall floats over sky, sea and smog, as `none` draws
-it) and 3D night. Shots: `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\darwin-*`. Not seen: the tree in 3D (out of
-frame under the hall), the moon in 3D, the vista in the flat view's margins (the window filled the viewport).
+day beside it, 3D day (the first view: the ship under the hall, in the haze; at the horizon after a tilt: the ship
+and the stack stand on the sea; the hall floats over sky, sea and smog, as `none` draws it) and 3D night (near black,
+the hall's own lights only). The pilot in the same views: flat day, 39° day and night, 3D day and night. Shots, under
+`C:\Users\guill\AppData\Local\Temp\vista-p1\shots\`: `darwin-39-day`, `darwin-39-night`, `darwin-flat-day-window`,
+`darwin-flat-night-window`, `darwin-3d-day-first-view`, `darwin-3d-day-horizon-ship`, `darwin-3d-night`,
+`darwin-sprites-vista`, `darwin-sprites-vista39`, `darwin-pilot-tier2-{flat-day,39-day,39-night,3d-day,3d-night}`.
+
+Not seen: the tree in 3D (never in frame in the orbits tried), the moon in 3D (one search to the east, not found), the
+vista in the flat view's margins (the hall fills the viewport; `scale=0.5` did not free them), the ship's plan fix in 3D.
 
 ## Deltas from the spec
 
 - No stars: optional; a dusk under volcanic haze.
 - The sail stands in `mid` and is also a landmark (`ship`), so it shows in 2D and 3D alike.
+
+## Open questions
+
+- **Q1.** The `tree` landmark never came into frame in 3D: the app places landmarks by name order (ship, stack, tree),
+  and the tree may stand under or behind the hall at the first view. Rename it to move it, or leave placement to the
+  terrain mode?
+- **Q2.** The sprite viewer paints the plume (`s`) a light tan, much brighter than the faint haze plume the app draws in
+  39° and the window. If the viewer should show `s` as the app does, that is a viewer change (outside this write set).
+- **Q3.** Under `none` the 3D view is sky, sea and smog with three landmarks; the coast itself shows only once
+  `vista3d` switches to `"terrain"` (spec D21), after that mechanism lands.
