@@ -2,7 +2,7 @@
   "format": 1,
   "name": "Ordo Xenos",
   "world": "w40k",
-  "art": ["breakout", "roomcog", "cimain"],
+  "art": ["breakout", "roomcog", "cimain", "vista"],
   "px": {
     "1": "#1f2527",
     "2": "#0d1112",
@@ -48,7 +48,9 @@
     "screenDim": "#2fb89a",
     "screenMark": "#1f7a6a",
     "screenOff": "#1f5a4e",
-    "cant": "rgba(111,255,216,.32)"
+    "cant": "rgba(111,255,216,.32)",
+    "vistaDay": { "1": "#161c1d", "2": "#1d2526", "3": "#263031", "4": "#303c3c", "5": "#c4ccc4", "6": "#7fa898", "sky": ["#182024", "#3a4a44"], "haze": "#34403d", "deep": "#0b0f10", "lit": "#5fbfa4" },
+    "vistaNight": { "1": "#060909", "2": "#090d0d", "3": "#0d1313", "4": "#121a1a", "5": "#8a9690", "6": "#5a7a6e", "sky": ["#020405", "#081010"], "haze": "#141c1b", "deep": "#020303", "lit": "#3f8f7c" }
   },
   "light": {
     "amber": "rgba(170,215,255,.22)",
