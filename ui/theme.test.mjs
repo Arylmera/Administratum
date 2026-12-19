@@ -45,10 +45,11 @@ for (const id of Object.keys(THEMES)) {
   // the base's ink keys, plus the optional ones with no base value (vista.js windowInk: a scene-painting window's glass
   // under the vista), whose slots are the window's own
   const OPTIONAL_INK = { windowVistaDay: 'windowDay', windowVistaNight: 'windowNight' };
-  assert.deepEqual(Object.keys(t.ink).filter(k => !(k in OPTIONAL_INK)).sort(), Object.keys(tier.ink).sort(), `${id}: ink keys`);
+  assert.deepEqual(Object.keys(t.ink).filter(k => !(k in OPTIONAL_INK) && k !== 'windowVistaGlass').sort(), Object.keys(tier.ink).sort(), `${id}: ink keys`);
   for (const [k, of] of Object.entries(OPTIONAL_INK)) for (const s of Object.keys(t.ink[k] ?? {})) assert.ok(s in t.ink[of], `${id}: ink.${k}.${s} is a slot of ink.${of}`);
   assert.deepEqual(Object.keys(t.light).sort(), Object.keys(tier.light).sort(), `${id}: light keys`);
-  for (const [k, v] of flat(t.ink)) assert.match(v, COLOR, `${id}: ink.${k}`);
+  for (const [k, v] of flat({ ...t.ink, windowVistaGlass: undefined })) if (v !== undefined) assert.match(v, COLOR, `${id}: ink.${k}`);
+  if (t.ink.windowVistaGlass !== undefined) assert.match(t.ink.windowVistaGlass, /^[^.uv\s]+$/, `${id}: ink.windowVistaGlass, the window's scene chars`);
   for (const [k, v] of Object.entries(t.light)) assert.match(v, k === 'night' || k === 'beam' || k === 'shadow' ? RGB : COLOR, `${id}: light.${k}`);
   assert.ok(t.sash.length >= 1 && t.sash.every(c => COLOR.test(c)), `${id}: sash`);
   for (const r of ['high', 'standard', 'novice']) for (const [k, v] of [...flat(t.rank[r].robe), ...flat(t.rank[r].adept)]) assert.match(v, COLOR, `${id}: rank ${r} ${k}`);

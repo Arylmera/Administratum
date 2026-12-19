@@ -32,7 +32,14 @@ export const vistaOn = () => settings.backdrop === 'vista' && Object.keys(VISTA)
 // The window's glass inks for the hour: a world whose window paints a scene of its own (a sky, hills, a sun) may set
 // ink.windowVistaDay / windowVistaNight, laid over windowDay / windowNight while the vista shows; Plates keeps the
 // window's own inks (spec R2).
-export const windowInk = day => ({ ...(day ? T.ink.windowDay : T.ink.windowNight), ...(vistaOn() && (day ? T.ink.windowVistaDay : T.ink.windowVistaNight)) });
+// ink.windowVistaGlass: the window's chars that paint its scene (a city in the glass) and turn to glass under the vista,
+// coloured and covered as 'u' is (glassOf).
+export const glassOf = c => (c === 'u' || c === 'v' ? c : vistaOn() && T.ink.windowVistaGlass?.includes(c) ? 'u' : null);
+export const windowInk = day => {
+  const ink = { ...(day ? T.ink.windowDay : T.ink.windowNight), ...(vistaOn() && (day ? T.ink.windowVistaDay : T.ink.windowVistaNight)) };
+  if (vistaOn()) for (const c of T.ink.windowVistaGlass ?? '') ink[c] = ink.u;
+  return ink;
+};
 
 const mod = (a, n) => ((a % n) + n) % n;
 const mixRgb = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * t));
@@ -113,7 +120,7 @@ export function glassMap(win, px0, W = 0) {
   if (key.some((v, i) => v !== glassKey[i])) { glassCache = new WeakMap(); glassKey = key; }
   const byWin = glassCache.get(win) ?? glassCache.set(win, new Map()).get(win);
   const sky = (px, py) => SKY.bodies.length && skyBodyAt(px, py, W) >= 0;
-  if (!byWin.has(px0)) byWin.set(px0, win.map((row, j) => row.replace(/[uv]/g, (c, i) => (coverAt(px0 + i, 2 * WIN_Y + j) ? c.toUpperCase() : sky(px0 + i, 2 * WIN_Y + j) ? (c === 'u' ? 'Q' : 'R') : c))));
+  if (!byWin.has(px0)) byWin.set(px0, win.map((row, j) => row.replace(/[^.]/g, (c, i) => { const g = glassOf(c); return !g ? c : coverAt(px0 + i, 2 * WIN_Y + j) ? g.toUpperCase() : sky(px0 + i, 2 * WIN_Y + j) ? (g === 'u' ? 'Q' : 'R') : g; })));
   return byWin.get(px0);
 }
 

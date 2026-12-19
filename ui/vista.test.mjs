@@ -124,6 +124,15 @@ assert.equal(vistaOn(), true, 'a vista and the Vista setting');
       settings.backdrop = 'plates'; assert.deepEqual(windowInk(day), own, 'Plates: the window own inks'); settings.backdrop = 'vista';
     }
   } finally { [T.ink.windowVistaDay, T.ink.windowVistaNight] = keep; if (!keep[0]) delete T.ink.windowVistaDay; if (!keep[1]) delete T.ink.windowVistaNight; T.gen++; }
+  // windowVistaGlass: the chars a window paints its scene with turn to glass under the vista, covered and coloured as
+  // 'u'; a window of only such a char ('n') goes through glassMap as a window of 'u' does
+  const nWin = win.map(r => r.replace(/u/g, 'n')), uOut = glassMap(win.map(r => r.replace(/v/g, 'u')), px0);
+  T.ink.windowVistaGlass = 'n'; T.gen++;
+  try {
+    assert.deepEqual(glassMap(nWin.map(r => r.replace(/v/g, 'n')), px0), uOut, 'the scene chars cover and clear as u');
+    assert.equal(windowInk(true).n, windowInk(true).u, 'coloured as the glass');
+    settings.backdrop = 'plates'; assert.equal(glassMap(nWin, px0), nWin, 'Plates: the scene as drawn'); settings.backdrop = 'vista';
+  } finally { delete T.ink.windowVistaGlass; T.gen++; }
 }
 // F/S: the always-lit char 'f' (fires, pours, glows, signs) and the smoke char 's' (plumes, steam)
 {
