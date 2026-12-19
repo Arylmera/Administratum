@@ -34,43 +34,43 @@ const plan = (U, V, inside) => Array.from({ length: V }, (_, j) => Array.from({ 
 const AQUILA = ['44.44', '44444', '1444441', '4444444444444444444444', '4144144414444441441441', '41441441444441441441', '1441441441441', '44444444', '444444', '4444'];
 
 function cathedral() {
-  const U = 44, V = 72, H = 136, S = new View(U, H), E = new View(V, H), e = eSet(E, V), mid = (U - 1) / 2, vmid = 63.5;
-  const piers = [12, 20, 28, 36, 44, 52];
-  const T = plan(U, V, (u, j) => (u >= 12 && u <= 31 && j >= 8 && j <= 57) // the nave
-    || (u >= 15 && u <= 28 && j >= 3 && j <= 7) || (u >= 18 && u <= 25 && j === 2) // the apse
-    || piers.some(p => j >= p && j <= p + 2 && ((u >= 7 && u <= 10) || (u >= 33 && u <= 36))) // the flying buttresses' piers
-    || (u >= 10 && u <= 33 && j >= 58 && j <= 71)); // the west front
-  // the hive stack it rises from (its own plan), trim bands every 12 rows, windows denser low
-  S.fill(7, 36, 0, 51, '2'); e.fill(2, 71, 0, 51, '2');
-  for (let z = 11; z < 51; z += 12) { S.fill(7, 36, z, z, '1'); e.fill(2, 71, z, z, '1'); }
-  const dense = z => (z < 24 ? 0.55 : 0.3);
+  const U = 32, V = 56, H = 150, S = new View(U, H), E = new View(V, H), e = eSet(E, V), mid = (U - 1) / 2, vmid = 48.5;
+  const piers = [8, 14, 20, 26, 32, 38];
+  const T = plan(U, V, (u, j) => (u >= 8 && u <= 23 && j >= 6 && j <= 43) // the nave
+    || (u >= 10 && u <= 21 && j >= 2 && j <= 5) // the apse
+    || piers.some(p => j >= p && j <= p + 2 && ((u >= 4 && u <= 7) || (u >= 24 && u <= 27))) // the flying buttresses' piers
+    || (u >= 8 && u <= 23 && j >= 44 && j <= 53) // the west front
+    || (j >= 48 && j <= 49)); // the aquila's span (low down: buttress fins on the west front)
   let k = 0; const r = () => ((k = (k * 1103515245 + 12345) >>> 0) / 2 ** 32);
-  S.windows(8, 35, 0, 50, (x, z) => x % 4 < 2 && z % 4 === 0 && r() < dense(z));
-  E.windows(1, 69, 0, 50, (x, z) => x % 4 < 2 && z % 4 === 0 && r() < dense(z));
-  S.fill(6, 37, 52, 53, '4'); e.fill(1, 71, 52, 53, '4'); // the cornice the cathedral stands on
+  // the hive spire it stands on, narrower than the church, banded, windows denser low
+  S.fill(8, 23, 0, 39, '2'); e.fill(12, 43, 0, 39, '2');
+  for (let z = 9; z < 39; z += 10) { S.fill(8, 23, z, z, '1'); e.fill(12, 43, z, z, '1'); }
+  S.windows(8, 23, 0, 38, (x, z) => x % 4 === 2 && z % 4 === 0 && r() < (z < 20 ? 0.6 : 0.35));
+  E.windows(12, 43, 0, 38, (x, z) => x % 4 === 2 && z % 4 === 0 && r() < (z < 20 ? 0.6 : 0.35));
+  // the corbels flaring out to carry the church, its cornice
+  for (let z = 40; z <= 43; z++) { const d = 4 + Math.round(((z - 40) * 4) / 3); S.fill(12 - d, 19 + d, z, z, z === 43 ? '2' : '1'); e.fill(16 - d * 2, 39 + d * 2, z, z, z === 43 ? '2' : '1'); }
+  S.fill(3, 28, 44, 45, '4'); e.fill(1, 55, 44, 45, '4');
   // the walls: the piers step in twice (flying buttresses), the apse lower than the nave
-  S.fill(7, 36, 54, 65, '2'); S.fill(8, 35, 66, 73, '2'); S.fill(10, 33, 74, 79, '2');
-  e.fill(2, 71, 54, 73, '2'); e.fill(8, 71, 74, 79, '2');
-  for (const z of [65, 73]) S.fill(z === 65 ? 7 : 8, z === 65 ? 36 : 35, z, z, '4');
-  // the west front's rose window, the nave's lancets between the piers
-  for (let z = 62; z <= 77; z += 2) for (let x = 14; x <= 28; x += 2) { const d = Math.hypot(x + 1 - 22, z + 1 - 69); if (d >= 4.5 && d <= 6.5) S.fill(x, x + 1, z, z + 1, 'w'); }
-  S.fill(20, 23, 54, 59, '1'); // the door
-  for (const p of piers.slice(0, -1)) { const j = p + 4; e.fill(j, j + 1, 58, 75, 'w'); }
-  S.fill(9, 34, 80, 81, '4'); e.fill(7, 71, 80, 81, '4'); // the nave's cornice
-  // the roof: a steep gable over nave and front, then the ridge (a clerestory lantern) the spire's tower rises from
-  for (let z = 82; z <= 87; z++) { const l = 12 + Math.floor(((z - 82) * 4) / 5); S.fill(l, U - 1 - l, z, z, '2'); }
-  e.fill(8, 71, 82, 93, '2'); S.fill(16, 27, 88, 93, '2');
-  E.windows(16, 55, 88, 92, (x, z) => x % 6 < 2 && z === 90);
-  // the great spire's tower over the west front, its belfry, the crocketed spire, the aquila on its point
-  S.fill(16, 27, 94, 115, '2'); e.fill(58, 69, 94, 115, '2');
-  for (const z of [104, 115]) { S.fill(16, 27, z, z, '4'); e.fill(58, 69, z, z, '4'); }
-  S.windows(17, 26, 95, 113, (x, z) => (x === 18 || x === 24) && z !== 104); E.windows(59, 68, 95, 113, (x, z) => (x === 60 || x === 66) && z !== 104);
-  S.fill(15, 28, 116, 117, '4'); e.fill(57, 70, 116, 117, '4');
-  for (let z = 118; z <= 125; z++) {
-    const hw = Math.max(1, 5 - Math.floor((z - 118) / 2)), c = (z - 118) % 3 === 2 ? '4' : '2', w = c === '4' ? hw + 1 : hw;
+  S.fill(4, 27, 46, 57, '2'); S.fill(5, 26, 58, 63, '2'); S.fill(8, 23, 64, 69, '2');
+  for (const [a, b, z] of [[4, 27, 57], [5, 26, 63]]) S.fill(a, b, z, z, '4');
+  e.fill(2, 55, 46, 63, '2'); e.fill(6, 55, 64, 69, '2');
+  for (const p of piers.slice(0, -1)) e.fill(p + 4, p + 5, 48, 61, 'w'); // the nave's lancets between the piers
+  for (let z = 50; z <= 65; z += 2) for (let x = 10; x <= 20; x += 2) { const d = Math.hypot(x + 1 - 16, z + 1 - 59); if (d >= 3.5 && d <= 5.5) S.fill(x, x + 1, z, z + 1, 'w'); } // the rose window
+  S.fill(14, 17, 46, 51, '1'); // the door
+  S.fill(7, 24, 70, 71, '4'); e.fill(5, 55, 70, 71, '4'); // the nave's cornice
+  // a steep gable over nave and front
+  for (let z = 72; z <= 79; z++) { const l = 8 + Math.floor((z - 72) / 2); S.fill(l, U - 1 - l, z, z, '2'); }
+  e.fill(6, 55, 72, 79, '2');
+  // the great spire's tower over the west front, its belfry, the long crocketed spire, the aquila on its point
+  S.fill(11, 20, 80, 103, '2'); e.fill(44, 53, 80, 103, '2');
+  for (const z of [91, 103]) { S.fill(11, 20, z, z, '4'); e.fill(44, 53, z, z, '4'); }
+  S.windows(11, 20, 82, 101, (x, z) => (x === 12 || x === 18) && z !== 90); E.windows(44, 53, 82, 101, (x, z) => (x === 44 || x === 50) && z !== 90);
+  S.fill(10, 21, 104, 105, '4'); e.fill(43, 54, 104, 105, '4');
+  for (let z = 106; z <= 139; z++) {
+    const hw = Math.max(1, 4 - Math.floor((z - 106) / 9)), c = (z - 106) % 5 === 4 ? '4' : '2', w = c === '4' && hw > 1 ? hw + 1 : hw;
     S.fill(Math.round(mid - w + 0.5), Math.round(mid + w - 0.5), z, z, c); e.fill(Math.round(vmid - w + 0.5), Math.round(vmid + w - 0.5), z, z, c);
   }
-  AQUILA.forEach((row, i) => { const z = H - 1 - i, x0 = Math.round(mid - (row.length - 1) / 2); for (let x = 0; x < row.length; x++) if (row[x] !== '.') S.set(x0 + x, z, row[x]); e.fill(63, 64, z, z, '4'); });
+  AQUILA.forEach((row, i) => { const z = H - 1 - i, x0 = Math.round(mid - (row.length - 1) / 2); for (let x = 0; x < row.length; x++) if (row[x] !== '.') S.set(x0 + x, z, row[x]); e.fill(48, 49, z, z, '4'); });
   return { 'cathedral S': S.rows(), 'cathedral E': E.rows(), 'cathedral T': T };
 }
 
