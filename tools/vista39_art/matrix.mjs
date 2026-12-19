@@ -62,7 +62,7 @@ function monolith() {
     wired(V, 0, w - 1, 0, 69, 6);
     span(V, w - 8, 70, 71, '4'); span(V, w - 16, 72, 74, '1'); span(V, w - 16, 75, 75, '4'); // a stepped crown
     for (const x of xs) { V.fill(x - 1, x + 1, 29, 56, '1'); glyph(V, x, 30, 26, r); }
-    V.windows(1, w - 2, 0, 68, () => r() < 0.35);
+    V.windows(1, w - 2, 0, 68, (x, z) => x % 6 === 2 && z % 6 === 0 && xs.every(g => x > g + 1 || x + 1 < g - 1) && r() < 0.5); // one code cell a grid cell at most, clear of the glyphs
   }
   return { 'monolith S': S.rows(), 'monolith E': E.rows() };
 }
