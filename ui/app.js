@@ -15,7 +15,7 @@ import { start as startMailbox, rerender as rerenderMailbox, mailboxDrawn, mailb
 import { initMailboxPanel, openMailbox } from './mailboxpanel.js';
 import { settings, store, place, perf, quiet, initSettings, renderSettings } from './settings.js';
 import { vistaOn } from './vista.js';
-import { bakeCorners, cutToHall } from './vistaview.js';
+import { bakeCorners, cutToHall, syncMargins, backdropChanged } from './vistaview.js';
 import { view as viewMode, setView, onView, sceneSize, toScreen, toFloor, hallView, stripKind } from './view.js';
 import { buildHall39, floorMask } from './isohall.js';
 import { drawScene39, actorAt39, spriteOf, feetOf, zoneFloors39, mailboxArt39 } from './scene39.js';
@@ -27,7 +27,7 @@ import { glide, gliding, clearGlides } from './glide.js';
 import { hhmmLocale } from './format.js';
 import { initCard, fillOf, renderCard, answerable, probeActions, pick, closeCard, actionsOn, noActions } from './card.js';
 import { vigil, onVigil, secondsLeft, bellDue } from './vigil.js';
-import { initViewport, scale, size, pan, lag, viewW, viewH, drag, dragged, coarse, fit, stepPan, settleLag, setViewW, setDragged } from './viewport.js';
+import { initViewport, stage, scale, size, pan, lag, viewW, viewH, drag, dragged, coarse, fit, stepPan, settleLag, setViewW, setDragged } from './viewport.js';
 import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncTags, syncHover, syncEdges, sealTags, sealText, stuckTags, stuckText, sheetTags, sheetText, sleepTags, sleepText, dozeTags, dozeText, watchTags, watchText, plaques3d, syncLampKeys, litLamps, lampHit, openLamp, syncMailSeal } from './overlay.js';
 import { rooms } from './rooms.js';
 import { makeHall3D } from './hall3d.js';
@@ -192,6 +192,7 @@ onView((mode, prev) => {
   document.documentElement.classList.toggle('iso', mode === '39');
   for (const k in bg) delete bg[k];
   fit(c); relayout(); // the 39° view keeps the cogitator's front clear (layIso)
+  margins();
 });
 
 // Auto lighting follows the sun once a location is set: sun times recomputed once a day or when it changes.
@@ -235,6 +236,10 @@ function relayout() {
 
 backdrop();
 onTheme(backdrop);
+// The vista round the stage (vistaview.js, #vista): synced every display frame (nothing drawn while its key holds),
+// and at once on a view, theme or Backdrop change.
+const margins = () => (level ? syncMargins({ stage, pan, scale, day: level.beams, hall }) : false);
+onTheme(() => margins());
 
 // 30 fps while anything moves; at rest (nobody walking, no effect, glide, gate or pan, no petition) the idle
 // rate (settings, 6-30 fps): only the slow ambient loops (flicker, cogitator, Zs) run then. Every animation is
@@ -279,6 +284,7 @@ const draw = guarded(now => {
   last = now;
   stepPan(ms);
   settleLag(ms);
+  margins(); // with the pan: the world moves every display frame (viewport.js setPan), the scene below at its own rate
   // 3D, the camera moving (hall3d.js moving): every display frame, a turn at 12 or 30 fps judders
   const step = three() && hall3d.moving() ? 0 : 1 / (busy(now) ? FPS : perf.idleFps);
   // Keep the remainder (a 60 Hz pair of 16.6 ms vsyncs counts as one 1/30 step, not three), backlog capped at a step.
@@ -530,6 +536,7 @@ let refreshTithe = null;
 initSettings({ mode: () => state.mode, setMode, muted: () => state.muted, setMuted: m => { if (m !== state.muted) toggleMute(); }, placed: () => { sunDay = ''; renderModes(); }, rescaled: () => { fit(); growStrip(); }, quieted: renderQuiet,
   sided: () => { if (!column()) return; resetCast(); settleNext = true; applyColumn(); fit(); relayout(); growStrip(); }, // the column's side: mirrored at once
   roster: () => roster, roomsChanged: () => relayout(),
+  backdropChanged: () => backdropChanged(bg, () => { acc = 1; if (running && !paused()) draw(performance.now()); }), // Vista / Plates / Off: seen at once
   // Settings > Rooms > Hall plan: another hall, so nobody walks across (as a switch into the strip); the wording follows
   planChanged: () => { resetCast(); for (const k in bg) delete bg[k]; chrome(); fit(); relayout(); } }); // Settings > Rooms: its live line, a rule saved
 fit();

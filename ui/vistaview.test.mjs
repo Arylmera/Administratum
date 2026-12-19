@@ -4,14 +4,14 @@
 // A recording canvas (node has none): every call and property write logged, in order.
 import assert from 'node:assert/strict';
 
-let made = 0;
+let made = 0, puts = 0;
 function fakeCanvas() {
   const log = [], cv = { width: 0, height: 0, log, id: made++ };
   const state = { canvas: cv, globalCompositeOperation: 'source-over', globalAlpha: 1, imageSmoothingEnabled: true,
     createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(4 * w * h) }),
     createLinearGradient: (...a) => { const gr = { args: a, stops: [] }; gr.addColorStop = (o, c) => gr.stops.push([o, c]); log.push({ op: 'createLinearGradient', a, gr }); return gr; } };
   const g = new Proxy(state, {
-    get: (t, k) => (k in t ? t[k] : (...a) => { log.push({ op: String(k), a }); }),
+    get: (t, k) => (k in t ? t[k] : (...a) => { if (k === 'putImageData') puts++; log.push({ op: String(k), a }); }),
     set: (t, k, v) => { log.push({ op: `${String(k)}=`, v }); t[k] = v; return true; },
   });
   cv.getContext = () => g;
@@ -29,7 +29,8 @@ settings.backdrop = 'vista';
 const { view, sceneSize, toScreen } = await import('./view.js');
 const { hallOf } = await import('./layout.js');
 const { REPEATS } = await import('./vista.js');
-const { strip, cornerHorizon, bakeCorners, cutToHall, HORIZON_DROP, SKY_H } = await import('./vistaview.js');
+const { strip, cornerHorizon, bakeCorners, cutToHall, HORIZON_DROP, SKY_H, DEPTH_AT, tiles, syncMargins, backdropChanged } = await import('./vistaview.js');
+const { wallArt } = await import('./wallart.js');
 
 assert.deepEqual(Object.keys(VISTA).sort(), ['far', 'low', 'mid', 'near'], 'the default theme has the four layers');
 view.mode = '39';
@@ -124,6 +125,159 @@ for (const day of [true, false]) {
   plain.vista = null;
   cutToHall(g2.getContext('2d'), plain, S);
   assert.deepEqual(ops(g2), ['destination-in', `draw:${plain.id}:0,0,100,50`, 'source-over'], 'no vista: today\'s cut, no destination-over');
+}
+
+// The margins (#vista, spec "Around the stage"): one strip tiled from the scene's origin in device px.
+// tiles: x_n = originX + round(n * tileW * k), each w the gap to the next edge: contiguous, no drift against the exact
+// edge n * tileW * k (a per-tile rounded width drifts a fraction of a px per tile), a pan shifts every tile alike.
+for (const k of [1, 1.93, 0.965, 2.5]) {
+  const W = 1632, step = W * k;
+  for (const [o, from, to] of [[0, 0, 4000], [-7, -20000, 20000], [311, 0, 2561], [5, 5, 6]]) {
+    const ts = tiles(o, k, W, from, to);
+    assert.ok(ts.length > 0, 'some tiles');
+    assert.ok(ts[0].x <= from && ts.at(-1).x + ts.at(-1).w >= to, `covers [${from}, ${to}) at k ${k}`);
+    assert.ok(ts[0].x + ts[0].w > from && ts.at(-1).x < to, 'no tile wholly outside');
+    ts.forEach((t, i) => {
+      if (i) assert.equal(t.x, ts[i - 1].x + ts[i - 1].w, `contiguous at k ${k}, tile ${t.n}`);
+      if (i) assert.equal(t.n, ts[i - 1].n + 1);
+      assert.ok(Math.abs(t.x - (o + t.n * step)) <= 0.5, `tile ${t.n} on its exact edge at k ${k} (no drift)`);
+      assert.ok(Number.isInteger(t.x) && Number.isInteger(t.w) && t.w > 0);
+    });
+    // a pan of d: the same tiles by index, each x + d, the same widths
+    for (const d of [1, -1, 13, -250]) {
+      const byN = new Map(tiles(o + d, k, W, from + d, to + d).map(t => [t.n, t]));
+      assert.equal(byN.size, ts.length, 'the same tiles cover the shifted range');
+      for (const t of ts) assert.deepEqual(byN.get(t.n), { n: t.n, x: t.x + d, w: t.w }, `tile ${t.n} shifted by ${d} at k ${k}`);
+    }
+  }
+}
+
+// syncMargins: a fake page (root class list, header, #vista with its canvas, the stage), the call log on the canvas.
+const classes = new Set(), vcv = fakeCanvas();
+const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+const vistaEl = { style: { top: '' }, firstElementChild: vcv, querySelector: () => vcv, getBoundingClientRect: () => { const top = Number.parseFloat(vistaEl.style.top) || 0; return rect(0, top, 1000, 600 - top); } }; // fixed, bottom 0 in a 600 px page
+const header = { getBoundingClientRect: () => rect(0, 0, 1000, 42) };
+Object.assign(globalThis.document, {
+  documentElement: { classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: c => classes.has(c) } },
+  getElementById: id => (id === 'vista' ? vistaEl : null),
+  querySelector: q => (q === 'header' ? header : null),
+});
+globalThis.devicePixelRatio = 1;
+const stage = { getBoundingClientRect: () => rect(140, 90, 700, 500) };
+const margins = (o = {}) => syncMargins({ stage, pan: { x: -40, y: 0 }, scale: 2, day: true, hall: hallOf(0), ...o });
+const reset = () => { view.mode = 'flat'; view.strip = view.three = false; settings.backdrop = 'vista'; setTheme('tier2'); backdropChanged({}, () => {}); };
+{
+  reset();
+  for (const mode of ['flat', '39']) {
+    view.mode = mode; backdropChanged({}, () => {});
+    assert.equal(margins(), true, `${mode}: drawn`);
+    assert.ok(classes.has('vista'), `${mode}: html.vista with a vista`);
+    assert.equal(vistaEl.style.top, '42px', 'under the header');
+    assert.deepEqual([vcv.width, vcv.height], [1000, 558], 'the backing store is the element in device px');
+  }
+  const off = [['plates', () => { settings.backdrop = 'plates'; }], ['off', () => { view.mode = '39'; settings.backdrop = 'off'; }],
+    ['no vista', () => setTheme('vault')], ['strip', () => { view.strip = true; }], ['three', () => { view.three = true; }]];
+  for (const [what, set] of off) {
+    reset(); margins(); assert.ok(classes.has('vista'));
+    set();
+    assert.equal(margins(), false, `${what}: nothing drawn`);
+    assert.ok(!classes.has('vista'), `${what}: no html.vista`);
+  }
+}
+// the draw: sky and depths fixed to the scene, each layer's horizon row on the scene's horizon, from the scene origin
+const odd = { w: 500, h: 301 }; // a hall whose corners' horizon falls between two art px (asserted below)
+for (const [mode, dpr, hall] of [['flat', 1, hallOf(0)], ['39', 1, hallOf(0)], ['39', 1.5, hallOf(0)], ['39', 1.5, odd], ['39', 1.25, odd]]) {
+  reset(); view.mode = mode; globalThis.devicePixelRatio = dpr;
+  sceneSize(hall);
+  if (hall === odd) assert.ok(!Number.isInteger(cornerHorizon(hall) * RES), 'the fixture reaches a fractional horizon');
+  vcv.log.length = 0;
+  const pan = { x: -40.4, y: -3.6 };
+  margins({ pan, hall });
+  const k = 2 * dpr / RES, ox = Math.round((140 + Math.round(pan.x)) * dpr), oy = Math.round((90 - 42 + Math.round(pan.y)) * dpr);
+  const Y = Math.round((mode === '39' ? cornerHorizon(hall) : wallArt().winBottom) * RES), dev = a => oy + Math.round(a * k);
+  const log = vcv.log, ink = T.ink.vistaDay;
+  const grads = log.filter(e => e.op === 'createLinearGradient');
+  assert.deepEqual(grads.find(e => e.gr.stops[0]?.[1] === ink.sky[0]).a, [0, dev(Y - SKY_H * RES), 0, dev(Y)], `${mode} ${dpr}: the sky ends on the horizon`);
+  assert.deepEqual(grads.find(e => e.gr.stops.some(s => s[1] === ink.deep)).a, [0, dev(Y), 0, dev(Y + DEPTH_AT * RES)], 'the depths start on it');
+  const draws = log.map((e, i) => ({ ...e, i })).filter(e => e.op === 'drawImage'), firsts = [];
+  for (const name of ['far', 'mid', 'near', 'low']) {
+    const s = strip(name, true), mine = draws.filter(e => e.a[0] === s);
+    const want = tiles(ox, k, s.width, 0, vcv.width);
+    assert.equal(mine.length, want.length, `${mode} ${dpr}: ${name} tiled across`);
+    mine.forEach((e, n) => assert.deepEqual(e.a.slice(1), [0, 0, s.width, s.height, want[n].x, dev(Y - VISTA[name].horizon), want[n].w, dev(Y - VISTA[name].horizon + s.height) - dev(Y - VISTA[name].horizon)], `${name} tile ${n}`));
+    firsts.push(mine[0].i);
+  }
+  assert.deepEqual([...firsts].sort((a, b) => a - b), firsts, 'far first, low last');
+  if (mode === '39' && dpr === 1) {
+    // k = 1: the margin's layer rows land where the corners put them (bakeCorners: Y - horizon), shifted by the origin
+    assert.equal(k, 1);
+    assert.equal(draws.find(e => e.a[0] === strip('mid', true)).a[6], oy + Y - VISTA.mid.horizon, 'the corners\' horizon, continued');
+  }
+}
+globalThis.devicePixelRatio = 1;
+// the key: the same call draws nothing; a pan blits the cached strips (no new canvas, no putImageData); night redraws
+{
+  reset(); view.mode = '39';
+  margins(); margins({ day: false }); margins(); // both lights' strips warm
+  vcv.log.length = 0;
+  assert.equal(margins(), false, 'the same key: no redraw');
+  assert.equal(vcv.log.length, 0, 'no call at all');
+  const m0 = made, p0 = puts;
+  assert.equal(margins({ pan: { x: -41, y: 0 } }), true, 'a 1 px pan redraws');
+  assert.ok(vcv.log.some(e => e.op === 'drawImage'), 'by blitting the strips');
+  assert.equal(made, m0, 'no canvas made by a pan');
+  assert.equal(puts, p0, 'no strip rebuilt by a pan');
+  assert.equal(margins({ pan: { x: -41, y: 0 }, scale: 2.5 }), true, 'a new scale redraws');
+  assert.equal(margins({ pan: { x: -41, y: 0 }, scale: 2.5, day: false }), true, 'night redraws');
+  assert.equal(made, m0, 'still no new canvas');
+  // backdropChanged: the cached backgrounds dropped, the margin's key cleared, one redraw at once
+  const bg = { 'tier2:day:x': 1, 'tier2:night:x': 2 };
+  let redraws = 0;
+  backdropChanged(bg, () => { redraws++; });
+  assert.deepEqual(Object.keys(bg), [], 'every cached background dropped');
+  assert.equal(redraws, 1, 'one redraw at once');
+  assert.equal(margins({ pan: { x: -41, y: 0 }, scale: 2.5, day: false }), true, 'the same key draws again after a backdrop change');
+}
+
+// The page: #vista before the stage (under it, no z-index), its three hide rules, the vignette (not in 39°); app.js wires
+// the margins before the frame's throttle and the Backdrop setting's hook to backdropChanged.
+{
+  const fs = await import('node:fs');
+  const read = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+  const html = read('./index.html');
+  assert.ok(html.includes('<div id="vista" aria-hidden="true"><canvas></canvas></div>'), '#vista markup');
+  assert.ok(html.indexOf('id="vista"') < html.indexOf('<main id="stage">'), '#vista before the stage');
+  const css = read('./css/hall.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ sel: m[1].split(',').map(s => s.trim()), body: m[2] }));
+  const hides = sel => rules.some(r => r.sel.includes(sel) && /display:\s*none/.test(r.body));
+  for (const sel of ['html.strip #vista', 'html.three #vista', 'html.iso.bare #vista']) assert.ok(hides(sel), `hall.css hides ${sel}`);
+  assert.ok(rules.some(r => r.sel.includes('html.vista #vista') && /display:\s*block/.test(r.body)), 'html.vista shows it');
+  assert.ok(rules.some(r => r.sel.includes('#vista::after') && r.body.includes('radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.65))')), 'the vignette over the vista');
+  // not in 39°: the frameless stage's corners are vista too, above the vignette, so it would outline the stage (seen)
+  assert.ok(rules.some(r => r.sel.includes('html.iso #vista::after') && /display:\s*none/.test(r.body)), 'no vignette over the 39° margins');
+  assert.ok(!rules.some(r => r.sel.some(s => s.includes('#vista')) && /z-index/.test(r.body)), 'no z-index: the DOM order keeps the stage above');
+  const app = read('./app.js');
+  const draw = app.slice(app.indexOf('const draw = guarded('));
+  assert.match(app, /const margins = \(\) => \(level \? syncMargins\(\{ stage, pan, scale, day: level\.beams, hall \}\)/, 'margins() is syncMargins on the live stage, pan, scale, light and hall');
+  const call = draw.search(/\n {2}margins\(\);/); // a statement of its own in draw()
+  assert.ok(call > 0 && call < draw.indexOf('if (acc < step'), 'the margins follow every display frame, before the throttle');
+  assert.match(app, /backdropChanged: \(\) => backdropChanged\(bg, /, 'the Backdrop setting drops the backgrounds and redraws');
+}
+
+// R2: the plates are today's. chrome.js backdrop()'s calls for every theme, hashed as recorded from main before this
+// plan's first commit (a historical reference, never re-recorded).
+{
+  const { createHash } = await import('node:crypto');
+  const { THEMES } = await import('./theme.js');
+  const { backdrop } = await import('./chrome.js');
+  const log = [], ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (...a) => log.push(`${String(k)}(${a.join(',')})`)), set: (t, k, v) => { log.push(`${String(k)}=${v}`); t[k] = v; return true; } });
+  const doc = globalThis.document;
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx, toDataURL: () => 'data:x' }), body: { style: {} } };
+  const ids = Object.keys(THEMES).sort();
+  assert.equal(ids.length, 14, 'the fourteen built-in themes');
+  for (const id of ids) { setTheme(id); log.push(`theme ${id}`); backdrop(); log.push(document.body.style.backgroundImage); }
+  assert.equal(createHash('sha256').update(log.join('\n')).digest('hex'), '09062650f7292848797669887c36897ed4362478183d1af53eef6f5488885cde', 'the plates as on main');
+  globalThis.document = doc; setTheme('tier2');
 }
 
 console.log('vistaview: ok');
