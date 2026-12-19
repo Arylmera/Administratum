@@ -75,3 +75,27 @@ night haze), `ui/themepack.js`, `ui/themepack.test.mjs` (the `vista3d` key).
   GLSL ES; now in order).
 - **Perf rerun** with a screenshot from the headless run itself (the vista drawn): Vista 899 ms tasks a second, Plates
   825; script 18 against 20 ms.
+
+## A2: towers scaled to the hall, the inner ring's fog, the spire's dots (2026-12-19)
+
+The parent's view at `9316b71`: hair-thin grey needles smeared by fog; orange dots on the spire's shaft.
+
+1. **Scale.** A texel row is `texelOf(HU, HV)` = `FIELD.texel` x Rh = Rh/32 (22.7 px at the preview's Rh 726; it was
+   2 px), so the art's 16 to 97 rows stand 0.5 to 3 Rh. A tower's columns are widened or narrowed only so its widest
+   tier spans `FIELD.width` 0.16 to 0.5 Rh; tiers stay square in texels, windows one texel. Great spires keep D12's
+   heights. On screen at the default view a texel is about 10 to 20 px, a hall voxel about 1 px (estimate).
+2. **Inner ring fog.** The box fog times `FIELD.nearFog` 0.35 out to 3 Rh, back to whole by 6 Rh (the spire excluded):
+   near facades, tiers and windows read, the far towers still dissolve.
+3. **The dots** were the spire's own lit windows, not a depth bug: its z faces were slot 1, the unlit window's colour,
+   so only the lit ones showed, a few px each. The spire now takes the towers' faces (x slot 3, z slot 2), its window
+   cell half a texel (a window two cells square).
+4. **Cost.** 8524 boxes against 932: the field is sorted near to far and the boxes back-face culled, so the depth
+   test drops hidden fragments early.
+
+| Gate | What | Perturbation that must turn it red |
+|---|---|---|
+| T4 | texel row Rh/32; widest tier 0.16 to 0.5 Rh on four spots and the whole field, spread above 0.2 | `texelOf` = 2; no width clamp |
+| T3 | the field near to far | No sort |
+| G2 | `nearFog` uniform: factor under 0.6, inner radius 3 Rh, back to whole inside the field; boxes back-face culled; one face rule for towers and spire | Factor 1; no `CULL_FACE`; the old spire faces |
+
+All six went red under their perturbation (`mutate2.py`, judged on the exit code) and green after the revert.

@@ -34,7 +34,7 @@ import { bodyOf39 } from './actors.js';
 import * as S from './scene.js';
 import { settings } from './settings.js';
 import { vistaOn } from './vista.js';
-import { FIELD, TEXEL, centreOf, seaOf, vistaEye, innerOf, inksAt, codesOf, boxesOf, spireOf, cityOf } from './vista3d.js';
+import { FIELD, texelOf, centreOf, seaOf, vistaEye, innerOf, inksAt, codesOf, boxesOf, spireOf, cityOf } from './vista3d.js';
 
 const MAXL = 64;
 const WALL_Z = () => 2 * WALL; // isohall.js roomPlan Z: the walls' height (art px)
@@ -153,24 +153,29 @@ const BOX_FS = `#version 300 es
 precision highp float; precision highp int;
 in vec3 wp; in vec3 vp; flat in vec3 nrm; flat in vec3 b0; flat in vec3 bs; flat in vec4 fr; flat in vec2 fk; out vec4 o;
 uniform sampler2D codes; uniform vec3 s1; uniform vec3 s2; uniform vec3 s3; uniform vec3 s4; uniform vec3 lit; uniform vec3 haze;
-uniform float share; uniform vec2 fogY; uniform float fogD; uniform vec3 eyeV; uniform float texel;
+uniform float share; uniform vec2 fogY; uniform float fogD; uniform vec3 eyeV; uniform float texel; uniform vec3 nearFog; uniform vec3 org;
 ${HASH}
 void main() {
   int kind = int(fk.x + 0.5), seed = int(fk.y + 0.5);
   bool xf = abs(nrm.x) > 0.5, roof = nrm.y > 0.5;
-  vec3 c = roof ? s4 : nrm.y < -0.5 ? s1 : kind == 1 ? (xf ? s2 : s1) : (xf ? s3 : s2);
+  vec3 c = roof ? s4 : nrm.y < -0.5 ? s1 : xf ? s3 : s2; // the spire's faces as the towers', so its dark windows read on them
   float along = xf ? wp.z - b0.z : wp.x - b0.x, down = b0.y + bs.y - wp.y, lift = 1.0;
   if (!roof && kind != 2) {
-    int u = int(floor(along / texel)), v = int(floor(down / texel)), code = 3;
+    // a tower's columns as wide as its box over its texels (widened or narrowed per tower), its rows texel tall; the
+    // spire's own window grid in half-texel cells (a window two cells square: one tower window)
+    float cw = kind == 0 ? bs.x / fr.z : 0.5 * texel, rh = kind == 0 ? texel : 0.5 * texel;
+    int u = int(floor(along / cw)), v = int(floor(down / rh)), code = 3;
     if (kind == 0) {
       int tw = int(fr.z + 0.5), th = int(fr.w + 0.5);
       u = clamp(u, 0, tw - 1);
       code = int(texelFetch(codes, ivec2(int(fr.x + 0.5) + u, int(fr.y + 0.5) + v % th), 0).r * 255.0 + 0.5); // a stretched tier's rows repeat; its windows are lit by the unwrapped row
     } else if (u % 4 <= 1 && v % 6 >= 2 && v % 6 <= 3 && h3(ivec3(u / 4, v / 6, seed)) < 0.45) code = 2; // the spire's own windows
     if (code == 1) c = s1;
-    if (code == 2) { if (h3(ivec3(u / 2, v / 2, seed + 7919)) < share) { c = lit; lift = 0.5; } else c = s1; }
+    int cu = kind == 0 ? u : u / 2, cv = kind == 0 ? v : v / 2; // a tower's window is one texel, the spire's 2x2
+    if (code == 2) { if (h3(ivec3(cu, cv, seed + 7919)) < share) { c = lit; lift = 0.5; } else c = s1; }
   }
   float f = max(1.0 - smoothstep(fogY.y, fogY.x, wp.y), 1.0 - exp(-length(vp - eyeV) / fogD)); // edges in order (GLSL: undefined otherwise)
+  if (kind != 1) f *= mix(nearFog.x, 1.0, smoothstep(nearFog.y, nearFog.z, length(wp.xz - org.xz))); // the inner ring clearer: facades, tiers and windows read
   o = vec4(mix(c, haze, f * lift), 1.0);
 }`;
 const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; };
@@ -204,7 +209,7 @@ export function makeBackdrop3D(gl) {
   };
   const make = () => {
     const sky = program(VISTA_VS, VISTA_FS, ['mvp', 'mode', 'ly', 'sky0', 'sky1', 'haze', 'deep', 'right', 'up', 'fwd', 'span', 'sea', 'eyeV', 'fog']);
-    const box = program(BOX_VS, BOX_FS, ['mvp', 'org', 'scl', 'codes', 's1', 's2', 's3', 's4', 'lit', 'haze', 'share', 'fogY', 'fogD', 'eyeV', 'texel']);
+    const box = program(BOX_VS, BOX_FS, ['mvp', 'org', 'scl', 'codes', 's1', 's2', 's3', 's4', 'lit', 'haze', 'share', 'fogY', 'fogD', 'eyeV', 'texel', 'nearFog']);
     gl.useProgram(box.prog); gl.uniform1i(box.u.codes, 2); // unit 2: the floor keeps 0 and 1
     return { sky, box, tri: mesh(new Float32Array([-1, -1, 0, 0, 0, 3, -1, 0, 0, 0, -1, 3, 0, 0, 0])), sea: null, seaKey: '',
       codes: gl.createTexture(), art: [], towers: null, towersKey: '', spire: null, spireKey: '' };
@@ -282,11 +287,13 @@ export function makeBackdrop3D(gl) {
       gl.useProgram(B.prog);
       gl.uniformMatrix4fv(b.mvp, false, mvp); gl.uniform3fv(b.org, P); gl.uniform3fv(b.eyeV, e);
       for (const k of ['s1', 's2', 's3', 's4', 'lit', 'haze']) gl.uniform3fv(b[k], ink[k]);
-      gl.uniform1f(b.share, ink.share); gl.uniform2f(b.fogY, FIELD.fogY[0] * Rh, FIELD.fogY[1] * Rh); gl.uniform1f(b.fogD, FIELD.fogD * Rh); gl.uniform1f(b.texel, TEXEL);
+      gl.uniform1f(b.share, ink.share); gl.uniform2f(b.fogY, FIELD.fogY[0] * Rh, FIELD.fogY[1] * Rh); gl.uniform1f(b.fogD, FIELD.fogD * Rh); gl.uniform1f(b.texel, texelOf(st.HU, st.HV));
+      gl.uniform3f(b.nearFog, FIELD.nearFog[0], FIELD.nearFog[1] * Rh, FIELD.nearFog[2] * Rh);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, v.codes);
+      gl.enable(gl.CULL_FACE); // closed boxes: their back faces never show
       gl.uniform1f(b.scl, 1); gl.bindVertexArray(v.towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.towers.n);
       gl.uniform1f(b.scl, 1 / m); gl.bindVertexArray(v.spire.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.spire.n);
-      gl.activeTexture(gl.TEXTURE0);
+      gl.activeTexture(gl.TEXTURE0); gl.disable(gl.CULL_FACE);
     }
     // the smog sheets, lower first, blended over what they cover, writing no depth
     gl.useProgram(S.prog); gl.uniform1i(u.mode, 3); gl.bindVertexArray(v.sea.vao);

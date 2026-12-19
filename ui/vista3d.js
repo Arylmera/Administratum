@@ -11,13 +11,18 @@ import { rnd } from './liveliness.js';
 
 // The field, in Rh: its sea under the floor, the annulus the towers stand in, the grid cell and how full it is, the
 // radius past which great spires stand and their share, height and needle; the fog (D13): by height between fogY, by
-// distance over fogD; the smog sheets' heights. TEXEL: art px a layer texel spans on a facade (no coarser than a hall
-// voxel seen from the first view). MAXW: the widest tower kept (texels): a wider one is a bridge or a gantry row, not
-// a tower.
+// distance over fogD, times nearFog[0] on the inner ring (to nearFog[1] Rh, back to whole by nearFog[2]) so the near
+// towers' facades read while the far ones dissolve; the smog sheets' heights. texel: the height of a layer's row on a facade (so the art's own
+// heights, 16 to 97 rows, stand 0.5 to 3 Rh: the towers scale with the hall); width: the span of a tower's widest tier
+// (Fable's proportions: a column is a row wide, widened or narrowed per tower to land in it). MAXW: the widest tower
+// kept (texels): a wider one is a bridge or a gantry row, not a tower.
 export const FIELD = { sea: 2.2, inner: 2.2, outer: 14, cell: 0.8, fill: 0.75, greatR: 4.5, great: 0.14, greatH: [2.4, 3.7], needle: 0.25,
-  fogY: [-0.9, -2.0], fogD: 9, sheets: [-1.5, -1.0] };
+  fogY: [-0.9, -2.0], fogD: 9, sheets: [-1.5, -1.0], texel: 1 / 32, width: [0.16, 0.5],
+  nearFog: [0.35, 3, 6] };
 export const SEA = { drop: FIELD.sea, r: 40 };
-export const TEXEL = 2, MAXW = 64;
+export const MAXW = 64;
+// A layer row's height on a facade, art px.
+export const texelOf = (HU, HV) => FIELD.texel * half(HU, HV);
 // INSIDE: how far out (of the field's inner radius) the camera sees the vista as it is. The first view stands at most
 // 2.36 Rh out (a square window); normal towers stay under the floor's height and great spires start at 4.5 Rh, so the
 // camera never meets one this far in.
@@ -77,7 +82,7 @@ export function poolOf() {
 }
 
 // The field's spots, round the hall's centre (x, z), each its top above the sea (h, art px), whether a great spire,
-// and a pick (0..1: which tower of the pool). Deterministic: rnd() of the seed and the cell.
+// and a pick (0..1: which tower of the pool), near to far. Deterministic: rnd() of the seed and the cell.
 export function fieldOf(HU, HV, seed = 'vista') {
   const Rh = half(HU, HV), F = FIELD, cell = F.cell * Rh, n = Math.ceil(F.outer / F.cell), out = [];
   for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
@@ -88,28 +93,30 @@ export function fieldOf(HU, HV, seed = 'vista') {
     const h = (great ? F.greatH[0] + (F.greatH[1] - F.greatH[0]) * r('h') : 0.5 + 1.5 * v * v + 0.3 * v) * Rh;
     out.push({ x, z, h, great, pick: r('pick') });
   }
-  return out;
+  return out.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)); // near to far: the depth test drops what the near ones hide early
 }
 
 // The boxes of the field, 12 floats each (the instanced draw's): x0 y0 z0 (world art px), sx sy sz, the facade's art
 // rect u0 v0 tw th (atlas texels: codesOf), kind (0 a tower's tier, 1 the spire, 2 a needle) and a seed (its windows'
-// hash). A spot's tower (great spires from the tallest third of the pool) is stacked down from its top, each tier
-// TEXEL px a texel, centred on the tower's axis in z and offset in x as drawn; the tier that reaches the sea is cut there,
-// the lowest stretched down to it (its rows repeat).
+// hash). A spot's tower (great spires from the tallest third of the pool) stands on the sea, its top at the spot's height
+// or the art's own, whichever is higher, stacked down from there: each row texelOf px tall, each column as wide unless
+// that puts its widest tier outside FIELD.width Rh (then the column is widened or narrowed for this tower), centred on
+// the tower's axis in z and offset in x as drawn; the lowest tier stretched down to the sea (its rows repeat).
 export function boxesOf(HU, HV, field = fieldOf(HU, HV), pool = poolOf(), atlas = codesOf()) {
   if (!pool.length) return new Float32Array(0);
-  const P = centreOf(HU, HV), Rh = half(HU, HV), out = [];
+  const P = centreOf(HU, HV), Rh = half(HU, HV), ty = texelOf(HU, HV), out = [];
   field.forEach((s, k) => {
     const lo = s.great ? Math.floor(pool.length * 2 / 3) : 0, t = pool[Math.min(pool.length - 1, lo + Math.floor(s.pick * (pool.length - lo)))];
-    const base = t.tiers.at(-1), axis = (base.x0 + base.x1) / 2, top = P[1] + s.h;
+    const wide = Math.max(...t.tiers.map(r => r.x1 - r.x0)), tx = Math.min(Math.max(ty, FIELD.width[0] * Rh / wide), FIELD.width[1] * Rh / wide);
+    const base = t.tiers.at(-1), axis = (base.x0 + base.x1) / 2, top = P[1] + Math.max(s.h, t.rows * ty);
     let y = top;
     for (let i = 0; i < t.tiers.length && y > P[1]; i++) {
-      const r = t.tiers[i], w = (r.x1 - r.x0) * TEXEL, last = i === t.tiers.length - 1;
-      const y0 = last ? P[1] : Math.max(P[1], y - (r.y1 - r.y0) * TEXEL), cx = P[0] + s.x + ((r.x0 + r.x1) / 2 - axis) * TEXEL;
+      const r = t.tiers[i], w = (r.x1 - r.x0) * tx, last = i === t.tiers.length - 1;
+      const y0 = last ? P[1] : Math.max(P[1], y - (r.y1 - r.y0) * ty), cx = P[0] + s.x + ((r.x0 + r.x1) / 2 - axis) * tx;
       out.push(cx - w / 2, y0, P[2] + s.z - w / 2, w, y - y0, w, r.x0, atlas.at[t.layer] + r.y0, r.x1 - r.x0, r.y1 - r.y0, 0, k);
       y = y0;
     }
-    if (s.great) { const w = 2 * TEXEL; out.push(P[0] + s.x - w / 2, top, P[2] + s.z - w / 2, w, FIELD.needle * Rh, w, 0, 0, 1, 1, 2, k); }
+    if (s.great) { const w = 2 * tx; out.push(P[0] + s.x - w / 2, top, P[2] + s.z - w / 2, w, FIELD.needle * Rh, w, 0, 0, 1, 1, 2, k); }
   });
   return new Float32Array(out);
 }

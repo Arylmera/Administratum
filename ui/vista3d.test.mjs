@@ -10,7 +10,7 @@ const { VISTA, loadAllArt } = await import('./sprites.js');
 await loadAllArt();
 setTheme('tier2');
 const V3 = await import('./vista3d.js');
-const { FIELD, SEA, TEXEL, MAXW, INSIDE, centreOf, seaOf, towersOf, poolOf, fieldOf, boxesOf, codesOf, spireOf, vistaEye, innerOf, inksAt, lowColour, cityOf } = V3;
+const { FIELD, SEA, texelOf, MAXW, INSIDE, centreOf, seaOf, towersOf, poolOf, fieldOf, boxesOf, codesOf, spireOf, vistaEye, innerOf, inksAt, lowColour, cityOf } = V3;
 
 const HU = 700, HV = 500, Rh = Math.hypot(HU, HV) / 2;
 assert.ok(VISTA.far && VISTA.mid && VISTA.near && VISTA.low, 'the base vista has its four layers (the fixture reaches every layer)');
@@ -81,6 +81,7 @@ assert.ok(poolOf().length >= 5, 'the base art gives a pool of towers');
   assert.deepEqual(fieldOf(HU, HV), f, 'the same field twice');
   assert.notDeepEqual(fieldOf(HU, HV, 'other'), f, 'another seed, another field');
   assert.ok(f.length >= 500 && f.length <= 800, `about 600 towers (${f.length})`);
+  assert.ok(f.every((s, i) => i === 0 || d(f[i - 1]) <= d(s)), 'near to far: the near towers hide the far ones early in the depth test');
   assert.ok(f.every(s => d(s) >= FIELD.inner * Rh && d(s) <= FIELD.outer * Rh), 'every tower in the annulus');
   const outer = f.filter(s => d(s) > FIELD.greatR * Rh), great = f.filter(s => s.great);
   assert.ok(great.every(s => d(s) > FIELD.greatR * Rh), 'great spires only far out');
@@ -89,32 +90,44 @@ assert.ok(poolOf().length >= 5, 'the base art gives a pool of towers');
   assert.ok(f.filter(s => !s.great).every(s => s.h >= 0.5 * Rh && s.h <= 2.3 * Rh), 'others: under the floor\'s height mostly');
 }
 
-// T4: boxesOf: each spot's tiers stacked without gap from its top down to the sea, square, TEXEL px a texel; the
-// facades' rects on opaque art; a great spire's needle on top
+// T4: boxesOf: each spot's tiers stacked without gap from its top down to the sea, square in plan; the art's rows
+// texelOf px tall (the hall's scale: Rh / 32), its columns as wide but clamped per tower so its widest tier spans 0.16
+// to 0.5 Rh (Fable's proportions); the top at the spot's height or the art's own, whichever is higher; the facades'
+// rects on opaque art; a great spire's needle on top
 {
-  const P = centreOf(HU, HV), c = codesOf(), pool = poolOf();
-  const field = [{ x: 1000, z: 0, h: 0.6 * Rh, great: false, pick: 0.5 }, { x: 0, z: -2000, h: 3 * Rh, great: true, pick: 0.99 }];
+  const P = centreOf(HU, HV), c = codesOf(), pool = poolOf(), ty = texelOf(HU, HV);
+  assert.equal(ty, FIELD.texel * Rh, 'a texel row Rh / 32 tall');
+  const field = [{ x: 1000, z: 0, h: 0.6 * Rh, great: false, pick: 0.5 }, { x: 0, z: -2000, h: 3 * Rh, great: true, pick: 0.99 },
+    { x: -1500, z: 500, h: 0.5 * Rh, great: false, pick: 0 }, { x: 900, z: 900, h: 0.5 * Rh, great: false, pick: 0.999 }];
   const b = boxesOf(HU, HV, field, pool, c), n = b.length / 12, box = i => b.subarray(12 * i, 12 * i + 12);
   const of = k => Array.from({ length: n }, (_, i) => box(i)).filter(x => x[11] === k);
   for (const [k, s] of field.entries()) {
     const all = of(k), tiers = all.filter(x => x[10] === 0), needle = all.filter(x => x[10] === 2);
     assert.ok(tiers.length >= 1, 'a tower has tiers');
-    assert.ok(Math.abs(tiers[0][1] + tiers[0][4] - (P[1] + s.h)) < 1e-3, 'its top at the spot\'s top');
+    const rows = tiers.reduce((q, t) => q + t[9], 0), sx = tiers[0][3] / tiers[0][8], top = tiers[0][1] + tiers[0][4];
+    assert.ok(Math.abs(top - (P[1] + Math.max(s.h, rows * ty))) < 1e-2, 'its top at the spot\'s height or the art\'s');
     for (let i = 1; i < tiers.length; i++) assert.ok(Math.abs(tiers[i][1] + tiers[i][4] - tiers[i - 1][1]) < 1e-3, 'stacked without a gap');
     assert.ok(Math.abs(tiers.at(-1)[1] - P[1]) < 1e-3, 'the lowest on the sea');
+    const widest = Math.max(...tiers.map(t => t[3]));
+    assert.ok(widest >= 0.16 * Rh - 1e-3 && widest <= 0.5 * Rh + 1e-3, `the widest tier 0.16 to 0.5 Rh (${(widest / Rh).toFixed(3)})`);
+    assert.ok(sx >= ty - 1e-6 || widest >= 0.5 * Rh - 1e-3, 'columns narrowed only to fit 0.5 Rh');
+    assert.ok(sx <= ty + 1e-6 || widest <= 0.16 * Rh + 1e-3, 'columns widened only to reach 0.16 Rh');
     for (const t of tiers) {
-      assert.equal(t[3], t[5], 'a square tier');
-      assert.equal(t[3], TEXEL * t[8], 'TEXEL px a texel across');
+      assert.ok(Math.abs(t[3] - t[5]) < 1e-3, 'a square tier');
+      assert.ok(Math.abs(t[3] - sx * t[8]) < 1e-2, 'one column width for the whole tower');
       assert.ok(Math.abs(t[2] + t[5] / 2 - (P[2] + s.z)) < 1e-3, 'centred on the spot in z');
       for (let r = 0; r < t[9]; r++) for (const u of [t[6], t[6] + t[8] - 1]) assert.ok(c.data[(t[7] + r) * c.width + u] > 0, 'the facade\'s rect on the art (each row\'s ends opaque)');
     }
-    for (const t of tiers.slice(0, -1)) assert.ok(t[4] <= TEXEL * t[9] + 1e-3, 'an upper tier as tall as drawn');
+    for (const t of tiers.slice(0, -1)) assert.ok(Math.abs(t[4] - ty * t[9]) < 1e-2, 'an upper tier as tall as drawn, texelOf a row');
     assert.equal(needle.length, s.great ? 1 : 0, 'a needle on a great spire only');
-    if (s.great) assert.ok(Math.abs(needle[0][1] - (P[1] + s.h)) < 1e-3, 'the needle on its top');
+    if (s.great) assert.ok(Math.abs(needle[0][1] - top) < 1e-3, 'the needle on its top');
   }
-  assert.ok(of(0).filter(x => x[10] === 0).at(-1)[4] > 0, 'the lowest tier reaches the sea');
-  const all = boxesOf(HU, HV);
+  const all = boxesOf(HU, HV), towers = new Map();
   assert.ok(all.length / 12 >= 500, `the whole field (${all.length / 12} boxes)`);
+  for (let i = 0; i < all.length; i += 12) if (all[i + 10] === 0) towers.set(all[i + 11], Math.max(towers.get(all[i + 11]) ?? 0, all[i + 3]));
+  const ws = [...towers.values()].map(w => w / Rh);
+  assert.ok(ws.every(w => w >= 0.16 - 1e-6 && w <= 0.5 + 1e-6), 'every tower of the field 0.16 to 0.5 Rh wide');
+  assert.ok(Math.max(...ws) - Math.min(...ws) > 0.2, 'and not all one width');
   assert.equal(boxesOf(HU, HV, fieldOf(HU, HV), []).length, 0, 'no towers in the art: no boxes');
 }
 
@@ -210,7 +223,7 @@ function fakeGl(log) {
 }
 const canvas3d = log => { const gl = fakeGl(log); return { gl, clientWidth: 800, clientHeight: 500, width: 1, height: 1, addEventListener() {}, setPointerCapture() {}, getContext: () => gl }; };
 
-const { hallOf } = await import('./layout.js');
+const { hallOf, WALL } = await import('./layout.js');
 const { settings } = await import('./settings.js');
 const hall = hallOf(0);
 const frame = (make, n = 1) => {
@@ -265,9 +278,17 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
   assert.equal(inst.length, 2, 'the towers and the spire: one instanced box draw each');
   assert.ok(inst.every(([l]) => l.startsWith('drawArraysInstanced TRIANGLES 0 36 ')), 'boxes of 36 vertices');
   assert.ok(Number(inst[0][0].split(' ').at(-1)) >= 500, 'the whole field in one draw');
+  const nf = part.find(l => /^uniform3f \S+:nearFog /.test(l))?.split(' ').slice(2).map(Number), H0 = hallOf(0), Rh0 = Math.hypot(2 * H0.w, 2 * (H0.h - WALL)) / 2;
+  assert.ok(nf && nf[0] > 0 && nf[0] < 0.6, 'the fog of the inner ring cut down (its facades read)');
+  assert.ok(nf && Math.abs(nf[1] - FIELD.nearFog[1] * Rh0) < 1e-6 && nf[2] > nf[1] && nf[2] < FIELD.outer * Rh0, 'from the inner ring back to the whole fog well inside the field');
+  // the spire's side faces as the towers' (slots 3 and 2): on a slot-1 face its unlit windows (slot 1) vanished and
+  // only the lit ones showed, as orange dots on the shaft
+  const face = log.find(l => l.startsWith('shaderSource') && l.includes('uniform sampler2D codes'))?.match(/vec3 c = ([^;]*);/)?.[1];
+  assert.equal(face, 'roof ? s4 : nrm.y < -0.5 ? s1 : xf ? s3 : s2', 'one face rule for towers and spire: no side face in slot 1');
   for (const [, i] of inst) {
     assert.equal(state(part, i, 'enable DEPTH_TEST', 'disable DEPTH_TEST'), true, 'the boxes depth tested');
     assert.equal(state(part, i, 'depthMask true', 'depthMask false'), true, 'and writing depth');
+    assert.equal(state(part, i, 'enable CULL_FACE', 'disable CULL_FACE'), true, 'their back faces culled');
   }
   assert.equal(flat.length, 4, 'the sky, the sea and two smog sheets');
   for (const [, i] of flat.slice(0, 2)) assert.equal(state(part, i, 'enable DEPTH_TEST', 'disable DEPTH_TEST'), false, 'the sky and the sea under no depth test');
