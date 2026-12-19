@@ -91,4 +91,31 @@ for (const id of Object.keys(THEMES)) {
   try { for (const id of ['cyber', 'corpo']) { show(id); assert.deepEqual(Object.keys(VISTA39), ['tower'], `${id}: its own (or its artOf's) landmark`); } } finally { gone.reverse().forEach(f => f()); }
 }
 setTheme('tier2');
+
+// ---- a pack's landmarks, through the author's check (tools/theme_pack.mjs check: the app's own loading) -------------
+// The template's Workshop with its own vista39 (the base's, copied): accepted, no warning; a broken one (E a row short):
+// the theme left out, the reason named
+{
+  const fs = await import('node:fs'), path = await import('node:path'), os = await import('node:os'), { spawnSync } = await import('node:child_process');
+  const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1')), '..');
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'adm-vista39-'));
+  try {
+    fs.cpSync(path.join(repo, 'docs', 'theme-pack-template', 'workshop'), path.join(copy, 'workshop'), { recursive: true });
+    const at = path.join(copy, 'workshop', 'theme.json'), json = JSON.parse(fs.readFileSync(at, 'utf8'));
+    fs.writeFileSync(at, JSON.stringify({ ...json, art: [...json.art, 'vista39'] }));
+    for (const ext of ['json', 'png']) fs.copyFileSync(path.join(repo, 'ui', 'art', `vista39.${ext}`), path.join(copy, 'workshop', `vista39.${ext}`));
+    fs.rmSync(path.join(copy, 'workshop', 'tool.js'), { force: true });
+    const check = () => spawnSync(process.execPath, ['tools/theme_pack.mjs', 'check', path.join(copy, 'workshop')], { cwd: repo, encoding: 'utf8' });
+    const ok = check();
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    assert.match(ok.stdout, /^1 theme ok, 0 with problems$/m, ok.stdout);
+    assert.doesNotMatch(ok.stdout, /warning:/, ok.stdout);
+    const sheet = path.join(copy, 'workshop', 'vista39.json'), j = JSON.parse(fs.readFileSync(sheet, 'utf8'));
+    j.frames['cathedral E'].frame.h -= 1; // E a row short of S
+    fs.writeFileSync(sheet, JSON.stringify(j));
+    const bad = check();
+    assert.equal(bad.status, 1, bad.stdout);
+    assert.match(bad.stdout, /vista39: 'cathedral E' is \d+ rows, not S's height/, bad.stdout);
+  } finally { fs.rmSync(copy, { recursive: true, force: true }); }
+}
 console.log('vista39: ok');
