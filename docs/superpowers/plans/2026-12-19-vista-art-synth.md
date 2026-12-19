@@ -217,3 +217,17 @@ and 3D after the merlon fix. Not seen: the grid and slots 5-7 (B's work, not mer
 - The corona is slot 1 (dark silhouette), not the coordinator's slot 4 (fogs into the haze).
 - Relief faces carry the layers' `w` and `f` (kept for the 2D look): faint lit dots and a rare lit bar in 3D.
 - Switch the corona to slots 6 and 7 once B's landmark pass reads them.
+
+### Round three: HEAD and the sun by pitch (after the record above)
+
+- **HEAD is red until worker B's `themepack.js` merges.** Green at `3b1e051`: 63 passed, 0 failed. At `b904279`
+  (B's keys `plinth`, `crown`, `seaGrid`) every test that loads the themes throws "theme synth: plinth: unknown key;
+  crown: unknown key; seaGrid: unknown key": 23 passed, 40 failed. The app does not boot either (`themes.js:26`, the
+  boot watchdog). Merge B's `themepack.js` before or with `b904279`.
+- **The corona by pitch** (final art, rooms, day; shots `r3-S-p2-1-3d-day.jpg` 0.75, `r3-S-p3-pitch060.jpg`,
+  `r3-S-p3-pitch055.jpg`; the browser frame was 1099 x 1092 for these, it would not return to 1280 x 800): at 0.75 none
+  of the disc reads (its foot is at most a sliver above the frame's top over the back wall); at 0.60 and 0.55 its
+  bands show as horizontal bars across the top, the disc's lower part, roughly a third. A whole disc at the default
+  camera needs the landmark closer and lower (`LAND_BY.terrain` in `vista3d.js`, about 2.5 to 3 Rh) or a lower
+  default pitch (D22): both outside this write set.
+- Budget: 10618 boxes before B's crag base, crown and grid, already over the brief's "about 10k".
