@@ -98,6 +98,9 @@ the hall's own lights only). The pilot in the same views: flat day, 39° day and
 `darwin-flat-night-window`, `darwin-3d-day-first-view`, `darwin-3d-day-horizon-ship`, `darwin-3d-night`,
 `darwin-sprites-vista`, `darwin-sprites-vista39`, `darwin-pilot-tier2-{flat-day,39-day,39-night,3d-day,3d-night}`.
 
+Deleted later (wave 3, by the terrain worker's shot cleanup, a pattern `darwin-3d*.jpg`; not recoverable):
+`darwin-3d-day-first-view`, `darwin-3d-day-horizon-ship`, `darwin-3d-night`.
+
 Not seen: the tree in 3D (never in frame in the orbits tried), the moon in 3D (one search to the east, not found), the
 vista in the flat view's margins (the hall fills the viewport; `scale=0.5` did not free them), the ship's plan fix in 3D.
 

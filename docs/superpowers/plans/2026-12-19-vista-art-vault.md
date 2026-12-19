@@ -137,7 +137,9 @@ Base: `vista-p1` at dbfcdd7 (the terrain mechanism, plan `2026-12-19-vista-terra
   embers dark: slabs gone) named the embers. A `w` or `f` low in a column also shows on the face of every cell that
   rises past it.
 - **Fix (art).** The barrel is cold and the shack's windows are dark holes: no `w`, no `f` in the layers. The veiled
-  sun is the world's only light. Probe: 0 relief boxes with a lit slot (was 21 faces / 6 roofs with windows and embers).
+  sun is the world's only light. Probe: 0 relief boxes with a lit slot; the windows alone gave 21 faces and 6 roofs
+  (lit by the windows' hash, so few by day), the embers alone 26 faces and 25 roofs. The shot `vault-3d-night-pass0`
+  shows the art with the embers already removed and the windows still lit.
 - Inks, sky and landmarks unchanged. The sun (el 11) shows at night in 3D.
 
 ### Proofs (terrain)
