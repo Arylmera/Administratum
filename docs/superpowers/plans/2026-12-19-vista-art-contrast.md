@@ -23,7 +23,7 @@ clear) shapes the motifs: a cage hangs tight under its arm with a dark brace bet
 lattice is drawn in shades inside a solid silhouette; crenels are shades, merlons on the wall top are tiny towers;
 the wall itself lies below the horizon, where nothing is extruded. The generator throws on a row with a gap.
 
-## Tasks
+## Tasks (as planned)
 
 1. Add `"vista"` to `art` and the two inks in `theme.json`; draft `contrast.mjs`; run `node tools/vista_art.mjs contrast`.
 2. Gates: `node ui/art.test.mjs`, `node ui/theme.test.mjs`, `node ui/sprites.test.mjs`, `node ui/artcheck.test.mjs`. Prove
@@ -47,4 +47,29 @@ the wall itself lies below the horizon, where nothing is extruded. The generator
 
 ## As built
 
-(filled in at the end)
+- **Layers**: as in the table above. `mid` holds the tribunal tower (30 px base, 109 rows: plinth with a great door,
+  shaft, gallows balcony with its cage, belfry with a bell, a crown of spikes by shade, a needle with the witch-light)
+  over the town gate. Smoke leans with one wind (`WIND`) and billows; its edges are ragged by a seeded jitter.
+- **Inks** (`theme.json`): day `1` `#191617`, `2` `#252022`, `3` `#352e2c`, `4` `#4a3424`, sky `#1c1718` -> `#4a3226`,
+  haze `#3e3330`, deep `#0e0b0b`, lit `#c8863a`; night `1` `#060505`, `2` `#0b0909`, `3` `#120f0e`, `4` `#1c140f`,
+  sky `#030303` -> `#120c09`, haze `#171312`, deep `#020202`, lit `#a8682a` (luma 113, flame 155; g/r 0.62).
+- **Fire (coordinator decision, option A)**: a `w` cell lights only by hash (1 % day, 2 % night), so pyres cannot use
+  it; slot 4 is every 3D roof (`vista3d.js`), so an ember slot 4 turned every roof orange
+  (`shotsE-3d-day-ember4.jpg`). Shipped: slot 4 a dim brown, all fire behind `FIRE` in `contrast.mjs` (pyres,
+  torches, witch-light, the fires under the smoke, the ground glow). The pyres are faint in 2D until then
+  (`shotsE-39-day-dim4.png`).
+- **Open follow-up**: when worker M's always-lit char `'f'` (painted in `ink.lit`, no hash, a lit texel in 3D) is merged,
+  set `const FIRE = 'f'` in `tools/vista_art/contrast.mjs` and run `node tools/vista_art.mjs contrast`. Re-check
+  restraint: the fire pixels (far 54, mid 52, near 650, counted as slot 4 in the frames) would then all be lit.
+- **Perturbations** (each red on its own gate, then restored from git; mutator applied to the drawn frames):
+  ink in near column 0 (seam columns); a post 1 clear column from a mid tower (2 clear columns; a first, wrong mutation
+  that only widened a tower stayed green and was replaced); a floating pixel over near (one base); a hole in a
+  scaffold row (one span); a mid window cell widened by a stray `w` 2 px right (2x2 cell); a `5` in mid (`checkVista`); night lit `#c03020`
+  (not red); night lit `#ffd080` (outshines the flame, `OUTSHINE` set); day haze `#201a1a` (haze over slot 3).
+- **Deltas from the spec**: cages hang tight under their arm with a dark brace between cage and post, and scaffold
+  lattices and crenels are shades inside solid silhouettes (the one-span rule); the curtain wall lies below the horizon
+  (above it, a wall would extrude to a cube in 3D); smoke columns extrude to leaning towers in 3D; the pyres are not the
+  lit colour yet (above).
+- **Looked at**: `ui/sprites.html` VISTA rows (column E), `tools/preview.html` 39° day and night, 3D day (both slot 4
+  choices) and night, flat day (the glass shows the two-tone silhouette only), the pilot in 39° day. Screenshots:
+  `C:\Users\guill\AppData\Local\Temp\vista-p1\shotsE-*.png|jpg`.
