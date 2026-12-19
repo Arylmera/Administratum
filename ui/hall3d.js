@@ -34,7 +34,7 @@ import { bodyOf39 } from './actors.js';
 import * as S from './scene.js';
 import { settings } from './settings.js';
 import { vistaOn, windowInk } from './vista.js';
-import { FIELD, texelOf, centreOf, seaOf, vistaEye, innerOf, inksAt, codesOf, boxesOf, spireOf, cityOf, fieldOf, landmarksOf, landBoxesOf, clearOf, skyOf, starAt, SKY_N } from './vista3d.js';
+import { FIELD, texelOf, centreOf, seaOf, vistaEye, innerOf, inksAt, codesOf, slotsOf, boxesOf, spireOf, pillarOf, terrainOf, cityOf, fieldOf, landmarksOf, landBoxesOf, clearOf, skyOf, starAt, SKY_N } from './vista3d.js';
 
 const MAXL = 64;
 const WALL_Z = () => 2 * WALL; // isohall.js roomPlan Z: the walls' height (art px)
@@ -123,7 +123,7 @@ precision highp float; precision highp int; in vec3 vp; out vec4 o;
 uniform int mode; uniform vec3 sky0; uniform vec3 sky1; uniform vec3 haze; uniform vec3 deep;
 uniform vec3 right; uniform vec3 up; uniform vec3 fwd; uniform vec2 span; uniform vec3 sea; uniform vec3 eyeV; uniform vec3 fog;
 uniform int nb; uniform vec3 bD[${SKY_N}]; uniform vec4 bR[${SKY_N}]; uniform float tanD; uniform int nightOff; uniform float night;
-uniform sampler2D skyTex; uniform float stars; uniform float starK; uniform vec3 starC;
+uniform sampler2D skyTex; uniform float stars; uniform float starK; uniform vec3 starC; uniform int space;
 ${HASH}
 void main() {
   if (mode == 0) {
@@ -145,6 +145,10 @@ void main() {
         vec4 cd = texelFetch(skyTex, q, 0), cn = texelFetch(skyTex, q + ivec2(0, nightOff), 0);
         if (cd.a > 0.5) c = mix(c, mix(cd.rgb, cn.rgb, night), vis);
       }
+    }
+    if (space == 1) { // vista3d "none": the void, space all round: the sky's bottom colour below level, stars on the whole sphere, no haze
+      if (e < 0.0) { c = sky1; if (stars > 0.0 && h3(ivec3(floor(d * starK))) < stars) c = starC; }
+      o = vec4(c, 1.0); return;
     }
     o = vec4(e >= 0.0 ? mix(c, haze, 1.0 - smoothstep(0.0, 0.10, e)) : haze, 1.0); return;
   }
@@ -182,11 +186,17 @@ void main() {
   bool xf = abs(nrm.x) > 0.5, roof = nrm.y > 0.5;
   vec3 c = roof ? s4 : nrm.y < -0.5 ? s1 : xf ? s3 : s2; // the spire's faces as the towers', so its dark windows read on them
   float along = xf ? wp.z - b0.z : wp.x - b0.x, down = b0.y + bs.y - wp.y, lift = 1.0;
-  if (kind == 3) { // a landmark's face: its view's code (1 trim, 2 and 3 the face rule above, 4 a ledge, 5 a window lit by its 2x2 voxel cell, counted from the landmark's centre: rect yz)
+  if (kind == 4) { // a relief column (D21): its art column's slots from its top row down, each row fr.z px, the last repeated to the sea; the roof its top row's
+    int v = roof ? 0 : min(int(floor(down / fr.z)), int(fr.w + 0.5) - 1), sl = int(texelFetch(codes, ivec2(int(fr.x + 0.5), int(fr.y + 0.5) + v), 0).g * 255.0 + 0.5);
+    c = sl == 2 ? s2 : sl == 3 ? s3 : sl == 4 ? s4 : s1;
+    if (sl == 11) { c = lit; lift = 0.5; }
+    else if (sl == 10 && h3(ivec3(int(fr.x + 0.5), int(fr.y + 0.5) + v, seed)) < share) { c = lit; lift = 0.5; }
+    else c = roof ? mix(c, s4, 0.4) : c * (xf ? 0.86 : 0.7); // the roofs toward the light slot, the faces by direction: the slopes read
+  } else if (kind == 3) { // a landmark's face: its view's code (1 trim, 2 and 3 the face rule above, 4 a ledge, 5 a window lit by its 2x2 voxel cell, counted from the landmark's centre: rect yz)
     int code = int(fr.x + 0.5);
     if (code == 1) c = s1; else if (code == 4) c = s4; else if (code == 6) { c = lit; lift = 0.5; }
     else if (code == 5) { ivec3 q = ivec3(floor((wp - vec3(fr.y, org.y, fr.z) - 0.25 * texel * nrm) / (2.0 * texel))); if (h3(q + ivec3(seed * 131, 0, 0)) < share) { c = lit; lift = 0.5; } else c = s1; }
-  } else if (!roof && kind != 2) {
+  } else if (!roof && kind != 2 && kind != 5) { // kind 5, the rock pillar (D21): its faces as the spire's, no window
     // a tower's columns as wide as its box over its texels (widened or narrowed per tower), its rows texel tall; the
     // spire's own window grid in half-texel cells (a window two cells square: one tower window)
     float cw = kind == 0 ? bs.x / fr.z : 0.5 * texel, rh = kind == 0 ? texel : 0.5 * texel;
@@ -236,7 +246,7 @@ export function makeBackdrop3D(gl) {
   };
   const make = () => {
     const sky = program(VISTA_VS, VISTA_FS, ['mvp', 'mode', 'ly', 'sky0', 'sky1', 'haze', 'deep', 'right', 'up', 'fwd', 'span', 'sea', 'eyeV', 'fog',
-      'nb', 'bD', 'bR', 'tanD', 'nightOff', 'night', 'skyTex', 'stars', 'starK', 'starC']);
+      'nb', 'bD', 'bR', 'tanD', 'nightOff', 'night', 'skyTex', 'stars', 'starK', 'starC', 'space']);
     gl.useProgram(sky.prog); gl.uniform1i(sky.u.skyTex, 3); // unit 3: the sky's atlas
     const box = program(BOX_VS, BOX_FS, ['mvp', 'org', 'scl', 'codes', 's1', 's2', 's3', 's4', 'lit', 'haze', 'share', 'fogY', 'fogD', 'eyeV', 'texel', 'nearFog']);
     gl.useProgram(box.prog); gl.uniform1i(box.u.codes, 2); // unit 2: the floor keeps 0 and 1
@@ -262,9 +272,9 @@ export function makeBackdrop3D(gl) {
   }
   const drop = m => { if (m) { gl.deleteBuffer(m.buf); gl.deleteVertexArray(m.vao); } };
   // the layers' codes (vista3d.js codesOf) as a texture, read texel by texel (texelFetch: no filtering)
-  function codes(c) {
+  function codes(c, sl = slotsOf()) {
     const data = new Uint8Array(4 * c.width * c.height);
-    for (let i = 0; i < c.data.length; i++) data[4 * i] = c.data[i];
+    for (let i = 0; i < c.data.length; i++) { data[4 * i] = c.data[i]; data[4 * i + 1] = sl.data[i]; } // r the towers' codes, g the relief's slots
     gl.bindTexture(gl.TEXTURE_2D, v.codes);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, c.width, c.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
@@ -278,25 +288,26 @@ export function makeBackdrop3D(gl) {
       return;
     }
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const sea = seaOf(st.HU, st.HV), P = centreOf(st.HU, st.HV), Rh = Math.hypot(st.HU, st.HV) / 2, city = cityOf() === 'towers';
+    const sea = seaOf(st.HU, st.HV), P = centreOf(st.HU, st.HV), Rh = Math.hypot(st.HU, st.HV) / 2, mode = cityOf(), city = mode === 'towers';
     if (v.seaKey !== `${sea.R}`) {
       drop(v.sea);
       const R = sea.R;
       v.sea = mesh(new Float32Array([-R, 0, -R, 0, 0, R, 0, -R, 0, 0, R, 0, R, 0, 0, -R, 0, -R, 0, 0, R, 0, R, 0, 0, -R, 0, R, 0, 0]));
       v.seaKey = `${sea.R}`;
     }
-    // the towers (unless vista3d is "none") and the landmarks, one buffer: again when the layer art, the landmarks, the
-    // city or the hall's size changes
-    const art = ['far', 'mid', 'near'].map(n => VISTA[n]), hk = `${st.HU}x${st.HV}`, marks = Object.values(VISTA39).map(m => m.S), fk = `${hk} ${city}`;
+    // the towers (or the relief under "terrain"; nothing under "none") and the landmarks, one buffer: again when the layer
+    // art, the landmarks, the mode or the hall's size changes
+    const art = ['far', 'mid', 'near'].map(n => VISTA[n]), hk = `${st.HU}x${st.HV}`, marks = Object.values(VISTA39).map(m => m.S), fk = `${hk} ${mode}`;
     if (art.some((L, i) => L !== v.art[i]) || marks.length !== v.marks.length || marks.some((m, i) => m !== v.marks[i]) || v.towersKey !== fk) {
       const c = codesOf(), lands = landmarksOf(st.HU, st.HV);
       if (art.some((L, i) => L !== v.art[i])) codes(c);
-      const towers = city ? boxesOf(st.HU, st.HV, clearOf(fieldOf(st.HU, st.HV), lands, st.HU, st.HV), undefined, c) : new Float32Array(0), land = landBoxesOf(st.HU, st.HV, lands);
+      const towers = city ? boxesOf(st.HU, st.HV, clearOf(fieldOf(st.HU, st.HV), lands, st.HU, st.HV), undefined, c) : mode === 'terrain' ? terrainOf(st.HU, st.HV, lands, c) : new Float32Array(0), land = landBoxesOf(st.HU, st.HV, lands);
       const all = new Float32Array(towers.length + land.length); all.set(towers); all.set(land, towers.length);
       drop(v.towers); v.towers = boxes(all);
       v.art = art; v.marks = marks; v.towersKey = fk;
     }
-    if (v.spireKey !== hk) { drop(v.spire); v.spire = boxes(spireOf(st.HU, st.HV)); v.spireKey = hk; }
+    const pk = `${hk} ${mode}`; // the spire, or the rock pillar under "terrain"
+    if (v.spireKey !== pk) { drop(v.spire); v.spire = boxes((mode === 'terrain' ? pillarOf : spireOf)(st.HU, st.HV)); v.spireKey = pk; }
     // the camera's basis, and the vista's own projection from the attenuated eye (vista space: P at the origin)
     const { eye, m } = vistaEye(st.eye, P, innerOf(st.HU, st.HV)), f = st.target.map((x, k) => x - st.eye[k]), fl = Math.hypot(...f), fwd = f.map(x => x / fl);
     const rl = Math.hypot(fwd[2], fwd[0]), right = [-fwd[2] / rl, 0, fwd[0] / rl], up = [right[1] * fwd[2] - right[2] * fwd[1], right[2] * fwd[0] - right[0] * fwd[2], right[0] * fwd[1] - right[1] * fwd[0]];
@@ -329,11 +340,12 @@ export function makeBackdrop3D(gl) {
       gl.uniform3fv(u.bD, sk.dirs); gl.uniform4fv(u.bR, sk.rects); gl.uniform1f(u.tanD, sk.tanD); gl.uniform1i(u.nightOff, sk.nightOff); gl.uniform1f(u.night, st.night);
     }
     if (sk.stars) { gl.uniform1f(u.starK, sk.starK); gl.uniform3fv(u.starC, starAt(ink)); }
+    gl.uniform1i(u.space, +(mode === 'none'));
     gl.uniform1i(u.mode, 0); gl.bindVertexArray(v.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, v.tri.n);
-    gl.uniform1i(u.mode, 1); gl.bindVertexArray(v.sea.vao); gl.drawArrays(gl.TRIANGLES, 0, v.sea.n);
+    if (mode !== 'none') { gl.uniform1i(u.mode, 1); gl.bindVertexArray(v.sea.vao); gl.drawArrays(gl.TRIANGLES, 0, v.sea.n); } // no sea in the void: space below
     // the towers and the spire, in depth
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
-    if (city || v.towers.n) {
+    if (mode !== 'none' || v.towers.n) {
       const B = v.box, b = B.u;
       gl.useProgram(B.prog);
       gl.uniformMatrix4fv(b.mvp, false, mvp); gl.uniform3fv(b.org, P); gl.uniform3fv(b.eyeV, e);
@@ -343,7 +355,7 @@ export function makeBackdrop3D(gl) {
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, v.codes);
       gl.enable(gl.CULL_FACE); // closed boxes: their back faces never show
       if (v.towers.n) { gl.uniform1f(b.scl, 1); gl.bindVertexArray(v.towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.towers.n); }
-      if (city) { gl.uniform1f(b.scl, 1 / m); gl.bindVertexArray(v.spire.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.spire.n); }
+      if (mode !== 'none') { gl.uniform1f(b.scl, 1 / m); gl.bindVertexArray(v.spire.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.spire.n); }
       gl.activeTexture(gl.TEXTURE0); gl.disable(gl.CULL_FACE);
     }
     // the smog sheets, lower first, blended over what they cover, writing no depth

@@ -104,7 +104,7 @@ export function checkTheme(json, { bases = new Set(), worlds = new Set(Object.ke
   }
   if (json.light !== undefined) colours('light', json.light, k => KNOWN.light.has(k));
   if (json.sash !== undefined && !(Array.isArray(json.sash) && json.sash.every(isHex))) bad.push('sash: must be an array of #rrggbb colours');
-  if (json.vista3d !== undefined && !['towers', 'none'].includes(json.vista3d)) bad.push('vista3d: must be "towers" or "none"'); // spec D17: a world with no city
+  if (json.vista3d !== undefined && !['towers', 'none', 'terrain'].includes(json.vista3d)) bad.push('vista3d: must be "towers", "none" or "terrain"'); // spec D17, D21: a world with no city, or a relief
   if (json.art !== undefined && !(Array.isArray(json.art) && json.art.every(a => typeof a === 'string'))) bad.push('art: must be an array of names');
   else if (families && json.art) for (const a of json.art) if (![...families].includes(a)) bad.push(`art: unknown family ${JSON.stringify(a)}`);
   if (json.ui !== undefined) {
