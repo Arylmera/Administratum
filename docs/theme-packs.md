@@ -305,7 +305,7 @@ gestures (below): the default art draws them for its own scribe, never for yours
 | `skull39` (2.5D) | `skull` 20x20 |
 | `watch39` (2.5D) | `E 0` 32x36, `E 1` 32x36, `E 2` 32x36, `W 0` 32x36, `W 1` 32x36, `W 2` 32x36, `S 0` 32x36, `S 1` 32x36, `S 2` 32x36, `N 0` 32x36, `N 1` 32x36, `N 2` 32x36, `ring` 32x36 |
 | `mailbox39` (2.5D) | `MAILBOX` 38x44, `SHELF_ARCHIVE.0` 40x78, `SHELF_ARCHIVE.1` 40x78, `SHELF_ARCHIVE.2` 40x78, `SHELF_ARCHIVE.3` 40x78 |
-| `vista` | `far` 416x120, `mid` 544x140, `near` 672x160, `low` 544x72 |
+| `vista` | `far`, `mid`, `near`, `low`: layers of any size, see The vista |
 
 ### Gestures
 

@@ -147,6 +147,54 @@ export function checkSheet(family, own, base) {
   return out();
 }
 
+// ---- vista ---------------------------------------------------------------------------------------------------------
+// The vista (spec 2026-12-19-vista-design.md), the world outside the hall: its layers, back to front (sprites.js VISTA
+// reads them by these names). Sizes are free (not the base's): each frame's rows sound, at most VISTA_W x VISTA_H.
+export const VISTA_LAYERS = ['far', 'mid', 'near', 'low'];
+const VISTA_W = 2048, VISTA_H = 512;
+const SLOT = /^[^\s]$/; // an ink's layer slot: one char ('1', '2', ...); sky, haze, deep, lit are not slots
+
+// A pack's vista without the layers this version of the app does not know: { sheet, unknown: their names }, as
+// knownFrames. One that is not a sheet comes back as it is, unknown [].
+export function knownVista(own) {
+  if (!isObj(own) || !isObj(own.frames)) return { sheet: own, unknown: [] };
+  const all = Object.entries(own.frames), unknown = all.filter(([n]) => !VISTA_LAYERS.includes(n)).map(([n]) => n);
+  return { sheet: { ...own, frames: Object.fromEntries(all.filter(([n]) => !unknown.includes(n))) }, unknown };
+}
+
+// The problems of a vista sheet, each starting 'vista: '. Strict: a frame name outside VISTA_LAYERS is a problem (a
+// pack's goes through knownVista first). Each layer: sound rows, at most VISTA_W x VISTA_H; anchors.<layer>.horizon a
+// whole number in [0, height), no other anchor; the seam rule (the rows at or below the horizon solid at column 0 are
+// those solid at column W-1, so the tiled layer never shows a cut silhouette). With inks ({ day, night }, the theme's
+// ink.vistaDay / vistaNight), every char but '.' and 'w' is a slot of both.
+export function checkVista(own, { day, night } = {}) {
+  const bad = [];
+  const out = () => bad.map(m => `vista: ${m}`);
+  if (!isObj(own)) return ['vista: not a sheet'];
+  for (const k of ['frames', 'anchors']) if (!isObj(own[k])) bad.push(`${k} must be an object`);
+  if (bad.length) return out();
+  const inks = [day, night].filter(isObj);
+  const slot = c => inks.every(i => SLOT.test(c) && Object.hasOwn(i, c));
+  for (const n of Object.keys(own.anchors)) if (!VISTA_LAYERS.includes(n)) bad.push(`anchor ${n} unknown: not a vista layer (${VISTA_LAYERS.join(', ')})`);
+  for (const [n, f] of Object.entries(own.frames)) {
+    if (!VISTA_LAYERS.includes(n)) { bad.push(`'${n}' is not a vista layer (${VISTA_LAYERS.join(', ')})`); continue; }
+    const r = rowsBad(f);
+    if (r) { bad.push(`'${n}': ${r}`); continue; }
+    const W = f[0].length, H = f.length;
+    if (W > VISTA_W || H > VISTA_H) { bad.push(`'${n}' is ${sizeOf(f)}, at most ${VISTA_W}x${VISTA_H}`); continue; }
+    const a = own.anchors[n], h = isObj(a) ? a.horizon : undefined;
+    if (isObj(a)) for (const k of Object.keys(a)) if (k !== 'horizon') bad.push(`anchor ${n}.${k} unknown: a layer has only its horizon`);
+    if (!Number.isInteger(h) || h < 0 || h >= H) { bad.push(`'${n}': anchors.${n}.horizon must be a whole number from 0 to ${H - 1}, not ${say(h)}`); continue; }
+    const solid = x => f.flatMap((row, y) => (y >= h && row[x] !== '.' ? [y] : [])).join(',');
+    if (solid(0) !== solid(W - 1)) bad.push(`'${n}': seam: below the horizon, column 0 is solid at rows [${solid(0)}], column ${W - 1} at [${solid(W - 1)}]: the tiled layer shows a cut`);
+    if (inks.length) {
+      const odd = [...new Set(f.join(''))].filter(c => c !== '.' && c !== 'w' && !slot(c));
+      if (odd.length) bad.push(`'${n}': ${odd.map(c => `'${c}'`).join(', ')} ${odd.length === 1 ? 'is not a slot' : 'are not slots'} of the theme's vistaDay and vistaNight inks`);
+    }
+  }
+  return out();
+}
+
 // ---- faces ---------------------------------------------------------------------------------------------------------
 const KINDS = ['box', 'cyl', 'disc', 'top', 'bill', 'spire'];
 const OBJECT_KEYS = ['front', 'd', 'recess', 'details', 'flatOnly'];

@@ -7,7 +7,8 @@
 // ui/sprites.js and ui/faces.js, which load and check every theme's art. One line per problem (`<theme>: <message>`),
 // then `<n> themes ok, <m> with problems`; exit 0 only when there is none. What the installer would drop or refuse
 // (packs.rs keepable and its limits), a scribe's gesture frame that would never play (artcheck.js gestureWarnings), a
-// rank frame that never plays or a rank drawn in one view only (rankWarnings) and
+// rank frame that never plays or a rank drawn in one view only (rankWarnings), a vista that never shows (no walls sheet
+// of the theme's own: its windows, so its vista, come from another art folder) and
 // a frame this version of the app does not know, which it ignores (a pack drawn for a newer app, or a typo: themes.js
 // PACKS warnings), come as `warning:` lines; a limit passed, a theme folder misnamed or no theme at
 // all is a problem, since the installer or the app refuses it. The pack is parsed, never evaluated.
@@ -115,6 +116,11 @@ async function check(target) {
     const frames = namesOf(t, f);
     if (frames) warnings.push(...rankWarnings(`${t}/${f}`, frames, namesOf(t, f.endsWith('39') ? f.slice(0, -2) : `${f}39`), Object.keys(sheetJson(t, f)?.meta?.anchors ?? {})));
   }
+  // a vista that never shows: the vista follows the window (sprites.js useArt), so without its own walls sheet a
+  // theme's windows come from another art folder, and that folder's vista (or none) is drawn
+  for (const t of themes.filter(t => !only || t === only)) if (isFile(path.join(dir, t, 'vista.json')) && !isFile(path.join(dir, t, 'walls.json'))) {
+    warnings.push(`${t}: vista: never shown: its windows are drawn by another art folder; give this theme its own walls sheet`);
+  }
   const entry = PACKS.get(id), mine = t => !only || t === only;
   // a reason the loader leaves empty (a truncated PNG's decoder says nothing) still says something
   const reason = m => (/:\s*$/.test(m) ? `${m.trimEnd()} ${/\.png:\s*$/.test(m) ? 'unreadable PNG' : 'unreadable'}` : m);
@@ -146,6 +152,7 @@ async function families() {
     // the gestures (gestures.js), optional in any sheet, at its seated frame's size
     const optional = seated ? (GESTURE_FRAMES[f] ?? []).map(n => `\`${n}\` ${size(seated)}`) : [];
     const ranks = RANK_FAMILIES.includes(f) ? '; ranks: `<rank> <frame>` at its frame size (see Ranks)' : '';
+    if (f === 'vista') { console.log(`| \`${f}\` | ${Object.keys(sheet.frames).map(n => `\`${n}\``).join(', ')}: layers of any size, see The vista |`); continue; }
     console.log(`| \`${f}\`${FAMILIES39.includes(f) ? ' (2.5D)' : ''} | ${frames.join(', ') || '(none yet)'}${optional.length ? `; optional: ${optional.join(', ')}` : ''}${ranks} |`);
   }
 }

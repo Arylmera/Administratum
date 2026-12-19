@@ -1,10 +1,10 @@
 // The shape of a theme's sheets (artcheck.js): small hand-built sheets, one problem each, then every shipped theme's
 // sheets and faces. Run: node ui/artcheck.test.mjs
 import assert from 'node:assert/strict';
-import { checkSheet, checkFaces, knownFrames, rankWarnings } from './artcheck.js';
+import { checkSheet, checkFaces, checkVista, knownFrames, knownVista, rankWarnings } from './artcheck.js';
 import { ART, MAPS } from './sprites.js';
 import { FACES } from './faces.js';
-import { THEMES, setTheme } from './theme.js';
+import { THEMES, setTheme, resolve } from './theme.js';
 import { loadAllArt } from './sprites.js';
 await loadAllArt(); // sprites.js loads the active theme's art only: these tests visit every world
 
@@ -158,9 +158,59 @@ for (const bad of [null, 'x', [], { BOX: null }, { BOX: 'front' }, { BOX: { deta
 }
 assert.ok(checkFaces(objs, null, null, null).length, 'no base objects');
 
+// The vista (spec 2026-12-19-vista-design.md): layers of free sizes, a horizon each, the seam rule, the inks' slots.
+// Fixtures hold opaque and empty cells, rows above and below the horizon; one problem each.
+{
+  const inks = { day: { 1: '#000000', 2: '#111111', sky: ['#000000', '#ffffff'], haze: '#222222', deep: '#000000', lit: '#eeeeee' } };
+  inks.night = { ...inks.day };
+  // 8 wide, 6 tall, horizon 3: sky above, a stack with a lit window, solid at both edges from the horizon down
+  const layer = ['........', '...22...', '..2w2...', '11111111', '1.2..211', '11111111']; // columns W-2 and W-1 both solid below the horizon
+  const vs = (frames, anchors) => ({ frames, anchors: anchors ?? Object.fromEntries(Object.keys(frames).map(n => [n, { horizon: 3 }])), tiles: {}, meta: {} });
+  const full = vs({ far: layer, mid: layer, near: layer, low: layer });
+  assert.deepEqual(checkVista(full, inks), [], 'all four layers');
+  assert.deepEqual(checkVista(vs({ mid: layer }), inks), [], 'only mid');
+  assert.deepEqual(checkVista(vs({}), inks), [], 'an empty sheet');
+  assert.deepEqual(checkVista(vs({ mid: ['.'.repeat(2049)] }, { mid: { horizon: 0 } })).length, 1, 'a row too wide, no inks given');
+  const vone = (sheet, word, given = inks) => {
+    const p = checkVista(sheet, given);
+    assert.equal(p.length, 1, `${word}: ${JSON.stringify(p)}`);
+    assert.ok(p[0].startsWith('vista: ') && p[0].includes(word), `${word} in ${p[0]}`);
+  };
+  vone(vs({ sky: layer }, {}), "'sky'");
+  vone(vs({ mid: layer }, { mid: { horizon: 3 }, sky: { horizon: 3 } }), 'sky');
+  vone(vs({ mid: layer }, {}), 'horizon');
+  vone(vs({ mid: layer }, { mid: { horizon: 6 } }), 'horizon');
+  vone(vs({ mid: layer }, { mid: { horizon: 2.5 } }), 'horizon');
+  vone(vs({ mid: layer }, { mid: { horizon: 3, feet: [1, 1] } }), 'feet');
+  vone(vs({ mid: layer.map((r, y) => (y === 1 ? '...92...' : r)) }), "'9'");
+  assert.deepEqual(checkVista(vs({ mid: layer.map((r, y) => (y === 1 ? '...92...' : r)) })), [], 'no inks: the chars are not checked');
+  vone(vs({ mid: layer.map(r => r.slice(0, 7) + r[7].repeat(2042)) }), '2049'); // the last column kept: no seam
+  vone(vs({ mid: [...layer, ...Array.from({ length: 507 }, () => '11111111')] }), '513');
+  vone(vs({ mid: ['ab', 'c'] }), 'width');
+  // seam: column 0 solid below the horizon, column W-1 empty at one of those rows (and only W-1: W-2 stays solid)
+  const cut = layer.map((r, y) => (y === 5 ? '1111111.' : r));
+  vone(vs({ mid: cut }), 'seam');
+  assert.deepEqual(checkVista(vs({ mid: cut.map((r, y) => (y === 5 ? '11111111' : r)) }), inks), [], 'the row filled: no seam');
+  assert.deepEqual(checkVista(vs({ mid: layer.map((r, y) => (y === 1 ? '1.......' : r)) }), inks), [], 'above the horizon the edges are free');
+  // knownVista: a pack's unknown layer is left out, the rest kept
+  const k = knownVista(vs({ mid: layer, sky: layer }));
+  assert.deepEqual(k.unknown, ['sky']); assert.deepEqual(Object.keys(k.sheet.frames), ['mid']);
+  assert.deepEqual(knownVista(null), { sheet: null, unknown: [] }, 'not a sheet: as it is');
+  for (const bad of [null, 'x', { frames: [] }, { frames: { mid: null }, anchors: null }]) {
+    const p = checkVista(bad, inks);
+    assert.ok(p.length && p.every(m => m.startsWith('vista: ')), `${JSON.stringify(bad)}: ${JSON.stringify(p)}`);
+  }
+  // the shipped base vista, with Ordo Administratum's inks
+  const tier2 = resolve(THEMES.tier2).ink;
+  assert.deepEqual(checkVista(ART.base.vista, { day: tier2.vistaDay, night: tier2.vistaNight }), [], 'the base vista');
+}
+
 // every shipped theme's sheets and faces pass
 let sheets = 0;
-for (const [id, fams] of Object.entries(ART.themed)) for (const [fam, sh] of Object.entries(fams)) { assert.deepEqual(checkSheet(`${id}/${fam}`, sh, ART.base[fam]), []); sheets++; }
+for (const [id, fams] of Object.entries(ART.themed)) for (const [fam, sh] of Object.entries(fams)) {
+  const ink = resolve(THEMES[id] ?? THEMES.tier2).ink;
+  assert.deepEqual(fam === 'vista' ? checkVista(sh, { day: ink.vistaDay, night: ink.vistaNight }) : checkSheet(`${id}/${fam}`, sh, ART.base[fam]), []); sheets++;
+}
 assert.ok(sheets > 100, 'found the themes\' sheets');
 assert.deepEqual(checkFaces(FACES.base.objects, FACES.base.objects, MAPS, FACES.base.frames, { exact: true }), []);
 for (const [id, w] of Object.entries(FACES.worlds)) if (w) {

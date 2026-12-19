@@ -1,10 +1,10 @@
 // Sprites: the art files in ui/art/ (PNG sheets drawn in the key palette, see art.js), loaded at startup into text
 // rows, one char per colour of the active theme's px palette (theme.js), '.' transparent. The art started as the
 // Claude Design board "Tier II — Data-Shrine".
-import { BASE, T, THEMES, onTheme, beforeTheme } from './theme.js';
+import { BASE, T, THEMES, onTheme, beforeTheme, resolve } from './theme.js';
 import { artRootOf, dropTheme, packOf, warnTheme } from './themes.js'; // the themes, and the art they bring (ui/art/<theme>/)
 import { loadSheet } from './art.js';
-import { checkSheet, knownFrames } from './artcheck.js';
+import { checkSheet, checkVista, knownFrames, knownVista, VISTA_LAYERS } from './artcheck.js';
 import { outline, outlined } from './outline.js';
 import { GESTURES, GESTURE_FRAMES, SEATED_FRAME } from './gestures.js';
 export { BASE };
@@ -118,10 +118,12 @@ async function readTheme(th) {
         throw e;
       }
       if (!pack) return;
-      const { sheet, unknown } = knownFrames(f, sheets[f], base[f]);
+      // the vista: free sizes, its own checks, against the theme's own vista inks (artcheck.js checkVista)
+      const vista = f === 'vista', ink = vista && resolve(THEMES[th.id] ?? th).ink;
+      const { sheet, unknown } = vista ? knownVista(sheets[f]) : knownFrames(f, sheets[f], base[f]);
       sheets[f] = sheet;
       if (unknown.length) warnTheme(th.id, `${pack.folder}/${f}: ${unknown.map(n => `'${n}'`).join(', ')} ${unknown.length === 1 ? 'is not a frame' : 'are not frames'} this version of the app knows: ignored`);
-      const bad = checkSheet(f, sheet, base[f]);
+      const bad = vista ? checkVista(sheet, { day: ink.vistaDay, night: ink.vistaNight }) : checkSheet(f, sheet, base[f]);
       if (bad.length) throw new Error(bad.join('; '));
     }));
   } catch (e) {
@@ -275,7 +277,7 @@ export const MAILBOX39 = {}, MAILBOX39_AT = {};
 // The vista, the world outside the hall (spec 2026-12-19-vista-design.md): its layers, back to front, by layer
 // { rows, horizon } (horizon: the frame's row on the view's horizon, art px). Whole: the sheet of the folder that draws the
 // window (wallart.js pairs it the same way), never merged with the base's; empty for a theme whose own window has no vista.
-export const VISTA_LAYERS = ['far', 'mid', 'near', 'low'];
+export { VISTA_LAYERS }; // artcheck.js holds the list (it checks the names)
 export const VISTA = {};
 const walker39 = sheet => Object.fromEntries(DIRS39.map(d => [d, walk39(sheet, d)]));
 // How to build each family's export object from its (complete) sheet, and which [obj, at] pair to refill.

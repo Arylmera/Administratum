@@ -5,11 +5,11 @@ import { decodePng } from './png.js';
 import { loadSheet } from './art.js';
 import { BASE } from './theme.js';
 import { SCRIBE, SCRIBE_AT, ADEPT, ADEPT_AT, ADEPT39, ADEPT39_AT, marked, MAGOS, MAGOS_AT, MAGOS39, SCRIBE39, WATCH, WATCH_AT, PROP_AT, MAPS, SHEET_OF, ROOM, RES, ART, FAMILIES39 } from './sprites.js';
-import { THEMES, setTheme, t } from './theme.js';
+import { THEMES, setTheme, t, resolve } from './theme.js';
 import { BREAKOUT_SIZES, ENCLAVE_SIZES } from './layout.js';
 import { markOf, bodyOf, bodyOf39, liftOf } from './actors.js';
 import { catalog } from './spritecatalog.js';
-import { checkSheet } from './artcheck.js';
+import { checkSheet, checkVista } from './artcheck.js';
 import { loadAllArt } from './sprites.js';
 await loadAllArt(); // sprites.js loads the active theme's art only: these tests visit every world
 
@@ -121,7 +121,15 @@ const dirs = fs.readdirSync(new URL('./art/', import.meta.url), { withFileTypes:
 for (const id of dirs) assert.ok(THEMES[id]?.art?.length, `ui/art/${id}/ is no theme's art (theme.art)`);
 for (const [id, fams] of Object.entries(ART.themed)) for (const [fam, sh] of Object.entries(fams)) {
   assert.ok(fs.existsSync(new URL(`./art/${id}/${fam}.png`, import.meta.url)), `${id}/${fam}.png`);
+  if (fam === 'vista') continue; // free sizes: checkVista, below
   assert.deepEqual(checkSheet(`${id}/${fam}`, sh, ART.base[fam]), [], `${id}/${fam}: frames of the default's at its size, anchors and fill rules of its shape (artcheck.js)`);
+}
+// The vista, strict (a shipped sheet's unknown layer is a problem): the base's with Ordo Administratum's inks, each
+// theme's own with its inks. The seam clause is vacuous on sound art: artcheck.test.mjs's cut fixtures prove it.
+{
+  const inks = id => { const k = resolve(THEMES[id]).ink; return { day: k.vistaDay, night: k.vistaNight }; };
+  assert.deepEqual(checkVista(ART.base.vista, inks('tier2')), [], 'the base vista (artcheck.js checkVista)');
+  for (const [id, fams] of Object.entries(ART.themed)) if (fams.vista) assert.deepEqual(checkVista(fams.vista, inks(id)), [], `${id}/vista (artcheck.js checkVista)`);
 }
 // The shell cog's turn (scene.js spinCog) is one set: a world that redraws one SHELL_COG frame redraws them all, so its
 // turn never mixes in the 40k cog's frames.
