@@ -198,4 +198,59 @@ for (const plan of ['rooms', 'open']) {
 }
 setHallPlan('open');
 
+// ---- the first view (task 5, the user's choice from the camera mock): pitch 0.60, fitted to the rooms in use ----
+{
+  const { layoutDepartments } = await import('./layout.js');
+  const ids = (p, n) => Array.from({ length: n }, (_, i) => p + i);
+  const crew = () => layoutDepartments([{ name: 'Terra', color: '#d9a84e', ids: ids('t', 6) }, { name: 'Geneseed', color: '#ffffff', ids: ids('g', 6) }]);
+  assert.equal(H3.PITCH0, 0.60, 'C0: the default pitch');
+  setHallPlan('rooms');
+  const hall = hallOf(0), whole = H3.firstView({ hall, blocks: [] }, 1280 / 715);
+  // C1: 12 scribes in the rooms plan: the rooms in use, nearer than the whole hall; their box inside the hall
+  const L = crew(), busy = H3.firstView({ hall, blocks: L.blocks }, 1280 / 715), box = H3.fitBox({ hall, blocks: L.blocks });
+  assert.ok(busy.dist < 0.8 * whole.dist, `C1: 12 scribes, the rooms in use fitted nearer (${busy.dist.toFixed(0)} < 0.8 x ${whole.dist.toFixed(0)})`);
+  assert.ok(box[0] >= 0 && box[1] <= 2 * hall.w && box[2] >= 0 && box[3] <= 2 * (hall.h - WALL) && box[1] - box[0] < 2 * hall.w, `C1: the rooms' box inside the hall (${box})`);
+  // C2: no scribe (every room empty): the whole hall, exactly
+  const E = layoutDepartments([]);
+  assert.ok(E.blocks.length > 0 && E.blocks.every(b => b.empty), 'C2: the empty plan has its placeholder room, empty');
+  assert.deepEqual(H3.firstView({ hall, blocks: E.blocks }, 1280 / 715), whole, 'C2: no scribe, the whole hall');
+  // C3: the open hall: the whole hall, scribes or not
+  setHallPlan('open');
+  const oh = hallOf(0), O = layoutDepartments([{ name: 'Terra', color: '#d9a84e', ids: ids('t', 12) }]);
+  assert.deepEqual(H3.firstView({ hall: oh, blocks: O.blocks }, 1280 / 715), H3.firstView({ hall: oh, blocks: [] }, 1280 / 715), 'C3: the open hall, the whole hall');
+  // C4: the zoom still reaches the whole hall's first view
+  assert.ok(H3.ZOOM[1] >= whole.dist && H3.ZOOM[0] <= busy.dist, `C4: the zoom range ${H3.ZOOM} spans both fits`);
+  setHallPlan('open');
+}
+
+// C5: in the real draw (a fake WebGL2): the first view follows the rooms in use until the user zooms (then it stays);
+// a saved camera (adm.cam3d, this hall) is kept as saved, whatever the rooms
+{
+  const { layoutDepartments } = await import('./layout.js');
+  const ids = (p, n) => Array.from({ length: n }, (_, i) => p + i);
+  const gl = new Proxy({}, { get: (o, k) => (typeof k !== 'string' ? undefined : /^[A-Z0-9_]+$/.test(k) ? k
+    : (...a) => (k.startsWith('create') || k === 'getUniformLocation' ? {} : { getShaderParameter: true, getProgramParameter: true, getParameter: 4096 }[k] ?? null)) });
+  const canvasOf = () => { const on = {}; return { on, clientWidth: 1280, clientHeight: 715, width: 1, height: 1, addEventListener: (k, f) => { on[k] = f; }, setPointerCapture() {}, getContext: () => gl }; };
+  setHallPlan('rooms');
+  const hall = hallOf(0), crew = layoutDepartments([{ name: 'Terra', color: '#d9a84e', ids: ids('t', 12) }]).blocks, none = layoutDepartments([]).blocks;
+  const view = blocks => ({ hall, level: { beams: true, dark: 0.18 }, desks: [], blocks, consoles: [] });
+  const at = h => h.project(hall.w / 2, hall.h / 2).map(x => +x.toFixed(2)).join(',');
+  localStorage.removeItem('adm.cam3d');
+  const c = canvasOf(), h = H3.makeHall3D(c);
+  h.draw(view(none), new Map(), 1); const a0 = at(h);
+  h.draw(view(crew), new Map(), 2); const a1 = at(h);
+  assert.notEqual(a1, a0, 'C5: the first view follows the rooms in use');
+  c.on.wheel({ preventDefault() {}, deltaY: 50 });
+  h.draw(view(crew), new Map(), 3); const a2 = at(h);
+  h.draw(view(none), new Map(), 4);
+  assert.equal(at(h), a2, 'C5: after a zoom the camera stays where the user put it');
+  localStorage.setItem('adm.cam3d', JSON.stringify({ yaw: 1.1, pitch: 0.9, dist: 777, target: [300, 16, 200], hall: `${hall.w}x${hall.h}` }));
+  const k = H3.makeHall3D(canvasOf());
+  k.draw(view(none), new Map(), 1); const k0 = at(k);
+  k.draw(view(crew), new Map(), 2);
+  assert.equal(at(k), k0, 'C5: a saved camera is kept, whatever the rooms');
+  assert.ok(k0 !== a0, 'C5: and it is not the first view');
+  localStorage.removeItem('adm.cam3d'); setHallPlan('open');
+}
+
 console.log('hall3d: ok');
