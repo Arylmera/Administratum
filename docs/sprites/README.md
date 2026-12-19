@@ -310,3 +310,12 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="shelf_archive-2"></a>`SHELF_ARCHIVE.2` | 16×32 | Archive shelf, 5 to 14 archived files. Source: `ui/art/mailbox.png` | <img src="tier2/SHELF_ARCHIVE.2.png" height="160"> |
 | <a id="shelf_archive-3"></a>`SHELF_ARCHIVE.3` | 16×32 | Archive shelf, 15 archived files or more: full, a sealed scroll laid on top. Source: `ui/art/mailbox.png` | <img src="tier2/SHELF_ARCHIVE.3.png" height="160"> |
 | <a id="mailbox-sealed"></a>`MAILBOX.sealed` | 10×16 | Mailbox with its red seal: conversations wait on you (the count rides above it as a tag). Source: `ui/art/mailbox.png` | <img src="tier2/MAILBOX.sealed.png" height="128"> |
+
+## Vista (outside the hall)
+
+| Sprite | Logical size | Notes | Image |
+|---|---|---|---|
+| <a id="vista-far"></a>`VISTA.far` | 208×60 | Vista, far layer: by day, then by night (windows shown lit); its row 100 sits on the horizon. Source: `ui/art/vista.png` | <img src="tier2/VISTA.far.png" height="160"> |
+| <a id="vista-mid"></a>`VISTA.mid` | 272×70 | Vista, mid layer: by day, then by night (windows shown lit); its row 110 sits on the horizon. Source: `ui/art/vista.png` | <img src="tier2/VISTA.mid.png" height="160"> |
+| <a id="vista-near"></a>`VISTA.near` | 336×80 | Vista, near layer: by day, then by night (windows shown lit); its row 124 sits on the horizon. Source: `ui/art/vista.png` | <img src="tier2/VISTA.near.png" height="160"> |
+| <a id="vista-low"></a>`VISTA.low` | 272×36 | Vista, low layer: by day, then by night (windows shown lit); its row 0 sits on the horizon. Source: `ui/art/vista.png` | <img src="tier2/VISTA.low.png" height="160"> |
