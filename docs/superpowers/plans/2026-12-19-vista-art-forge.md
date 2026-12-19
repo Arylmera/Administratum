@@ -88,3 +88,28 @@ forge's own art turns them on. `ui/art.test.mjs` and `ui/theme.test.mjs` are out
   `B-pour-near-day-night-x8.png` (rendered from the inks by a throwaway script, not the app).
 - Not looked at: the flat view's `#vista` margins (the browser window filled the stage, so no margin showed); the
   pilot in the flat view.
+
+## Wave 2 (task R: Forge, Malleus, Hereticus follow-up)
+
+One worker for the three wave-1 worlds; each plan gets its own section, this one also holds the shared gates.
+
+**Tasks**
+1. The pour's glow: `GLOW = 'f'` (always lit, `ink.lit`). Plumes in `s` (smoke and steam, clear in 3D) off the stacks,
+   the cooling towers and the furnace: the plumes wave 1 had to leave out.
+2. Slot 4 with the glow gone from it: check it still reads as the 3D roofs (39°, 3D, day and night).
+3. Landmarks `tools/vista39_art/forge.mjs` -> `ui/art/forge/vista39.*`, `vista39` in the art list: `manufactorum`
+   (the cog-crowned works, sorts first, so it stands behind the hall), `refinery` (a cooling tower and its stacks),
+   `titancrane` (a titan-sized gantry crane).
+4. Look in the browser (sprites.html, preview.html: flat, 39°, 3D, day and night), two passes at least, against the
+   pilot.
+
+**Gates relied on (shared by the three worlds), and the perturbation that must turn each red**
+
+| Gate | Where | Perturbation |
+|---|---|---|
+| `f` restraint, at most 1.5 % of a layer's ink | `checkVista` via `node ui/art.test.mjs` | contrast near with its wave-1 pyres in `f` (1.85 %) |
+| 3D tower contract (seam columns, 2 clear columns, one base, one span) | `towersOf`, `node ui/art.test.mjs` | an `f` pixel one clear column off a tower |
+| Smoke is clear in 3D | `towersOf` (`s` -> `.`), `vista3d.js` `CLEAR` | a plume char changed to slot 2 where it touches a tower: one-span red |
+| Windows whole 2x2 cells on the even grid | `node ui/art.test.mjs` | a stray `w` beside a cell |
+| Landmarks: 2 to 4, views valid, `f` share, no `s`, windows 2x2 | `checkVista39` and the art test's landmark loop | one `s` in a view; a world cut to 1 landmark |
+| Vista inks: keys, hex, lit not red, night lit under the flame, haze over slot 3 | `node ui/theme.test.mjs` | a night `lit` of `#c03020` |

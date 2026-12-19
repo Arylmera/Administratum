@@ -62,3 +62,16 @@ hour: a bruised violet dusk by day, near black by night; only the lit cells are 
     to 1:4.8 (squatter: a fortress).
 - **Seen**: the sprite viewer (column D, VISTA rows), and `tools/preview.html` in the flat, 39° and 3D views, day and
   night, with the pilot in 3D by day. Screenshots: `%TEMP%\vista-p1\shots-night-*` (png and jpg).
+
+## Wave 2 (task R: Forge, Malleus, Hereticus follow-up)
+
+Gates and their perturbations: the forge plan's Wave 2 section (shared by the three worlds).
+
+**Tasks**
+1. Braziers on the near bastions' parapets in `f` (always lit, in the witch-light `lit`), a few, under the 1.5 %
+   restraint; the brazier cells that were `w` become fire bowls.
+2. Night `lit` stays the pale violet witch-light (`#7c6e9c`, the coordinator's recommendation; the user may change it).
+3. Landmarks `tools/vista39_art/night.mjs` -> `ui/art/night/vista39.*`, `vista39` in the art list: `cathedral` (the
+   armoured cathedral under the hammer, sorts first: behind the hall), `keep` (a bastion keep), `spire` (a monastery
+   spire).
+4. Slot 4 as the 3D roofs, checked; the browser passes.

@@ -90,3 +90,19 @@ the wall itself lies below the horizon, where nothing is extruded. The generator
     non-extruded char (a mechanism change)? A choice for the coordinator or the user.
   - **Q3 — fire at night.** Until `'f'` lands, the pyres are invisible at night: slot 4 `#1c140f` is darker than the
     haze. Accepted under the interim slot 4; not a bug.
+
+## Wave 2 (task R: Forge, Malleus, Hereticus follow-up)
+
+Gates and their perturbations: the forge plan's Wave 2 section (shared by the three worlds). Answers Q1 and Q2 above:
+`f` and `s` landed (commit 211baf6).
+
+**Tasks**
+1. `FIRE = 'f'`. In `f`, the near layer measures 1.85 % (650 px): the pyres' flames and the ground glow shrink under
+   1.5 % (embers in slot 1 at the flames' edges, a thinner glow).
+2. Smoke columns in `s` (the `k`/`K` shape chars): clear in 3D, so the leaning stair-stepped towers go. The plume keeps
+   its lit and shade sides in 2D only if a second smoke tone exists; `s` is one colour, so the roll bands go.
+3. Slot 4 leaves the fire: in 2D the layers no longer use it, it is only the 3D roofs. Pick a neutral roof tone a step
+   over slot 3 instead of the ember brown.
+4. Landmarks `tools/vista39_art/contrast.mjs` -> `ui/art/contrast/vista39.*`, `vista39` in the art list: `tribunal`
+   (the tribunal tower, sorts first: behind the hall), `watchtower`, `witchpyre` (a pyre on its scaffold, `f` flames).
+5. The browser passes.
