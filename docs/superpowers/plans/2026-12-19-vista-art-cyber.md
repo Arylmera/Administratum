@@ -61,6 +61,12 @@ No new test: the existing gates walk every themed vista and vista39 once `cyber`
   long antenna, a tip light), `megablock` (S, E: floor bands, dense windows, a vertical sign on the front, a rooftop box
   and mast). The arcology's sign is drawn before its windows (drawn after, it split a window cell: the art test's
   landmark window gate caught it).
+- **The scene's glass** (after vista-p1 255b0ec, `ink.windowVistaGlass`): `"WnoFaxg"`, the scene chars of `WINDOW` and
+  `WINDOW_TALL` that the frame does not use (`k l m M` frame them, `c` is also `WINDOW_TALL`'s sill row, so it stays
+  out). Seen flat and 39°, day and night (`cyber-glass-flat-day.png`, `cyber-glass-flat-night.png`,
+  `cyber-glass-39-day.png`, `cyber-glass-39-night.png`): the painted city now takes the dusk glass and the vista's
+  silhouette. What remains: the scene's 70 cyan `c` dots (lit windows of the painted city), bright at night; turning
+  them to glass would turn the sill too. The four styles inherit the string through their base.
 - **Visual passes** (served on 127.0.0.1:8263). Pass 1: the city, the arcology's ring and the signs read in 39° day;
   the ground grid (columns every 16 px, slot 5 `#46224e`) read as a fence wall under the skyline. Pass 2: columns
   every 32 px, thinned with distance, slot 5 darker; seen 39° day and night, flat day and night, 3D day and night at
@@ -99,7 +105,7 @@ No new test: the existing gates walk every themed vista and vista39 once `cyber`
 
 ## Deltas from the spec and brief
 
-- **Open question (window, not an accepted delta).** The window is only half reconciled. `windowVista*` reaches only
+- **Open question (window, answered by `ink.windowVistaGlass`, see As built; the `c` dots remain).** Before it, the window was only half reconciled. `windowVista*` reaches only
   the window ink slots (`u v g x`; the theme gate holds them to windowDay's slots, `vista.js` `glassMap` rewrites only
   `u` / `v`). In `WINDOW_TALL` (cyber's walls art) 703 glass px are reachable (`u` 538, `v` 106, `g` 38, `x` 21) and
   1108 px, 61 % of the glass, are the painted city (`W` 485, `n` 507, `c` 70, `o` 34, `F` 10, `a` 2), out of reach:
