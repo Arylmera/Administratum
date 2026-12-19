@@ -195,6 +195,61 @@ export function checkVista(own, { day, night } = {}) {
   return out();
 }
 
+// ---- vista39: the vista's landmarks ----------------------------------------------------------------------------------
+// The landmarks (spec D15, plan 2026-12-19-vista-landmarks.md): buildings carved in 3D from small drawn views
+// (vox3d.js hull). Frames `<name> <view>`: S and E required per landmark, N, W and T optional. S, N, E, W one height;
+// N as wide as S (U), W as wide as E (V); T, the plan, V rows of U. At most VISTA39_MAX.count landmarks (the frame's
+// budget: one instanced draw), each at most w x w in plan and h tall. No anchor. Chars: the vista's slots and 'w'.
+export const VISTA39_VIEWS = ['S', 'N', 'E', 'W', 'T'];
+export const VISTA39_MAX = { count: 4, w: 96, h: 160 };
+const LANDMARK = /^([a-z0-9-]+) ([A-Z])$/;
+// A pack's vista39 without the frames this version does not know (a name not `<name> <view>`, or another view): as
+// knownVista.
+export function knownVista39(own) {
+  if (!isObj(own) || !isObj(own.frames)) return { sheet: own, unknown: [] };
+  const ok = n => { const m = n.match(LANDMARK); return !!m && VISTA39_VIEWS.includes(m[2]); };
+  const all = Object.entries(own.frames), unknown = all.filter(([n]) => !ok(n)).map(([n]) => n);
+  return { sheet: { ...own, frames: Object.fromEntries(all.filter(([n]) => ok(n))) }, unknown };
+}
+// The problems of a vista39 sheet, each starting 'vista39: '. Strict, as checkVista.
+export function checkVista39(own, { day, night } = {}) {
+  const bad = [], out = () => bad.map(m => `vista39: ${m}`);
+  if (!isObj(own)) return ['vista39: not a sheet'];
+  for (const k of ['frames', 'anchors']) if (!isObj(own[k])) bad.push(`${k} must be an object`);
+  if (bad.length) return out();
+  for (const n of Object.keys(own.anchors)) bad.push(`anchor ${n} unknown: a landmark has no anchor`);
+  const inks = [day, night].filter(isObj), slot = c => inks.every(i => SLOT.test(c) && Object.hasOwn(i, c));
+  const marks = new Map(), broken = new Set(); // name -> view -> rows; the landmarks with a frame already reported
+  for (const [n, f] of Object.entries(own.frames)) {
+    const m = n.match(LANDMARK);
+    if (!m) { bad.push(`'${n}' is not '<name> <view>' (a name of a-z, 0-9 and -; a view of ${VISTA39_VIEWS.join(', ')})`); continue; }
+    if (!VISTA39_VIEWS.includes(m[2])) { bad.push(`'${n}': ${m[2]} is not a view (${VISTA39_VIEWS.join(', ')})`); continue; }
+    const r = rowsBad(f), was = bad.length;
+    if (r) bad.push(`'${n}': ${r}`);
+    else if (f.length > VISTA39_MAX.h) bad.push(`'${n}' is ${f.length} rows tall, at most ${VISTA39_MAX.h}`);
+    else if (f[0].length > VISTA39_MAX.w) bad.push(`'${n}' is ${f[0].length} px wide, at most ${VISTA39_MAX.w}`);
+    if (bad.length > was) { broken.add(m[1]); continue; }
+    if (inks.length) {
+      const odd = [...new Set(f.join(''))].filter(c => c !== '.' && c !== 'w' && !slot(c));
+      if (odd.length) bad.push(`'${n}': ${odd.map(c => `'${c}'`).join(', ')} ${odd.length === 1 ? 'is not a slot' : 'are not slots'} of the theme's vistaDay and vistaNight inks`);
+    }
+    (marks.get(m[1]) ?? marks.set(m[1], {}).get(m[1]))[m[2]] = f;
+  }
+  for (const name of broken) if (!marks.has(name)) marks.set(name, {});
+  if (marks.size > VISTA39_MAX.count) bad.push(`${marks.size} landmarks, at most ${VISTA39_MAX.count}`);
+  for (const [name, v] of marks) {
+    if (broken.has(name)) continue;
+    const miss = ['S', 'E'].filter(k => !v[k]);
+    if (miss.length) { bad.push(`${miss.map(k => `'${name} ${k}'`).join(' and ')} missing: a landmark needs its S and E views`); continue; }
+    const h = v.S.length, U = v.S[0].length, V = v.E[0].length;
+    for (const k of ['N', 'E', 'W']) if (v[k] && v[k].length !== h) bad.push(`'${name} ${k}' is ${v[k].length} rows, not S's height ${h}`);
+    if (v.N && v.N[0].length !== U) bad.push(`'${name} N' is ${v.N[0].length} px wide, as wide as S (${U})`);
+    if (v.W && v.W[0].length !== V) bad.push(`'${name} W' is ${v.W[0].length} px wide, as wide as E (${V})`);
+    if (v.T && (v.T.length !== V || v.T[0].length !== U)) bad.push(`'${name} T' is ${sizeOf(v.T)}: the plan is ${U}x${V} (S's width x E's)`);
+  }
+  return out();
+}
+
 // ---- faces ---------------------------------------------------------------------------------------------------------
 const KINDS = ['box', 'cyl', 'disc', 'top', 'bill', 'spire'];
 const OBJECT_KEYS = ['front', 'd', 'recess', 'details', 'flatOnly'];

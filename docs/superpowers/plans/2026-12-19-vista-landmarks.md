@@ -75,3 +75,14 @@ Spec: `docs/superpowers/specs/2026-12-19-vista-design.md` D15, D17, D18, D19. Br
   Above the horizon haze band it stays; under the sea's rim it is hidden by the sea.
 - **Packs**: `checkVista` learns `sky *` frames and their anchors; docs and template.
 - **Administratum**: none. Proved by a test fixture and a throwaway preview (not committed art).
+
+**Coordinator's answer (2026-12-19): build as proposed, with three changes.**
+
+1. **Stars**: an optional, procedural, sparse, dim star field (Orbital needs a whole sky of them, a frame cannot carry
+   it): a hash on the sky direction in 3D and on the fixed 2D sky. Its density in the vista sheet (an anchor `stars:
+   { density }`), never in `theme.js` BASE. Its colour from the vista inks, mixed toward haze like the bodies.
+   Administratum has none.
+2. **Angular size**: one constant, degrees per art px (`SKY_DEG`), shared by every body, so a 24 px moon has the same
+   apparent size relative to the hall in 2D and in 3D. Gated.
+3. **Horizon haze**: in 3D fog and smog cover the bodies near the horizon, as they cover the sky: a body with el under
+   about 8 degrees sinks into the haze, it does not draw on top of it.

@@ -1,7 +1,7 @@
 // The shape of a theme's sheets (artcheck.js): small hand-built sheets, one problem each, then every shipped theme's
 // sheets and faces. Run: node ui/artcheck.test.mjs
 import assert from 'node:assert/strict';
-import { checkSheet, checkFaces, checkVista, knownFrames, knownVista, rankWarnings } from './artcheck.js';
+import { checkSheet, checkFaces, checkVista, checkVista39, knownFrames, knownVista, rankWarnings } from './artcheck.js';
 import { ART, MAPS } from './sprites.js';
 import { FACES } from './faces.js';
 import { THEMES, setTheme, resolve } from './theme.js';
@@ -209,7 +209,7 @@ assert.ok(checkFaces(objs, null, null, null).length, 'no base objects');
 let sheets = 0;
 for (const [id, fams] of Object.entries(ART.themed)) for (const [fam, sh] of Object.entries(fams)) {
   const ink = resolve(THEMES[id] ?? THEMES.tier2).ink;
-  assert.deepEqual(fam === 'vista' ? checkVista(sh, { day: ink.vistaDay, night: ink.vistaNight }) : checkSheet(`${id}/${fam}`, sh, ART.base[fam]), []); sheets++;
+  assert.deepEqual(fam === 'vista' || fam === 'vista39' ? (fam === 'vista' ? checkVista : checkVista39)(sh, { day: ink.vistaDay, night: ink.vistaNight }) : checkSheet(`${id}/${fam}`, sh, ART.base[fam]), []); sheets++;
 }
 assert.ok(sheets > 100, 'found the themes\' sheets');
 assert.deepEqual(checkFaces(FACES.base.objects, FACES.base.objects, MAPS, FACES.base.frames, { exact: true }), []);
