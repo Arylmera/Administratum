@@ -1,0 +1,71 @@
+{
+  "frames": {
+    "monolith S": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 22,
+        "h": 118
+      }
+    },
+    "monolith E": {
+      "frame": {
+        "x": 23,
+        "y": 0,
+        "w": 10,
+        "h": 118
+      }
+    },
+    "ringgate S": {
+      "frame": {
+        "x": 0,
+        "y": 119,
+        "w": 72,
+        "h": 84
+      }
+    },
+    "ringgate E": {
+      "frame": {
+        "x": 73,
+        "y": 119,
+        "w": 12,
+        "h": 84
+      }
+    },
+    "spire S": {
+      "frame": {
+        "x": 0,
+        "y": 204,
+        "w": 30,
+        "h": 152
+      }
+    },
+    "spire E": {
+      "frame": {
+        "x": 31,
+        "y": 204,
+        "w": 30,
+        "h": 152
+      }
+    },
+    "spire T": {
+      "frame": {
+        "x": 62,
+        "y": 204,
+        "w": 30,
+        "h": 30
+      }
+    }
+  },
+  "meta": {
+    "app": "tools/sheet_writer.mjs",
+    "image": "vista39.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 92,
+      "h": 356
+    },
+    "palette": "key.gpl",
+    "anchors": {}
+  }
+}
