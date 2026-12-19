@@ -590,9 +590,12 @@ function syncForm(form, field, hooks, login) {
   field('stripBackdrop').checked = settings.stripBackdrop;
   if (field('stripReserve')) field('stripReserve').checked = settings.stripReserve;
   for (const e of form.querySelectorAll('.iso-only')) e.hidden = viewMode.mode !== '39';
-  for (const e of form.querySelectorAll('.hall-only')) e.hidden = viewMode.strip || viewMode.three; // flat and 39° only
+  for (const e of form.querySelectorAll('.hall-only')) e.hidden = viewMode.strip; // flat, 39° and 3D (hall3d.js draws the vista too)
   field('liveliness').value = settings.liveliness;
-  field('backdrop').value = settings.backdrop === 'off' && viewMode.mode !== '39' ? 'plates' : settings.backdrop; // Off is 39°'s
+  // Off is 39°'s alone: not offered in 3D (whose mode stays '39', view.js), shown there and in flat as Plates
+  const iso = viewMode.mode === '39' && !viewMode.three;
+  [...field('backdrop').querySelectorAll('option')].find(o => o.value === 'off').hidden = !iso;
+  field('backdrop').value = settings.backdrop === 'off' && !iso ? 'plates' : settings.backdrop;
   field('cardOnClick').checked = settings.cardOnClick;
   field('hallPlan').value = settings.hallPlan;
   field('roomTint').checked = settings.roomTint;
