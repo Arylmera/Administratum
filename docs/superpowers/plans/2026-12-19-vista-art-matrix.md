@@ -91,18 +91,20 @@ No new test: the existing gates walk every themed vista and vista39 once `matrix
   `matrix-39-night-full.jpg`, `matrix-39-night-corner.png`, `matrix-glass-39-night.png`, `matrix-flat-day.jpg`,
   `matrix-glass-flat-day.png`, `matrix-flat-scale1-night.jpg`, `matrix-flat-margin-left-night.png`,
   `matrix-3d-day-pass1.jpg`, `matrix-3d-day-pass2.jpg`, `matrix-3d-night.jpg`, `matrix-3d-day-level.jpg`,
-  `matrix-3d-day-level-orbit1.jpg`, `matrix-3d-day-level-orbit2.jpg`, `matrix-pilot-3d-day.jpg`.
+  `matrix-3d-day-level-orbit1.jpg`, `matrix-3d-day-level-orbit2.jpg`, `matrix-pilot-3d-day.jpg`,
+  `matrix-sprites-mid-pass2.jpg`.
 - Not looked at, or not certain: each landmark singled out in 3D (in two near-level orbits a tall dark shaft and a
   lit mast tip showed, but I could not tell them from the tower field's own towers); the flat view by day at
-  `scale=1`; the 39° view after pass 2 shows the near layer mostly, so the mid change is seen in the sprite viewer
-  only.
+  `scale=1`; the 39° corner after the mid height change (the change, 2919 px of mid, several towers 5 to 19 rows
+  lower, is seen in the sprite viewer: `matrix-sprites-mid-pass2.jpg`; the `matrix-39-day-pass2-corner.png` shot is
+  from before it and looks the same as pass 1, I expect because the corner shows mostly the near layer).
 
 ## Deltas from the spec and brief
 
 - **The window's scene, not fully glass.** Under the vista the glass takes this dusk (`windowVista*`) and the
   inherited `windowVistaGlass` turns the painted city to glass. What remains in `WINDOW_TALL` (cyber's walls art):
-  scattered `l` (181) and `m` (230) dots in the panes, and the `c` dots (70): the frame and the sill use the same
-  chars, so turning them to glass would turn the frame too. In Green Code they read as falling code on the glass;
+  scattered `l` and `m` dots in the panes (the same chars draw the frame's inner line and the mullions), and the `c`
+  dots (also the sill row): turning them to glass would turn the frame too. In Green Code they read as falling code on the glass;
   brightest at night in the lower panes. Fix, if wanted: cyber's walls art (shared by five themes) or a mechanism.
 - **The sprite viewer** paints `f` and slot `5` from the theme's `px` (the Neon Grid worker's note): the VISTA cells
   show the glyphs orange; in the app they are this ink's `lit` green.
