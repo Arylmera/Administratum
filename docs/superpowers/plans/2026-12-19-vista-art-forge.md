@@ -139,14 +139,31 @@ One worker for the three wave-1 worlds; each plan gets its own section, this one
   `node orca-plugin/banner.test.mjs` -> `orca-plugin banner: ok` (the banners do not draw the vista). Every
   `ui/*.test.mjs` and `orca-plugin/*.test.mjs` once, in sequence: 63 passed, 0 failed.
 - **Looked at** (served with `Cache-Control: no-store` on 127.0.0.1:8264: Chrome kept the old theme.json under plain
-  `http.server`): `ui/sprites.html` VISTA and VISTA39 rows; `tools/preview.html` 39° day and night, 3D day (default
-  pitch and a low pitch to see the landmarks) and night, flat day; the pilot in 3D day beside them. Shots in
-  `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\` (`forge-*`, `night-*`, `contrast-*`). Not seen: the flat view's
-  `#vista` margins (the window filled the stage).
+  `http.server`), each world in each view, the final art unless named a pass:
+  - Forge: sprites VISTA near (B247) and VISTA39 rows; 39° day and night; 3D day (default pitch, and a low pitch for
+    the landmarks) and night; flat day and night.
+  - Malleus: sprites VISTA near (D247, the braziers up close) and VISTA39 rows; 39° day and night; 3D day and night;
+    flat day and night.
+  - Hereticus: sprites VISTA near (E247) and VISTA39 rows; 39° day (pass 1 and final) and night; 3D day (three passes:
+    lit columns, slot 4, final) with the landmarks, and night; flat day and night.
+  - The pilot (Ordo Administratum) beside them: 3D day, 39° day, flat day.
+  - Shots in `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\` (`forge-*`, `night-*`, `contrast-*`; the pilot's as `forge-pilot-*`). Most are `.jpg` (the
+    browser tool's screenshots), the zoomed crops `.png`.
+  - Not seen: the flat view's `#vista` margins (the window filled the stage).
 - **A trap for every world** (worth a line in `docs/theme-packs.md`, not in this write set): in 3D a tower's lowest
   tier is stretched down to the sea (`vista3d.js` `boxesOf`). A tower whose base rows are `f` (a fire on the horizon
   under a clear `s` plume) becomes a lit column the height of the field. Stand every fire on a dark row. And a flame
   as wide as its tower lights whole tiers: keep `f` narrower than the tier it sits in.
-- **Catalogue rows.** Each new landmark name adds a VISTA39 row after the base ones (252 `refinery`, 253
-  `titancrane`, 254 `keep`, 255 `spire`, 256 `tribunal`, 257 `watchtower`, 258 `witchpyre`); `cathedral` and
-  `manufactorum` share the base rows. The galleries are the coordinator's to regenerate.
+- **Catalogue rows.** Each new landmark name adds a VISTA39 row after the base ones; `cathedral` and `manufactorum`
+  share the base rows. The numbers move as other worlds' landmarks merge: `node tools/sprite_sheet.mjs --list`. The
+  galleries are the coordinator's to regenerate.
+- **Open questions**
+  - **Q1 — the lit-column trap, for every world** (above): workers drawing fires and smoke now should stand each fire on
+    a dark row and keep it narrower than its tier. Worth a line in `docs/theme-packs.md` (outside this write set).
+  - **Q2 — the Hereticus near pyre in 3D** still shows a few lit bands (each flame row is its own tier, its faces lit in
+    the middle: `contrast-3d-day-pass3.jpg`). It reads as a pyre burning on its pile, small beside the hall; its tower
+    is short (about 17 rows), so it is never a great spire (those come from the tallest third of the pool). Keep it, or
+    keep the flames to 2D only (a mechanism: an `f` the extruder treats as body)?
+  - **Q3 — slot 4.** Hereticus slot 4 is now a neutral roof (`#433a37` / `#181413`); Forge (rust) and Malleus (violet
+    slate) keep theirs. The user may prefer one rule for all roofs.
+  - **Q4 — Malleus night lit** stays the pale violet witch-light `#7c6e9c`, as recommended; the user may change it.
