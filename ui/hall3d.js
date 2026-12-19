@@ -18,7 +18,7 @@
 //               the Suzerains' daises on it too; their links cables of voxels (cableInto), a glowing bead running on them
 //   backdrop   Settings > Backdrop: Plates clears to the theme's backdrop colour; Vista draws the world outside under
 //               the hall (makeBackdrop3D, vista3d.js): the sky, a smog sea far under the floor, a field of towers
-//               extruded from the layer art in fog, smog sheets, and the spire the hall stands on
+//               extruded from the layer art in fog, smog sheets, and the base the hall stands on
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again; a click picks an actor (actorAt).
 import { VoxBuf, carve, seated, seatOf, meshOf, halfOf, standOff, benchUnder, reliefOf, cableInto, FIG, DEPTH, TILT } from './vox3d.js';
 import { buildHallInto, placeProps, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z } from './isohall.js';
@@ -34,7 +34,7 @@ import { bodyOf39 } from './actors.js';
 import * as S from './scene.js';
 import { settings } from './settings.js';
 import { vistaOn, windowInk } from './vista.js';
-import { FIELD, texelOf, centreOf, seaOf, vistaEye, innerOf, inksAt, codesOf, slotsOf, boxesOf, spireOf, pillarOf, terrainOf, cityOf, fieldOf, landmarksOf, landBoxesOf, clearOf, skyOf, starAt, SKY_N } from './vista3d.js';
+import { FIELD, texelOf, centreOf, seaOf, vistaEye, innerOf, inksAt, codesOf, slotsOf, boxesOf, baseOf, plinthOf, crownsOf, BASE, glowAt, SEA_GRID, seaGridOf, terrainOf, cityOf, fieldOf, landmarksOf, landBoxesOf, clearOf, skyOf, starAt, SKY_N } from './vista3d.js';
 
 const MAXL = 96; // the lights a frame sends (lp, lc: 2 x 96 vec3, under WebGL2's 224 fragment uniform vectors): a desk has two (its flame, its slate)
 const WALL_Z = () => 2 * WALL; // isohall.js roomPlan Z: the walls' height (art px)
@@ -112,7 +112,7 @@ void main() {
 // SKY_DEG a px), both fading into the sky under smoothstep(0, 0.14) of sine elevation (some 8°), then the haze band
 // over them; 1 the smog sea, a quad in vista space (y = 0), the haze darkened toward deep in the abyss under the
 // hall; 3 a smog sheet, the same quad lifted, its alpha stepped from block noise, faded out round the hall. BOXES: the
-// towers and the spire, one instanced box draw each, their facades from the layer art's codes (vista3d.js codesOf), in
+// towers and the hall's base, one instanced box draw each, their facades from the layer art's codes (vista3d.js codesOf), in
 // fog; the landmarks (kind 3, vista3d.js landBoxesOf) in the towers' draw, each face its view's code. Colours are the
 // inks mixed by the continuous night (inksAt), never lit by the hall's flames.
 const HASH = `float h3(ivec3 p) {
@@ -129,6 +129,7 @@ uniform int mode; uniform vec3 sky0; uniform vec3 sky1; uniform vec3 haze; unifo
 uniform vec3 right; uniform vec3 up; uniform vec3 fwd; uniform vec2 span; uniform vec3 sea; uniform vec3 eyeV; uniform vec3 fog;
 uniform int nb; uniform vec3 bD[${SKY_N}]; uniform vec4 bR[${SKY_N}]; uniform float tanD; uniform int nightOff; uniform float night;
 uniform sampler2D skyTex; uniform float stars; uniform float starK; uniform vec3 starC; uniform int space;
+uniform vec3 lit; uniform float glow; uniform float rh; uniform int grid; uniform vec3 gridC; uniform vec3 gridK;
 ${HASH}
 void main() {
   if (mode == 0) {
@@ -148,7 +149,8 @@ void main() {
         if (a.x < 0.0 || a.y < 0.0 || a.x >= bR[i].z || a.y >= bR[i].w) continue;
         ivec2 q = ivec2(bR[i].xy + floor(a));
         vec4 cd = texelFetch(skyTex, q, 0), cn = texelFetch(skyTex, q + ivec2(0, nightOff), 0);
-        if (cd.a > 0.5) c = mix(c, mix(cd.rgb, cn.rgb, night), vis);
+        vec4 b = mix(cd, cn, night); // a body of one hour has its other half clear: weighed by its alpha, it fades through dusk (no black disc)
+        if (b.a > 0.01) c = mix(c, (cd.rgb * cd.a * (1.0 - night) + cn.rgb * cn.a * night) / b.a, vis * b.a);
       }
     }
     if (space == 1) { // vista3d "none": the void, space all round: the sky's bottom colour below level, stars on the whole sphere, no haze
@@ -158,11 +160,19 @@ void main() {
     o = vec4(e >= 0.0 ? mix(c, haze, 1.0 - smoothstep(0.0, 0.10, e)) : haze, 1.0); return;
   }
   float r = length(vp.xz); if (r > sea.z) discard;
-  if (mode == 1) { o = vec4(mix(haze, deep, 0.65 * (1.0 - smoothstep(sea.x, sea.y, r))), 1.0); return; }
+  if (mode == 1) {
+    vec3 c = mix(haze, deep, 0.65 * (1.0 - smoothstep(sea.x, sea.y, r)));
+    if (grid == 1 && r > gridK.z) { // the ground grid (seaGrid): lines along x and z every gridK.x, gridK.y wide, in fog as the boxes
+      vec2 g = mod(vp.xz, gridK.x);
+      if (min(g.x, g.y) < gridK.y) c = mix(c, gridC, 0.6 * exp(-length(vp - eyeV) / fog.z));
+    }
+    o = vec4(c, 1.0); return;
+  }
   float q = 48.0, nz = 0.6 * h3(ivec3(floor(vp.x / (4.0 * q)), floor(vp.z / (2.0 * q)), int(vp.y))) + 0.4 * h3(ivec3(floor(vp.x / q), floor(vp.z / (0.5 * q)), 5));
   float a = (nz > 0.62 ? 0.30 : nz > 0.45 ? 0.20 : 0.12) * smoothstep(fog.x, fog.y, r);
   vec3 c = mix(mix(haze, sky1, 0.35), haze, 1.0 - exp(-length(vp - eyeV) / (2.0 * fog.z)));
-  o = vec4(c, a);
+  float g = glow * exp(-r * r / (rh * rh)); // the hall's glow, soft round its centre: no edge
+  o = vec4(mix(c, lit, g), max(a, 0.5 * g));
 }`;
 const BOX_VS = `#version 300 es
 layout(location=0) in vec3 at; layout(location=1) in vec3 ext; layout(location=2) in vec4 rect; layout(location=3) in vec2 ks;
@@ -177,48 +187,56 @@ const int I[6] = int[6](0, 1, 2, 0, 2, 3);
 void main() {
   int f = gl_VertexID / 6; nrm = N[f]; b0 = at; bs = ext; fr = rect; fk = ks;
   wp = at + C[f * 4 + I[gl_VertexID % 6]] * ext;
-  vp = (wp - org) * scl; // vista space: the towers as they are (scl 1), the spire scaled by 1/m (the real camera's picture)
+  vp = (wp - org) * scl; // vista space: the towers as they are (scl 1), the base scaled by 1/m (the real camera's picture)
   gl_Position = mvp * vec4(vp, 1.0);
 }`;
 const BOX_FS = `#version 300 es
 precision highp float; precision highp int;
 in vec3 wp; in vec3 vp; flat in vec3 nrm; flat in vec3 b0; flat in vec3 bs; flat in vec4 fr; flat in vec2 fk; out vec4 o;
-uniform sampler2D codes; uniform vec3 s1; uniform vec3 s2; uniform vec3 s3; uniform vec3 s4; uniform vec3 lit; uniform vec3 haze;
+uniform sampler2D codes; uniform vec3 s1; uniform vec3 s2; uniform vec3 s3; uniform vec3 s4; uniform vec3 s5; uniform vec3 s6; uniform vec3 s7; uniform vec3 lit; uniform vec3 haze;
+uniform int base; uniform float glow; uniform float rh;
 uniform float share; uniform vec2 fogY; uniform float fogD; uniform vec3 eyeV; uniform float texel; uniform vec3 nearFog; uniform vec3 org;
 ${HASH}
 void main() {
   int kind = int(fk.x + 0.5), seed = int(fk.y + 0.5);
   bool xf = abs(nrm.x) > 0.5, roof = nrm.y > 0.5;
-  vec3 c = roof ? s4 : nrm.y < -0.5 ? s1 : xf ? s3 : s2; // the spire's faces as the towers', so its dark windows read on them
+  vec3 c = roof ? s4 : nrm.y < -0.5 ? s1 : xf ? s3 : s2; // the base's faces as the towers', so its dark windows read on them
   float along = xf ? wp.z - b0.z : wp.x - b0.x, down = b0.y + bs.y - wp.y, lift = 1.0;
   if (kind == 4) { // a relief column (D21): its art column's slots from its top row down, each row fr.z px, the last repeated to the sea; the roof its top row's
     int v = roof ? 0 : min(int(floor(down / fr.z)), int(fr.w + 0.5) - 1), sl = int(texelFetch(codes, ivec2(int(fr.x + 0.5), int(fr.y + 0.5) + v), 0).g * 255.0 + 0.5);
-    c = sl == 2 ? s2 : sl == 3 ? s3 : sl == 4 ? s4 : s1;
+    c = sl == 2 ? s2 : sl == 3 ? s3 : sl == 4 ? s4 : sl == 5 ? s5 : sl == 6 ? s6 : sl == 7 ? s7 : s1; // 5 to 7: the theme's extra slots (s1 without them)
     if (sl == 11) { c = lit; lift = 0.5; }
     else if (sl == 10 && h3(ivec3(int(fr.x + 0.5), int(fr.y + 0.5) + v, seed)) < share) { c = lit; lift = 0.5; }
     else c = roof ? mix(c, s4, 0.4) : c * (xf ? 0.86 : 0.7); // the roofs toward the light slot, the faces by direction: the slopes read
   } else if (kind == 3) { // a landmark's face: its view's code (1 trim, 2 and 3 the face rule above, 4 a ledge, 5 a window lit by its 2x2 voxel cell, counted from the landmark's centre: rect yz)
     int code = int(fr.x + 0.5);
-    if (code == 1) c = s1; else if (code == 4) c = s4; else if (code == 6) { c = lit; lift = 0.5; }
+    if (code == 1) c = s1; else if (code == 4) c = s4; else if (code == 6) { c = lit; lift = 0.5; } else if (code == 7) c = s5; else if (code == 8) c = s6; else if (code == 9) c = s7;
     else if (code == 5) { ivec3 q = ivec3(floor((wp - vec3(fr.y, org.y, fr.z) - 0.25 * texel * nrm) / (2.0 * texel))); if (h3(q + ivec3(seed * 131, 0, 0)) < share) { c = lit; lift = 0.5; } else c = s1; }
-  } else if (!roof && kind != 2 && kind != 5) { // kind 5, the rock pillar (D21): its faces as the spire's, no window
-    // a tower's columns as wide as its box over its texels (widened or narrowed per tower), its rows texel tall; the
-    // spire's own window grid in half-texel cells (a window two cells square: one tower window)
-    float cw = kind == 0 ? bs.x / fr.z : 0.5 * texel, rh = kind == 0 ? texel : 0.5 * texel;
-    int u = int(floor(along / cw)), v = int(floor(down / rh)), code = 3;
-    if (kind == 0) {
-      int tw = int(fr.z + 0.5), th = int(fr.w + 0.5);
-      u = clamp(u, 0, tw - 1);
-      code = int(texelFetch(codes, ivec2(int(fr.x + 0.5) + u, int(fr.y + 0.5) + v % th), 0).r * 255.0 + 0.5); // a stretched tier's rows repeat; its windows are lit by the unwrapped row
-    } else if (u % 4 <= 1 && v % 6 >= 2 && v % 6 <= 3 && h3(ivec3(u / 4, v / 6, seed)) < 0.45) code = 2; // the spire's own windows
+  } else if (kind == 6) { // a part of the base (vista3d.js baseOf): its code
+    int code = int(fr.x + 0.5);
+    if (code == 1) c = s1; else if (code == 4) c = s4;
+    else if (code == 5) { if (h3(ivec3(seed, 5, 11)) < share) { c = lit; lift = 0.5; } else c = s1; } // a lancet
+    else if (code == 6) { c = lit; lift = 0.5; }
+    else if (code == 7) c = mix(c, lit, 0.4); // a lit rim
+    else if (code == 8) { c = fr.yzw; lift = 0.5; } // a nav light
+    else if (code == 9) c = mix(s2, lit, 0.15); // a solar panel
+  } else if (!roof && kind == 0) { // a tower's tier: its columns as wide as its box over its texels (widened or narrowed per tower), its rows texel tall
+    int u = clamp(int(floor(along / (bs.x / fr.z))), 0, int(fr.z + 0.5) - 1), v = int(floor(down / texel)), th = int(fr.w + 0.5);
+    int code = int(texelFetch(codes, ivec2(int(fr.x + 0.5) + u, int(fr.y + 0.5) + v % th), 0).r * 255.0 + 0.5); // a stretched tier's rows repeat; its windows are lit by the unwrapped row
     if (code == 1) c = s1;
     if (code == 4) { c = lit; lift = 0.5; } // always lit ('f'): a fire, a pour, a sign, in the windows' half fog
-    int cu = kind == 0 ? u : u / 2, cv = kind == 0 ? v : v / 2; // a tower's window is one texel, the spire's 2x2
-    if (code == 2) { if (h3(ivec3(cu, cv, seed + 7919)) < share) { c = lit; lift = 0.5; } else c = s1; }
+    if (code == 2) { if (h3(ivec3(u, v, seed + 7919)) < share) { c = lit; lift = 0.5; } else c = s1; }
   }
-  float f = max(1.0 - smoothstep(fogY.y, fogY.x, wp.y), 1.0 - exp(-length(vp - eyeV) / fogD)); // edges in order (GLSL: undefined otherwise)
-  if (kind != 1) f *= mix(nearFog.x, 1.0, smoothstep(nearFog.y, nearFog.z, length(wp.xz - org.xz))); // the inner ring clearer: facades, tiers and windows read
-  o = vec4(mix(c, haze, f * lift), 1.0);
+  // the hall's glow on its base (Fable P3): toward the lit ink, strongest at the floor and fading down over 0.3 Rh,
+  // softer on the faces turned down; glow is stronger at night (hall3d.js); never a spot: no edge, no direction
+  if (base == 1 && lift == 1.0) c = mix(c, lit, glow * exp(min(wp.y, 0.0) / (0.3 * rh)) * (nrm.y < -0.5 ? 0.5 : 1.0));
+  // the smog by height (edges in order: GLSL is undefined otherwise) and the fog by distance; a lit texel (lift 0.5) takes
+  // half the distance fog only: under the smog it drowns with its building (a lit face left at half fog floated alone,
+  // the forge's plate)
+  float fh = 1.0 - smoothstep(fogY.y, fogY.x, wp.y), fd = 1.0 - exp(-length(vp - eyeV) / fogD);
+  float f = max(fh, fd * lift);
+  if (base == 0) f *= mix(nearFog.x, 1.0, smoothstep(nearFog.y, nearFog.z, length(wp.xz - org.xz))); // the inner ring clearer: facades, tiers and windows read
+  o = vec4(mix(c, haze, f), 1.0);
 }`;
 const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; };
 const persp = (f, a, n, z) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (z + n) / (n - z), -1, 0, 0, 2 * z * n / (n - z), 0]); };
@@ -231,10 +249,10 @@ function look(e, c) {
 // What lies behind the hall, drawn first each frame (Settings > Backdrop): Plates, or a theme with no vista (or its art not
 // in yet), clears to the theme's backdrop as it always did and makes nothing. Vista (vista3d.js), from the attenuated
 // eye: the sky and the sea (no depth), then with depth test and writes on the towers (unless the theme's vista3d is
-// "none") and the hall's spire (scaled by 1/m about the vista's centre: the real camera's picture, in the same depth),
+// "none") and the hall's base (scaled by 1/m about the vista's centre: the real camera's picture, in the same depth),
 // the two smog sheets blended over them, and the depth cleared: the hall, drawn after, is never cut by the vista. Its
 // programs and buffers are made on its first frame and kept: the codes texture and the towers a layer art and hall size,
-// the spire a hall size.
+// the base a hall size, mode, theme, art and landmarks.
 // state: { W, H, eye, target (world art px), HU, HV (the hall's floor, art px), night (0..1) }
 export function makeBackdrop3D(gl) {
   let v; // the vista's GL objects: undefined not made yet, false a program failed
@@ -251,12 +269,12 @@ export function makeBackdrop3D(gl) {
   };
   const make = () => {
     const sky = program(VISTA_VS, VISTA_FS, ['mvp', 'mode', 'ly', 'sky0', 'sky1', 'haze', 'deep', 'right', 'up', 'fwd', 'span', 'sea', 'eyeV', 'fog',
-      'nb', 'bD', 'bR', 'tanD', 'nightOff', 'night', 'skyTex', 'stars', 'starK', 'starC', 'space']);
+      'nb', 'bD', 'bR', 'tanD', 'nightOff', 'night', 'skyTex', 'stars', 'starK', 'starC', 'space', 'lit', 'glow', 'rh', 'grid', 'gridC', 'gridK']);
     gl.useProgram(sky.prog); gl.uniform1i(sky.u.skyTex, 3); // unit 3: the sky's atlas
-    const box = program(BOX_VS, BOX_FS, ['mvp', 'org', 'scl', 'codes', 's1', 's2', 's3', 's4', 'lit', 'haze', 'share', 'fogY', 'fogD', 'eyeV', 'texel', 'nearFog']);
+    const box = program(BOX_VS, BOX_FS, ['mvp', 'org', 'scl', 'codes', 's1', 's2', 's3', 's4', 's5', 's6', 's7', 'lit', 'haze', 'base', 'glow', 'rh', 'share', 'fogY', 'fogD', 'eyeV', 'texel', 'nearFog']);
     gl.useProgram(box.prog); gl.uniform1i(box.u.codes, 2); // unit 2: the floor keeps 0 and 1
     return { sky, box, tri: mesh(new Float32Array([-1, -1, 0, 0, 0, 3, -1, 0, 0, 0, -1, 3, 0, 0, 0])), sea: null, seaKey: '',
-      codes: gl.createTexture(), art: [], marks: [], towers: null, towersKey: '', spire: null, spireKey: '', skyTex: null, skyKey: null, bodies: null };
+      codes: gl.createTexture(), art: [], marks: [], towers: null, towersKey: '', base: null, baseKey: '', baseArt: null, baseMarks: null, skyTex: null, skyKey: null, bodies: null };
   };
   // a mesh of (x, y, z, u, v) vertices -> its vertex array
   function mesh(data) {
@@ -267,7 +285,7 @@ export function makeBackdrop3D(gl) {
     gl.bindVertexArray(null);
     return { vao, buf, n: data.length / 5 };
   }
-  // boxes (vista3d.js boxesOf, spireOf: 12 floats each) -> an instanced vertex array
+  // boxes (vista3d.js boxesOf, baseOf: 12 floats each) -> an instanced vertex array
   function boxes(data) {
     const vao = gl.createVertexArray(), buf = gl.createBuffer();
     gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -311,8 +329,13 @@ export function makeBackdrop3D(gl) {
       drop(v.towers); v.towers = boxes(all);
       v.art = art; v.marks = marks; v.towersKey = fk;
     }
-    const pk = `${hk} ${mode}`; // the spire, or the rock pillar under "terrain"
-    if (v.spireKey !== pk) { drop(v.spire); v.spire = boxes((mode === 'terrain' ? pillarOf : spireOf)(st.HU, st.HV)); v.spireKey = pk; }
+    // the hall's base (vista3d.js baseOf, D23): again when the hall's size, the mode, the theme (its plinth and crown),
+    // the layer art (its towers are the base's mass) or the landmarks (the station's docking arm) change
+    const plinth = plinthOf(), crowns = crownsOf(), pk = `${hk} ${mode} ${plinth} ${crowns.join()} ${T.id}`;
+    if (v.baseKey !== pk || v.baseArt !== v.art || v.baseMarks !== v.marks) {
+      drop(v.base); v.base = boxes(baseOf(st.HU, st.HV, { plinth, crowns, lands: mode === 'none' ? landmarksOf(st.HU, st.HV) : [] }));
+      v.baseKey = pk; v.baseArt = v.art; v.baseMarks = v.marks;
+    }
     // the camera's basis, and the vista's own projection from the attenuated eye (vista space: P at the origin)
     const { eye, m } = vistaEye(st.eye, P, innerOf(st.HU, st.HV)), f = st.target.map((x, k) => x - st.eye[k]), fl = Math.hypot(...f), fwd = f.map(x => x / fl);
     const rl = Math.hypot(fwd[2], fwd[0]), right = [-fwd[2] / rl, 0, fwd[0] / rl], up = [right[1] * fwd[2] - right[2] * fwd[1], right[2] * fwd[0] - right[0] * fwd[2], right[0] * fwd[1] - right[1] * fwd[0]];
@@ -347,26 +370,39 @@ export function makeBackdrop3D(gl) {
     if (sk.stars) { gl.uniform1f(u.starK, sk.starK); gl.uniform3fv(u.starC, starAt(ink)); }
     gl.uniform1i(u.space, +(mode === 'none'));
     gl.uniform1i(u.mode, 0); gl.bindVertexArray(v.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, v.tri.n);
-    if (mode !== 'none') { gl.uniform1i(u.mode, 1); gl.bindVertexArray(v.sea.vao); gl.drawArrays(gl.TRIANGLES, 0, v.sea.n); } // no sea in the void: space below
-    // the towers and the spire, in depth
+    if (mode !== 'none') { // no sea in the void: space below. Its ground grid where the theme asks (seaGrid)
+      const g = seaGridOf();
+      gl.uniform1i(u.grid, +g); if (g) { gl.uniform3fv(u.gridC, new Float32Array(ink.s5)); gl.uniform3f(u.gridK, SEA_GRID.cell * Rh, texelOf(st.HU, st.HV), SEA_GRID.from * Rh); }
+      gl.uniform1i(u.mode, 1); gl.bindVertexArray(v.sea.vao); gl.drawArrays(gl.TRIANGLES, 0, v.sea.n);
+    }
+    // the towers and the base, in depth
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
-    if (mode !== 'none' || v.towers.n) {
+    if (v.base.n || v.towers.n) {
       const B = v.box, b = B.u;
       gl.useProgram(B.prog);
       gl.uniformMatrix4fv(b.mvp, false, mvp); gl.uniform3fv(b.org, P); gl.uniform3fv(b.eyeV, e);
-      for (const k of ['s1', 's2', 's3', 's4', 'lit', 'haze']) gl.uniform3fv(b[k], ink[k]);
+      for (const k of ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 'lit', 'haze']) gl.uniform3fv(b[k], ink[k]);
       gl.uniform1f(b.share, ink.share); gl.uniform2f(b.fogY, FIELD.fogY[0] * Rh, FIELD.fogY[1] * Rh); gl.uniform1f(b.fogD, FIELD.fogD * Rh); gl.uniform1f(b.texel, texelOf(st.HU, st.HV));
       gl.uniform3f(b.nearFog, FIELD.nearFog[0], FIELD.nearFog[1] * Rh, FIELD.nearFog[2] * Rh);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, v.codes);
       gl.enable(gl.CULL_FACE); // closed boxes: their back faces never show
+      gl.uniform1f(b.rh, Rh); gl.uniform1i(b.base, 0);
       if (v.towers.n) { gl.uniform1f(b.scl, 1); gl.bindVertexArray(v.towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.towers.n); }
-      if (mode !== 'none') { gl.uniform1f(b.scl, 1 / m); gl.bindVertexArray(v.spire.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.spire.n); }
+      if (v.base.n) { // its towers' facades at BASE.facade x the texel, the hall's glow on it, no smog in the void
+        gl.uniform1f(b.scl, 1 / m); gl.uniform1i(b.base, 1); gl.uniform1f(b.texel, BASE.facade * texelOf(st.HU, st.HV)); gl.uniform1f(b.glow, glowAt(st.night).base);
+        if (mode === 'none') gl.uniform2f(b.fogY, -1e6, -2e6);
+        gl.bindVertexArray(v.base.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.base.n);
+      }
       gl.activeTexture(gl.TEXTURE0); gl.disable(gl.CULL_FACE);
     }
     // the smog sheets, lower first, blended over what they cover, writing no depth
     gl.useProgram(S.prog); gl.uniform1i(u.mode, 3); gl.bindVertexArray(v.sea.vao);
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); // the canvas stays opaque: the page never shows through
-    for (const y of FIELD.sheets) { gl.uniform1f(u.ly, (y + FIELD.sea) * Rh); gl.drawArrays(gl.TRIANGLES, 0, v.sea.n); }
+    gl.uniform3fv(u.lit, ink.lit); gl.uniform1f(u.rh, Rh);
+    for (const y of FIELD.sheets) { // the hall's glow on the near sheet only (Fable P3)
+      gl.uniform1f(u.ly, (y + FIELD.sea) * Rh); gl.uniform1f(u.glow, y === Math.max(...FIELD.sheets) ? glowAt(st.night).sheet : 0);
+      gl.drawArrays(gl.TRIANGLES, 0, v.sea.n);
+    }
     gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null);
     gl.clear(gl.DEPTH_BUFFER_BIT); // the hall over all of it
   };

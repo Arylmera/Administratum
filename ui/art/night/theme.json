@@ -2,6 +2,8 @@
   "format": 1,
   "name": "Ordo Malleus",
   "world": "w40k",
+  "plinth": "bastion",
+  "crown": ["turrets"],
   "art": ["breakout", "roomcog", "cimain", "vista", "vista39"],
   "px": {
     "1": "#1e2028",

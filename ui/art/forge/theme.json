@@ -2,6 +2,8 @@
   "format": 1,
   "name": "Ordo Machinum",
   "world": "w40k",
+  "plinth": "bastion",
+  "crown": ["chimneys", "pipes"],
   "art": ["breakout", "roomcog", "cimain", "vista", "vista39"],
   "px": {
     "1": "#2c2622",

@@ -283,7 +283,7 @@ function veiledSun(R, halo) {
 
 export const sky = {
   frames: { 'sky sun': veiledSun(17, 27) },
-  anchors: { 'sky sun': { x: 0.78, up: 96, az: 250, el: 11 } },
+  anchors: { 'sky sun': { x: 0.78, up: 96, az: 250, el: 11, hours: 'day' } }, // a sun: never drawn at night (B9)
 };
 
 export default () => ({ far: far(0x111f1), mid: mid(0x111f2), near: near(0x111f3), low: low(0x111f4) });

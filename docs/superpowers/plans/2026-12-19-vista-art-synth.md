@@ -117,3 +117,117 @@ by orbiting (hotel and deco show behind the hall near level; the pylon not found
 - The tall window still paints the Neon Grid city's lit dots (`c`, also its sill row), as in Neon Grid's own plan;
   not reachable from this write set without turning the sill to glass.
 - The sprite viewer paints `f` and slots 5-7 from the theme's `px`, not the vista inks (viewer gap noted by Neon Grid).
+
+## Round three (D24: Sunset Drive in 3D as terrain)
+
+Spec: "Round three" D22-D25, D24 for this world. Base: `vista-p1` at 6387f97. Write set: `tools/vista_art/synth.mjs`,
+`tools/vista39_art/synth.mjs`, `ui/art/synth/vista.*`, `ui/art/synth/vista39.*`, `ui/art/synth/theme.json`
+(`vista3d`, the vista inks, the base and crown keys worker B gives), this file. Galleries and banners: the coordinator.
+
+### What the code does (read, not guessed)
+
+- `vista3d.js` `terrainOf`: each ring cell takes the highest column silhouette it spans (the first inked row from the
+  top above `horizon`), times a tent profile across the band. A clear column is a hole in the ring (the sea shows). A
+  thin tall shape (a lamp, a palm, the hotel) becomes a radial fin.
+- `hall3d.js` BOX_FS `kind == 4`: a face takes its column's slot per row; slots 2, 3, 4 their inks, every other slot
+  (`5`, `6`, `7`) falls back to ink `1`. So the far wire in `5` does not show in 3D today.
+- The sky pass draws a body only on rays above level. FOV 0.7 (vertical): at pitch 0.75 the top ray is 0.40 rad
+  (23°) below level, at 0.55 still 11° below. No sky body can show at the default pitch, whatever its `el`. At pitch
+  0.2 the top ray is +8.6°; at the minimum pitch 0.05, +17°. The default yaw 0.55 looks toward az 328.5°.
+
+### Tasks
+
+1. `theme.json`: `"vista3d": "terrain"`.
+2. `far`: one continuous wireframe range (every column inked, the profile periodic in W so the seam meets itself),
+   several overlapping peaks over a rolling base; the wire in `5` as before (ridge, contours, spurs).
+3. `mid`: a continuous mesa line (flat tops, stepped sides) with the low city blocks, palms and a lower hotel standing
+   on it; `near`: a continuous dune and rock line with palms, the diner and lamps on it. 2D keeps its look: same
+   inks, same kinds of shapes.
+4. A relief self-check in the generator (`reliefCheck`, before anything is written): every column above the horizon
+   inked (no hole in the ring), every inked texel 4-connected to the horizon row (0 floating pixels), and the two seam
+   columns within 3 rows of each other.
+5. The sun: `el` 8 (in the brief's 8-15 band, low enough that its lower half enters the frame at pitch 0.2), `az` 330
+   (behind the hall from the default yaw). The default camera cannot see it (above): asked to the coordinator, with the
+   option of a voxel sun landmark (a striped disc carved in `vista39`).
+6. Landmarks: checked on the relief's plateaus (TR5 in `vista3d.test.mjs` already gates it for every terrain world
+   when the theme is set; run with synth).
+7. Ground grid: a mechanism in the vista pass (worker B). Need, sent to the coordinator: on the sea plane under
+   `terrain` (and only for a world that asks, e.g. `ink.vistaGrid` or a theme key B names), lines along x and z every
+   0.25 Rh, 1 texel (Rh / 32) wide, in vista slot `5` (`#5c2a54` day, `#26102a` night, mixed by `night`), faded by the
+   same distance fog as the boxes, none in the abyss under the hall (r < 3.2 Rh), so it reads as the 2D `low` grid.
+   Also: kind 4 faces honouring slots 5-7 (the far wire in `5` as contour stripes on the mountains).
+
+### Gates and perturbations
+
+| Gate | Command | Perturbation (expect red, then revert) |
+|---|---|---|
+| G1 relief contract (no hole, 0 floating, seam) | `node tools/vista_art.mjs synth` | a floating `5` texel 3 rows over a far peak; one clear column in `mid` above the horizon |
+| G2 terrain worlds skip the tower contract | `node ui/art.test.mjs` | `vista3d` back to towers: the tower contract reds on the new continuous layers |
+| G3 landmarks on the plateaus (TR5) | `node ui/vista3d.test.mjs` (setTheme synth in a throwaway copy) | lift a landmark's `y` |
+| G4 checkVista (seam, `f` share, sky dark) | `node ui/art.test.mjs` | as round two P1-P3 |
+| G5 instance budget | the 3D view's instance count, measured | none: a measurement |
+
+### Round three as built
+
+- `theme.json`: `vista3d` `terrain`; worker B's keys `plinth` `crag`, `crown` `pylons`, `seaGrid` `true` (last commit:
+  the theme check rejects them until B's `themepack.js` merges).
+- `far`: one range of overlapping peaks over rolling foothills, periodic in W; the wire in `5` as before. `mid`: a line
+  of mesas (flat tops, sides stepped every 2 rows) under the blocks, palms and hotel. `near`: a line of dunes under the
+  palms, diner, motel and lamps. The 2D look holds (39° day and night band seen).
+- `reliefCheck` in the generator; the same contract in `ui/art.test.mjs` `reliefOf` for every terrain world (tower,
+  vault, darwin, synth): 0 floating texels, seam within 3 rows; no clear column for `UNBROKEN` worlds (synth: tower's
+  near and darwin's mid leave holes on purpose, 399 and 29 columns). It found one floating merlon in Arcane Tower's mid
+  (x 167, row 25, over the keep's broken corner): removed in `tools/vista_art/tower.mjs` (write set widened by the
+  coordinator).
+- The sun (coordinator Q1 b): the landmark `corona` (`tools/vista39_art/synth.mjs`), a disc 96 px round, 4 deep, its
+  bands from 0.45 R over the centre down, standing on its plateau at `LAND.start` (behind the hall from the default
+  yaw); it replaced `pylon` (the hall's crown carries pylons). Slot `1`, not `4`: `4` (`#3a2a4a`) is the haze
+  (`#45304a`) once fogged and the disc vanished. Amber and rose (6, 7) once B's landmark pass reads those slots. The 2D
+  sky sun stays; its `el` went 12 -> 8 (3D only; it shows in no 3D frame at the default pitch, nor behind `deco` before).
+
+### Round three proofs
+
+| Gate | Perturbation | Result |
+|---|---|---|
+| G1 generator | a `5` 3 rows over far column 200 | throws "synth far: the texel at 200,.. floats" |
+| G1 generator | mid column 300 cleared above the horizon | throws "synth mid: column 300 clear above the horizon" |
+| G1 before the redraw | the round-two art | throws "synth far: column 0 clear above the horizon" |
+| art test reliefOf | sheet written past the generator, a floating `5` | exit 1 "synth vista far: 1 floating texels ..., first 200,26" |
+| art test reliefOf | sheet, mid column 300 cleared | exit 1 "synth vista mid: column 300 clear above the horizon" |
+| art test reliefOf | tower before the fix | exit 1 "tower vista mid: 1 floating texels ..., first 167,25" |
+| G2 | `vista3d` back to `towers` | exit 1 "synth vista far: columns 0 and 415 clear above the horizon" |
+| G3 TR5 (throwaway probe, synth) | corona lifted 0.3 Rh | "lift corona", "not on plateau corona" |
+
+Every sheet and file restored from git after each. Counts at the real hall (692 x 372): relief 8481 + landmarks 2121 +
+pillar 16 = 10618 boxes (the pilot towers world 11316; Arcane Tower 10291). Frame time orbiting at pitch 0.75 (239
+frames, 4 s): median 16.6 ms, p95 17.5 ms, 59.9 fps. Every `ui/*.test.mjs` and `orca-plugin/*.test.mjs` once, before
+B's keys: 63 passed, 0 failed.
+
+### Round three seen
+
+Served on 127.0.0.1:8467, rooms layout, n 12. Shots `%LOCALAPPDATA%\Temp\vista-p1\shots\r3-S-*`. Pass 1: terrain in,
+the wire invisible in 3D (slot 5 is ink 1 there), no sun at any pitch (behind `deco`). Pass 2: the corona behind the
+hall, striped, at pitch 0.2 day and night; at 0.75 only its lower rim shows (a dark wall from above); the relief at
+night shows one lit sign row, no window grid; 39° day and night: the band keeps its look; open layout 3D once; tower 39°
+and 3D after the merlon fix. Not seen: the grid and slots 5-7 (B's work, not merged here).
+
+### Round three deltas and open points
+
+- The sun shows at pitch 0.55 and lower, not at 0.75 (D22's mock decides the pitch).
+- The corona is slot 1 (dark silhouette), not the coordinator's slot 4 (fogs into the haze).
+- Relief faces carry the layers' `w` and `f` (kept for the 2D look): faint lit dots and a rare lit bar in 3D.
+- Switch the corona to slots 6 and 7 once B's landmark pass reads them.
+
+### Round three: HEAD and the sun by pitch (after the record above)
+
+- **HEAD is red until worker B's `themepack.js` merges.** Green at `3b1e051`: 63 passed, 0 failed. At `b904279`
+  (B's keys `plinth`, `crown`, `seaGrid`) every test that loads the themes throws "theme synth: plinth: unknown key;
+  crown: unknown key; seaGrid: unknown key": 23 passed, 40 failed. The app does not boot either (`themes.js:26`, the
+  boot watchdog). Merge B's `themepack.js` before or with `b904279`.
+- **The corona by pitch** (final art, rooms, day; shots `r3-S-p2-1-3d-day.jpg` 0.75, `r3-S-p3-pitch060.jpg`,
+  `r3-S-p3-pitch055.jpg`; the browser frame was 1099 x 1092 for these, it would not return to 1280 x 800): at 0.75 none
+  of the disc reads (its foot is at most a sliver above the frame's top over the back wall); at 0.60 and 0.55 its
+  bands show as horizontal bars across the top, the disc's lower part, roughly a third. A whole disc at the default
+  camera needs the landmark closer and lower (`LAND_BY.terrain` in `vista3d.js`, about 2.5 to 3 Rh) or a lower
+  default pitch (D22): both outside this write set.
+- Budget: 10618 boxes before B's crag base, crown and grid, already over the brief's "about 10k".

@@ -10,7 +10,7 @@ const { VISTA, loadAllArt } = await import('./sprites.js');
 await loadAllArt();
 setTheme('tier2');
 const V3 = await import('./vista3d.js');
-const { FIELD, SEA, texelOf, MAXW, INSIDE, centreOf, seaOf, towersOf, poolOf, fieldOf, boxesOf, codesOf, spireOf, vistaEye, innerOf, inksAt, lowColour, cityOf, LAND, landmarksOf, landBoxesOf, clearOf } = V3;
+const { FIELD, SEA, texelOf, MAXW, INSIDE, centreOf, seaOf, towersOf, poolOf, fieldOf, boxesOf, codesOf, baseOf, vistaEye, innerOf, inksAt, lowColour, cityOf, LAND, landmarksOf, landBoxesOf, clearOf } = V3;
 const { VISTA39 } = await import('./sprites.js');
 
 const HU = 700, HV = 500, Rh = Math.hypot(HU, HV) / 2;
@@ -146,22 +146,8 @@ assert.ok(poolOf().length >= 5, 'the base art gives a pool of towers');
   assert.equal(boxesOf(HU, HV, fieldOf(HU, HV), []).length, 0, 'no towers in the art: no boxes');
 }
 
-// T5: the spire under the floor, down to the sea, inside its cornice, the cornice round the whole hall
-{
-  const s = spireOf(HU, HV), n = s.length / 12, sea = seaOf(HU, HV).y, box = i => s.subarray(12 * i, 12 * i + 12);
-  const [c] = [box(0)];
-  assert.ok(c[0] < 0 && c[2] < 0 && c[0] + c[3] > HU && c[2] + c[5] > HV, 'the cornice wider than the hall');
-  let toSea = 0;
-  for (let i = 0; i < n; i++) {
-    const b = box(i);
-    assert.ok(b[1] + b[4] < 0, 'under the floor');
-    assert.ok(b[0] >= c[0] && b[0] + b[3] <= c[0] + c[3] && b[2] >= c[2] && b[2] + b[5] <= c[2] + c[5], 'inside the cornice');
-    assert.equal(b[10], 1, 'kind: the spire');
-    if (Math.abs(b[1] - sea) < 1e-3) toSea++;
-  }
-  assert.equal(toSea, 5, 'the shaft and four buttresses down to the sea');
-  assert.ok(sea === -FIELD.sea * Rh && SEA.drop === FIELD.sea, 'the sea FIELD.sea Rh under the floor');
-}
+// T5: the sea FIELD.sea Rh under the floor (the base: its own block, B1-B10, at the end)
+assert.ok(seaOf(HU, HV).y === -FIELD.sea * Rh && SEA.drop === FIELD.sea, 'the sea FIELD.sea Rh under the floor');
 
 // G6: the attenuated eye (the first view's m: G6b, through the real draw)
 {
@@ -323,7 +309,7 @@ const programs = log => log.filter(l => l.startsWith('createProgram')).length;
   Object.assign(VISTA, keep);
 }
 
-// G2: Vista: two more programs, made once; the sky and the sea under no depth, then the towers and the spire (two
+// G2: Vista: two more programs, made once; the sky and the sea under no depth, then the towers and the base (two
 // instanced box draws) with depth test and writes on, the sheets blended, and the depth cleared before the hall's
 // first draw
 const vistaOf = log => { // a frame's vista part: from its viewport to the depth clear before the hall
@@ -341,7 +327,7 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
   assert.ok(hall > end, 'the hall drawn after the depth clear');
   assert.ok(!log.slice(end + 1, hall).some(l => l.startsWith('drawArrays')), 'nothing of the vista drawn after the clear');
   const flat = part.map((l, i) => [l, i]).filter(([l]) => l.startsWith('drawArrays ')), inst = part.map((l, i) => [l, i]).filter(([l]) => l.startsWith('drawArraysInstanced'));
-  assert.equal(inst.length, 2, 'the towers and the spire: one instanced box draw each');
+  assert.equal(inst.length, 2, 'the towers and the base: one instanced box draw each');
   assert.ok(inst.every(([l]) => l.startsWith('drawArraysInstanced TRIANGLES 0 36 ')), 'boxes of 36 vertices');
   assert.ok(Number(inst[0][0].split(' ').at(-1)) >= 500, 'the whole field in one draw');
   { // the landmarks in that same draw: the towers clear of them plus their faces, no third draw
@@ -358,10 +344,10 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
   const nf = part.find(l => /^uniform3f \S+:nearFog /.test(l))?.split(' ').slice(2).map(Number), H0 = hallOf(0), Rh0 = Math.hypot(2 * H0.w, 2 * (H0.h - WALL)) / 2;
   assert.ok(nf && nf[0] > 0 && nf[0] < 0.6, 'the fog of the inner ring cut down (its facades read)');
   assert.ok(nf && Math.abs(nf[1] - FIELD.nearFog[1] * Rh0) < 1e-6 && nf[2] > nf[1] && nf[2] < FIELD.outer * Rh0, 'from the inner ring back to the whole fog well inside the field');
-  // the spire's side faces as the towers' (slots 3 and 2): on a slot-1 face its unlit windows (slot 1) vanished and
-  // only the lit ones showed, as orange dots on the shaft
+  // the base's side faces as the towers' (slots 3 and 2): on a slot-1 face its unlit windows (slot 1) vanished and
+  // only the lit ones showed, as orange dots on the shaft (the spire's, before the base)
   const face = log.find(l => l.startsWith('shaderSource') && l.includes('uniform sampler2D codes'))?.match(/vec3 c = ([^;]*);/)?.[1];
-  assert.equal(face, 'roof ? s4 : nrm.y < -0.5 ? s1 : xf ? s3 : s2', 'one face rule for towers and spire: no side face in slot 1');
+  assert.equal(face, 'roof ? s4 : nrm.y < -0.5 ? s1 : xf ? s3 : s2', 'one face rule for towers and base: no side face in slot 1');
   for (const [, i] of inst) {
     assert.equal(state(part, i, 'enable DEPTH_TEST', 'disable DEPTH_TEST'), true, 'the boxes depth tested');
     assert.equal(state(part, i, 'depthMask true', 'depthMask false'), true, 'and writing depth');
@@ -409,31 +395,34 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
 }
 
 // G6b: at the first view (the whole hall in sight at the default angle) the vista is seen from the camera itself (m 1:
-// the spire drawn at scale 1), on a square canvas (the farthest first view) and a wide one, for a small and a large hall
+// the base drawn at scale 1), on a square canvas (the farthest first view) and a wide one, for a small and a large hall
 {
-  for (const [w, h] of [[800, 800], [1600, 900]]) for (const hl of [hallOf(0), { ...hallOf(0), w: 700, h: 600 }]) {
-    localStorage.removeItem('adm.cam3d');
+  for (const pitch of [0.75, 0.6]) for (const [w, h] of [[800, 800], [1600, 900]]) for (const hl of [hallOf(0), { ...hallOf(0), w: 700, h: 600 }]) {
+    localStorage.removeItem('adm.cam3d'); globalThis.location.search = `?pitch3d=${pitch}`; // 0.6: the default from round three (D22, set in hall3d.js by worker L)
     const log = [], c = canvas3d(log); c.clientWidth = w; c.clientHeight = h;
     makeHall3D(c).draw({ hall: hl, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] }, new Map(), 1);
     const scl = log.filter(l => /^uniform1f \S+:scl /.test(l)).map(l => +l.split(' ').at(-1));
-    assert.equal(scl.length, 2, 'the scale of the towers and of the spire set');
-    assert.equal(scl[1], 1, `${w}x${h}, hall ${hl.w}x${hl.h}: the first view sees the vista at m 1`);
+    assert.equal(scl.length, 2, 'the scale of the towers and of the base set');
+    assert.equal(scl[1], 1, `pitch ${pitch}, ${w}x${h}, hall ${hl.w}x${hl.h}: the first view sees the vista at m 1`);
   }
+  globalThis.location.search = '';
 }
 
-// D17: a theme whose vista3d is "none": the sky and the smog, no tower and no spire, "plus its landmarks";
-// with no landmarks either, no box at all
+// D17: a theme whose vista3d is "none": the sky and the smog, no tower, "plus its landmarks", and the hall's base (D23:
+// under none by default a station); with no landmarks either, the base alone
 {
   T.vista3d = 'none';
-  const { part } = vistaOf(frame(makeHall3D, 1));
+  const H0 = hallOf(0), U0 = 2 * H0.w, V0 = 2 * (H0.h - WALL);
+  const { part } = vistaOf(frame(makeHall3D, 1)), station = baseOf(U0, V0, { lands: landmarksOf(U0, V0) }).length / 12;
   const keep = { ...VISTA39 };
   for (const k of Object.keys(VISTA39)) delete VISTA39[k];
-  const bare = vistaOf(frame(makeHall3D, 1)).part;
+  const bare = vistaOf(frame(makeHall3D, 1)).part, alone = baseOf(U0, V0).length / 12;
   Object.assign(VISTA39, keep);
   delete T.vista3d;
-  const H0 = hallOf(0), inst = part.filter(l => l.startsWith('drawArraysInstanced'));
-  assert.deepEqual(inst, [`drawArraysInstanced TRIANGLES 0 36 ${landBoxesOf(2 * H0.w, 2 * (H0.h - WALL)).length / 12}`], 'one box draw: the landmarks alone (no tower, no spire)');
-  assert.equal(bare.filter(l => l.startsWith('drawArraysInstanced')).length, 0, 'no landmarks either: no box drawn');
+  const inst = part.filter(l => l.startsWith('drawArraysInstanced'));
+  assert.ok(station >= 30, 'the station drawn');
+  assert.deepEqual(inst, [`drawArraysInstanced TRIANGLES 0 36 ${landBoxesOf(U0, V0).length / 12}`, `drawArraysInstanced TRIANGLES 0 36 ${station}`], 'two box draws: the landmarks, then the station (no tower)');
+  assert.deepEqual(bare.filter(l => l.startsWith('drawArraysInstanced')), [`drawArraysInstanced TRIANGLES 0 36 ${alone}`], 'no landmarks: the station alone');
   for (const p of [part, bare]) assert.equal(p.filter(l => l.startsWith('drawArrays ')).length, 3, 'the sky and two sheets: no sea in the void (space below, Orbital)');
 }
 
@@ -522,14 +511,14 @@ const await_fs = await import('node:fs');
 // cover), and the haze band is laid over them after (a body low down sinks into it, it never draws on top)
 {
   const src = await_fs.readFileSync(new URL('./hall3d.js', import.meta.url), 'utf8'), fs0 = src.slice(src.indexOf('const VISTA_FS'), src.indexOf('const BOX_VS'));
-  const vis = fs0.indexOf('float vis = smoothstep(0.0, 0.14, e);'), body = fs0.indexOf('c = mix(c, mix(cd.rgb, cn.rgb, night), vis)'), star = fs0.indexOf('c = mix(c, starC, vis)'), band = fs0.indexOf('mix(c, haze, 1.0 - smoothstep(0.0, 0.10, e))');
+  const vis = fs0.indexOf('float vis = smoothstep(0.0, 0.14, e);'), body = fs0.indexOf('c = mix(c, (cd.rgb * cd.a * (1.0 - night) + cn.rgb * cn.a * night) / b.a, vis * b.a)'), star = fs0.indexOf('c = mix(c, starC, vis)'), band = fs0.indexOf('mix(c, haze, 1.0 - smoothstep(0.0, 0.10, e))');
   assert.ok(vis > 0 && star > vis && body > star && band > body, `the order: visibility, stars, bodies, then the haze band (${vis} ${star} ${body} ${band})`);
   assert.ok(Math.abs(Math.asin(0.14) * 180 / Math.PI - 8) < 0.1, 'smoothstep 0.14: some 8°');
 }
 
 // ---- the relief (D21, plan 2026-12-19-vista-terrain.md): vista3d "terrain" -------------------------------------------
 {
-  const { RELIEF, terrainOf, slotsOf, pillarOf, azimuthOf, LAND_BY } = V3, sea = seaOf(HU, HV).y, ty = texelOf(HU, HV);
+  const { RELIEF, terrainOf, slotsOf, azimuthOf, LAND_BY } = V3, sea = seaOf(HU, HV).y, ty = texelOf(HU, HV);
   const boxes = b => [...Array(b.length / 12).keys()].map(i => b.subarray(12 * i, 12 * i + 12));
   const at0 = { ...VISTA };
   const only = L => { for (const k of Object.keys(VISTA)) delete VISTA[k]; Object.assign(VISTA, L); };
@@ -566,19 +555,7 @@ const await_fs = await import('node:fs');
   // TR8: every ring beyond the farthest eye the vista is seen from (vistaEye: INSIDE x the field's inner radius), so
   // zooming out and orbiting never take the eye into the rock
   for (const n of ['far', 'mid', 'near']) assert.ok(RELIEF[n].r[0] > INSIDE * FIELD.inner, `${n}: from ${RELIEF[n].r[0]} Rh, past ${INSIDE * FIELD.inner} Rh`);
-  // TR6: the rock pillar: kind 5 only (no windows, no cornice), from just under the floor down to the sea without a
-  // gap, inside the hall's floor (nothing wider than the hall)
-  {
-    const b = boxes(pillarOf(HU, HV));
-    assert.ok(b.length >= 8 && b.every(x => x[10] === 5), `kind 5 (${b.length} boxes)`);
-    assert.ok(Math.abs(Math.max(...b.map(x => x[1] + x[4])) + 1) < 1e-3, 'its top just under the floor');
-    assert.ok(Math.abs(Math.min(...b.map(x => x[1])) - sea) < 1e-3, 'its foot on the sea (Float32)');
-    assert.ok(b.every(x => x[0] >= 0 && x[2] >= 0 && x[0] + x[3] <= HU && x[2] + x[5] <= HV), 'inside the hall\'s floor');
-    const iv = b.map(x => [x[1], x[1] + x[4]]).sort((p, q) => q[1] - p[1]);
-    let lo = -1;
-    for (const [y0, y1] of iv) { assert.ok(y1 >= lo - 1e-3, `no gap at ${lo.toFixed(1)}`); lo = Math.min(lo, y0); }
-    assert.ok(new Set(b.map(x => x[3])).size > 3, 'rough: its slabs of several widths');
-  }
+  // TR6: the rock pillar became the crag (D23): its gates in B7 at the end
   // TL6: the landmarks' spread: n <= 3 as it always was; from 4 on none within the wedge round the default camera's
   // azimuth (yaw 0.55: a landmark there stands in front of the hall), none closer than 40° to the next
   {
@@ -598,7 +575,7 @@ const await_fs = await import('node:fs');
     L.forEach((l, i) => {
       const r = Math.hypot(l.x, l.z);
       assert.ok(r >= LAND_BY.none.r[i % 2] * Rh - 1e-6 && r - l.R > INSIDE * innerOf(HU, HV), `${l.name}: ${(r / Rh).toFixed(2)} Rh, beyond the farthest eye`);
-      assert.equal(l.y, undefined, 'on the sea');
+      assert.equal(l.y, LAND_BY.none.lift * Rh, 'from the floor level up (Antigravity P8; it stood on the sea)');
       const m = L[(i + 1) % 6];
       if (i < 5) assert.ok(Math.hypot(l.x - m.x, l.z - m.z) > l.R + m.R, `${l.name} and ${m.name}: footprints apart`);
     });
@@ -627,6 +604,14 @@ const await_fs = await import('node:fs');
       if (best) rs.push(best.r);
     }
     assert.ok(rs.length >= 20 && Math.max(...rs) - Math.min(...rs) >= 0.2 * (g.r[1] - g.r[0]), `TR4: the mid ridge from ${Math.min(...rs).toFixed(2)} to ${Math.max(...rs).toFixed(2)} Rh`);
+    // TR9 (worker S, Synth's sun): the first landmark (behind the hall from the default camera) closer, at
+    // LAND_BY.terrain.first Rh or just past the farthest eye by its footprint; the others on the mid ring
+    {
+      const l = lands[0], r = Math.hypot(l.x, l.z) / R0;
+      assert.ok(Math.abs(r - Math.max(LAND_BY.terrain.first, INSIDE * FIELD.inner + l.R / R0 + 0.1)) < 1e-6, `${l.name}: the first at ${r.toFixed(2)} Rh`);
+      assert.ok(LAND_BY.terrain.first < LAND_BY.terrain.r[0] && LAND_BY.terrain.first >= 2.5, 'closer than the others');
+      for (const q of lands.slice(1)) assert.ok(Math.hypot(q.x, q.z) / R0 >= LAND_BY.terrain.r[0] - 1e-6, `${q.name}: on the mid ring`);
+    }
     // TR5: no relief box over a landmark's footprint above its base; each stands on ground at its base
     for (const l of lands) {
       assert.ok(l.y > 0 && l.y <= LAND_BY.terrain.lift * R0 + 1e-6, `${l.name}: lifted ${(l.y / R0).toFixed(2)} Rh`);
@@ -643,8 +628,8 @@ const await_fs = await import('node:fs');
     assert.ok(lb.every(x => x[1] >= P[1] + lands[x[11] - 2000].y - 1e-3), 'TR5: every landmark box over its plateau');
     setTheme('tier2');
   }
-  // TR7: hall3d.js under "terrain": the relief and the landmarks in one draw, the pillar in the second, the sea kept;
-  // a switch from towers to terrain at the same hall swaps the spire for the pillar
+  // TR7: hall3d.js under "terrain": the relief and the landmarks in one draw, the base in the second, the sea kept;
+  // a switch from towers to terrain at the same hall swaps the bastion for the crag (the defaults by mode, D23)
   {
     const U0 = 2 * hall.w, V0 = 2 * (hall.h - WALL), sum = a => `[Float32Array ${a.length} ${Array.prototype.reduce.call(a, (q, x) => q + x, 0).toFixed(3)}]`;
     const log = [], c = canvas3d(log), h = makeHall3D(c), view = { hall, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] };
@@ -655,14 +640,15 @@ const await_fs = await import('node:fs');
     const part = vistaOf(log.slice(from)).part, inst = part.filter(l => l.startsWith('drawArraysInstanced'));
     const L0 = landmarksOf(U0, V0), rel = terrainOf(U0, V0, L0), ld = landBoxesOf(U0, V0, L0), all = new Float32Array(rel.length + ld.length);
     all.set(rel); all.set(ld, rel.length);
-    const pil = pillarOf(U0, V0);
-    assert.deepEqual(inst, [`drawArraysInstanced TRIANGLES 0 36 ${all.length / 12}`, `drawArraysInstanced TRIANGLES 0 36 ${pil.length / 12}`], 'the relief with the landmarks, then the pillar');
+    const pil = baseOf(U0, V0);
+    assert.equal(V3.plinthOf(), 'crag', 'terrain: a crag by default');
+    assert.deepEqual(inst, [`drawArraysInstanced TRIANGLES 0 36 ${all.length / 12}`, `drawArraysInstanced TRIANGLES 0 36 ${pil.length / 12}`], 'the relief with the landmarks, then the crag');
     assert.ok(log.slice(from).some(l => l.startsWith('bufferData') && l.includes(sum(all))), 'the relief and the landmarks\' buffer');
-    assert.ok(log.slice(from).some(l => l.startsWith('bufferData') && l.includes(sum(pil))), 'the pillar rebuilt at the same hall size');
+    assert.ok(log.slice(from).some(l => l.startsWith('bufferData') && l.includes(sum(pil))), 'the crag rebuilt at the same hall size');
     assert.equal(part.filter(l => l.startsWith('drawArrays ')).length, 4, 'the sky, the sea and two sheets');
     assert.ok(part.some(l => /^uniform1i \S+:space 0$/.test(l)), 'the sea, not space');
     const fs = log.find(l => l.startsWith('shaderSource') && l.includes('uniform sampler2D codes'));
-    assert.ok(fs.includes('if (kind == 4)') && fs.includes('kind != 5'), 'kind 4 the relief, kind 5 no window');
+    assert.ok(fs.includes('if (kind == 4)') && fs.includes('kind == 6'), 'kind 4 the relief (and the crag), kind 6 the base parts');
     delete T.vista3d;
   }
   // TN: under "none" the void: space below level (the sky's bottom colour, stars on the whole sphere), no sea
@@ -676,4 +662,281 @@ const await_fs = await import('node:fs');
   }
 }
 
+// ---- the hall's base (D23, plan 2026-12-19-vista-r3-base.md) ---------------------------------------------------------
+{
+  const { PLINTHS, CROWNS, DRESS, BASE, CRAG, RELIEF, plinthOf, crownsOf, crownOf, glowAt, GLOW } = V3;
+  const { MAPS } = await import('./sprites.js');
+  const sea = seaOf(HU, HV).y, ty = texelOf(HU, HV), eps = 1e-3;
+  const boxes = a => [...Array(a.length / 12).keys()].map(i => [...a.subarray(12 * i, 12 * i + 12)]);
+  const top = b => b[1] + b[4], reach = b => Math.max(...[b[0], b[0] + b[3]].flatMap(x => [b[2], b[2] + b[5]].map(z => Math.hypot(x - HU / 2, z - HV / 2))));
+  const inside = b => b[0] < HU - eps && b[0] + b[3] > eps && b[2] < HV - eps && b[2] + b[5] > eps; // meets the floor's footprint
+  // B1: the theme's choice: each shipped world as its theme.json names it; Ordo Administratum (no theme.json) a bastion
+  // with pinnacles; a theme naming none follows vista3d (towers a bastion, terrain a crag, none a station)
+  setTheme('tier2');
+  assert.deepEqual([plinthOf(), crownsOf()], ['bastion', ['pinnacles']], 'Ordo Administratum: the defaults');
+  for (const [m, p, c] of [['terrain', 'crag', []], ['none', 'station', ['thrusters']]]) { T.vista3d = m; assert.deepEqual([plinthOf(), crownsOf()], [p, c], `${m}: ${p}`); delete T.vista3d; }
+  const fs = await import('node:fs');
+  const ids = JSON.parse(fs.readFileSync(new URL('./art/themes.json', import.meta.url), 'utf8'));
+  let worlds = 0;
+  for (const id of ids) {
+    let j; try { j = JSON.parse(fs.readFileSync(new URL(`./art/${id}/theme.json`, import.meta.url), 'utf8')); } catch { continue; }
+    if (j.plinth === undefined) continue;
+    setTheme(id);
+    assert.deepEqual([plinthOf(), crownsOf()], [j.plinth, [j.crown].flat()], `${id}: its own base and crown`);
+    worlds++;
+  }
+  setTheme('tier2');
+  assert.ok(worlds >= 12, `the shipped worlds read (${worlds})`);
+  // B2: every archetype with every crown and dressing: under the floor, down no further than the sea, within BASE.reach
+  // Rh of the hall's centre (a neighbour may stand from 1.5 Rh), every box solid; deterministic
+  assert.ok(BASE.reach <= 1.45);
+  const all = [...new Set([...CROWNS, ...DRESS])];
+  for (const p of PLINTHS) {
+    const b = boxes(baseOf(HU, HV, { plinth: p, crowns: all }));
+    assert.ok(b.length > 20, `${p}: ${b.length} boxes`);
+    for (const x of b) {
+      assert.ok(top(x) <= eps, `${p}: a box above the floor (${top(x)})`);
+      assert.ok(x[1] >= sea - eps, `${p}: under the sea`);
+      assert.ok(reach(x) <= BASE.reach * Rh + eps, `${p}: ${(reach(x) / Rh).toFixed(2)} Rh out`);
+      assert.ok(x[3] > 0 && x[4] > 0 && x[5] > 0, `${p}: a flat box`);
+      assert.ok([0, 4, 6].includes(x[10]), `${p}: kind ${x[10]}`);
+    }
+    assert.deepEqual(baseOf(HU, HV, { plinth: p, crowns: all }), baseOf(HU, HV, { plinth: p, crowns: all }), `${p}: deterministic`);
+  }
+  // B3: every crown outside the floor's footprint and no higher than the floor, on every archetype; every name drawn
+  for (const p of PLINTHS) for (const c of CROWNS) {
+    const b = boxes(crownOf(c, HU, HV, p));
+    assert.ok(b.length > 0, `${c} on ${p}: drawn`);
+    for (const x of b) { assert.ok(!inside(x), `${c} on ${p}: inside the floor's footprint`); assert.ok(top(x) <= eps, `${c} on ${p}: above the floor`); }
+  }
+  for (const d of DRESS) assert.ok(crownOf(d, HU, HV, 'bastion').length > 0, `${d}: drawn`);
+  // B4: the bastion: a cornice wider than the hall right under the floor, stepping out as it rises; lancets at the
+  // scale of the hall's own windows (MAPS.WINDOW, read live), on all four faces; the flying buttresses' piers rising
+  // into the top 0.35 Rh (they read at the default camera), each with a flyer reaching back to the band
+  {
+    const b = boxes(baseOf(HU, HV, { plinth: 'bastion', crowns: [] })), win = { w: MAPS.WINDOW[0].length, h: MAPS.WINDOW.length };
+    const courses = b.filter(x => x[10] === 6 && x[3] > HU && x[5] > HV && top(x) > -60).sort((p, q) => top(q) - top(p));
+    assert.ok(courses.length >= 3 && Math.abs(top(courses[0]) + 1) < eps, 'the cornice just under the floor');
+    for (let i = 1; i < courses.length; i++) assert.ok(courses[i][3] < courses[i - 1][3], 'corbelled: each course narrower than the one above');
+    const lancets = b.filter(x => x[10] === 6 && x[6] === 5), bodies = lancets.filter(x => x[4] >= BASE.lancet.h - eps);
+    assert.ok(bodies.length >= 20, `${bodies.length} lancets`);
+    for (const x of bodies) { assert.ok(Math.max(x[3], x[5]) >= 0.6 * win.w, `a lancet ${Math.max(x[3], x[5])} px wide: the hall window is ${win.w}`); assert.ok(x[4] >= 2 * win.h, `a lancet ${x[4]} px tall`); }
+    assert.equal(new Set(bodies.map(x => (x[3] < x[5] ? (x[0] < HU / 2 ? 'W' : 'E') : x[2] < HV / 2 ? 'N' : 'S'))).size, 4, 'on all four faces');
+    const piers = b.filter(x => x[11] === 1301);
+    assert.ok(piers.length >= 6, `${piers.length} piers`);
+    for (const x of piers) { assert.ok(top(x) >= -0.35 * Rh, `a pier topping at ${(top(x) / Rh).toFixed(2)} Rh`); assert.ok(!inside(x), 'a pier outside the floor'); }
+    const flyers = b.filter(x => x[11] === 1302);
+    assert.equal(flyers.length, 4 * piers.length, 'a flyer of four steps per pier');
+    assert.ok(flyers.some(x => !inside(x)) && flyers.some(x => inside(x)), 'the flyers span from the piers to the band');
+    const ribbed = boxes(baseOf(HU, HV, { plinth: 'bastion', crowns: ['ribs'] }));
+    assert.equal(ribbed.filter(x => x[10] === 6 && x[6] === 5).length, 0, 'ribs: no lancet (Xenos)');
+    assert.ok(ribbed.filter(x => x[10] === 6 && x[6] === 1 && x[4] > 100 && Math.min(x[3], x[5]) <= 6).length >= 20, 'ribs: ribbed faces');
+  }
+  // B5: P2, the base is made of the world: the bastion's and the deck's mass are the world's tallest towers (kind 0, their
+  // real facades: rects on the codes' rows of their layers), the crag's rock the relief's slots (kind 4)
+  {
+    const pool = poolOf(), c = codesOf();
+    for (const p of ['bastion', 'deck']) {
+      const t = boxes(baseOf(HU, HV, { plinth: p, crowns: [] })).filter(x => x[10] === 0);
+      assert.ok(new Set(t.map(x => x[11])).size >= (p === 'bastion' ? 4 : 5), `${p}: its towers`);
+      for (const x of t) {
+        const tw = pool[pool.length - 1 - (x[11] - 1100)];
+        assert.ok(tw.tiers.some(r => r.x0 === x[6] && c.at[tw.layer] + r.y0 === x[7] && r.x1 - r.x0 === x[8] && r.y1 - r.y0 === x[9]), `${p}: a tier of the tallest tower ${x[11] - 1100}`);
+      }
+      assert.ok(Math.min(...t.map(x => x[1])) <= sea + eps, `${p}: down to the sea`);
+    }
+  }
+  // B6: the deck: vertical lit trim strips on its piers, at least two per corner
+  {
+    const strips = boxes(baseOf(HU, HV, { plinth: 'deck', crowns: [] })).filter(x => x[10] === 6 && x[6] === 6);
+    assert.ok(strips.length >= 8 && strips.every(x => x[4] >= 10 * Math.max(x[3], x[5])), `${strips.length} vertical strips`);
+  }
+  // B7: the crag (Arcane Tower's art): kind 4 at the relief's scale (cells RELIEF.near's, levels CRAG.rows rows of it),
+  // under the whole floor at its top, narrower toward the foot, down to the sea
+  {
+    setTheme('tower');
+    const b = boxes(baseOf(HU, HV, { plinth: 'crag', crowns: [] })), cell = RELIEF.near.cell * Rh, row = RELIEF.near.row * ty;
+    assert.ok(b.length > 50 && b.every(x => x[10] === 4), 'kind 4: the relief\'s slots');
+    assert.ok(b.every(x => Math.abs(x[5] - cell) < eps && Math.abs(x[3] / cell - Math.round(x[3] / cell)) < 1e-3 && Math.abs(x[8] - row) < eps), 'on the relief\'s cells and rows');
+    const levels = new Map();
+    for (const x of b) { const k = Math.round(top(x)); levels.set(k, (levels.get(k) ?? 0) + x[3] * x[5]); }
+    const tops = [...levels.keys()].sort((p, q) => q - p), area = tops.map(k => levels.get(k));
+    assert.equal(tops[0], -1, 'its top just under the floor');
+    for (let i = 1; i < area.length; i++) assert.ok(area[i] <= area[i - 1] + eps, `level ${i} no wider than the one above`);
+    assert.ok(area.at(-1) < 0.5 * area[0], 'tapered toward the foot');
+    for (let u = 2; u < HU; u += 23) for (let v = 2; v < HV; v += 23) assert.ok(b.some(x => Math.abs(top(x) + 1) < eps && u >= x[0] && u <= x[0] + x[3] && v >= x[2] && v <= x[2] + x[5]), `the floor's (${u}, ${v}) over rock`);
+    assert.ok(Math.min(...b.map(x => x[1])) <= sea + eps, 'down to the sea');
+    setTheme('tier2');
+    const bare = boxes(baseOf(HU, HV, { plinth: 'crag', crowns: [], pool: [] }));
+    assert.ok(bare.length > 50, 'the crag under towers mode too (whatever the merge order)');
+  }
+  // B8: the station: 30 to 60 boxes with its thrusters, a red (port, west) and a green (starboard, east) nav light,
+  // two truss arms with solar panels, a docking arm toward the nearest landmark
+  {
+    setTheme('orbital');
+    const L = landmarksOf(HU, HV), b = boxes(baseOf(HU, HV, { lands: L }));
+    assert.ok(b.length >= 30 && b.length <= 60, `${b.length} boxes`);
+    const nav = b.filter(x => x[10] === 6 && x[6] === 8);
+    assert.ok(nav.some(x => x[7] > x[8] && x[0] + x[3] <= eps) && nav.some(x => x[8] > x[7] && x[0] >= HU - eps), 'red to the west, green to the east');
+    assert.ok(b.filter(x => x[10] === 6 && x[6] === 9).length >= 4, 'solar panels');
+    const near = L.reduce((p, l) => (Math.hypot(l.x, l.z) < Math.hypot(p.x, p.z) ? l : p)), dir = Math.abs(near.x) > Math.abs(near.z) ? [Math.sign(near.x), 0] : [0, Math.sign(near.z)];
+    const far = b.reduce((p, x) => { const d = dir[0] * (x[0] + x[3] / 2 - HU / 2) + dir[1] * (x[2] + x[5] / 2 - HV / 2); return d > p ? d : p; }, -Infinity);
+    assert.ok(far > (dir[0] ? HU / 2 : HV / 2) + 0.2 * Rh, 'the docking arm reaches toward the nearest station');
+    setTheme('tier2');
+  }
+  // B9: restraint: the base's fixed colours (nav and aviation lights) dimmer and less saturated than the petition and
+  // status badges (base.css --pink, --alarm, --red, read live)
+  {
+    const css = fs.readFileSync(new URL('./css/base.css', import.meta.url), 'utf8');
+    const hex = n => rgb(css.match(new RegExp(`--${n}:\\s*(#[0-9a-f]{6})`, 'i'))[1]).map(v => v / 255);
+    const lum = c => { const [r, g, b] = c.map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const sat = c => { const mx = Math.max(...c), mn = Math.min(...c), l = (mx + mn) / 2; return mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)); };
+    const badges = ['pink', 'alarm', 'red'].map(hex);
+    const fixed = [...new Set([...PLINTHS.flatMap(p => boxes(baseOf(HU, HV, { plinth: p, crowns: all })))].filter(x => x[10] === 6 && x[6] === 8).map(x => x.slice(7, 10).join()))].map(k => k.split(',').map(Number));
+    assert.ok(fixed.length >= 3, 'the nav and aviation colours found');
+    for (const c of fixed) for (const g of badges) { assert.ok(lum(c) < lum(g), `${c} dimmer than a badge ${g}`); assert.ok(sat(c) < sat(g), `${c} less saturated than a badge ${g}`); }
+  }
+  // B10: the hall's glow: on the base and the near sheet, stronger at night, never all lit
+  assert.ok(glowAt(1).base > glowAt(0).base && glowAt(1).sheet > glowAt(0).sheet, 'stronger at night');
+  assert.ok(Math.max(...GLOW.base, ...GLOW.sheet) <= 0.3 && Math.min(...GLOW.base, ...GLOW.sheet) > 0, 'a glow, never a spotlight');
+}
+
+// ---- the base in hall3d.js's draw ----
+{
+  const U0 = 2 * hall.w, V0 = 2 * (hall.h - WALL), sum = a => `[Float32Array ${a.length} ${Array.prototype.reduce.call(a, (q, x) => q + x, 0).toFixed(3)}]`;
+  const view = dark => ({ hall, level: { beams: true, dark }, desks: [], blocks: [], consoles: [] });
+  // D1: the base's buffer rebuilt on a theme switch at the same mode (Ordo Administratum's bastion to Neon Grid's deck)
+  settings.backdrop = 'vista';
+  setTheme('tier2');
+  const log = [], c = canvas3d(log), h = makeHall3D(c);
+  h.draw(view(0.18), new Map(), 1);
+  const bastion = baseOf(U0, V0);
+  assert.ok(log.some(l => l.startsWith('bufferData') && l.includes(sum(bastion))), 'the bastion\'s buffer');
+  setTheme('cyber');
+  const from = log.length;
+  h.draw(view(0.18), new Map(), 2);
+  const deck = baseOf(U0, V0), inst = vistaOf(log.slice(from)).part.filter(l => l.startsWith('drawArraysInstanced'));
+  assert.equal(V3.plinthOf(), 'deck');
+  assert.ok(log.slice(from).some(l => l.startsWith('bufferData') && l.includes(sum(deck))), 'the deck\'s buffer after the switch');
+  assert.equal(inst.at(-1), `drawArraysInstanced TRIANGLES 0 36 ${deck.length / 12}`, 'the deck drawn');
+  { // the same art and mode, another plinth (a fixture on the theme): the base's buffer again (the key holds the plinth)
+    const { THEMES } = await import('./theme.js');
+    THEMES.cyber.plinth = 'station';
+    const f2 = log.length;
+    h.draw(view(0.18), new Map(), 2.5);
+    const st2 = baseOf(U0, V0);
+    delete THEMES.cyber.plinth;
+    assert.ok(log.slice(f2).some(l => l.startsWith('bufferData') && l.includes(sum(st2))), 'a plinth change alone rebuilds the base');
+    h.draw(view(0.18), new Map(), 2.6);
+  }
+  // D2: the base drawn with base 1, its facade texel BASE.facade x the field's, its glow stronger at night; the towers
+  // with base 0; the near sheet's glow set, the far one's 0
+  const glowOf = lines => lines.filter(l => /^uniform1f \S+:glow /.test(l)).map(l => +l.split(' ').at(-1));
+  const part0 = vistaOf(log.slice(from)).part;
+  const base1 = part0.findIndex(l => /^uniform1i \S+:base 1$/.test(l)), b0 = part0.findIndex(l => /^uniform1i \S+:base 0$/.test(l));
+  assert.ok(b0 >= 0 && base1 > b0 && base1 < part0.lastIndexOf(inst.at(-1)), 'base 0 for the towers, 1 for the base');
+  assert.ok(part0.slice(base1).some(l => l === `uniform1f ${part0.slice(base1).find(q => /:texel /.test(q)).split(' ')[1]} ${V3.BASE.facade * texelOf(U0, V0)}`), 'the base\'s facade texel');
+  const f1 = log.length;
+  h.draw(view(0.78), new Map(), 3);
+  const day = glowOf(part0), night = glowOf(vistaOf(log.slice(f1)).part);
+  assert.equal(day.length, 3, 'the base and two sheets');
+  assert.ok(night[0] > day[0] && night.at(-1) > day.at(-1), 'stronger at night');
+  assert.equal(day[1], 0, 'the far sheet no glow'); assert.ok(day[2] > 0, 'the near sheet glows');
+  // D3: the shader: kind 6's codes; the extra slots 5 to 7 in kind 4 and in the landmarks; the glow only on the base and
+  // its unlit parts; the sea grid in the sea pass only where asked, from slot 5
+  const fsB = log.find(l => l.startsWith('shaderSource') && l.includes('uniform sampler2D codes')), fsV = log.find(l => l.startsWith('shaderSource') && l.includes('uniform int space'));
+  assert.ok(fsB.includes('sl == 5 ? s5 : sl == 6 ? s6 : sl == 7 ? s7 : s1'), 'kind 4: slots 5 to 7');
+  assert.ok(fsB.includes('else if (code == 7) c = s5; else if (code == 8) c = s6; else if (code == 9) c = s7;'), 'the landmarks: slots 5 to 7');
+  assert.ok(/if \(base == 1 && lift == 1\.0\) c = mix\(c, lit, glow/.test(fsB), 'the glow on the base\'s unlit parts');
+  assert.ok(fsB.includes('if (base == 0) f *= mix(nearFog.x'), 'the near-ring fog cut not on the base');
+  assert.ok(/if \(grid == 1 && r > gridK\.z\)/.test(fsV), 'the grid past the base');
+  assert.ok(!part0.some(l => /:grid 1$/.test(l)), 'no grid where the theme does not ask');
+  setTheme('tier2');
+}
+// D4: slots 5 to 7 (inksAt): the theme's own when it has them, slot 1 without; the sea grid where seaGrid is set, in slot 5
+{
+  setTheme('tier2');
+  let k = inksAt(0);
+  for (const s of ['s5', 's6', 's7']) assert.deepEqual(k[s], k.s1, `${s}: slot 1 without the slot`);
+  const D = T.ink.vistaDay, N = T.ink.vistaNight;
+  T.ink.vistaDay = { ...D, 5: '#405060' }; T.ink.vistaNight = { ...N, 5: '#102030' };
+  k = inksAt(0);
+  assert.deepEqual(k.s5.map(v => Math.round(v * 255)), [0x40, 0x50, 0x60], 'slot 5 its own by day');
+  assert.deepEqual(inksAt(1).s5.map(v => Math.round(v * 255)), [0x10, 0x20, 0x30], 'and by night');
+  assert.deepEqual(k.s6, k.s1, 'slot 6 still slot 1');
+  const { THEMES } = await import('./theme.js');
+  THEMES.tier2.seaGrid = true;
+  const log = [];
+  const hh = makeHall3D(canvas3d(log)); hh.draw({ hall, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] }, new Map(), 1);
+  delete THEMES.tier2.seaGrid; T.ink.vistaDay = D; T.ink.vistaNight = N;
+  const part = vistaOf(log).part, gi = part.findIndex(l => /:grid 1$/.test(l)), sea = part.findIndex((l, i) => i > gi && l.startsWith('drawArrays '));
+  assert.ok(gi >= 0 && sea > gi, 'seaGrid: the grid on before the sea');
+  const gc = part.find(l => /^uniform3fv \S+:gridC /.test(l));
+  assert.ok(gc?.includes(`[Float32Array 3 ${(0x40 / 255 + 0x50 / 255 + 0x60 / 255).toFixed(3)}]`), 'in slot 5');
+  const gk = part.find(l => /^uniform3f \S+:gridK /.test(l)).split(' ').slice(2).map(Number), H0 = hallOf(0), Rh0 = Math.hypot(2 * H0.w, 2 * (H0.h - WALL)) / 2;
+  assert.ok(Math.abs(gk[0] - 0.25 * Rh0) < 1e-6 && Math.abs(gk[1] - Rh0 / 32) < 1e-6 && Math.abs(gk[2] - 0.7 * Rh0) < 1e-6, 'every 0.25 Rh, a texel wide, from 0.7 Rh');
+}
+
+// B11 (Fable B10, the forge's floating plate): a lit face ('f', a lit window) takes half the distance fog only (D13), the
+// smog by height whole, as its body: under the smog a lit face drowned with its building, not floating on its own
+{
+  const fsB = frame(makeHall3D, 1).find(l => l.startsWith('shaderSource') && l.includes('uniform sampler2D codes'));
+  assert.ok(/float fh = 1\.0 - smoothstep\(fogY\.y, fogY\.x, wp\.y\), fd = 1\.0 - exp\(-length\(vp - eyeV\) \/ fogD\);/.test(fsB), 'the two fogs apart');
+  assert.ok(/float f = max\(fh, fd \* lift\);/.test(fsB), 'lift on the distance fog only');
+  assert.ok(/o = vec4\(mix\(c, haze, f\), 1\.0\);/.test(fsB), 'no second lift on the whole');
+}
+// B12 (Antigravity P8, Orbital shot 3): under none, and under terrain (its first landmark closer), no landmark shows under the hall's floor, at the first view and at
+// the low pitch: each landmark box's corners projected by the real draw's camera (its last mvp, the hall's: at the
+// first view the vista's eye is the camera's), none below the floor's projected outline within its width
+{
+  for (const world of ['orbital', 'tower']) {
+  setTheme(world);
+  settings.backdrop = 'vista';
+  for (const H0 of [hallOf(0), { ...hallOf(0), w: 700, h: 600 }]) {
+  const U0 = 2 * H0.w, V0 = 2 * (H0.h - WALL), lb = landBoxesOf(U0, V0);
+  assert.ok(lb.length > 0, 'Orbital has landmarks');
+  for (const pitch of [0.75, 0.6, 0.2]) { // 0.6: the default from round three (D22, worker L)
+    globalThis.location.search = `?yaw3d=0.55&pitch3d=${pitch}`;
+    localStorage.removeItem('adm.cam3d');
+    const { vals, c } = capture();
+    makeHall3D(c).draw({ hall: H0, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] }, new Map(), 1000);
+    const M = vals.filter(v => v[0] === 'uniformMatrix4fv').at(-1)[3];
+    const ndc = ([x, y, z]) => { const cl = [0, 1, 3].map(r => M[r] * x + M[4 + r] * y + M[8 + r] * z + M[12 + r]); return cl[2] > 0 ? [cl[0] / cl[2], cl[1] / cl[2]] : null; };
+    const fl = [[0, 0, 0], [U0, 0, 0], [U0, 0, V0], [0, 0, V0]].map(ndc), xs = fl.map(p => p[0]);
+    const lower = x => Math.min(...fl.map((p, k) => [p, fl[(k + 1) % 4]]).filter(([p, q]) => (x - p[0]) * (x - q[0]) <= 0 && p[0] !== q[0]).map(([p, q]) => p[1] + ((q[1] - p[1]) * (x - p[0])) / (q[0] - p[0])));
+    let under = 0;
+    for (let k = 0; k < lb.length; k += 12) for (const dx of [0, 1]) for (const dy of [0, 1]) for (const dz of [0, 1]) {
+      const q = ndc([lb[k] + dx * lb[k + 3], lb[k + 1] + dy * lb[k + 4], lb[k + 2] + dz * lb[k + 5]]);
+      if (q && Math.abs(q[0]) <= 1 && Math.abs(q[1]) <= 1 && q[0] > Math.min(...xs) && q[0] < Math.max(...xs) && q[1] < lower(q[0])) under++;
+    }
+    assert.equal(under, 0, `${world}, hall ${U0}x${V0}, pitch ${pitch}: ${under} landmark corners under the floor`);
+  }
+  }
+  }
+  globalThis.location.search = '';
+  localStorage.removeItem('adm.cam3d');
+  setTheme('tier2');
+}
+// B13 (worker T: a body of one hour, its other half clear in the atlas): the sky shader weighs a body by its texel's
+// alpha mixed by night, so a clear night texel draws nothing at night and the whole body by day, fading through dusk.
+// The blend is read from the real shader's source and evaluated on one channel (rgb as r).
+{
+  const fsV = frame(makeHall3D, 1).find(l => l.startsWith('shaderSource') && l.includes('uniform int space'));
+  const m = fsV.match(/vec4 b = mix\(cd, cn, night\);(?: *\/\/[^\n]*)?\s*if \(b\.a > ([\d.]+)\) c = mix\(c, ([^;]+), ([^;]+)\);/);
+  assert.ok(m, 'the blend weighs the mixed alpha');
+  const js = x => x.replace(/\.rgb/g, '.r').replace(/(\d)\.0\b/g, '$1');
+  const blend = (c, cd, cn, night, vis = 1) => {
+    const b = { a: cd.a + (cn.a - cd.a) * night };
+    if (!(b.a > +m[1])) return c;
+    const X = Function('cd', 'cn', 'night', 'b', `return ${js(m[2])};`)(cd, cn, night, b), w = Function('vis', 'b', `return ${js(m[3])};`)(vis, b);
+    return c + (X - c) * w;
+  };
+  const sun = { r: 0.8, a: 1 }, none = { r: 0, a: 0 }, moon = { r: 0.3, a: 1 };
+  assert.ok(Math.abs(blend(0.1, sun, none, 0) - 0.8) < 1e-9, 'a day-only body whole by day');
+  assert.ok(Math.abs(blend(0.1, sun, none, 1) - 0.1) < 1e-9, 'and nothing at night (no black disc)');
+  const dusk = blend(0.1, sun, none, 0.5);
+  assert.ok(dusk > 0.1 && dusk < 0.8 && Math.abs(dusk - (0.1 + (0.8 - 0.1) * 0.5)) < 1e-9, 'faded through dusk, its own colour');
+  assert.ok(Math.abs(blend(0.1, sun, moon, 0.5) - 0.55) < 1e-9 && Math.abs(blend(0.1, sun, moon, 1) - 0.3) < 1e-9, 'a body of both hours: its day and night colours mixed, whole');
+  assert.ok(Math.abs(blend(0.1, none, moon, 0) - 0.1) < 1e-9, 'a night-only body: nothing by day');
+}
 console.log('vista3d: ok');

@@ -163,3 +163,45 @@ assert.equal(themeOf('s', { format: 1, name: 'S', base: 'tier2', bands: [] }, fl
 assert.equal(themeOf('s', { format: 1, name: 'S', base: 'tier2', bands: [], vista3d: 'towers' }, flatBase).vista3d, 'towers', 'a style may set its own');
 assert.equal(themeOf('s', { format: 1, name: 'S', base: 'tier2', bands: [] }, TIER_II).vista3d, undefined, 'unset: the default (towers) is the reader\'s');
 console.log('themepack vista3d ok');
+
+// The hall's base (spec D23, plan 2026-12-19-vista-r3-base.md): `plinth` one of the four archetypes, `crown` one known
+// name or a list of them, `seaGrid` a boolean; every built-in theme.json names its own; a style keeps its base's
+{
+  const { PLINTHS, CROWNS, DRESS } = await import('./themepack.js');
+  assert.deepEqual(PLINTHS, ['bastion', 'deck', 'crag', 'station']);
+  for (const p of PLINTHS) assert.deepEqual(checkTheme({ ...ok, plinth: p }, { bases }), [], `plinth: ${p}`);
+  assert.deepEqual(checkTheme({ ...ok, plinth: 'spire' }, { bases }), ['plinth: must be "bastion", "deck", "crag" or "station"']);
+  assert.deepEqual(checkTheme({ ...ok, plinth: 3 }, { bases }), ['plinth: must be "bastion", "deck", "crag" or "station"']);
+  assert.deepEqual(checkTheme({ ...ok, crown: CROWNS[0] }, { bases }), [], 'crown: a name');
+  assert.deepEqual(checkTheme({ ...ok, crown: [...CROWNS, ...DRESS] }, { bases }), [], 'crown: a list of every known name');
+  assert.deepEqual(checkTheme({ ...ok, crown: [] }, { bases }), [], 'crown: none');
+  assert.deepEqual(checkTheme({ ...ok, crown: 'halo' }, { bases }), ['crown: unknown crown "halo"']);
+  assert.deepEqual(checkTheme({ ...ok, crown: ['braziers', 'halo', 4] }, { bases }), ['crown: unknown crown "halo"', 'crown: unknown crown 4']);
+  assert.deepEqual(checkTheme({ ...ok, crown: { a: 1 } }, { bases }), ['crown: must be a crown name or a list of them']);
+  assert.deepEqual(checkTheme({ ...ok, seaGrid: true }, { bases }), [], 'seaGrid: true');
+  assert.deepEqual(checkTheme({ ...ok, seaGrid: 'yes' }, { bases }), ['seaGrid: must be true or false']);
+  const w = themeOf('x', { format: 1, name: 'X', world: 'w40k', plinth: 'deck', crown: ['glyphs'], seaGrid: true });
+  assert.deepEqual([w.plinth, w.crown, w.seaGrid], ['deck', ['glyphs'], true], 'a world theme keeps its own');
+  const b = { ...TIER_II, plinth: 'deck', crown: ['blades'], seaGrid: true };
+  const s = themeOf('s', { format: 1, name: 'S', base: 'tier2', bands: [] }, b);
+  assert.deepEqual([s.plinth, s.crown, s.seaGrid], ['deck', ['blades'], true], 'a style inherits its base\'s');
+  const s2 = themeOf('s', { format: 1, name: 'S', base: 'tier2', bands: [], plinth: 'crag', crown: 'roots', seaGrid: false }, b);
+  assert.deepEqual([s2.plinth, s2.crown, s2.seaGrid], ['crag', 'roots', false], 'a style may set its own');
+  const s3 = themeOf('s', { format: 1, name: 'S', base: 'tier2', bands: [] }, TIER_II);
+  assert.ok(!('plinth' in s3) && !('crown' in s3) && !('seaGrid' in s3), 'unset: the defaults are the reader\'s');
+  // every shipped world theme that has a vista3d mode or a vista names its base (no reliance on the defaults), with a
+  // valid check; the shipped themes' folders read from ui/art/themes.json (the live list)
+  const ids = JSON.parse(readFileSync(new URL('./art/themes.json', import.meta.url), 'utf8'));
+  const list = Array.isArray(ids) ? ids : ids.themes ?? Object.keys(ids);
+  let named = 0;
+  for (const id of list) {
+    let json; try { json = JSON.parse(readFileSync(new URL(`./art/${id}/theme.json`, import.meta.url), 'utf8')); } catch { continue; }
+    if (id === 'synth') continue; // worker S's (Sunset Drive's switch to terrain): its keys come with that branch
+    assert.ok(PLINTHS.includes(json.plinth), `${id}: names its plinth`);
+    assert.ok(json.crown !== undefined, `${id}: names its crown`);
+    assert.deepEqual(checkTheme({ ...ok, plinth: json.plinth, crown: json.crown }, { bases }), [], `${id}: its base checks`);
+    named++;
+  }
+  assert.ok(named >= 12, `every shipped world but synth checked (${named})`);
+}
+console.log('themepack base ok');

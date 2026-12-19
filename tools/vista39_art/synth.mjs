@@ -3,8 +3,8 @@
 // its drawn views as a visual hull (ui/vox3d.js hull):
 //   hotel   the mid layer's landmark in the round: a podium, a banded shaft, a setback crown, the rooftop sign (lit dots
 //           on a dark board, a thin slab seen from the side), a mast with a light on its tip
-//   pylon   a roadside sign tower: a slim shaft carrying a big sign box (an arrow of lit blocks on its front) and a
-//           smaller box above it
+//   corona  the striped setting sun as a voxel disc behind the hall (round three, D24; it replaced the roadside pylon,
+//           which the hall's crown now carries)
 //   deco    a stepped tower: five setbacks under ledges, dark fins up its faces, a needle with a light
 // Chars: the vista slots ('1' trim and fins, '2' body: the 3D view shades it by face, '4' ledges and roofs), 'w' a
 // window (whole 2x2 cells on the even grid, the lit hash's cell) and 'f' (always lit), under 1.5 % of a view's ink.
@@ -53,21 +53,25 @@ function hotel() {
   return { 'hotel S': S.rows(), 'hotel E': E.rows() };
 }
 
-function pylon() {
-  const H = 100, S = new View(26, H), E = new View(8, H);
-  for (const V of [S, E]) {
-    span(V, 4, 0, 57, '2'); span(V, 6, 0, 3, '1'); // the shaft on its footing
-    for (let z = 10; z < 57; z += 8) span(V, 4, z, z, '1');
-    span(V, V === S ? 26 : 6, 58, 83, V === S ? '1' : '2'); // the sign box: a dark frame (front), its side
-    if (V === S) span(V, 22, 60, 81, '2');
-    span(V, 4, 84, 86, '1');
-    span(V, V === S ? 14 : 6, 87, 94, '2'); span(V, V === S ? 14 : 6, 95, 95, '4');
-    span(V, 2, 96, H - 2, '1'); span(V, 2, H - 1, H - 1, 'f');
+// The striped setting sun (spec D24), in 3D a landmark: no sky body shows at the default pitch (the top ray 23° under
+// level), so the sun stands as a voxel disc. Named to sort first (vista3d.js landmarksOf), so it stands at LAND.start,
+// behind the hall from the first view. S: a disc R px round standing on its foot on the relief, cut by clear bands
+// that thicken downward, from 0.45 R over its centre (the 2D sun bands only its lower half: in 3D the hall hides that
+// half); E: a slab D px deep inking the same rows, so the bands cut through. Amber over its centre and rose under it
+// (slots 6, 7, read by the landmark pass; slot '4', the haze's colour, would fog away).
+function corona() {
+  const R = 47, D = 4, H = 2 * R + 2, W = 2 * R + 2, cz = R, S = new View(W, H), E = new View(D, H);
+  const gaps = new Set();
+  // the bands from 0.45 R over the centre down (in 3D the hall hides the disc's lower half), each gap a row thicker
+  for (let y = -Math.round(R * 0.45), g = 2, b = 9; y < R; y += g + b, g++, b = Math.max(3, b - 1)) for (let k = 0; k < g; k++) gaps.add(y + b + k);
+  for (let z = cz - R; z <= cz + R; z++) {
+    if (gaps.has(cz - z)) continue;
+    const half = Math.sqrt(Math.max(0, (R + 0.3) ** 2 - (z - cz) ** 2));
+    if (half < 1) continue;
+    S.fill(Math.ceil(W / 2 - half), Math.floor(W / 2 - 1 + half), z, z, z < cz ? '6' : '7');
+    E.fill(0, D - 1, z, z, '4');
   }
-  // the arrow on the box's front, pointing down to the road: a shaft and a head of lit blocks, a dark ring round it
-  const arrow = [[12, 76], [13, 76], [12, 73], [13, 73], [12, 70], [13, 70], [10, 67], [15, 67], [11, 66], [14, 66], [12, 65], [13, 65]];
-  for (const [x, z] of arrow) S.set(x, z, 'f');
-  return { 'pylon S': S.rows(), 'pylon E': E.rows() };
+  return { 'corona S': S.rows(), 'corona E': E.rows() };
 }
 
 function deco() {
@@ -86,4 +90,4 @@ function deco() {
   return { 'deco S': views[0].rows(), 'deco E': views[1].rows() };
 }
 
-export default () => ({ ...hotel(), ...pylon(), ...deco() });
+export default () => ({ ...corona(), ...hotel(), ...deco() });

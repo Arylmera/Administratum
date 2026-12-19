@@ -2,6 +2,8 @@
   "format": 1,
   "name": "Corpo Tower",
   "base": "cyber",
+  "plinth": "deck",
+  "crown": ["aviation", "logo"],
   "bands": [
     { "hue": [300, 345], "to": 356, "sat": 1, "light": -0.04 },
     { "hue": [260, 300], "to": 352, "sat": 0.9, "light": -0.06 },

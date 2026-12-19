@@ -2,6 +2,8 @@
   "format": 1,
   "name": "Orbital Station",
   "world": "space",
+  "plinth": "station",
+  "crown": ["thrusters"],
   "vista3d": "none",
   "art": [
     "scribe",
