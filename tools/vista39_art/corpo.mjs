@@ -5,8 +5,8 @@
 // plan would cut the roof open.
 //   rival    the rival corporation's tower, the tallest: a ribbed glass shaft, two setbacks, a dark crown band with
 //            its lit logo on the front, a crown of chrome fins stepping in, a needle
-//   helipad  a slim tower carrying a helipad deck cantilevered past it on four corner struts, its edge lights lit, a
-//            stair hut on the deck
+//   helipad  a slim tower carrying a helipad deck cantilevered past it on a stepped corbel (struts drawn in S and E
+//            would carve as plates, not struts), its edge lights lit, a stair hut on the deck
 //   mast     a broadcast tower: a shaft, a setback, a ring deck, a lattice antenna tapering to a lit beacon
 // Chars: the vista slots ('1' dark trim and partings, '2' the glass: the 3D view shades it by face, roofs in slot 4,
 // '4' chrome ledges), 'w' a window, 'f' lit (a logo, edge lights, the beacon: under 1.5 % of a view's ink); windows
@@ -53,8 +53,7 @@ function helipad() {
   const U = 48, V = 48, H = 128, r = rnd(19), views = { S: new View(U, H), E: new View(V, H) };
   for (const [k, W] of Object.entries(views)) {
     block(W, r, 13, 34, 0, 105, 0.45, 2);
-    for (let i = 0; i < 12; i++) { W.set(12 - i, 106 + i, '1'); W.set(35 + i, 106 + i, '1'); W.set(13 - i, 106 + i, '1'); W.set(34 + i, 106 + i, '1'); } // the corner struts
-    W.fill(13, 34, 106, 117, '2'); // the stem up to the deck
+    for (let z = 106, k = 1; z < 118; z += 2, k += 2) { W.fill(13 - k, 34 + k, z, z + 1, '2'); W.fill(13 - k, 34 + k, z, z, '1'); } // the corbel stepping out to the deck, a dark edge on each step
     W.fill(0, 47, 118, 118, '1'); W.fill(0, 47, 119, 120, '4'); // the deck: its dark underside, the pad
     if (k === 'S') { W.fill(0, 1, 119, 119, 'f'); W.fill(46, 47, 119, 119, 'f'); } // the edge lights
     W.fill(30, 37, 121, 125, '1'); W.fill(29, 38, 126, 126, '4'); // the stair hut, to one side
