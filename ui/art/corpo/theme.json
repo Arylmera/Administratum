@@ -8,9 +8,15 @@
     { "hue": [210, 260], "to": 0, "sat": 0.12 },
     { "hue": [165, 210], "to": 210, "sat": 0.1, "light": 0.2 }
   ],
-  "art": ["breakout", "roomcog", "cimain"],
+  "art": ["breakout", "roomcog", "cimain", "vista"],
   "px": { "7": "#302d2b", "8": "#342f2e", "9": "#3d3835", "H": "#231718", "K": "#2f2b28" },
-  "ink": { "lampDead": "#1c1d20" },
+  "ink": {
+    "lampDead": "#1c1d20",
+    "vistaDay": { "1": "#141213", "2": "#1c1a1a", "3": "#272323", "4": "#454140", "sky": ["#181415", "#4a3b33"], "haze": "#3d3431", "deep": "#0a0909", "lit": "#c4bba8" },
+    "vistaNight": { "1": "#060505", "2": "#0a0909", "3": "#100f0f", "4": "#211f1e", "sky": ["#040404", "#100d0c"], "haze": "#191615", "deep": "#020202", "lit": "#8a8272" },
+    "windowVistaDay": { "u": "#352d2a", "v": "#352d2a", "g": "#352d2a", "x": "#352d2a" },
+    "windowVistaNight": { "u": "#0e0c0c", "v": "#0e0c0c", "g": "#0e0c0c", "x": "#0e0c0c" }
+  },
   "ui": {
     "--focus-paper": "#ff3e4a",
     "--chart-red": "#dd3d28",
