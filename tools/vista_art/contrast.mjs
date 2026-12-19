@@ -49,7 +49,8 @@ function house(r, bw, H) {
   let i = 0;
   for (; i < wallH; i++) S.row(i, 0, i > 0 && i % 9 === 8 ? 'l'.repeat(bw) : wallRow(bw));
   S.row(i++, -1, 'l'.repeat(bw + 2)); // the eaves
-  for (let w = bw; w >= 2; w -= 2) for (let k = 0; k < (crow ? 3 : 2); k++) centre(S, i++, bw, crow && k === 2 ? 'l'.repeat(w) : roofRow(w));
+  // a crow-stepped gable is the facade stepping in, each step capped; a steep one a pitched roof
+  for (let w = bw; w >= 2; w -= 2) for (let k = 0; k < (crow ? 3 : 2); k++) centre(S, i++, bw, crow ? (k === 2 ? 'l'.repeat(w) : wallRow(w)) : roofRow(w));
   centre(S, i++, bw, 'dd'); centre(S, i, bw, 'll');
   return S.done();
 }
@@ -84,8 +85,10 @@ function chapel(r, bw, H) {
 
 // A column of smoke from a fire at its foot: the fire (fireH rows, fireW wide at the base), then the smoke widening as
 // it rises and leans, lit on its left, its shade on the right, darker bands where it rolls; it thins at the top.
+// All smoke leans with one wind (WIND), billowing out and in as it rises.
+const WIND = 1;
 function smoke(r, H, fireW, fireH) {
-  const S = new Shape('smoke'), cx = fireW / 2, ph = r() * 6.28, lean = (r() < 0.5 ? -1 : 1) * int(r, 4, 12), top = int(r, 8, 14);
+  const S = new Shape('smoke'), cx = fireW / 2, ph = r() * 6.28, ph2 = r() * 6.28, lean = WIND * int(r, 3, 9), top = int(r, 9, 16);
   for (let i = 0; i < fireH; i++) {
     const w = Math.max(2, fireW - 2 * Math.floor((i * fireW) / (2 * fireH)) + (i && r() < 0.3 ? -2 : 0));
     S.row(i, Math.round(cx - w / 2), 'f'.repeat(w));
@@ -93,13 +96,14 @@ function smoke(r, H, fireW, fireH) {
   let prev = null;
   for (let i = fireH; i < H; i++) {
     const t = (i - fireH) / (H - fireH);
-    let w = Math.round(3 + t * top);
-    if (i >= H - 4) w = Math.max(3, w - 2 * (i - (H - 5)));
-    let c = Math.round(cx + lean * t * t + 1.5 * Math.sin(i * 0.11 + ph) - w / 2);
+    let w = Math.round(3 + Math.sqrt(t) * top + (1 + 2 * t) * Math.max(0, Math.sin(i * 0.33 + ph2))); // the billows grow as it rises
+    if (i >= H - 7) w = Math.max(3, w - Math.round(((i - (H - 8)) ** 2) / 4)); // a rounded head
+    w += int(r, -1, 1); // ragged edges
+    let c = Math.round(cx + lean * t ** 1.6 + Math.sin(i * 0.09 + ph) - w / 2) + (r() < 0.25 ? int(r, -1, 1) : 0);
     // keep each row touching the one below (the plume never parts)
     if (prev) c = Math.min(Math.max(c, prev[0] - w + 1), prev[1]);
-    const roll = (i + Math.round(3 * Math.sin(ph + i * 0.3))) % 9 === 0;
-    S.row(i, c, Array.from({ length: w }, (_, x) => (roll ? (x === 0 ? 'k' : 'K') : x < Math.ceil(w * 0.6) ? 'k' : 'K')).join(''));
+    const roll = Math.sin(i * 0.33 + ph2) < -0.85; // the waist between two billows, in shade
+    S.row(i, c, Array.from({ length: w }, (_, x) => (roll ? (x === 0 ? 'k' : 'K') : x < Math.ceil(w * 0.45) ? 'k' : 'K')).join(''));
     prev = [c, c + w - 1];
   }
   return S.done();
@@ -124,7 +128,7 @@ function gibbetTop(S, x0, pw, top, arm, side, cw, ch) {
 
 // A gibbet: a post on a foot, an arm, the cage.
 function gibbet(r, H, side, pw = 3) {
-  const S = new Shape('gibbet'), arm = int(r, 7, 10), cw = Math.min(arm - 1, int(r, 4, 6)), ch = Math.min(arm - 2, int(r, 5, 6));
+  const S = new Shape('gibbet'), big = pw > 2, arm = big ? int(r, 12, 15) : int(r, 6, 8), cw = big ? 8 : 4, ch = cw;
   for (let i = 0; i < H; i++) S.row(i, 0, i < 3 ? 'l'.repeat(pw) : wallRow(pw));
   S.row(0, -2, 'l'.repeat(pw + 4)); S.row(1, -1, 'l'.repeat(pw + 2));
   gibbetTop(S, 0, pw, H - 1, arm, side, cw, ch);
@@ -193,16 +197,17 @@ const merlon = () => new Shape('merlon').row(0, 0, 'lll').row(1, 0, 'lll').row(2
 
 // A pyre (near): a pile of faggots, the stake, the flames, the smoke.
 function pyre(r, H) {
-  const S = new Shape('pyre'), pw = 14, sm = smoke(r, H - 4, 10, 0), cx = pw / 2;
+  const S = new Shape('pyre'), pw = 16, sm = smoke(r, H - 4, 10, 0), cx = pw / 2;
   for (let i = 0; i < 4; i++) { const w = pw - [0, 0, 2, 4][i]; S.row(i, (pw - w) / 2, Array.from({ length: w }, (_, x) => (i === 3 ? 'e' : (x + i) % 3 === 0 ? 'd' : 'B')).join('')); }
-  const fl = [10, 10, 8, 8, 8, 6, 6, 4, 4, 2];
+  // the flames: tongues licking up the stake, off centre, the stake dark in them and standing above them
+  const fl = [[12, 0], [14, 0], [12, -1], [11, 1], [9, -1], [10, 1], [7, -1], [6, 2], [5, -2], [4, 2], [3, -2], [2, 1]];
   for (let k = 0; k < fl.length; k++) {
-    const w = fl[k] + (k > 0 && k < 8 && r() < 0.35 ? -2 : 0), s = [...'f'.repeat(w)];
-    if (k < 8) { s[(w >> 1) - 1] = 'd'; s[w >> 1] = 'd'; } // the stake in the fire
-    S.row(4 + k, cx - w / 2, s.join(''));
+    const [w0, sh] = fl[k], w = Math.max(2, w0 + (k > 1 && r() < 0.3 ? -1 : 0)), x0 = Math.round(cx - w / 2) + sh, s = [...'f'.repeat(w)];
+    S.row(4 + k, Math.min(x0, cx - 1), (x0 > cx - 1 ? 'd'.repeat(x0 - cx + 1) : '') + s.join('') + 'd'.repeat(Math.max(0, cx + 1 - (x0 + w))));
   }
-  // the smoke from the flames' tip up (its own fire rows dropped)
-  const base = 4 + fl.length;
+  for (let k = 0; k < 4; k++) S.row(4 + fl.length + k, cx - 1, k === 1 ? 'ee' : 'dd'); // the stake's top
+  // the smoke from over the stake (its own fire rows dropped)
+  const base = 4 + fl.length + 4;
   sm.rows.forEach((o, k) => { if (base + k < H) S.row(base + k, cx - 5 + sm.ox + o.l, o.s); }); // smoke()'s x 5 is its axis
   return S.done();
 }
@@ -280,7 +285,7 @@ function mid() {
   const placed = layout(W, i => {
     if (i === at) return { ...tribunal(30, 104), kind: 'tribunal' };
     if (smokes.has(i)) return { ...smoke(r, int(r, 70, 96), 6, 4), kind: 'smoke' };
-    const k = last !== 'merlon' && last !== 'smoke' && r() < 0.28 ? 'merlon' : pick(r, ['house', 'house', 'house', 'watch', 'house', 'chapel', 'watch']);
+    const k = last !== 'merlon' && last !== 'smoke' && r() < 0.45 ? 'merlon' : pick(r, ['house', 'house', 'house', 'watch', 'house', 'chapel', 'watch']);
     last = k;
     if (k === 'merlon') return { ...merlon(), kind: k };
     if (k === 'watch') return { ...watch(r, even(r, 8, 10), int(r, 52, 80)), kind: k };
@@ -323,7 +328,7 @@ function near() {
     paint(L, p, ink, face, hz);
     if (p.kind === 'pyre') { // the glow on the ground, fading out from under the pile
       const base = p.rows[0], x0 = p.x0 + base.l - 3, w = base.s.length + 6;
-      for (let y = hz; y < hz + 4; y++) for (let x = x0 + (y - hz); x < x0 + w - (y - hz); x++) if (y === hz || (x + y) % (y - hz + 1) === 0) L.set(x, y, ink.f);
+      for (let y = hz; y < hz + 3; y++) for (let x = x0 + 2 * (y - hz); x < x0 + w - 2 * (y - hz); x++) if (y === hz || (x + y) % 2 === 0) L.set(x, y, ink.f);
     }
   }
   windows(L, r, face, () => 0.5);
