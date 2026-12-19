@@ -23,3 +23,18 @@ Write set: `tools/vista_art.mjs`, `tools/vista_art/*`, `ui/art/vista.png`, `ui/a
 | G2 aspect | each run stands on one contiguous base (row horizon - 1), its height over that base width from 3 to 8; at least 10 / 8 / 5 runs in far / mid / near | a wide low block; a 1 px needle alone |
 | G3 windows | every `w` pixel lies in a whole 2x2 cell on the even grid (the lit hash's cell, `vista.js`); far and low use only slots 1-2 and no `w`; mid and near 3-4 slots and `w`; `w` denser below the horizon than above | shift one window by 1 px; a `w` in far |
 | G4 seam | `checkVista` (existing) | already proven in phase 1 |
+
+## As built
+
+- Gates added beyond the table (advisor, coordinator-approved contract): **one contiguous span per row** above the
+  horizon inside each spire (the 3D extruder relies on it); at least 4 % of the ink above the horizon is windows (mid,
+  near); the density rule is measured per spire, lower third against the rest, above the horizon (where the glass and
+  the 3D towers show it), not against the band below the horizon.
+- Perturbations, each red on its own gate then restored from git: bridge two mid spires (one base), ink in near's column
+  0 (seam columns), a 20 px wide far block (aspect 1:1.6), a 1 px far needle (aspect 1:40), a 1 px pinnacle beside a mid
+  spire (one span), a near window shifted 1 px (2x2 cell), a `w` in far (two shades, no window), every mid window above
+  the horizon removed (4 % floor), near's lower-third windows moved up (density), a far mast 1 column from a spire (gap),
+  far cut to 3 spires (count).
+- Deltas from the spec: near's gantries are arms cantilevered from one spire on a corbel, not a bar across the layer
+  (a bar would join the towers into one wall in 3D); chains hang against the shaft face, not free; the aquila's two heads
+  are one span parted by a darker shade. `ui/flathall.test.mjs` FLAT_VISTA re-recorded for tier2 (coordinator-approved).
