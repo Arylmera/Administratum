@@ -32,6 +32,7 @@ const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v); // what t
 // The keys a theme may set in px, ink and light: Ordo Administratum's, resolved.
 const REF = resolve(TIER_II), KNOWN = Object.fromEntries(['px', 'ink', 'light'].map(p => [p, new Set(Object.keys(REF[p]))]));
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+const VISTA = ['vistaDay', 'vistaNight']; // the ink keys checkTheme wants whole
 const kind = v => Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v;
 
 // A pack's theme `id` with its json, given the pack's scope: the ids a pack names in itself take the scope
@@ -83,11 +84,22 @@ export function checkTheme(json, { bases = new Set(), worlds = new Set(Object.ke
   const one = k => k.length === 1;
   if (json.notes !== undefined && typeof json.notes !== 'string' && !(Array.isArray(json.notes) && json.notes.every(n => typeof n === 'string')))
     bad.push('notes: must be a text or an array of texts');
+  // A vista ink is whole (resolve merges ink one key deep: a partial one would lose the rest): slot '1' and any of
+  // the one-character slots, a sky of two colours, haze, deep and lit, every value #rrggbb.
+  const vista = (where, v) => {
+    if (!isObj(v)) return bad.push(`${where}: must be an object`);
+    for (const k of ['1', 'sky', 'haze', 'deep', 'lit']) if (!Object.hasOwn(v, k)) bad.push(`${where}.${k}: required`);
+    for (const [k, c] of Object.entries(v)) {
+      if (k === 'sky') { if (!(Array.isArray(c) && c.length === 2 && c.every(isHex))) bad.push(`${where}.sky: must be two #rrggbb colours`); }
+      else if (k.length !== 1 && !['haze', 'deep', 'lit'].includes(k)) bad.push(`${where}.${k}: unknown key (a slot is one character)`);
+      else if (!isHex(c)) bad.push(`${where}.${k}: not a #rrggbb colour`);
+    }
+  };
   if (json.px !== undefined) colours('px', json.px, k => KNOWN.px.has(k), isHex);
   if (json.ink !== undefined) { // a colour, or a set of them by slot or position (windowDay, lamp)
     const shade = v => isColour(v) || (v && typeof v === 'object' && Object.values(v).every(shade));
     if (!isObj(json.ink)) bad.push('ink: must be an object');
-    else for (const [k, v] of Object.entries(json.ink)) if (!KNOWN.ink.has(k)) bad.push(`ink.${k}: unknown key`); else if (!shade(v)) bad.push(`ink.${k}: not a colour`);
+    else for (const [k, v] of Object.entries(json.ink)) if (!KNOWN.ink.has(k)) bad.push(`ink.${k}: unknown key`); else if (VISTA.includes(k)) vista(`ink.${k}`, v); else if (!shade(v)) bad.push(`ink.${k}: not a colour`);
   }
   if (json.light !== undefined) colours('light', json.light, k => KNOWN.light.has(k));
   if (json.sash !== undefined && !(Array.isArray(json.sash) && json.sash.every(isHex))) bad.push('sash: must be an array of #rrggbb colours');

@@ -50,6 +50,33 @@ for (const id of Object.keys(THEMES)) {
   for (const r of ['high', 'standard', 'novice']) for (const [k, v] of [...flat(t.rank[r].robe), ...flat(t.rank[r].adept)]) assert.match(v, COLOR, `${id}: rank ${r} ${k}`);
 }
 
+// The vista inks: four slots, a two-colour sky, haze, deep and lit, all #rrggbb, in every theme. The spec's
+// restraint rule: no red light (day and night), and at night lit windows dimmer than the hall's flame.
+const VISTA_KEYS = ['1', '2', '3', '4', 'deep', 'haze', 'lit', 'sky'];
+const HEX = /^#[0-9a-f]{6}$/;
+const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const luma = h => { const [r, g, b] = rgbOf(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+assert.equal(tier.ink.vistaDay.lit, '#e9e2c4');
+assert.deepEqual(tier.ink.vistaNight.sky, ['#0b0d14', '#1d2029']);
+// Night keeps Ordo Administratum's vista inks under a lavender flame no brighter than them: its own
+// vista inks come with the phase 2 palette. The set is exact, so a theme that newly breaks the rule, or one fixed,
+// turns this red.
+const OUTSHINE = new Set(['night']), outshine = new Set();
+for (const id of Object.keys(THEMES)) {
+  const t = resolve(THEMES[id]);
+  for (const v of ['vistaDay', 'vistaNight']) {
+    const ink = t.ink[v];
+    assert.deepEqual(Object.keys(ink).sort(), VISTA_KEYS, `${id}: ink.${v} keys`);
+    assert.ok(Array.isArray(ink.sky) && ink.sky.length === 2, `${id}: ink.${v}.sky is a pair`);
+    for (const [k, c] of flat(ink)) assert.match(c, HEX, `${id}: ink.${v}.${k}`);
+    const [r, g] = rgbOf(ink.lit);
+    assert.ok(g >= 0.55 * r, `${id}: ink.${v}.lit ${ink.lit} is not red`);
+    if (v === 'vistaNight' && luma(ink.lit) >= luma(t.ink.flame)) outshine.add(id);
+  }
+}
+assert.deepEqual([...outshine].sort(), [...OUTSHINE].sort(), 'at night a lit vista window is dimmer than the theme\'s flame (but the known phase 2 themes)');
+assert.ok(luma(tier.ink.vistaNight.lit) < luma(tier.ink.flame), 'Ordo Administratum: lit dimmer than its flame');
+
 // Switching: the T objects stay, their colours change, listeners and themed() follow; unknown ids fall back.
 const ink = T.ink, seen = [];
 const off = onTheme(t => seen.push(t.id));
