@@ -166,3 +166,54 @@ Spec: "Round three" D22-D25, D24 for this world. Base: `vista-p1` at 6387f97. Wr
 | G3 landmarks on the plateaus (TR5) | `node ui/vista3d.test.mjs` (setTheme synth in a throwaway copy) | lift a landmark's `y` |
 | G4 checkVista (seam, `f` share, sky dark) | `node ui/art.test.mjs` | as round two P1-P3 |
 | G5 instance budget | the 3D view's instance count, measured | none: a measurement |
+
+### Round three as built
+
+- `theme.json`: `vista3d` `terrain`; worker B's keys `plinth` `crag`, `crown` `pylons`, `seaGrid` `true` (last commit:
+  the theme check rejects them until B's `themepack.js` merges).
+- `far`: one range of overlapping peaks over rolling foothills, periodic in W; the wire in `5` as before. `mid`: a line
+  of mesas (flat tops, sides stepped every 2 rows) under the blocks, palms and hotel. `near`: a line of dunes under the
+  palms, diner, motel and lamps. The 2D look holds (39° day and night band seen).
+- `reliefCheck` in the generator; the same contract in `ui/art.test.mjs` `reliefOf` for every terrain world (tower,
+  vault, darwin, synth): 0 floating texels, seam within 3 rows; no clear column for `UNBROKEN` worlds (synth: tower's
+  near and darwin's mid leave holes on purpose, 399 and 29 columns). It found one floating merlon in Arcane Tower's mid
+  (x 167, row 25, over the keep's broken corner): removed in `tools/vista_art/tower.mjs` (write set widened by the
+  coordinator).
+- The sun (coordinator Q1 b): the landmark `corona` (`tools/vista39_art/synth.mjs`), a disc 96 px round, 4 deep, its
+  bands from 0.45 R over the centre down, standing on its plateau at `LAND.start` (behind the hall from the default
+  yaw); it replaced `pylon` (the hall's crown carries pylons). Slot `1`, not `4`: `4` (`#3a2a4a`) is the haze
+  (`#45304a`) once fogged and the disc vanished. Amber and rose (6, 7) once B's landmark pass reads those slots. The 2D
+  sky sun stays; its `el` went 12 -> 8 (3D only; it shows in no 3D frame at the default pitch, nor behind `deco` before).
+
+### Round three proofs
+
+| Gate | Perturbation | Result |
+|---|---|---|
+| G1 generator | a `5` 3 rows over far column 200 | throws "synth far: the texel at 200,.. floats" |
+| G1 generator | mid column 300 cleared above the horizon | throws "synth mid: column 300 clear above the horizon" |
+| G1 before the redraw | the round-two art | throws "synth far: column 0 clear above the horizon" |
+| art test reliefOf | sheet written past the generator, a floating `5` | exit 1 "synth vista far: 1 floating texels ..., first 200,26" |
+| art test reliefOf | sheet, mid column 300 cleared | exit 1 "synth vista mid: column 300 clear above the horizon" |
+| art test reliefOf | tower before the fix | exit 1 "tower vista mid: 1 floating texels ..., first 167,25" |
+| G2 | `vista3d` back to `towers` | exit 1 "synth vista far: columns 0 and 415 clear above the horizon" |
+| G3 TR5 (throwaway probe, synth) | corona lifted 0.3 Rh | "lift corona", "not on plateau corona" |
+
+Every sheet and file restored from git after each. Counts at the real hall (692 x 372): relief 8481 + landmarks 2121 +
+pillar 16 = 10618 boxes (the pilot towers world 11316; Arcane Tower 10291). Frame time orbiting at pitch 0.75 (239
+frames, 4 s): median 16.6 ms, p95 17.5 ms, 59.9 fps. Every `ui/*.test.mjs` and `orca-plugin/*.test.mjs` once, before
+B's keys: 63 passed, 0 failed.
+
+### Round three seen
+
+Served on 127.0.0.1:8467, rooms layout, n 12. Shots `%LOCALAPPDATA%\Temp\vista-p1\shots\r3-S-*`. Pass 1: terrain in,
+the wire invisible in 3D (slot 5 is ink 1 there), no sun at any pitch (behind `deco`). Pass 2: the corona behind the
+hall, striped, at pitch 0.2 day and night; at 0.75 only its lower rim shows (a dark wall from above); the relief at
+night shows one lit sign row, no window grid; 39° day and night: the band keeps its look; open layout 3D once; tower 39°
+and 3D after the merlon fix. Not seen: the grid and slots 5-7 (B's work, not merged here).
+
+### Round three deltas and open points
+
+- The sun shows at pitch 0.55 and lower, not at 0.75 (D22's mock decides the pitch).
+- The corona is slot 1 (dark silhouette), not the coordinator's slot 4 (fogs into the haze).
+- Relief faces carry the layers' `w` and `f` (kept for the 2D look): faint lit dots and a rare lit bar in 3D.
+- Switch the corona to slots 6 and 7 once B's landmark pass reads them.
