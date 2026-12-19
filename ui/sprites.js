@@ -81,7 +81,7 @@ export const FAMILIES39 = ['scribe39', 'adept39', 'magos39', 'skull39', 'watch39
 const missing = e => e.code === 'ENOENT' || /HTTP 404/.test(e.message);
 const EMPTY_SHEET = { frames: {}, anchors: {}, tiles: {}, meta: {} };
 const loadOptional = f => loadSheet(f).catch(e => { if (missing(e)) return EMPTY_SHEET; throw e; });
-const FAMILIES = ['scribe', 'adept', 'magos', 'watch', ...PROP_SHEETS, ...ROOM_SHEETS, ...FAMILIES39];
+const FAMILIES = ['scribe', 'adept', 'magos', 'watch', ...PROP_SHEETS, ...ROOM_SHEETS, ...FAMILIES39, 'vista'];
 const base = Object.fromEntries(FAMILIES.map((f, i) => [f, i]));
 const loaded = await Promise.all(FAMILIES.map(f => (FAMILIES39.includes(f) ? loadOptional(f) : loadSheet(f))));
 Object.keys(base).forEach((f, i) => { base[f] = loaded[i]; });
@@ -272,6 +272,11 @@ export const MAGOS39 = {}, MAGOS39_AT = {};
 export const SKULL39 = {}, SKULL39_AT = {};
 export const WATCH39 = {}, WATCH39_AT = {};
 export const MAILBOX39 = {}, MAILBOX39_AT = {};
+// The vista, the world outside the hall (spec 2026-12-19-vista-design.md): its layers, back to front, by layer
+// { rows, horizon } (horizon: the frame's row on the view's horizon, art px). Whole: the sheet of the folder that draws the
+// window (wallart.js pairs it the same way), never merged with the base's; empty for a theme whose own window has no vista.
+export const VISTA_LAYERS = ['far', 'mid', 'near', 'low'];
+export const VISTA = {};
 const walker39 = sheet => Object.fromEntries(DIRS39.map(d => [d, walk39(sheet, d)]));
 // How to build each family's export object from its (complete) sheet, and which [obj, at] pair to refill.
 const BUILD39 = {
@@ -311,6 +316,8 @@ function useArt(id) {
   refill(ADEPT, { ...walker(S.adept), marks: marksOf(S.adept.frames, n => own('adept', n, 'down 0')), rank: rankLayer('adept', S.adept.frames, same('adept')) }); refill(ADEPT_AT, { ...anchorsOf(S.adept), rank: rankAt('adept', 'down 0') });
   refill(MAGOS, { body: S.magos.frames.body, arm: S.magos.frames.arm, claw: own('magos', 'claw', 'body') ? S.magos.frames.claw : undefined }); refill(MAGOS_AT, anchorsOf(S.magos));
   refill(WATCH, { ...walker(S.watch), ring: S.watch.frames.ring }); refill(WATCH_AT, anchorsOf(S.watch));
+  const winDir = src('walls', 'WINDOW'), vista = winDir === 'walls' ? base.vista : themed[winDir.slice(0, winDir.indexOf('/'))]?.vista;
+  refill(VISTA, Object.fromEntries(VISTA_LAYERS.filter(l => vista?.frames[l]).map(l => [l, { rows: vista.frames[l], horizon: vista.anchors[l]?.horizon }])));
   for (const f of FAMILIES39) {
     const sheet = resolve39(f, themed[dir]?.[f], base[f], `theme '${id}'`), [obj, at] = EXPORT39[f], complete = Object.keys(sheet.frames).length > 0;
     refill(obj, complete ? BUILD39[f](sheet) : {});
