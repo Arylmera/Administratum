@@ -52,7 +52,9 @@ Antigravity P1, P3, P4. Worker L (Orca task `task_ee8dabba673e`), base `6387f97`
 - **Light numbers.** `AMB` 0.07 (the moon was 0.06), `NIGHT_TINT` 0.5, `FIG_LUM` 8 with `FILL` 0.04..0.25 (the fill
   is per world: what the ambient leaves short of 8 on the world's scribe art), `DAY_TINT` 0.25 capped by `CAST` 1.12
   (Orbital's blue haze tints less), `TURN` 25° (the plan said 45: at 45 the faces the first view sees kept 0.8 of
-  their daylight; 25 keeps 0.9), `SCREEN` 0.25. Lights keep the old candle's luminance in their own hue.
+  their daylight; 25 keeps 0.9), `SCREEN` 0.25. Lights keep the old candle's luminance in their own hue. The fill is
+  a floor, not an addition: a figure's light is `max(L, ambient + fill)`, so a scribe by a lamp is no brighter than
+  before and only a scribe in the dark is lifted.
 - **Screens.** A desk's slate is a recessed screen in every world, so a manned desk has two lights (candle, slate):
   `MAXL` 64 -> 96 (2 x 96 vec3 uniforms, under WebGL2's guaranteed 224).
 - **Strips.** The fix also shows the open plan's channels and sills in 3D (the same rule hid them).

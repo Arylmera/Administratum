@@ -46,8 +46,9 @@ const ADEPT_FIG = 1.1; // an adept's scale (vox3d.js FIG the scribes'): at FIG i
 const SEAT_V = 14, LAP = 8, SEAT = { seat: 12, front: SEAT_V };
 // The light on a surface (its colour vc, normal vn, world point wp) for the voxels and the floor alike (hallLight: the
 // uniforms' values): by day the sun and the sky, the sky's part tinted by the world (skyT); by night the ambient (amb,
-// the world's night haze), a figure's fill (fill, where fig is 1: a figure is never black) and every light (lp, nl of
-// them: a flame, a screen) in its own colour (lc). kind: 0 plain, 1 glows, 2 a window pane.
+// the world's night haze) and every light (lp, nl of them: a flame, a screen) in its own colour (lc), a figure's (fig
+// 1) light never under its ambient and fill (a floor, not an addition: a lamp-lit scribe as before, an unlit one
+// never black). kind: 0 plain, 1 glows, 2 a window pane.
 const LIGHT = `uniform vec3 sun; uniform vec3 skyT; uniform float night; uniform vec3 amb; uniform vec3 fill; uniform float fig;
 uniform int nl; uniform vec3 lp[${MAXL}]; uniform vec3 lc[${MAXL}];
 vec3 lit(vec3 vc, vec3 vn, vec3 wp, float kind) {
@@ -55,12 +56,13 @@ vec3 lit(vec3 vc, vec3 vn, vec3 wp, float kind) {
   vec3 day = vc * (skyT * (0.42 * sky + 0.30) + 0.55 * d);
   if (kind > 1.5) day = vc * 1.3; // a window pane, lit from outside
   if (night <= 0.0) return day;
-  vec3 L = amb * (0.6 + 0.4 * sky) + fig * fill;
+  vec3 a = amb * (0.6 + 0.4 * sky), L = a;
   for (int i = 0; i < ${MAXL}; i++) {
     if (i >= nl) break;
     vec3 r = lp[i] - wp; float dist = length(r);
     L += lc[i] * (0.25 + 0.75 * max(dot(vn, r / dist), 0.0)) * 0.9 / (1.0 + dist * dist / 500.0);
   }
+  if (fig > 0.5) L = max(L, a + fill); // a figure: never darker than its fill, no brighter where a lamp lights it
   vec3 dark = kind > 1.5 ? vc * 0.22 + vc * L : kind > 0.5 ? vc * 1.25 : vc * L;
   return mix(day, dark, night);
 }`;
