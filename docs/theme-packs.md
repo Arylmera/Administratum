@@ -311,7 +311,7 @@ gestures (below): the default art draws them for its own scribe, never for yours
 
 The vista is the world outside the hall: a city, a landscape, whatever your world looks out on. The app shows it
 through the windows' glass (a dark silhouette of the buildings behind each window), in the corners of the 2.5D view,
-and in the page margins around the hall. The 3D view does not show it yet. It is optional: a theme without one shows
+and in the page margins around the hall, and in the 3D view around the hall. It is optional: a theme without one shows
 the default vista or the riveted plates (see *Which vista shows* below). The player can always turn it off (Settings > Appearance > *Backdrop*: *Plates*).
 
 **The sheet.** `vista.png` + `vista.json` in your theme's folder, with `vista` in its `art`. It holds up to four

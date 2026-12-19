@@ -229,9 +229,8 @@ deltas" F1-F14 hold the details):
 - **The vignette.** The flat view keeps the plates' radial vignette, now over the `#vista` margins. The 39° margins
   have no vignette: the stage has no frame there and its corners are the vista too, so a vignette would outline the
   stage's rectangle (`hall.css` `html.iso #vista::after`).
-- **The window rule, for packs.** A theme's vista shows only when its windows come from the same art folder
-  (`sprites.js` follows the folder that draws `WINDOW`). A pack with its own vista but the default windows never
-  shows it: `tools/theme_pack.mjs check` warns (`vista: never shown`), and the guide says to add a `walls` sheet.
+- **The window rule, for packs** (phase 1; removed in phase 2 by D18: a theme's own vista always wins). A theme's
+  vista showed only when its windows came from the same art folder, and `tools/theme_pack.mjs check` warned.
 - **The night lit colour.** The night `lit` stays dimmer than the theme's flame (`ink.flame`) and never red
   (`theme.test.mjs`, every shipped theme, no exception since the darker inks). For packs it is
   art direction in the guide, not a check.

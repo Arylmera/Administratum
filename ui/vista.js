@@ -16,7 +16,7 @@ export const LIT_SHARE = { day: 0.01, night: 0.02 };
 export const GLASS_DARK = 0.45;
 export const REPEATS = 3;
 
-// The vista shows: the Vista setting, and the theme's window art has one (sprites.js VISTA, empty otherwise).
+// The vista shows: the Vista setting, and the theme resolves a vista (sprites.js VISTA, empty otherwise).
 export const vistaOn = () => settings.backdrop === 'vista' && Object.keys(VISTA).length > 0;
 
 const mod = (a, n) => ((a % n) + n) % n;

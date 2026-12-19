@@ -217,7 +217,7 @@ export function catalog() {
   if (SCRIBE39.N) for (const r of RANKS) add(`SCRIBE39.agy.${r}`, '39° characters', srcOf('scribe39'), [['queue', 'up'], ['walk', 'down'], ['walk', 'right']].flatMap(([p, d]) => pair(bodyOf39, r, p, d)), false, `Antigravity scribe, 39° view, ${theme.text.rank[r]}: Claude, then Antigravity, facing N, S, E`);
   // The vista (ui/vista.js), the world outside the hall, last so every earlier cell ref keeps its row: one row a layer,
   // back to front, by day then by night in the theme's vista inks (a window `w` shown lit); none in a world whose own
-  // windows have no vista (sprites.js VISTA follows the folder that draws WINDOW).
+  // windows have no vista (sprites.js VISTA: the theme's own vista, else the base one where its windows are the base's).
   const vistaOver = k => ({ 1: k[1], 2: k[2], 3: k[3], 4: k[4], w: k.lit });
   for (const [l, { rows, horizon }] of Object.entries(VISTA)) add(`VISTA.${l}`, 'Vista (outside the hall)', srcOf('vista'), [theme.ink.vistaDay, theme.ink.vistaNight].map(k => ({ rows, over: vistaOver(k) })), false, `Vista, ${l} layer: by day, then by night (windows shown lit); its row ${horizon} sits on the horizon`);
   return out;
