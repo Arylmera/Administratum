@@ -20,7 +20,7 @@ vista inks, windowVista inks), this file.
    - No sky body, no stars: the smog hides them.
 2. **Inks** (`ui/art/corpo/theme.json`, whole `vistaDay` / `vistaNight`): a smoggy dusk of warm graphite by day,
    near black by night; slot 4 a chrome edge; `lit` a pale cold white, dimmer than the flame at night, never red;
-   haze lighter than slot 3. Checked on the resolved inks (corpo's hue `bands` recolour its inks).
+   haze lighter than slot 3. Checked on the resolved inks (`ui/theme.test.mjs` reads them resolved).
 3. **The window.** Corpo uses the Neon Grid `WINDOW` / `WINDOW_TALL` (`u` sky, `v` painted towers, `g` neon, `x`
    cyan). Set `ink.windowVistaDay` / `windowVistaNight` to the vista's dusk so the glass lets the vista through.
    `windowDay` / `windowNight` stay.
@@ -53,12 +53,12 @@ At the end: every `ui/*.test.mjs` and `orca-plugin/*.test.mjs`, once, with the c
   plinth); each tower's lowest 10 rows a plain shaft. Windows: ribbon or punched, 2x2 cells on the even grid. `low`:
   the smog with sinking shafts. No sky body, no stars.
 - **Inks.** Day: warm graphite under a brown-copper dusk (sky `#181415` -> `#4a3b33`, haze `#3d3431`), lit a pale
-  warm white `#c4bba8`. Night: near black, lit `#8a8272` (dimmer than the flame `#f0a83c`). Hues kept out of corpo's
-  `bands` ranges; the resolved inks equal the written ones (checked).
+  warm white `#c4bba8`. Night: near black, lit `#8a8272` (dimmer than the flame `#f0a83c`). The resolved inks equal the
+  written ones (printed).
 - **The window.** `windowVistaDay` / `windowVistaNight` set `u v g x` to the dusk glass (`#352d2a`, `#0e0c0c`): the
   Neon Grid sky, painted towers and neon go dark and the vista's silhouette shows in the glass.
-- **Landmarks** (`tools/vista39_art/corpo.mjs`): `rival` (40x40x156), `helipad` (a deck on four corner struts, edge
-  lights), `mast` (a lattice antenna to a beacon, a name board). No T plan (it would open the roofs the camera sees).
+- **Landmarks** (`tools/vista39_art/corpo.mjs`): `rival` (40x40x156), `helipad` (a deck on a stepped corbel, edge
+  lights; struts drawn in S and E carved as plates along the faces, seen in a hull slice, so they were replaced), `mast` (a lattice antenna to a beacon, a name board). No T plan (it would open the roofs the camera sees).
 
 ### Perturbation proofs (each reverted, the tree clean after)
 
@@ -75,13 +75,23 @@ At the end: every `ui/*.test.mjs` and `orca-plugin/*.test.mjs`, once, with the c
 
 `ui/sprites.html` column H (VISTA mid and near, VISTA39 rival, helipad, mast); `tools/preview.html` flat day and night
 (the windows), 2.5D day and night (the corner) beside the pilot 2.5D day, 3D day (default and low pitch, two bearings)
-and 3D night. Pass 1 found `near` too plain (flat boxes) and the 3D logo the brightest thing: the roofs got plant
+and 3D night; each landmark framed in 3D at its bearing (yaw 0.55 helipad, 2.64 mast, 4.74 rival; `ui/vista3d.js`
+`landmarksOf`), the rival also at night. Pass 1 found `near` too plain (flat boxes) and the 3D logo the brightest thing: the roofs got plant
 rooms, bigger pads, gardens and crowns; the mid logo went from 8 to 6 px. Shots:
 `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\corpo-*`. Not seen: the margins round the hall (the preview's hall
-fills the window), each landmark singled out in 3D.
+fills the window; `scale` did not shrink it), the rival's crown fins whole in 3D (above the frame at the lowest pitch).
 
 ### Open
 
-- `WINDOW_TALL`'s lower half paints its city in `px` chars (`W`, `o`, `l`, `a`, `n`), which no window ink reaches: under
-  the vista that half still shows the Neon Grid city. A fix needs the shared walls art or a new mechanism.
+- `WINDOW_TALL`'s lower half paints its city in `px` chars, which `windowVistaDay` / `windowVistaNight` cannot reach.
+  The mechanism `ink.windowVistaGlass` (vista-p1 255b0ec) turns them to glass; the Neon Grid worker sets it in
+  `ui/art/cyber/theme.json` and corpo, a style of cyber, inherits it. Not set in corpo (the coordinator's call).
 - The pool reuses the mid layer's rival tower across the 3D field (as tier2's cathedral), so its logo shows several times.
+
+### Deltas from the spec
+
+- No sky body and no stars (D19 asks neither; the smog hides them).
+- No `T` plan on any landmark: a plan would open the roofs the 3D camera looks down on.
+- 3 landmarks (the brief's 2 to 3).
+- The tall window's lower half reconciled only through cyber's `windowVistaGlass`, not in corpo.
+- The 3D field repeats the mid layer's rival tower and its lit logo, as it repeats tier2's cathedral.
