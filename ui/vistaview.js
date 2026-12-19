@@ -4,7 +4,7 @@
 // darkness pass never reaches them and the night vista is drawn complete by its own inks. Around the stage, the #vista
 // canvas (index.html, hall.css) carries the same world in the page's margins (syncMargins).
 import { VISTA, SKY, RES } from './sprites.js';
-import { T } from './theme.js';
+import { T, rgb } from './theme.js';
 import { toScreen, view, sceneSize, WALL_DEFAULT as WALL } from './view.js';
 import { wallArt } from './wallart.js';
 import { layerImage, REPEATS, vistaOn, bodyImage, starsImage, skyAt } from './vista.js';
@@ -27,21 +27,52 @@ const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 export function depths(hall, Y, ink) {
   const tuned = Y + DEPTH_AT * RES;
   if (view.mode !== '39') return { end: tuned, stops: [[0, ink.haze], [1, ink.deep]] };
-  const end = Math.max(tuned, sceneSize(hall).h * RES);
+  const end = Math.max(tuned, sceneSize(hall).h * RES); // smogSheets: the same end
   const bottom = Math.min(tuned, Math.max(Y, ...LAYERS.filter(n => VISTA[n]).map(n => Y - VISTA[n].horizon + VISTA[n].rows.length)));
   const t = (bottom - Y) / (DEPTH_AT * RES), h = rgbOf(ink.haze), d = rgbOf(ink.deep);
   return { end, stops: [[0, ink.haze], [(bottom - Y) / (end - Y), hexOf(h.map((v, k) => v + (d[k] - v) * t))], [1, ink.deep]] };
 }
 
+// The smog sea in the 39° corners (round three, D25 O1): under the horizon's own `low`, the `low` layer drawn again as
+// sheets edge to edge down to the depths' end, each over the depths at an alpha falling from SMOG.top to SMOG.bottom
+// with depth (so dimmed toward deep, as the 3D smog sheets, and no sheet edge reads as a stripe), each shifted along
+// the layer by SMOG.dx so the ripples never line up. The corner wedge under the hall's west floor gets the smog's
+// texture and stays dark. [{ y, alpha, dx }] in art px (y: the sheet's top row); none in flat or without a `low`. The
+// corners and the margins share it. Reads the 39° offset: after sceneSize(hall).
+export const SMOG = { top: 0.45, bottom: 0.12, crest: 1.4, dx: 0.37 };
+export function smogSheets(hall, Y) {
+  const L = VISTA.low;
+  if (view.mode !== '39' || !L) return [];
+  const end = Math.max(Y + DEPTH_AT * RES, sceneSize(hall).h * RES), W = L.rows[0].length, h = L.rows.length, out = [];
+  const start = Y - L.horizon + h;
+  for (let y = start, i = 1; y < end; y += h, i++) {
+    const f = (y - start) / Math.max(1, end - start);
+    const alpha = +(SMOG.top + (SMOG.bottom - SMOG.top) * f).toFixed(3);
+    out.push({ y, alpha, crest: +Math.min(1, SMOG.crest * alpha).toFixed(3), dx: Math.round(((SMOG.dx * i) % 1) * W) });
+  }
+  return out;
+}
+
 // Layer `name` REPEATS widths wide (each tile lit by its own world x, vista.js layerImage), one canvas per theme,
 // generation, layer and light.
+// crest: only the layer's pixels in its minority chars (every char but its most common one: a sea's ripples and
+// crests, smogSheets), in the ink's haze (the smog's lightest, so the crests read in every world), the rest clear.
 const strips = new Map();
-export function strip(name, day) {
-  const L = VISTA[name], key = `${T.id} ${T.gen} ${name} ${day}`, hit = strips.get(key);
+export function strip(name, day, crest = false) {
+  const L = VISTA[name], key = `${T.id} ${T.gen} ${name} ${day}${crest ? ' crest' : ''}`, hit = strips.get(key);
   if (hit && hit.L === L) return hit.cv;
   const gen = `${T.id} ${T.gen} `;
   for (const k of strips.keys()) if (!k.startsWith(gen)) strips.delete(k); // another theme or generation: never drawn again
   const src = layerImage(name, day, 0, REPEATS * L.rows[0].length);
+  if (crest) {
+    const n = {}, W = L.rows[0].length;
+    for (const row of L.rows) for (const c of row) if (c !== '.') n[c] = (n[c] ?? 0) + 1;
+    const body = Object.keys(n).sort((a, b) => n[b] - n[a])[0], haze = rgb((day ? T.ink.vistaDay : T.ink.vistaNight).haze);
+    for (let y = 0; y < src.height; y++) for (let x = 0; x < src.width; x++) {
+      const p = 4 * (y * src.width + x);
+      if (L.rows[y][x % W] === body) src.data[p + 3] = 0; else if (src.data[p + 3]) src.data.set(haze, p);
+    }
+  }
   const cv = document.createElement('canvas');
   cv.width = src.width; cv.height = src.height;
   const g = cv.getContext('2d'), img = g.createImageData(src.width, src.height);
@@ -125,6 +156,15 @@ export function bakeCorners(S, hall, h39, day) {
     const s = strip(name, day), y = Y - VISTA[name].horizon;
     for (let x = 0; x < c.width; x += s.width) g.drawImage(s, x, y);
   }
+  for (const sh of smogSheets(hall, Y)) {
+    const s = strip('low', day);
+    g.globalAlpha = sh.alpha;
+    for (let x = -sh.dx; x < c.width; x += s.width) g.drawImage(s, x, sh.y);
+    const cr = strip('low', day, true);
+    g.globalAlpha = sh.crest;
+    for (let x = -sh.dx; x < c.width; x += cr.width) g.drawImage(cr, x, sh.y);
+    g.globalAlpha = 1;
+  }
   // the shadow alone: the silhouette off the canvas, its shadow offset back onto the hall (no ctx.filter: WebKit)
   g.shadowColor = SHADOW.color;
   g.shadowBlur = SHADOW.blur * RES;
@@ -197,6 +237,15 @@ export function syncMargins({ stage, pan, scale, day, hall }) {
     if (!VISTA[name]) continue;
     const st = strip(name, day), y = dev(Y - VISTA[name].horizon), h = dev(Y - VISTA[name].horizon + st.height) - y;
     for (const t of tiles(ox, k, st.width, 0, W)) g.drawImage(st, 0, 0, st.width, st.height, t.x, y, t.w, h);
+  }
+  for (const sh of smogSheets(hall, Y)) { // the corners' smog sea, continued (bakeCorners)
+    const st = strip('low', day), y = dev(sh.y), h = dev(sh.y + st.height) - y;
+    g.globalAlpha = sh.alpha;
+    for (const t of tiles(ox - Math.round(sh.dx * k), k, st.width, 0, W)) g.drawImage(st, 0, 0, st.width, st.height, t.x, y, t.w, h);
+    const cr = strip('low', day, true);
+    g.globalAlpha = sh.crest;
+    for (const t of tiles(ox - Math.round(sh.dx * k), k, cr.width, 0, W)) g.drawImage(cr, 0, 0, cr.width, cr.height, t.x, y, t.w, h);
+    g.globalAlpha = 1;
   }
   return true;
 }
