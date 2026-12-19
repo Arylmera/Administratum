@@ -159,11 +159,12 @@ const SLOT = /^[^\s]$/; // an ink's layer slot: one char ('1', '2', ...); sky, h
 export const VISTA_CHARS = ['w', 'f', 's'];
 // The sky (plan 2026-12-19-vista-landmarks.md part 2): up to SKY_MAX bodies, frames `sky <name>` (a moon, a planet, a
 // sun) drawn in slots only, at most SKY_PX square, each with its anchor `sky <name>`: { x (where it stands in 2D: a
-// fraction of the scene's width, -1 to 2), up (its centre's art px above the horizon, 0 to 512), az (degrees from
+// fraction of the scene's width in flat; in 39° of the hall's width, clamped to 0..1 and kept clear of the hall's
+// roofline, vistaview.js skyFit; -1 to 2), up (its centre's art px above the horizon, 0 to 512), az (degrees from
 // north, clockwise, 0 to 360), el (degrees above the horizon, 0 to 90): its fixed direction in 3D; hours, optional:
-// "day" or "night", the one hour it shows, absent both }; and the stars,
-// anchor `stars`: { density (the share of sky cells with a star, above 0, at most STARS_MAX) }. Bright: every body
-// pixel, mixed toward the haze by SKY_HAZE, no lighter than the ink's lit (day and night) and never red.
+// "day" or "night", the one hour it shows, absent both }; and the stars, anchor `stars`: { density (the share of sky
+// cells with a star, above 0, at most STARS_MAX) }. Bright: every body pixel, mixed toward the haze by SKY_HAZE, no
+// lighter than the ink's lit (day and night) and never red.
 export const SKY_MAX = 3, SKY_PX = 128, STARS_MAX = 0.004, SKY_HAZE = 0.5, SKY_HOURS = ['day', 'night'];
 const SKY = /^sky [a-z0-9-]+$/;
 const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
