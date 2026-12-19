@@ -315,7 +315,7 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 
 | Sprite | Logical size | Notes | Image |
 |---|---|---|---|
-| <a id="vista-far"></a>`VISTA.far` | 208×60 | Vista, far layer: by day, then by night (windows shown lit); its row 100 sits on the horizon. Source: `ui/art/vista.png` | <img src="forge/VISTA.far.png" height="160"> |
-| <a id="vista-mid"></a>`VISTA.mid` | 272×70 | Vista, mid layer: by day, then by night (windows shown lit); its row 110 sits on the horizon. Source: `ui/art/vista.png` | <img src="forge/VISTA.mid.png" height="160"> |
-| <a id="vista-near"></a>`VISTA.near` | 336×80 | Vista, near layer: by day, then by night (windows shown lit); its row 124 sits on the horizon. Source: `ui/art/vista.png` | <img src="forge/VISTA.near.png" height="160"> |
-| <a id="vista-low"></a>`VISTA.low` | 272×36 | Vista, low layer: by day, then by night (windows shown lit); its row 0 sits on the horizon. Source: `ui/art/vista.png` | <img src="forge/VISTA.low.png" height="160"> |
+| <a id="vista-far"></a>`VISTA.far` | 208×60 | Vista, far layer: by day, then by night (windows shown lit); its row 100 sits on the horizon. Source: `ui/art/forge/vista.png` | <img src="forge/VISTA.far.png" height="160"> |
+| <a id="vista-mid"></a>`VISTA.mid` | 272×70 | Vista, mid layer: by day, then by night (windows shown lit); its row 110 sits on the horizon. Source: `ui/art/forge/vista.png` | <img src="forge/VISTA.mid.png" height="160"> |
+| <a id="vista-near"></a>`VISTA.near` | 336×80 | Vista, near layer: by day, then by night (windows shown lit); its row 124 sits on the horizon. Source: `ui/art/forge/vista.png` | <img src="forge/VISTA.near.png" height="160"> |
+| <a id="vista-low"></a>`VISTA.low` | 272×36 | Vista, low layer: by day, then by night (windows shown lit); its row 0 sits on the horizon. Source: `ui/art/forge/vista.png` | <img src="forge/VISTA.low.png" height="160"> |
