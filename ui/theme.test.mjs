@@ -65,7 +65,11 @@ for (const id of Object.keys(THEMES)) {
   const t = resolve(THEMES[id]);
   for (const v of ['vistaDay', 'vistaNight']) {
     const ink = t.ink[v];
-    assert.deepEqual(Object.keys(ink).sort(), VISTA_KEYS, `${id}: ink.${v} keys`);
+    // the eight keys, plus the extra slots a sky body may use (5-9, docs/theme-packs.md "The sky"), the same by day and night
+    const keys = Object.keys(ink), extra = keys.filter(k => !VISTA_KEYS.includes(k)).sort();
+    for (const k of VISTA_KEYS) assert.ok(keys.includes(k), `${id}: ink.${v}.${k}`);
+    for (const k of extra) assert.match(k, /^[5-9]$/, `${id}: ink.${v}.${k}: an extra key is a slot 5-9`);
+    assert.deepEqual(extra, Object.keys(t.ink.vistaDay).filter(k => !VISTA_KEYS.includes(k)).sort(), `${id}: ink.${v} has the same extra slots as vistaDay`);
     assert.ok(Array.isArray(ink.sky) && ink.sky.length === 2, `${id}: ink.${v}.sky is a pair`);
     for (const [k, c] of flat(ink)) assert.match(c, HEX, `${id}: ink.${v}.${k}`);
     const [r, g] = rgbOf(ink.lit);

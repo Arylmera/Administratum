@@ -31,6 +31,7 @@ const isColour = v => typeof v === 'string' && COLOUR.test(v) && (v[0] === '#' |
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v); // what theme.js rgb() reads: px, rank, sash
 // The keys a theme may set in px, ink and light: Ordo Administratum's, resolved.
 const REF = resolve(TIER_II), KNOWN = Object.fromEntries(['px', 'ink', 'light'].map(p => [p, new Set(Object.keys(REF[p]))]));
+KNOWN.ink.add('windowVistaDay').add('windowVistaNight'); // optional, no base value: the window's glass under the vista (vista.js windowInk)
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const VISTA = ['vistaDay', 'vistaNight']; // the ink keys checkTheme wants whole
 const kind = v => Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v;

@@ -11,7 +11,7 @@ import { MAPS, PROP_AT, ROOM, RES } from './sprites.js';
 import { sheetOf, build39 } from './faces.js';
 import { aoBands } from './depth.js';
 import { T, rgb, blendInto } from './theme.js';
-import { vistaOn, coverAt, glassOver, skyBodyAt } from './vista.js';
+import { vistaOn, coverAt, glassOver, skyBodyAt, windowInk } from './vista.js';
 import { SKY } from './sprites.js';
 
 export const SLAB_Z = 8; // a cutaway inner wall: 4 logical px, walls down (the rooms behind stay in view)
@@ -356,7 +356,7 @@ export function glassIn39(buf, W = 0) {
 // (vista.js glassOver).
 export function buildHall39(hall, day = true) {
   const { buf, shade, ox, oy, anchors } = renderHall39(hall, day);
-  const pal = { ...T.px }, win = { ...T.px, ...(day ? T.ink.windowDay : T.ink.windowNight) }, RGB = new Map(), GLASS = new Map(), DARK = new Map();
+  const pal = { ...T.px }, win = { ...T.px, ...windowInk(day) }, RGB = new Map(), GLASS = new Map(), DARK = new Map();
   const colour = (c, glass) => { const m = glass ? GLASS : RGB; let v = m.get(c); if (!v) m.set(c, v = rgb((glass ? win : pal)[c] ?? '#000000')); return v; };
   const behind = vistaOn() ? glassIn39(buf, RES * hall.w) : null, over = behind?.some(f => f) ? glassOver(day) : null; // no vista: no pass
   const dark = (c, k) => { const o = k === 2 ? (c === 'u' ? 'Q' : 'R') : c.toUpperCase(); let v = DARK.get(o); if (!v) DARK.set(o, v = rgb(over[o])); return v; };
