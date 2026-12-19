@@ -108,7 +108,7 @@ const VISTA_VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec2 t; uniform mat4 mvp; uniform int mode; out vec2 uv; out vec3 vp;
 void main() { uv = t; vp = p; gl_Position = mode == 0 ? vec4(p.xy, 0.0, 1.0) : mvp * vec4(p, 1.0); }`;
 const VISTA_FS = `#version 300 es
-precision highp float; in vec2 uv; in vec3 vp; out vec4 o;
+precision highp float; precision highp int; in vec2 uv; in vec3 vp; out vec4 o;
 uniform int mode; uniform float night; uniform sampler2D dtex; uniform sampler2D ntex;
 uniform vec3 sky0; uniform vec3 sky1; uniform vec3 haze; uniform vec3 deep; uniform vec3 low;
 uniform vec3 right; uniform vec3 up; uniform vec3 fwd; uniform vec2 span; uniform vec3 sea;
@@ -136,7 +136,7 @@ function look(e, c) {
 // generation and layer art (as vistaview.js strip), the meshes a hall size.
 // state: { W, H, eye, target (world art px), HU, HV (the hall's floor, art px), night (0..1) }
 export function makeBackdrop3D(gl) {
-  let v = null;
+  let v; // the vista's GL objects: undefined not made yet, false its program failed
   const make = () => {
     const prog = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, VISTA_VS], [gl.FRAGMENT_SHADER, VISTA_FS]]) {
@@ -172,12 +172,12 @@ export function makeBackdrop3D(gl) {
     gl.generateMipmap(gl.TEXTURE_2D);
   }
   return function backdrop(st) {
-    if (!vistaOn()) {
+    if (v === undefined && vistaOn()) try { v = make(); } catch (e) { console.warn('hall3d vista', e); v = false; } // its program failed: the plain clear for good
+    if (!vistaOn() || !v) {
       const bg = rgb(T.ink?.backdrop ?? '#15171c'); gl.clearColor(bg[0] / 255, bg[1] / 255, bg[2] / 255, 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       return;
     }
-    v ??= make();
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const rings = ringsOf(st.HU, st.HV), sea = seaOf(st.HU, st.HV), P = centreOf(st.HU, st.HV);
     const mk = `${rings.map(r => `${r.name},${r.R},${r.k},${r.W},${r.H},${r.horizon}`).join(';')}:${sea.R}`;

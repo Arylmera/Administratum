@@ -10,9 +10,8 @@ const { VISTA, loadAllArt } = await import('./sprites.js');
 await loadAllArt();
 setTheme('tier2');
 const { layerImage } = await import('./vista.js');
-const { WALL } = await import('./layout.js');
 const V3 = await import('./vista3d.js');
-const { RING, SEA, INSIDE, SEA_Y, centreOf, ringsOf, seaOf, ringMesh, vistaEye, ringImage, inksAt, lowColour } = V3;
+const { RING, SEA, INSIDE, centreOf, ringsOf, seaOf, ringMesh, vistaEye, ringImage, inksAt, lowColour } = V3;
 
 const HU = 700, HV = 500, Rh = Math.hypot(HU, HV) / 2;
 assert.ok(VISTA.far && VISTA.mid && VISTA.near && VISTA.low, 'the base vista has its four layers (fixture reaches every ring)');
@@ -26,9 +25,9 @@ assert.ok(VISTA.far && VISTA.mid && VISTA.near && VISTA.low, 'the base vista has
   const sea = seaOf(HU, HV);
   assert.ok(sea.R > rings[0].R, 'the sea reaches past the far ring');
   assert.ok(sea.fade[0] < sea.fade[1] && sea.fade[1] <= sea.R, 'the fade inside the disc');
-  assert.ok(SEA_Y < 0, 'the sea under the floor');
-  assert.equal(SEA_Y, -2 * WALL, 'one wall height under it');
-  assert.deepEqual(centreOf(HU, HV), [HU / 2, SEA_Y, HV / 2], 'the vista centred under the hall, on the sea');
+  assert.ok(sea.y < 0, 'the sea under the floor');
+  assert.equal(sea.y, -SEA.drop * Rh, 'SEA.drop half diagonals under it');
+  assert.deepEqual(centreOf(HU, HV), [HU / 2, sea.y, HV / 2], 'the vista centred under the hall, on the sea');
 }
 
 // G4: repeats, texture width, square texels, the mesh closes the circle
@@ -230,6 +229,21 @@ const programs = log => log.filter(l => l.startsWith('createProgram')).length;
   log.length = 0;
   h.draw(v, new Map(), 6);
   assert.ok(!log.some(l => l.startsWith('clearColor')) && log.some(l => l === 'depthMask false'), 'the art in: the vista');
+}
+
+// G9: a vista program that fails to link (a driver's own rule) falls back to the plain clear for good, the 3D view kept
+{
+  settings.backdrop = 'vista';
+  const log = [], c = canvas3d(log), h = makeHall3D(c), v = { hall, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] };
+  let links = 0;
+  const real = c.gl, gl = new Proxy({}, { get: (o, k) => (k === 'getProgramParameter' ? () => ++links <= 2 : real[k]) });
+  const h2 = makeHall3D({ ...c, getContext: () => gl });
+  const warn = console.warn; console.warn = () => {};
+  h2.draw(v, new Map(), 1); log.length = 0; h2.draw(v, new Map(), 2);
+  console.warn = warn;
+  assert.ok(log.some(l => l.startsWith('clearColor')) && !log.some(l => l === 'depthMask false'), 'the vista failed: the clear colour');
+  assert.equal(log.filter(l => l.startsWith('createProgram')).length, 0, 'never tried again each frame');
+  void h;
 }
 
 console.log('vista3d: ok');

@@ -6,21 +6,19 @@
 // eye (vistaEye): the same picture as the vista scaled about its centre, so zooming out never leaves the near ring.
 import { VISTA } from './sprites.js';
 import { T, rgb } from './theme.js';
-import { WALL } from './layout.js';
 import { layerImage } from './vista.js';
 
 // The rings: radius in the hall's half diagonals, repeats round the circle (3..5, k x width <= 2048: WebGL2's
-// guaranteed texture size). The sea: its radius and its fade from low to deep, in half diagonals. SEA_Y: one wall
-// height under the floor. INSIDE: how far into the near ring the attenuated eye may go (of its radius).
+// guaranteed texture size). The sea: its radius, its fade from low to deep and its drop under the floor, in half
+// diagonals (deep enough that at the first view's pitch the spires rise through it into the frame). INSIDE: how far into the near ring the attenuated eye may go (of its radius).
 export const RING = { far: { r: 4, k: 4 }, mid: { r: 2.5, k: 3 }, near: { r: 1.5, k: 3 } };
-export const SEA = { r: 6, fade: [1.2, 5.5] };
-export const SEA_Y = -2 * WALL;
+export const SEA = { r: 6, fade: [1.2, 5.5], drop: 0.6 };
 export const INSIDE = 0.8;
 const NAMES = ['far', 'mid', 'near'];
 
 const half = (HU, HV) => Math.hypot(HU, HV) / 2;
 // The vista's centre in world art px: under the hall's middle, on the sea.
-export const centreOf = (HU, HV) => [HU / 2, SEA_Y, HV / 2];
+export const centreOf = (HU, HV) => [HU / 2, -SEA.drop * half(HU, HV), HV / 2];
 
 // The rings far to near (the draw order), those the theme's vista has: radius R, repeats k, texel size s (square:
 // k widths round the circle), the frame's W, H and horizon row.
@@ -35,7 +33,7 @@ export function ringsOf(HU, HV) {
 // The sea: y in world art px, its radius and its fade's two radii.
 export function seaOf(HU, HV) {
   const Rh = half(HU, HV);
-  return { y: SEA_Y, R: SEA.r * Rh, fade: SEA.fade.map(f => f * Rh) };
+  return { y: -SEA.drop * Rh, R: SEA.r * Rh, fade: SEA.fade.map(f => f * Rh) };
 }
 
 // A ring's triangles in vista space, 5 floats a vertex (x, y, z, u, v): segs columns round the circle, u 0..1 once
