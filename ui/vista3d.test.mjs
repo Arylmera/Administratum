@@ -421,7 +421,7 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
   }
 }
 
-// D17: a theme whose vista3d is "none": the sky, the sea and the smog, no tower and no spire, "plus its landmarks";
+// D17: a theme whose vista3d is "none": the sky and the smog, no tower and no spire, "plus its landmarks";
 // with no landmarks either, no box at all
 {
   T.vista3d = 'none';
@@ -434,7 +434,7 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
   const H0 = hallOf(0), inst = part.filter(l => l.startsWith('drawArraysInstanced'));
   assert.deepEqual(inst, [`drawArraysInstanced TRIANGLES 0 36 ${landBoxesOf(2 * H0.w, 2 * (H0.h - WALL)).length / 12}`], 'one box draw: the landmarks alone (no tower, no spire)');
   assert.equal(bare.filter(l => l.startsWith('drawArraysInstanced')).length, 0, 'no landmarks either: no box drawn');
-  for (const p of [part, bare]) assert.equal(p.filter(l => l.startsWith('drawArrays ')).length, 4, 'the sky, the sea and two sheets');
+  for (const p of [part, bare]) assert.equal(p.filter(l => l.startsWith('drawArrays ')).length, 3, 'the sky and two sheets: no sea in the void (space below, Orbital)');
 }
 
 // G9: a vista program that fails to link (a driver's own rule) falls back to the plain clear for good, the 3D view kept
@@ -525,6 +525,154 @@ const await_fs = await import('node:fs');
   const vis = fs0.indexOf('float vis = smoothstep(0.0, 0.14, e);'), body = fs0.indexOf('c = mix(c, mix(cd.rgb, cn.rgb, night), vis)'), star = fs0.indexOf('c = mix(c, starC, vis)'), band = fs0.indexOf('mix(c, haze, 1.0 - smoothstep(0.0, 0.10, e))');
   assert.ok(vis > 0 && star > vis && body > star && band > body, `the order: visibility, stars, bodies, then the haze band (${vis} ${star} ${body} ${band})`);
   assert.ok(Math.abs(Math.asin(0.14) * 180 / Math.PI - 8) < 0.1, 'smoothstep 0.14: some 8°');
+}
+
+// ---- the relief (D21, plan 2026-12-19-vista-terrain.md): vista3d "terrain" -------------------------------------------
+{
+  const { RELIEF, terrainOf, slotsOf, pillarOf, azimuthOf, LAND_BY } = V3, sea = seaOf(HU, HV).y, ty = texelOf(HU, HV);
+  const boxes = b => [...Array(b.length / 12).keys()].map(i => b.subarray(12 * i, 12 * i + 12));
+  const at0 = { ...VISTA };
+  const only = L => { for (const k of Object.keys(VISTA)) delete VISTA[k]; Object.assign(VISTA, L); };
+  // TR1: heights from the silhouette and a profile. A near layer of one height (H rows above horizon): no box above H,
+  // the ridge reaches H, the front edge of the band stays low (a slope, not a wall), and a box is its rows tall over
+  // the ring's base, in the ring's row height.
+  {
+    const H = 24, W = 200, hz = 30, L = { horizon: hz, rows: [...Array(32).keys()].map(y => (y < hz - H ? '.' : y < hz ? '3' : '1').repeat(W)) };
+    only({ near: L });
+    const g = RELIEF.near, b = boxes(terrainOf(HU, HV)), P = centreOf(HU, HV);
+    assert.ok(b.length > 100, `the near ring stands (${b.length} boxes)`);
+    assert.ok(b.every(x => x[10] === 4 && x[9] >= 1 && x[9] <= H), 'kind 4, 1 to H rows');
+    assert.ok(b.every(x => Math.abs(x[4] - (g.base * Rh + x[9] * g.row * ty))< 1e-3 && Math.abs(x[1] - P[1]) < 1e-3), 'each box on the sea, its top its rows over the base');
+    assert.equal(Math.max(...b.map(x => x[9])), H, 'the ridge reaches the silhouette');
+    const front = b.filter(x => { const cx = x[0] + x[3] / 2 - P[0], cz = x[2] + x[5] / 2 - P[2]; return Math.hypot(cx, cz) < (g.r[0] + 0.05 * (g.r[1] - g.r[0])) * Rh; });
+    assert.ok(front.length && front.every(x => x[9] <= H / 2), `the band's front edge low: a slope, not a wall (${Math.max(...front.map(x => x[9]))} of ${H})`);
+    const full = b.filter(x => x[9] === H).reduce((q, x) => q + x[3] * x[5], 0), all = b.reduce((q, x) => q + x[3] * x[5], 0);
+    assert.ok(full / all < 0.25, `the ridge a line, not a plateau (${(100 * full / all).toFixed(0)} % of the ground at full height)`);
+  }
+  // TR2: faces from the art. A box names an art column at least its rows tall, the row at its top and the rows to the
+  // horizon; the slots: a clear or smoke texel under a column's top takes the slot below it ('w' 10, 'f' 11).
+  {
+    const L = { horizon: 6, rows: ['..3.....', '..3.4...', '..s.4...', '..1w.f..', '..1114..', '..2222..', '11111111'] };
+    only({ near: L });
+    const sl = slotsOf(), c = codesOf(), v = (x, y) => sl.data[(c.at.near + y) * sl.width + x];
+    assert.deepEqual([v(2, 0), v(2, 2), v(2, 3), v(3, 3), v(4, 3), v(5, 3), v(4, 0)], [3, 1, 1, 10, 1, 11, 4], 'slots: the smoke and a gap take the slot below; w 10, f 11');
+    const sil = [0, 0, 6, 3, 5, 3, 0, 0];
+    for (const x of boxes(terrainOf(HU, HV))) {
+      assert.ok(sil[x[6]] >= x[9], `column ${x[6]} (${sil[x[6]]} rows) carries a box ${x[9]} rows tall`);
+      assert.equal(x[7], c.at.near + L.horizon - x[9], 'the top row'); assert.ok(Math.abs(x[8] - RELIEF.near.row * ty) < 1e-4, 'the row height');
+    }
+  }
+  Object.keys(VISTA).forEach(k => delete VISTA[k]); Object.assign(VISTA, at0);
+  // TR8: every ring outside the field's inner radius: zooming out never takes the eye (vistaEye) into the relief
+  for (const n of ['far', 'mid', 'near']) assert.ok(RELIEF[n].r[0] >= FIELD.inner, `${n}: from ${RELIEF[n].r[0]} Rh`);
+  // TR6: the rock pillar: kind 5 only (no windows, no cornice), from just under the floor down to the sea without a
+  // gap, inside the hall's floor (nothing wider than the hall)
+  {
+    const b = boxes(pillarOf(HU, HV));
+    assert.ok(b.length >= 8 && b.every(x => x[10] === 5), `kind 5 (${b.length} boxes)`);
+    assert.ok(Math.abs(Math.max(...b.map(x => x[1] + x[4])) + 1) < 1e-3, 'its top just under the floor');
+    assert.ok(Math.abs(Math.min(...b.map(x => x[1])) - sea) < 1e-3, 'its foot on the sea (Float32)');
+    assert.ok(b.every(x => x[0] >= 0 && x[2] >= 0 && x[0] + x[3] <= HU && x[2] + x[5] <= HV), 'inside the hall\'s floor');
+    const iv = b.map(x => [x[1], x[1] + x[4]]).sort((p, q) => q[1] - p[1]);
+    let lo = -1;
+    for (const [y0, y1] of iv) { assert.ok(y1 >= lo - 1e-3, `no gap at ${lo.toFixed(1)}`); lo = Math.min(lo, y0); }
+    assert.ok(new Set(b.map(x => x[3])).size > 3, 'rough: its slabs of several widths');
+  }
+  // TL6: the landmarks' spread: n <= 3 as it always was; from 4 on none within the wedge round the default camera's
+  // azimuth (yaw 0.55: a landmark there stands in front of the hall), none closer than 40° to the next
+  {
+    for (const n of [1, 2, 3]) for (let i = 0; i < n; i++) assert.equal(azimuthOf(i, n), LAND.start + (2 * Math.PI * i) / n, `n ${n}: unchanged`);
+    const off = a => { const d = ((a - 0.55) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI); return Math.min(d, 2 * Math.PI - d); };
+    for (const n of [4, 5, 6]) {
+      const az = [...Array(n).keys()].map(i => azimuthOf(i, n));
+      assert.ok(Math.min(...az.map(off)) >= LAND_BY.wedge - 1e-9 && LAND_BY.wedge >= Math.PI / 4, `n ${n}: ${(Math.min(...az.map(off)) * 180 / Math.PI).toFixed(0)}° at least from the camera`);
+      for (let i = 1; i < n; i++) assert.ok(az[i] - az[i - 1] >= (40 * Math.PI) / 180, `n ${n}: ${i - 1} and ${i} apart`);
+    }
+  }
+  // TL7: under "none" (Orbital's six): each at least its radius, past the farthest eye (L4), the footprints apart
+  {
+    setTheme('orbital');
+    const L = landmarksOf(HU, HV);
+    assert.equal(cityOf(), 'none'); assert.equal(L.length, 6, 'Orbital\'s six landmarks');
+    L.forEach((l, i) => {
+      const r = Math.hypot(l.x, l.z);
+      assert.ok(r >= LAND_BY.none.r[i % 2] * Rh - 1e-6 && r - l.R > INSIDE * innerOf(HU, HV), `${l.name}: ${(r / Rh).toFixed(2)} Rh, beyond the farthest eye`);
+      assert.equal(l.y, undefined, 'on the sea');
+      const m = L[(i + 1) % 6];
+      if (i < 5) assert.ok(Math.hypot(l.x - m.x, l.z - m.z) > l.R + m.R, `${l.name} and ${m.name}: footprints apart`);
+    });
+    setTheme('tier2');
+  }
+  // TR3-TR5 on the proof world (Arcane Tower, the hall's real size): the instance budget, the ridges not concentric
+  // walls, the landmarks on their plateaus
+  {
+    setTheme('tower');
+    const U0 = 2 * hall.w, V0 = 2 * (hall.h - WALL), R0 = Math.hypot(U0, V0) / 2, P = centreOf(U0, V0);
+    assert.equal(cityOf(), 'terrain');
+    const lands = landmarksOf(U0, V0), rel = boxes(terrainOf(U0, V0, lands)), land = landBoxesOf(U0, V0, lands).length / 12;
+    setTheme('tier2');
+    const pilot = boxesOf(U0, V0, clearOf(fieldOf(U0, V0), landmarksOf(U0, V0), U0, V0)).length / 12 + landBoxesOf(U0, V0).length / 12;
+    setTheme('tower');
+    assert.ok(rel.length + land <= pilot, `TR3: ${rel.length} relief + ${land} landmark boxes within the pilot's ${pilot}`);
+    // TR4: in each of 24 sectors, the radius of the mid ring's highest box: the ridge line wanders
+    const g = RELIEF.mid, rs = [];
+    for (let k = 0; k < 24; k++) {
+      let best = null;
+      for (const x of rel) {
+        const cx = x[0] + x[3] / 2 - P[0], cz = x[2] + x[5] / 2 - P[2], r = Math.hypot(cx, cz) / R0, a = (Math.atan2(cx, cz) + 2 * Math.PI) % (2 * Math.PI);
+        if (r < g.r[0] || r > g.r[1] || x[3] > 1.5 * g.cell * R0 || Math.floor(a / (2 * Math.PI / 24)) !== k) continue;
+        if (!best || x[4] > best.h) best = { h: x[4], r };
+      }
+      if (best) rs.push(best.r);
+    }
+    assert.ok(rs.length >= 20 && Math.max(...rs) - Math.min(...rs) >= 0.2 * (g.r[1] - g.r[0]), `TR4: the mid ridge from ${Math.min(...rs).toFixed(2)} to ${Math.max(...rs).toFixed(2)} Rh`);
+    // TR5: no relief box over a landmark's footprint above its base; each stands on ground at its base
+    for (const l of lands) {
+      assert.ok(l.y > 0 && l.y <= LAND_BY.terrain.lift * R0 + 1e-6, `${l.name}: lifted ${(l.y / R0).toFixed(2)} Rh`);
+      let under = false;
+      for (const x of rel) {
+        const x0 = x[0] - P[0], z0 = x[2] - P[2], nx = Math.max(x0, Math.min(l.x, x0 + x[3])), nz = Math.max(z0, Math.min(l.z, z0 + x[5]));
+        if (Math.hypot(nx - l.x, nz - l.z) > l.R) continue;
+        assert.ok(x[4] <= l.y + 1e-3, `TR5: a relief box ${((x[4] - l.y) / R0).toFixed(2)} Rh into ${l.name}`);
+        if (nx === l.x && nz === l.z && Math.abs(x[4] - l.y) < 1e-3) under = true;
+      }
+      assert.ok(under, `TR5: ${l.name} stands on its plateau`);
+    }
+    const lb = boxes(landBoxesOf(U0, V0, lands));
+    assert.ok(lb.every(x => x[1] >= P[1] + lands[x[11] - 2000].y - 1e-3), 'TR5: every landmark box over its plateau');
+    setTheme('tier2');
+  }
+  // TR7: hall3d.js under "terrain": the relief and the landmarks in one draw, the pillar in the second, the sea kept;
+  // a switch from towers to terrain at the same hall swaps the spire for the pillar
+  {
+    const U0 = 2 * hall.w, V0 = 2 * (hall.h - WALL), sum = a => `[Float32Array ${a.length} ${Array.prototype.reduce.call(a, (q, x) => q + x, 0).toFixed(3)}]`;
+    const log = [], c = canvas3d(log), h = makeHall3D(c), view = { hall, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] };
+    h.draw(view, new Map(), 1000);
+    T.vista3d = 'terrain';
+    const from = log.length;
+    h.draw(view, new Map(), 1001);
+    const part = vistaOf(log.slice(from)).part, inst = part.filter(l => l.startsWith('drawArraysInstanced'));
+    const L0 = landmarksOf(U0, V0), rel = terrainOf(U0, V0, L0), ld = landBoxesOf(U0, V0, L0), all = new Float32Array(rel.length + ld.length);
+    all.set(rel); all.set(ld, rel.length);
+    const pil = pillarOf(U0, V0);
+    assert.deepEqual(inst, [`drawArraysInstanced TRIANGLES 0 36 ${all.length / 12}`, `drawArraysInstanced TRIANGLES 0 36 ${pil.length / 12}`], 'the relief with the landmarks, then the pillar');
+    assert.ok(log.slice(from).some(l => l.startsWith('bufferData') && l.includes(sum(all))), 'the relief and the landmarks\' buffer');
+    assert.ok(log.slice(from).some(l => l.startsWith('bufferData') && l.includes(sum(pil))), 'the pillar rebuilt at the same hall size');
+    assert.equal(part.filter(l => l.startsWith('drawArrays ')).length, 4, 'the sky, the sea and two sheets');
+    assert.ok(part.some(l => /^uniform1i \S+:space 0$/.test(l)), 'the sea, not space');
+    const fs = log.find(l => l.startsWith('shaderSource') && l.includes('uniform sampler2D codes'));
+    assert.ok(fs.includes('if (kind == 4)') && fs.includes('kind != 5'), 'kind 4 the relief, kind 5 no window');
+    delete T.vista3d;
+  }
+  // TN: under "none" the void: space below level (the sky's bottom colour, stars on the whole sphere), no sea
+  {
+    T.vista3d = 'none';
+    const part = vistaOf(frame(makeHall3D, 1)).part;
+    delete T.vista3d;
+    assert.ok(part.some(l => /^uniform1i \S+:space 1$/.test(l)), 'space on');
+    const fs = frame(makeHall3D, 1).find(l => l.startsWith('shaderSource') && l.includes('uniform int space'));
+    assert.ok(/if \(space == 1\) \{[^}]*if \(e < 0\.0\) \{ c = sky1; if \(stars > 0\.0 && h3\(ivec3\(floor\(d \* starK\)\)\) < stars\) c = starC; \}/.test(fs), 'below level: the sky\'s bottom colour and the stars');
+  }
 }
 
 console.log('vista3d: ok');

@@ -230,7 +230,7 @@ export const LAND = { start: 0.55 + Math.PI, r: [5.2, 6.6] };
 // the relief's mid ring, lifted onto it (reliefTop) but never higher than `lift` Rh over the sea. From 4 landmarks on,
 // they spread over the arc that leaves `wedge` rad free on each side of the default camera's azimuth (the even spread
 // would put one in front of the hall).
-export const LAND_BY = { none: { r: [3.4, 4.4], margin: 0.1 }, terrain: { r: [4.7, 5.9], lift: 1.6 }, wedge: Math.PI / 3 };
+export const LAND_BY = { none: { r: [3.4, 4.4], margin: 0.1 }, terrain: { r: [4.7, 5.9], lift: 1.0 }, wedge: Math.PI / 3 };
 // The azimuth of landmark i of n: evenly from start for n <= 3, else over the arc outside the camera's wedge.
 export const azimuthOf = (i, n) => (n <= 3 ? LAND.start + (2 * Math.PI * i) / n : LAND.start - (Math.PI - LAND_BY.wedge) + (2 * (Math.PI - LAND_BY.wedge) * i) / (n - 1));
 const CODE = { 1: 1, 2: 2, 3: 3, 4: 4, w: 5, f: 6 };
@@ -254,7 +254,10 @@ export function landmarksOf(HU, HV, marks = VISTA39, mode = cityOf()) {
     // the quarter turn taking S's normal (+z) nearest to the hall's direction (-x, -z)
     const turn = [0, 1, 2, 3].reduce((b, k) => { const [dx, dz] = ROT[k](0, 1); const d = -(dx * x + dz * z); return d > b.d ? { k, d } : b; }, { k: 0, d: -Infinity }).k;
     const out = { name, x, z, turn, R, H: H * vox };
-    if (mode === 'terrain') out.y = Math.min(reliefTop(HU, HV, x, z), LAND_BY.terrain.lift * Rh);
+    if (mode === 'terrain') { // on the relief, snapped down to the row grid of the ring under its centre: its plateau's top (terrainOf)
+      const y = Math.min(reliefTop(HU, HV, x, z), LAND_BY.terrain.lift * Rh), g = LAYERS.map(n => RELIEF[n]).find(q => r >= q.r[0] * Rh && r <= q.r[1] * Rh), row = g && g.row * vox;
+      out.y = g && y > g.base * Rh ? g.base * Rh + Math.floor((y - g.base * Rh) / row + 1e-9) * row : 0;
+    }
     return out;
   });
 }
@@ -298,9 +301,9 @@ export const cityOf = () => (T.vista3d === 'none' || T.vista3d === 'terrain' ? T
 // each row `row` texels (texelOf) tall, over the horizon `base` Rh above the sea; a cell of no row is left out (the
 // cloud sea shows). Runs of cells along x of one height merge into one box.
 export const RELIEF = {
-  near: { r: [2.4, 4.3], cell: 0.09, base: 0.45, row: 1, reps: 1 },
-  mid: { r: [4.0, 8.0], cell: 0.16, base: 0.6, row: 1.4, reps: 2 },
-  far: { r: [7.5, 13.5], cell: 0.3, base: 0.8, row: 2.4, reps: 2 },
+  near: { r: [2.4, 4.3], cell: 0.11, base: 0.45, row: 1, reps: 1 },
+  mid: { r: [4.0, 8.0], cell: 0.2, base: 0.6, row: 1.0, reps: 2 },
+  far: { r: [7.5, 13.5], cell: 0.38, base: 0.8, row: 1.7, reps: 2 },
   ridge: [0.42, 0.28], copy: 0.75, shape: 0.7,
 };
 // The relief's slots: each layer's texels above its horizon as their slot ('1'..'9'), 10 a window ('w'), 11 always lit
@@ -347,7 +350,7 @@ function heightAt(name, x, z, span, Rh) {
     const ua = Math.floor(((a - da / 2) / (2 * Math.PI) * g.reps + turn) * W), ub = Math.floor(((a + da / 2) / (2 * Math.PI) * g.reps + turn) * W);
     let H = 0, u = 0;
     for (let c = ua; c <= ub; c++) { const w = ((c % W) + W) % W; if (sil[w] > H) { H = sil[w]; u = w; } }
-    const rows = Math.floor(H * (k ? RELIEF.copy : 1) * Math.pow(Math.max(0, p), RELIEF.shape));
+    const rows = Math.round(H * (k ? RELIEF.copy : 1) * Math.pow(Math.max(0, p), RELIEF.shape));
     if (rows > best.rows) best = { rows, u };
   }
   return best;
@@ -366,7 +369,7 @@ export function reliefTop(HU, HV, x, z) {
 // top (atlas texels: codesOf's at), a row's height (art px) and the rows down to the horizon (the last repeats down to
 // the sea). lands: the landmarks (landmarksOf), each on its plateau: a cell whose square meets a landmark's footprint
 // stands exactly at its base (l.y), never above it.
-export function reliefOf(HU, HV, lands = [], atlas = codesOf()) {
+export function terrainOf(HU, HV, lands = [], atlas = codesOf()) {
   const P = centreOf(HU, HV), Rh = half(HU, HV), ty = texelOf(HU, HV), out = [];
   for (const name of LAYERS) {
     if (!VISTA[name]) continue;
@@ -392,21 +395,21 @@ export function reliefOf(HU, HV, lands = [], atlas = codesOf()) {
   return new Float32Array(out);
 }
 // The hall's rock pillar (D21, in place of the spire): rough slabs stacked from just under the floor down to the sea,
-// the top one a little inside the hall's floor, the others narrowing and wandering (seeded), kind 5 (no windows, no
-// cornice). 12-float boxes as spireOf's.
-export const PILLAR = { slab: [0.16, 0.34], top: 0.04, foot: 0.3, wander: 0.05 };
+// the top one a little inside the hall's floor, the others narrowing toward the foot (foot: its inset there, a share
+// of the hall's side) and wandering (seeded), each slab two boxes offset from each other (the rock is not a stack of
+// plates), kind 5 (no windows, no cornice). 12-float boxes as spireOf's.
+export const PILLAR = { slab: [0.16, 0.34], top: 0.04, foot: 0.3, wander: 0.06 };
 export function pillarOf(HU, HV) {
   const sea = seaOf(HU, HV).y, Rh = half(HU, HV), out = [];
   let y = -1, k = 0;
   while (y > sea) {
     const r = j => rnd(`pillar ${k} ${j}`), h = Math.min(y - sea, (PILLAR.slab[0] + (PILLAR.slab[1] - PILLAR.slab[0]) * r('h')) * Rh);
-    const f = (PILLAR.top + (PILLAR.foot - PILLAR.top) * Math.min(1, (-1 - y) / (-1 - sea))) * (k ? 1 : 0), w = PILLAR.wander * Rh;
-    const x0 = HU * f + w * (r('a') - 0.5) * (k ? 1 : 0) + HU * PILLAR.top * (k ? 0 : 1), x1 = HU * (1 - f) + w * (r('b') - 0.5) * (k ? 1 : 0) - HU * PILLAR.top * (k ? 0 : 1);
-    const z0 = HV * f + w * (r('c') - 0.5) * (k ? 1 : 0) + HV * PILLAR.top * (k ? 0 : 1), z1 = HV * (1 - f) + w * (r('d') - 0.5) * (k ? 1 : 0) - HV * PILLAR.top * (k ? 0 : 1);
-    out.push(x0, y - h, z0, x1 - x0, h, z1 - z0, 0, 0, 1, 1, 5, 1000 + k);
-    // a ledge on one side of every other slab: the rock is not a stack of plates
-    if (k % 2 === 1) { const s = Math.floor(4 * r('s')), lw = 0.08 * Rh, lh = 0.6 * h, xs = [x0 - lw, x1, x0, x0], zs = [z0, z0, z0 - lw, z1];
-      out.push(xs[s], y - h, zs[s], s < 2 ? lw : x1 - x0, lh, s < 2 ? z1 - z0 : lw, 0, 0, 1, 1, 5, 1500 + k); }
+    const f = PILLAR.top + (PILLAR.foot - PILLAR.top) * Math.min(1, (-1 - y) / (-1 - sea)), w = k ? PILLAR.wander * Rh : 0;
+    for (const q of [0, 1]) {
+      const d = j => w * (r(`${q}${j}`) - 0.5), x0 = HU * f + d('a'), x1 = HU * (1 - f) + d('b'), z0 = HV * f + d('c'), z1 = HV * (1 - f) + d('d');
+      const hq = q ? h * (0.5 + 0.4 * r('q')) : h; // the second box lower: a step in the rock
+      out.push(x0, y - hq, z0, x1 - x0, hq, z1 - z0, 0, 0, 1, 1, 5, 1000 + 2 * k + q);
+    }
     y -= h; k++;
   }
   return new Float32Array(out);
