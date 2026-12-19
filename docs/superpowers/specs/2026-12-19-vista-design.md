@@ -211,7 +211,7 @@ replaces the rings and draws the real art. Decisions:
 
 
 **Round three: the hall in its world (review 2026-12-19).** Fable and Antigravity reviewed a uniform pack of the 14
-worlds (6 shots each, rooms layout, `%LOCALAPPDATA%\Tempista-review\`). Both found the vista dark at every hour as
+worlds (6 shots each, rooms layout, `%LOCALAPPDATA%\Temp\vista-review\`). Both found the vista dark at every hour as
 designed, and the hall the weak part: a generic block under it, about ten times darker than the world at night, no
 edge, and a default camera that never sees the horizon (so landmarks and sky bodies stay hidden). The user's decisions:
 
