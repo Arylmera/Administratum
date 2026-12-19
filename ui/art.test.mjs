@@ -73,11 +73,13 @@ const sheets = Object.fromEntries(await Promise.all(fs.readdirSync(new URL('./ar
   .map(async f => [f.slice(0, -5), await loadSheet(f.slice(0, -5))])));
 const owner = {};
 for (const [fam, sh] of Object.entries(sheets)) for (const n of Object.keys(sh.frames)) {
-  if (['scribe', 'adept', 'magos', 'watch', ...FAMILIES39].includes(fam) || fam.startsWith('room-')) continue; // characters (flat and 39°) and room tiles: named per family
+  if (['scribe', 'adept', 'magos', 'watch', 'vista', ...FAMILIES39].includes(fam) || fam.startsWith('room-')) continue; // characters (flat and 39°), the vista's layers and room tiles: named per family
   assert.ok(!owner[n], `frame ${n} in both ${owner[n]} and ${fam}`); owner[n] = fam;
 }
 for (const n of Object.keys(MAPS)) assert.ok(SHEET_OF[n] && sheets[SHEET_OF[n]], `MAPS.${n} has no sheet`);
 assert.deepEqual(Object.keys(owner).sort(), Object.keys(MAPS).filter(n => SHEET_OF[n] !== 'scribe').sort(), 'every prop frame is a MAPS sprite');
+assert.ok(sheets.vista && Object.keys(sheets.vista.frames).length, 'ui/art/vista.json: the base vista loads');
+for (const n of Object.keys(sheets.vista.frames)) assert.ok(!(n in MAPS), `vista layer ${n} is not a MAPS sprite`);
 for (const fam of ['scribe', 'adept', 'watch']) for (const dir of ['down', 'up', 'right']) for (const i of [0, 1, 2]) assert.ok(sheets[fam].frames[`${dir} ${i}`], `${fam} ${dir} ${i}`);
 assert.deepEqual(SCRIBE_AT, { feet: { x: 8, y: 17 }, arm: { x: 14, y: 9 }, armL: { x: 0, y: 9 }, scroll: { x: 14, y: 8 }, 'glyph up': { x: 3, y: 4 }, 'glyph down': { x: 12.5, y: 3 }, rank: {} }); // the mechadendrites hang from under the hood; the agy mark on the back and the hood (agy.test.mjs)
 assert.deepEqual(ADEPT_AT, { feet: { x: 6, y: 14 }, 'glyph down': { x: 3, y: 7 }, 'glyph up': { x: 3.5, y: 7 }, rank: {} });
