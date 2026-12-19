@@ -164,4 +164,38 @@ setTheme('tier2'); settings.backdrop = 'vista';
   setTheme('tier2'); setHallPlan('open');
 }
 
+// ---- the floor's edge (F5, Antigravity P1): a slab under the floor, a low parapet on the cutaway sides, corner posts ----
+// E1 the slab: SLAB (8..12) px deep under y = 0, a ring 1 px outside the floor (never under the floor's quad: no
+// z-fight), all round it. E2 the parapets (south, east: drawn while that wall is cut away): PARAPET (<= 6) px, on the
+// wall's own line, broken over the gate's columns (the way in stays open), never inside the floor. E3 the posts: at the
+// cutaway corners (SW, SE, NE), POST px, taller than the parapet and no more than 12. In both plans.
+for (const plan of ['rooms', 'open']) {
+  setHallPlan(plan); setTheme('tier2');
+  const hall = hallOf(plan === 'rooms' ? 12 : 2), E = H3.edgeOf(hall), U = E.U, V = E.V, inside = p => p.u >= 0 && p.u < U && p.v >= 0 && p.v < V;
+  assert.ok(H3.SLAB >= 8 && H3.SLAB <= 12 && H3.PARAPET <= 6 && H3.PARAPET >= 3 && H3.POST > H3.PARAPET && H3.POST <= 12, `${plan}: the sizes (${H3.SLAB}, ${H3.PARAPET}, ${H3.POST})`);
+  const slab = [...E.slab.vox.values()];
+  assert.ok(slab.length > 0 && slab.every(p => p.z >= -H3.SLAB && p.z <= -1), `${plan}: the slab under the floor, ${H3.SLAB} deep`);
+  assert.equal(Math.min(...slab.map(p => p.z)), -H3.SLAB, `${plan}: the slab its whole depth`);
+  assert.ok(!slab.some(inside), `${plan}: the slab never under the floor's quad`);
+  const has = (b, u, v) => [...b.vox.values()].some(p => p.u === u && p.v === v);
+  for (let u = 0; u < U; u += 7) assert.ok(has(E.slab, u, V) && has(E.slab, u, -1), `${plan}: the slab along the south and north edges (u ${u})`);
+  for (let v = 0; v < V; v += 7) assert.ok(has(E.slab, U, v) && has(E.slab, -1, v), `${plan}: the slab along the east and west edges (v ${v})`);
+  const [g0, g1] = E.gate;
+  assert.ok(g1 > g0 && g0 > 0 && g1 < U, `${plan}: the gate's columns (${g0}..${g1})`);
+  for (const [side, b] of [['south', E.south], ['east', E.east]]) {
+    const P = [...b.vox.values()];
+    assert.ok(P.length > 0 && !P.some(inside), `${side}: outside the floor`);
+    assert.ok(P.every(p => p.z >= 0 && p.z < H3.POST), `${side}: from the floor up to the posts' height at most`);
+    const wall = P.filter(p => side === 'south' ? p.v === V && p.u >= 1 && p.u < U : p.u === U && p.v >= 1 && p.v < V);
+    assert.ok(wall.length > 0 && wall.every(p => p.z < H3.PARAPET), `${side}: the parapet ${H3.PARAPET} high at most (${Math.max(...wall.map(p => p.z)) + 1})`);
+    assert.equal(Math.max(...wall.map(p => p.z)) + 1, H3.PARAPET, `${side}: the parapet its height`);
+  }
+  assert.ok(![...E.south.vox.values()].some(p => p.u >= g0 && p.u <= g1), `${plan}: the south parapet open over the gate`);
+  assert.ok(has(E.south, g0 - 1, V) && has(E.south, g1 + 1, V), `${plan}: and on both sides of it`);
+  const postAt = (b, us, vs) => [...b.vox.values()].some(p => us.includes(p.u) && vs.includes(p.v) && p.z === H3.POST - 1);
+  assert.ok(postAt(E.south, [-1, 0], [V, V + 1]) && postAt(E.south, [U, U + 1], [V, V + 1]), `${plan}: the SW and SE posts`);
+  assert.ok(postAt(E.east, [U, U + 1], [-1, 0]) && postAt(E.east, [U, U + 1], [V, V + 1]), `${plan}: the NE and SE posts`);
+}
+setHallPlan('open');
+
 console.log('hall3d: ok');

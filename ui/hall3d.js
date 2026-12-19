@@ -424,6 +424,26 @@ export function roomOf(hall) {
   const { feet } = buildHallInto(b, hall, s => (hall.sanct && s.kind === 'slab' && s.name === 'east' ? { ...s, kind: 'floor', tex: 'floor', v0: 0, z0: 0, z1: 0 } : s), sealsOnDesk);
   return { b, feet };
 }
+// The floor's edge (round three, D25: "a real floor edge"), in the wall's art: a slab SLAB px deep under the floor, a
+// ring 1 px outside the floor's quad (never under it: no z-fight), the wall's lowest rows on its faces; on the cutaway
+// sides (south, east: drawn while that wall is hidden) a parapet PARAPET px high, the wall's top rows, on the wall's
+// line, open over the gate's columns; a post POST px high at each cutaway corner (SW, SE, NE). The gate's voxels and
+// columns come with it (roomMesh cuts them out of the south wall). -> { U, V, slab, south, east, gateBuf, gate: [g0, g1], gz }
+// (the art's columns counted from u + v, offset to stay positive: the north-west ring starts at -1)
+export const SLAB = 10, PARAPET = 6, POST = 10;
+export function edgeOf(hall) {
+  const O = outerWalls(hall), U = O.U, V = O.V, Z = WALL_Z(), G = gateOf(hall), gateBuf = new VoxBuf();
+  if (G.sheet) build39(gateBuf, G.sheet, G.u0, G.v0, 1);
+  let g0 = Infinity, g1 = -Infinity, gz = 0;
+  for (const p of gateBuf.vox.values()) { g0 = Math.min(g0, p.u); g1 = Math.max(g1, p.u); gz = Math.max(gz, p.z); }
+  const tex = O.south.front, top = O.south.top, slab = new VoxBuf(), south = new VoxBuf(), east = new VoxBuf();
+  const ring = (u0, u1, v0, v1) => { const art = (i, r) => tex(i + u0 + v0 + 4096, Z - SLAB + r); slab.box({ u0, u1, v0, v1, z0: -SLAB, z1: 0, id: ID.wall, front: art, side: art }); };
+  ring(-1, U + 1, V, V + 1); ring(-1, U + 1, -1, 0); ring(-1, 0, 0, V); ring(U, U + 1, 0, V);
+  const low = (b, u0, u1, v0, v1, z1) => { if (u1 <= u0 || v1 <= v0) return; const art = (i, r) => tex(i + u0 + v0 + 4096, r); b.box({ u0, u1, v0, v1, z0: 0, z1, id: ID.wall, top, front: art, side: art }); };
+  low(south, 0, g0, V, V + 1, PARAPET); low(south, g1 + 1, U + 1, V, V + 1, PARAPET); low(east, U, U + 1, 0, V, PARAPET);
+  for (const [b, u, v] of [[south, -1, V], [south, U, V], [east, U, -1], [east, U, V]]) low(b, u, u + 2, v, v + 2, POST);
+  return { U, V, slab, south, east, gateBuf, gate: [g0, g1], gz };
+}
 const SUN = (s => s.map(x => x / Math.hypot(...s)))([0.45, 0.8, 0.35]); // the sun's direction (GL world, normalised)
 // The hall's light (LIGHT's uniforms), from its world (round three, D25: "the world tints the hall"):
 //   amb    the night's ambient: AMB luminance (was a moon of 0.06), its hue the moon's blue toward the world's night
@@ -627,15 +647,12 @@ export function makeHall3D(canvas) {
     if (k === roomKey) return panesOf(room, day);
     drop(room);
     const { b, feet } = roomOf(hall);
-    const G = gateOf(hall), gate = new VoxBuf();
-    if (G.sheet) build39(gate, G.sheet, G.u0, G.v0, 1);
+    const E = edgeOf(hall), { gateBuf: gate, gate: [g0, g1], gz } = E;
     for (const [key, p] of gate.vox) b.vox.set(key, p);
     b.lights.push(...gate.lights);
     // the south and east walls, the gate's opening (its width, its height) cut in the south one
     const O = outerWalls(hall), south = new VoxBuf(), east = new VoxBuf();
     south.box(O.south); east.box(O.east);
-    let g0 = Infinity, g1 = -Infinity, gz = 0;
-    for (const p of gate.vox.values()) { g0 = Math.min(g0, p.u); g1 = Math.max(g1, p.u); gz = Math.max(gz, p.z); }
     for (const [key, p] of south.vox) if (p.u >= g0 && p.u <= g1 && p.z <= gz) south.vox.delete(key);
     const plain = colourOf(T.px);
     // the walls apart (the cutaway): a wall's own voxels, its windows and decals; the panes on their own (by the hour)
@@ -645,9 +662,10 @@ export function makeHall3D(canvas) {
     const hung = p => p.id === ID.wall || p.id === ID.window || p.id === ID.decal || p.id === ID.box || p.z >= 0.75 * WALL_Z();
     for (const [key, p] of b.vox) (p.kind === 'pane' ? panes : hung(p) && p.v <= 4 && p.u > 4 ? north : hung(p) && p.u <= 4 ? west : rest).vox.set(key, p);
     rest.lights = b.lights;
-    for (const m of room ? [room.north, room.west, room.south, room.east, room.panes] : []) drop(m);
+    for (const m of room ? [room.north, room.west, room.south, room.east, room.panes, room.slab, room.southLow, room.eastLow] : []) drop(m);
     room = { ...upload(meshOf([{ b: rest }], plain)), north: upload(meshOf([{ b: north }], plain)), west: upload(meshOf([{ b: west }], plain)),
       south: upload(meshOf([{ b: south }], plain)), east: upload(meshOf([{ b: east }], plain)), U: O.U, V: O.V,
+      slab: upload(meshOf([{ b: E.slab }], plain)), southLow: upload(meshOf([{ b: E.south }], plain)), eastLow: upload(meshOf([{ b: E.east }], plain)),
       paneBuf: panes, panes: null, day: null, feet, floor: paintFloors(b.floors, 2 * hall.w, 2 * (hall.h - WALL), T.px) };
     roomKey = k;
     return panesOf(room, day);
@@ -830,8 +848,9 @@ export function makeHall3D(canvas) {
     const t0 = cam.target, cp0 = Math.cos(cam.pitch), ex = t0[0] + cam.dist * cp0 * Math.sin(cam.yaw), ez = t0[2] + cam.dist * cp0 * Math.cos(cam.yaw);
     if (ez > 0) { put(r.north, 0, 0, 0); put(r.panes, 0, 0, 0); } // the camera south of the north wall: inside the hall's side of it
     if (ex > 0) put(r.west, 0, 0, 0);
-    if (ez < r.V) put(r.south, 0, 0, 0);
-    if (ex < r.U) put(r.east, 0, 0, 0);
+    if (ez < r.V) put(r.south, 0, 0, 0); else put(r.southLow, 0, 0, 0); // a wall cut away: its parapet and posts (edgeOf)
+    if (ex < r.U) put(r.east, 0, 0, 0); else put(r.eastLow, 0, 0, 0);
+    put(r.slab, 0, 0, 0);
     for (const m of fencesOf(view)) put(m, 0, 0, 0);
     const desks = new Map(), feet = [...r.feet]; // feet: what a figure must not stand in (standOff)
     for (const d of view.desks ?? []) {
