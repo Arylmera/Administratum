@@ -1,14 +1,16 @@
 // Darwin's landmarks (ui/art/darwin/vista39.*): what stands out on the volcanic coast (spec
 // docs/superpowers/specs/2026-12-19-vista-design.md D15, D19 row N, D21; docs/theme-packs.md "Landmarks"; plan
-// docs/superpowers/plans/2026-12-19-vista-art-darwin.md). The theme sets vista3d "none" for now, so these three stand
-// alone on the sea. Each is carved from its drawn views as a visual hull (ui/vox3d.js hull): a voxel stands where every
-// drawn view has ink on its line, so a part drawn in S and in E is square in plan unless a T plan rounds it.
-//   stack  a sea stack, a rock pillar with strata, a ruined round watchtower on its top (one window, lit at night)
-//   ship   a square-rigged ship at anchor: S its broadside, E its bow, T a hull pointed at the bow, square at the stern; tiers of sails on three masts
-//   tree   a great jungle tree: a buttressed trunk under an umbrella crown in three tiers, round in plan
+// docs/superpowers/plans/2026-12-19-vista-art-darwin.md). The theme sets vista3d "terrain" (spec D21): the three stand
+// on plateaus of the relief, so nothing here needs the sea (the ship sails in the mid layer only). They stand round the
+// hall in name order from the default camera's view: the banyan first, in front. Each is carved from its drawn views as
+// a visual hull (ui/vox3d.js hull): a voxel stands where every drawn view has ink on its line, so a part drawn in S and
+// in E is square in plan unless a T plan rounds it.
+//   banyan  a great jungle tree: a buttressed trunk under an umbrella crown in three tiers, round in plan
+//   cone    a young cinder cone on the volcano's flank: gullied slopes, a notched crater, a small glow in its vent
+//   stack   a sea stack, a rock pillar with strata, a ruined round watchtower on its top (one window, lit at night)
 // Chars: '1' dark trim, strata and shade, '2' body (the 3D view shades it by face), '3' a lit band, '4' ledges and
-// rims, 'w' a window (whole 2x2 cells on the even grid from the bottom left). No fire. The View helper follows
-// tools/vista39_art/vault.mjs.
+// rims, 'w' a window (whole 2x2 cells on the even grid from the bottom left), 'f' the vent's glow (always lit, a few
+// pixels on a dark row, narrower than the crater). The View helper follows tools/vista39_art/vault.mjs.
 
 // A view W wide, H tall, drawn bottom up: set(x, z) with z 0 the bottom row.
 class View {
@@ -56,40 +58,28 @@ function stack() {
   return { 'stack S': stackFace(U, H, 38, 28, true).rows(), 'stack E': stackFace(Vw, H, 30, 22, false).rows(), 'stack T': ellipse(U, Vw) };
 }
 
-// ---- the ship ---------------------------------------------------------------------------------------------------------------
+// ---- the cinder cone --------------------------------------------------------------------------------------------------------
 
-const MASTS = [[28, 58], [46, 62], [64, 52]]; // x along the keel, height of the mast's head
-const TIERS = [[4, 5], [5, 6], [6, 7], [7, 8]]; // a sail's half width and height, top down
-
-function ship() {
-  const U = 90, Vw = 18, H = 64, S = new View(U, H), E = new View(Vw, H);
-  // the broadside: the hull, its bow raked forward (to the left), the stern castle, a wale and a rail, stern windows
-  for (let x = 4; x < 86; x++) {
-    const bow = Math.max(0, 14 - x), stern = x > 72 ? 14 : 10;
-    for (let z = Math.max(0, bow - 4); z <= stern; z++) if (x >= 14 - z) S.set(x, z, z === stern ? '4' : z === 6 ? '1' : z === 7 ? '3' : '2');
-  }
-  for (const x of [76, 80]) S.fill(x, x + 1, 10, 11, 'w');
-  S.bar(4, 10, 0, 16, 1, '1'); // the bowsprit
-  // the masts and their sails: tiers with a row's gap under each yard, the mast through them
-  for (const [mx, mh] of MASTS) {
-    S.fill(mx, mx + 1, 10, mh, '1');
-    let z = mh - 3;
-    for (const [hw, hh] of TIERS.slice(mh < 56 ? 1 : 0)) {
-      if (z - hh < 16) break;
-      for (let k = 0; k < hh; k++) for (let dx = -hw; dx <= hw + 1; dx++) if (dx !== 0 && dx !== 1) S.set(mx + dx, z - k, k === 0 ? '1' : dx === -hw ? '4' : '3');
-      z -= hh + 1;
+function coneFace(W, H, seed) {
+  const V = new View(W, H), mid = (W - 1) / 2, top = H - 2, base = W / 2 - 1, lip = 10, notch = 6;
+  for (let x = 0; x < W; x++) {
+    const d = Math.abs(x - mid);
+    if (d > base) continue;
+    // a frustum, its slope easing out at the foot; the crater: two rims, a notch between them down to the vent's floor
+    let h = d <= lip ? top : Math.round(top * Math.pow(1 - (d - lip) / (base - lip), 0.8)) + (rough(x >> 1, seed) === 0 ? 1 : 0);
+    if (d < lip - 1) h = top - Math.round(notch * Math.min(1, (lip - 1 - d) / 4));
+    const vent = d <= 2.5 && h === top - notch; // the glow: the floor's top pixel, on the dark row under it
+    for (let z = 0; z <= h; z++) {
+      const gully = z < h - 2 && z > 3 && (Math.round(d) + seed) % 7 === 0; // gullies down the flanks
+      V.set(x, z, vent && z === h ? 'f' : d < lip - 1 && z >= h - 1 ? '1' : z === h ? '4' : gully ? '1' : x < mid - 2 && z > h - 4 ? '3' : z % 6 === 3 ? '1' : '2');
     }
   }
-  // the bow: the hull's section, flaring to the rail; masts and sails one column pair, edge on
-  for (let z = 0; z <= 14; z++) { const half = Math.min(8, 3 + z * 0.6); for (let x = Math.round(8.5 - half); x <= Math.round(8.5 + half); x++) E.set(x, z, z === 10 || z === 14 ? '4' : z === 6 ? '1' : '2'); }
-  E.fill(8, 9, 10, 62, '1');
-  E.bar(8, 10, 8, 16, 2, '1'); // the bowsprit, end on
-  // the plan: a pointed hull; its centre line runs bow to stern so the bowsprit and the sails stand on it
-  const T = Array.from({ length: Vw }, (_, j) => Array.from({ length: U }, (_, u) => {
-    const t = u / (U - 1), half = Math.max(1, (Vw / 2) * Math.min(1, 1.3 * Math.sin((Math.PI / 2) * Math.max(0, Math.min(1, (t - 0.05) / 0.45))))); // pointed at the bow only
-    return Math.abs(j - (Vw - 1) / 2) <= half ? '2' : '.';
-  }).join(''));
-  return { 'ship S': S.rows(), 'ship E': E.rows(), 'ship T': T };
+  return V;
+}
+
+function cone() {
+  const U = 84, Vw = 68, H = 40;
+  return { 'cone S': coneFace(U, H, 1).rows(), 'cone E': coneFace(Vw, H, 2).rows(), 'cone T': ellipse(U, Vw) };
 }
 
 // ---- the great tree ---------------------------------------------------------------------------------------------------------
@@ -118,7 +108,7 @@ function treeFace(W, H, seed) {
 
 function tree() {
   const U = 88, Vw = 72, H = 92;
-  return { 'tree S': treeFace(U, H, 1).rows(), 'tree E': treeFace(Vw, H, 2).rows(), 'tree T': ellipse(U, Vw) };
+  return { 'banyan S': treeFace(U, H, 1).rows(), 'banyan E': treeFace(Vw, H, 2).rows(), 'banyan T': ellipse(U, Vw) };
 }
 
-export default () => ({ ...ship(), ...stack(), ...tree() });
+export default () => ({ ...tree(), ...cone(), ...stack() });
