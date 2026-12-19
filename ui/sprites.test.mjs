@@ -145,10 +145,19 @@ const was = T.id, baseVista = ids => ids.forEach(id => {
     assert.equal(VISTA[l].horizon, ART.base.vista.anchors[l].horizon, `${id} ${l}: horizon`);
   }
 });
+// by their windows: the base window's worlds fall back on the base vista, the others on none; a world's own vista
+// (its folder's, else the folder it borrows: artOf) always wins, whole (spec D18)
 const WITH = ['tier2', 'forge', 'xenos', 'night', 'contrast'], WITHOUT = ['cyber', 'orbital', 'corpo', 'rain', 'matrix', 'synth', 'tower', 'vault', 'darwin'];
 assert.deepEqual([...WITH, ...WITHOUT].sort(), Object.keys(THEMES).sort(), 'every theme is listed');
-baseVista(WITH);
-for (const id of WITHOUT) { setTheme(id); assert.equal(Object.keys(VISTA).length, 0, `${id}: own windows, no vista yet`); }
+const mineOf = id => ART.themed[id]?.vista ?? ART.themed[THEMES[id].artOf ?? id]?.vista;
+baseVista(WITH.filter(id => !mineOf(id)));
+for (const id of [...WITH, ...WITHOUT].filter(mineOf)) {
+  setTheme(id);
+  const v = mineOf(id);
+  assert.deepEqual(Object.keys(VISTA).sort(), Object.keys(v.frames).filter(l => VISTA_LAYERS.includes(l)).sort(), `${id}: its own vista's layers`);
+  for (const l of Object.keys(VISTA)) assert.equal(VISTA[l].rows, v.frames[l], `${id} ${l}: its own rows, never the base's`);
+}
+for (const id of WITHOUT.filter(id => !mineOf(id))) { setTheme(id); assert.equal(Object.keys(VISTA).length, 0, `${id}: own windows, no vista yet`); }
 {
   const one = { frames: { far: ['11..', '1111'] }, anchors: { far: { horizon: 1 } }, tiles: {}, meta: {} };
   const ownVista = id => {
@@ -157,10 +166,12 @@ for (const id of WITHOUT) { setTheme(id); assert.equal(Object.keys(VISTA).length
     assert.equal(VISTA.far.rows, one.frames.far, `${id}: its own rows`); assert.equal(VISTA.far.horizon, 1, `${id}: its own horizon`);
   };
   assert.equal(ART.themed.forge.walls?.frames.WINDOW, undefined, 'forge keeps the base window (the fixture needs it)');
-  ART.themed.forge.vista = one; // the base window and a vista of its own: its own wins, unmerged
-  try { ownVista('forge'); baseVista(['xenos']); } finally { delete ART.themed.forge.vista; }
-  ART.themed.cyber.vista = one; // its own window and its own vista: its own (cyber, and corpo through artOf)
-  try { for (const id of ['cyber', 'corpo']) ownVista(id); } finally { delete ART.themed.cyber.vista; }
+  // fixtures over the real art, each restored: a vista a world draws itself is put back as it was
+  const swap = (id, v) => { const was = ART.themed[id].vista; if (v) ART.themed[id].vista = v; else delete ART.themed[id].vista; return () => { if (was) ART.themed[id].vista = was; else delete ART.themed[id].vista; }; };
+  let back = swap('forge', one); // the base window and a vista of its own: its own wins, unmerged
+  try { ownVista('forge'); baseVista(['tier2']); } finally { back(); }
+  const gone = ['corpo', 'cyber'].map(id => swap(id)); back = swap('cyber', one); // its own window and its own vista: its own (cyber, and corpo through artOf)
+  try { for (const id of ['cyber', 'corpo']) ownVista(id); } finally { back(); gone.reverse().forEach(f => f()); }
 }
 setTheme(was);
 console.log('sprites ok');

@@ -100,12 +100,15 @@ const FLAT_VISTA = {
 {
   const vgot = {}, draw = (k, ...a) => { const cv = fakeCanvas(); drawStatic(cv.getContext('2d'), ...a); vgot[k] = sha(cv.log.join('\n')); };
   settings.backdrop = 'vista';
-  for (const id of ['tier2', 'vault']) {
+  // the vault with its own vista taken off (a fixture, restored): own windows and no vista draw the Plates art
+  const { ART } = await import('./sprites.js'), keep = ART.themed.vault.vista;
+  delete ART.themed.vault.vista;
+  try { for (const id of ['tier2', 'vault']) {
     setTheme(id);
     for (const bays of [0, 2]) for (const day of [true, false]) draw(`${id} ${bays} ${day ? 'day' : 'night'}`, day, hallOf(bays));
     draw(`${id} wing`, true, hallOf(4, undefined, WING));
     setHallPlan('rooms'); draw(`${id} rooms day`, true, hallOf(0), CELLS); setHallPlan('open');
-  }
+  } } finally { if (keep) ART.themed.vault.vista = keep; }
   settings.backdrop = 'plates';
   if (process.env.RECORD) console.log(vgot);
   for (const k in FLAT_VISTA) assert.equal(vgot[k], FLAT_VISTA[k], `${k}: the vista's flat background changed`);

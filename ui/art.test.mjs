@@ -134,8 +134,7 @@ for (const [id, fams] of Object.entries(ART.themed)) for (const [fam, sh] of Obj
 // The 3D tower field's contract (vista3d.js: clear columns above the horizon split a layer into towers, a row's run is
 // one square tier), on every vista a world extrudes (vista3d not 'none', spec D12, D17): far, mid and near keep columns
 // 0 and W-1 clear above the horizon (no tower cut by the seam), towers at least 2 clear columns apart, each standing on
-// one base, one span per row; every window ('w', any layer) a whole 2x2 cell on the even grid (the lit hash's cell,
-// vista.js layerImage). Returns each layer's towers for the art direction below.
+// one base, one span per row. Returns each layer's towers for the art direction below.
 const towersOf = (id, { frames, anchors }) => {
   const out = {};
   for (const n of ['far', 'mid', 'near']) {
@@ -154,14 +153,18 @@ const towersOf = (id, { frames, anchors }) => {
     });
     out[n] = { rows, hz, runs };
   }
-  for (const n of Object.keys(frames)) frames[n].forEach((r, y) => [...r].forEach((k, x) => {
-    if (k !== 'w') return;
-    const x0 = x & ~1, y0 = y & ~1, rows = frames[n];
-    assert.ok(rows[y0][x0] === 'w' && rows[y0][x0 + 1] === 'w' && rows[y0 + 1]?.[x0] === 'w' && rows[y0 + 1]?.[x0 + 1] === 'w', `${id} vista ${n}: the window at ${x},${y} is a whole 2x2 cell on the even grid`);
-  }));
   return out;
 };
 for (const [id, fams] of Object.entries(ART.themed)) if (fams.vista && resolve(THEMES[id]).vista3d !== 'none') towersOf(id, fams.vista);
+// Every vista, extruded or not: each window ('w', any layer) a whole 2x2 cell on the even grid, the lit hash's cell in
+// the flat and 39° glass (vista.js layerImage) as in 3D.
+for (const [id, { frames }] of [['tier2', ART.base.vista], ...Object.entries(ART.themed).filter(([, f]) => f.vista).map(([id, f]) => [id, f.vista])]) {
+  for (const [n, rows] of Object.entries(frames)) rows.forEach((r, y) => [...r].forEach((k, x) => {
+    if (k !== 'w') return;
+    const x0 = x & ~1, y0 = y & ~1;
+    assert.ok(rows[y0][x0] === 'w' && rows[y0][x0 + 1] === 'w' && rows[y0 + 1]?.[x0] === 'w' && rows[y0 + 1]?.[x0 + 1] === 'w', `${id} vista ${n}: the window at ${x},${y} is a whole 2x2 cell on the even grid`);
+  }));
+}
 
 // The base vista's art direction (Ordo Administratum's hive city, spec 2026-12-19-vista-design.md D16): thin separate
 // spires, so the 3D view's tower field gets towers, not walls. Base only: other worlds' scenes need not be spires.
@@ -326,7 +329,8 @@ setTheme('tier2');
     assert.equal(e.cells[0].rows, ART.base.vista.frames[e.id.slice(6)], `${e.id}: the base layer's rows`);
     for (const [c, k] of [[e.cells[0], ink.vistaDay], [e.cells[1], ink.vistaNight]]) for (const s of ['1', '2', '3', '4']) assert.equal(c.over[s], k[s], `${e.id}: slot ${s}`);
   }
-  assert.ok(!listed('vault').has('VISTA.far') && ![...listed('vault')].some(i => i.startsWith('VISTA.')), 'vault: no vista rows');
+  const keep = ART.themed.vault.vista; delete ART.themed.vault.vista; // a fixture, restored: own windows, no vista
+  try { assert.ok(![...listed('vault')].some(i => i.startsWith('VISTA.')), 'vault: no vista rows'); } finally { if (keep) ART.themed.vault.vista = keep; }
 }
 setTheme('tier2');
 
