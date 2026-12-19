@@ -140,8 +140,11 @@ for (const id of ['tier2', 'vault']) {
 }
 if (process.env.RECORD) console.log(got);
 for (const k in GRID) assert.equal(got[k], GRID[k], `${k}: the 39° background changed`);
-// The paint (buildHall39): the windows' glass takes the night colours at night (T.ink.windowNight), not its px colour.
+// The paint (buildHall39): the windows' glass takes the night colours at night (T.ink.windowNight), not its px colour
+// (Plates: no vista building behind the glass; the vista's paint is below).
 {
+  const { settings } = await import('./settings.js'), backdrop = settings.backdrop;
+  settings.backdrop = 'plates';
   let D = null;
   globalThis.document = { createElement: () => ({ getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(4 * w * h) }), putImageData: img => { D = img.data; } }) }) };
   setTheme('tier2');
@@ -152,6 +155,7 @@ for (const k in GRID) assert.equal(got[k], GRID[k], `${k}: the 39° background c
   const hex = night[buf.ch[i]], want = [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16));
   assert.deepEqual([...D.slice(4 * i, 4 * i + 3)], want, `glass '${buf.ch[i]}' in the night colour`);
   delete globalThis.document;
+  settings.backdrop = backdrop;
 }
 // The vista through the 39° glass (spec 2026-12-19-vista-design.md R3): glassIn39 flags a window's u / v pixel where
 // mid or near is opaque at its point in the wall's plane (u, 2 * WALL - 1 - z), the same plane the flat view samples
