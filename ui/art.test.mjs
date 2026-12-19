@@ -248,6 +248,24 @@ for (const n of LENT) assert.ok(listed('tier2').has(n), `tier2 lists ${n}`);
 for (const id of ['cyber', 'corpo', 'orbital', 'tower', 'vault']) { const s = listed(id); for (const n of LENT) assert.ok(!s.has(n), `${id} omits ${n}`); }
 setTheme('tier2');
 
+// The vista rows come last in the catalogue (every earlier cell ref such as C12 keeps its row): one per layer, a day
+// and a night cell in the theme's vista inks; none for a world whose own windows have no vista.
+{
+  const ids = catalog().map(e => e.id), VL = ['far', 'mid', 'near', 'low'];
+  assert.deepEqual(ids.slice(-4), VL.map(l => `VISTA.${l}`), 'tier2: the catalogue ends with the four vista rows');
+  assert.equal(ids.filter(i => i.startsWith('VISTA.')).length, 4, 'tier2: no vista row before the end');
+  assert.deepEqual(ids.slice(0, 5), ['SCRIBE.high.down', 'SCRIBE.high.up', 'SCRIBE.high.right', 'SCRIBE.high.left', 'SCRIBE.standard.down'], 'tier2: the first rows are unchanged');
+  assert.equal(ids.at(-5), 'SCRIBE39.agy.novice', 'tier2: the last row before the vista is the Antigravity 39° scribe');
+  const ink = resolve(THEMES.tier2).ink;
+  for (const e of catalog().filter(e => e.id.startsWith('VISTA.'))) {
+    assert.equal(e.cells.length, 2, `${e.id}: a day and a night cell`);
+    assert.equal(e.cells[0].rows, ART.base.vista.frames[e.id.slice(6)], `${e.id}: the base layer's rows`);
+    for (const [c, k] of [[e.cells[0], ink.vistaDay], [e.cells[1], ink.vistaNight]]) for (const s of ['1', '2', '3', '4']) assert.equal(c.over[s], k[s], `${e.id}: slot ${s}`);
+  }
+  assert.ok(!listed('vault').has('VISTA.far') && ![...listed('vault')].some(i => i.startsWith('VISTA.')), 'vault: no vista rows');
+}
+setTheme('tier2');
+
 // The Hall of Honours plaque (tools/honours_art.mjs): one design per world, each drawn from scratch: its silhouette
 // (where it is drawn at all) never the base sheet's; every theme draws its world's (an accent theme through artOf), and
 // the overlay's text fields are anchored on it.

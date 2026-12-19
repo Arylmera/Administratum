@@ -109,7 +109,7 @@ Every key but `format`, `name` and one of `world` / `base` is optional: a theme 
 | `px` | The art's colours, one per palette slot: `{ "c": "#5aff7a" }`. `#rrggbb` |
 | `sash` | The department colours, a list of `#rrggbb` |
 | `rank` | Per model rank (`high`, `standard`, `novice`): `robe` and `adept` colours by slot |
-| `ink` | Colours drawn by the app rather than the art (screens, coolant, lamps), by name |
+| `ink` | Colours drawn by the app rather than the art (screens, coolant, lamps), by name; `vistaDay` and `vistaNight` colour the vista (see [The vista](#the-vista)) |
 | `light` | The light pools and glows, by name |
 | `ui` | The colours of the panels around the hall, by CSS name (`"--green": "#ffb347"`); `--display` picks one of the bundled fonts, `"'VT323', monospace"` or `"'Pirata One', serif"` |
 | `text` | The wording: `subtitle`, `motto`, the names of rooms and characters, the notifications... |
@@ -305,7 +305,63 @@ gestures (below): the default art draws them for its own scribe, never for yours
 | `skull39` (2.5D) | `skull` 20x20 |
 | `watch39` (2.5D) | `E 0` 32x36, `E 1` 32x36, `E 2` 32x36, `W 0` 32x36, `W 1` 32x36, `W 2` 32x36, `S 0` 32x36, `S 1` 32x36, `S 2` 32x36, `N 0` 32x36, `N 1` 32x36, `N 2` 32x36, `ring` 32x36 |
 | `mailbox39` (2.5D) | `MAILBOX` 38x44, `SHELF_ARCHIVE.0` 40x78, `SHELF_ARCHIVE.1` 40x78, `SHELF_ARCHIVE.2` 40x78, `SHELF_ARCHIVE.3` 40x78 |
-| `vista` | `far`, `mid`, `near`, `low`: layers of any size, see The vista |
+| `vista` | `far`, `mid`, `near`, `low`: layers of any size, see [The vista](#the-vista) |
+
+### The vista
+
+The vista is the world outside the hall: a city, a landscape, whatever your world looks out on. The app shows it
+through the windows' glass (a dark silhouette of the buildings behind each window), in the corners of the 2.5D view,
+and in the page margins around the hall. The 3D view does not show it yet. It is optional: a theme without one shows
+the riveted plates, as before. The player can always turn it off (Settings > Appearance > *Backdrop*: *Plates*).
+
+**The sheet.** `vista.png` + `vista.json` in your theme's folder, with `vista` in its `art`. It holds up to four
+layers, back to front:
+
+| Layer | What it is for |
+|---|---|
+| `far` | The farthest skyline, faded the most toward the haze |
+| `mid` | The main skyline; put your landmarks here |
+| `near` | Close structures, faded the least |
+| `low` | The top of the ground or the smog below the skyline |
+
+- **Free sizes.** Unlike the other families, a layer has no fixed size: any width and height up to 2048 x 512 art
+  pixels. Each layer repeats along x. Give the layers different widths, each wider than the space between two
+  windows (160 art pixels), so neighbouring windows never show the same crop and the repeats do not line up. The
+  default uses 416, 544, 672 and 544.
+- **The sheet is whole.** Your vista replaces the default one entirely: a layer you leave out is not drawn (no
+  default layer is lent to you).
+- **The horizon.** Each layer needs a `horizon` anchor in `meta.anchors`: the row of the frame that the view puts on
+  its horizon (the windows' bottom row, the line across the 2.5D corners). Spires may rise above it. Example:
+  `"anchors": { "far": { "horizon": 100 }, "mid": { "horizon": 110 } }`. A layer has no other anchor.
+- **The characters.** Draw with these key palette slots only: `1`, `2`, `3`, `4` (four shades of your buildings,
+  coloured by `ink.vistaDay` / `ink.vistaNight`, not by `px`), `w` a window (a few are lit, chosen by their place in
+  the world, the others take slot `1`), and transparency. Any other colour is refused.
+- **The seam rule.** A layer repeats, so its two ends must meet: at and below the horizon, the rows that are solid in
+  the first column must be the rows solid in the last column. A building cut by the frame's edge is refused
+  (`seam: ... the tiled layer shows a cut`). Above the horizon, spires may stop at the edge.
+- **The window rule.** A vista shows only with the windows of the same art folder. The app draws the vista of the
+  folder that draws the theme's `WINDOW` frame. So give the theme its own `walls` sheet with its own `WINDOW` (a
+  theme of a shipped world uses that world's windows, and so its vista or none). The check warns about a vista that
+  can never show: `vista: never shown: its windows are drawn by another art folder`. A theme whose windows are the
+  default's (a style of Warhammer 40k, or a world of its own without a `walls` sheet) shows the default vista, in its
+  own `vistaDay` / `vistaNight` colours.
+
+**The colours.** `ink.vistaDay` and `ink.vistaNight` in `theme.json`, each a whole object (a partial one is refused:
+the app does not merge it with the default's):
+
+| Key | What |
+|---|---|
+| `1`, `2`, `3`, `4` | The colours of the layer slots (`1` is required; give every slot your layers use) |
+| `sky` | Two colours, `[top, horizon]`: the sky's gradient above the layers |
+| `haze` | The colour the layers fade toward with distance |
+| `deep` | The depths below the lowest layer |
+| `lit` | A lit window |
+
+Every value is `#rrggbb`. Day and night are two palettes for the same drawing, never two drawings. Two art direction
+rules the check does not enforce, but the shipped themes keep: the day sky is a low-saturation overcast, and the
+night `lit` stays dimmer than the theme's flame (`ink.flame`, by default `px.f`) and is never red (red light belongs to the hall's
+beacon and petitions). The template's `workshop/theme.json` has a complete pair.
+
 
 ### Gestures
 
@@ -388,7 +444,9 @@ It ends with exit code 0 only when there is none. Lines starting `warning:` name
 out (a `.js`, a file two folders deep, a file over 2 MiB), a missing `pack.json` or licence, and a frame this version
 of the app does not know (`is not a frame this version of the app knows: ignored`: a frame of a newer version, or a
 typo). They do not fail the check, but those files will not reach anyone who installs the pack, and those frames are
-not drawn by this version. The app says the same under Settings > Themes, on the pack's line.
+not drawn by this version. A vista adds two warnings: a layer name this version does not know (ignored), and a
+vista that never shows because the theme has no walls sheet of its own (see [The vista](#the-vista)). The app says
+the same under Settings > Themes, on the pack's line.
 
 ---
 

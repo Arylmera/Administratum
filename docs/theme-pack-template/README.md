@@ -4,7 +4,9 @@ A theme pack for [Administratum](https://github.com/Arylmera/Administratum): two
 
 - `vault-pink/`: **Pink Vault**, a style of Vault 111 (Fallout). Its green turns pink, its blue plum. No art of its own.
 - `workshop/`: **Workshop**, a small world of its own, with one sheet of art (the break-out room, copied from Ordo
-  Machinum to start from).
+  Machinum to start from). Its `ink.vistaDay` and `ink.vistaNight` colour the world seen outside the hall (the
+  vista): Workshop keeps the default windows, so it shows the default vista in these colours. To draw your own, add a
+  `vista` sheet and a `walls` sheet with your own `WINDOW` (the guide's *The vista*).
 
 ## Install
 

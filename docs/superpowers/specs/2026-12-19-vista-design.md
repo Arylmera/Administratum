@@ -193,6 +193,27 @@ The sprite viewer (`ui/sprites.html`, `ui/spritecatalog.js`) lists the vista's l
 - See-through windows in 3D.
 - A dawn and dusk sky between day and night.
 
+## Phase 1 as built (2026-12-19)
+
+What changed from this design during phase 1 (plan `docs/superpowers/plans/2026-12-19-vista-p1.md`, its "Spec
+deltas" F1-F14 hold the details):
+
+- **The Backdrop setting** is one select, `backdrop`: *Vista* (default) / *Plates* in the flat and 39° views, *Off
+  (show the desktop)* in 39° only (`settings.js` `backdropOf` migrates `isoBackdrop`). Not shown in 3D, strip or column.
+- **The vignette.** The flat view keeps the plates' radial vignette, now over the `#vista` margins. The 39° margins
+  have no vignette: the stage has no frame there and its corners are the vista too, so a vignette would outline the
+  stage's rectangle (`hall.css` `html.iso #vista::after`).
+- **The window rule, for packs.** A theme's vista shows only when its windows come from the same art folder
+  (`sprites.js` follows the folder that draws `WINDOW`). A pack with its own vista but the default windows never
+  shows it: `tools/theme_pack.mjs check` warns (`vista: never shown`), and the guide says to add a `walls` sheet.
+- **The night lit colour.** The night `lit` stays dimmer than the theme's flame (`ink.flame`) and never red
+  (`theme.test.mjs`, every shipped theme; Night is the known exception until its phase 2 inks). For packs it is
+  art direction in the guide, not a check.
+- **Lit windows through the glass** and the moving parts are phase 2: in phase 1 the glass silhouette is dark only.
+- **The 3D view** is untouched (`hall3d.js`); its vista is phase 2.
+- **The sprite viewer** lists the vista last (`VISTA.<layer>`, a day and a night cell), so every earlier cell ref
+  keeps its row; a world whose own windows have no vista lists none.
+
 ## Design review (2026-12-19)
 
 Fable (`Fa`) and Antigravity (`Ag`) read the first draft and the code. Their key code claims were checked:

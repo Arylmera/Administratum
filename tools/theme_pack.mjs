@@ -152,7 +152,7 @@ async function families() {
     // the gestures (gestures.js), optional in any sheet, at its seated frame's size
     const optional = seated ? (GESTURE_FRAMES[f] ?? []).map(n => `\`${n}\` ${size(seated)}`) : [];
     const ranks = RANK_FAMILIES.includes(f) ? '; ranks: `<rank> <frame>` at its frame size (see Ranks)' : '';
-    if (f === 'vista') { console.log(`| \`${f}\` | ${Object.keys(sheet.frames).map(n => `\`${n}\``).join(', ')}: layers of any size, see The vista |`); continue; }
+    if (f === 'vista') { console.log(`| \`${f}\` | ${Object.keys(sheet.frames).map(n => `\`${n}\``).join(', ')}: layers of any size, see [The vista](#the-vista) |`); continue; }
     console.log(`| \`${f}\`${FAMILIES39.includes(f) ? ' (2.5D)' : ''} | ${frames.join(', ') || '(none yet)'}${optional.length ? `; optional: ${optional.join(', ')}` : ''}${ranks} |`);
   }
 }
