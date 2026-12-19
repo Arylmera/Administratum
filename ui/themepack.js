@@ -24,7 +24,7 @@ export const recolour = (v, bands) => typeof v === 'string'
   : v && typeof v === 'object' ? (Array.isArray(v) ? v.map(x => recolour(x, bands)) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, recolour(x, bands)])))
   : v;
 
-const KEYS = ['format', 'name', 'world', 'worldName', 'base', 'bands', 'art', 'px', 'sash', 'rank', 'ink', 'light', 'ui', 'text', 'notes'];
+const KEYS = ['format', 'name', 'world', 'worldName', 'base', 'bands', 'art', 'px', 'sash', 'rank', 'ink', 'light', 'ui', 'text', 'notes', 'vista3d'];
 const COLOUR = /^(#[0-9a-f]{6}|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(,\s*[\d.]+\s*)?\)|\d{1,3},\s*\d{1,3},\s*\d{1,3})$/i;
 // A colour with its components in range: r, g, b 0 to 255, alpha 0 to 1.
 const isColour = v => typeof v === 'string' && COLOUR.test(v) && (v[0] === '#' || v.match(/[\d.]+/g).every((n, i) => +n <= (i < 3 ? 255 : 1)));
@@ -103,6 +103,7 @@ export function checkTheme(json, { bases = new Set(), worlds = new Set(Object.ke
   }
   if (json.light !== undefined) colours('light', json.light, k => KNOWN.light.has(k));
   if (json.sash !== undefined && !(Array.isArray(json.sash) && json.sash.every(isHex))) bad.push('sash: must be an array of #rrggbb colours');
+  if (json.vista3d !== undefined && !['towers', 'none'].includes(json.vista3d)) bad.push('vista3d: must be "towers" or "none"'); // spec D17: a world with no city
   if (json.art !== undefined && !(Array.isArray(json.art) && json.art.every(a => typeof a === 'string'))) bad.push('art: must be an array of names');
   else if (families && json.art) for (const a of json.art) if (![...families].includes(a)) bad.push(`art: unknown family ${JSON.stringify(a)}`);
   if (json.ui !== undefined) {
@@ -145,7 +146,7 @@ export function themeOf(id, json, base) {
   const over = (a, b) => ({ ...a, ...b });
   const rank = {};
   for (const k of Object.keys(c.rank)) rank[k] = { robe: over(c.rank[k].robe, json.rank?.[k]?.robe), adept: over(c.rank[k].adept, json.rank?.[k]?.adept) };
-  return { id, name: json.name, world: base.world, artOf: base.artOf ?? base.id, sash: json.sash ?? base.sash, art: json.art,
+  return { id, name: json.name, world: base.world, artOf: base.artOf ?? base.id, sash: json.sash ?? base.sash, art: json.art, ...((json.vista3d ?? base.vista3d) && { vista3d: json.vista3d ?? base.vista3d }),
     px: { ...c.px, ':': skin, ';': shade, ...json.px }, rank, ink: over(c.ink, json.ink), light: over(c.light, json.light),
     ui: over(c.ui, json.ui), text: { ...base.text, ...json.text } };
 }
