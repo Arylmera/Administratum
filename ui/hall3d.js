@@ -501,7 +501,7 @@ export function sendLights(lights, tints, dims) {
 //          CAST), its luminance kept: a tint, not a cast
 //   sun    turned toward the world's largest sky body by TURN degrees at most (the faces the first view sees keep 0.9
 //          of their light), as high as today's; under Plates, or with no body, today's
-export const AMB = 0.07, NIGHT_TINT = 0.5, FIG_LUM = 8, FILL = [0.04, 0.25], DAY_TINT = 0.25, CAST = 1.12, TURN = 25, SCREEN = 0.25;
+export const AMB = 0.07, NIGHT_TINT = 0.5, FIG_LUM = 10.5, FILL = [0.04, 0.25], DAY_TINT = 0.25, CAST = 1.12, TURN = 25, SCREEN = 0.25;
 const lumOf = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 const hueOf = c => { const l = lumOf(c); return c.map(x => x / l); }; // luminance 1
 const MOON = hueOf([0.05, 0.06, 0.10]);

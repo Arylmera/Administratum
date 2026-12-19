@@ -49,7 +49,7 @@ Antigravity P1, P3, P4. Worker L (Orca task `task_ee8dabba673e`), base `6387f97`
 
 ## As built (spec deltas)
 
-- **Light numbers.** `AMB` 0.07 (the moon was 0.06), `NIGHT_TINT` 0.5, `FIG_LUM` 8 with `FILL` 0.04..0.25 (the fill
+- **Light numbers.** `AMB` 0.07 (the moon was 0.06), `NIGHT_TINT` 0.5, `FIG_LUM` 10.5 (was 8, raised for night legibility, below) with `FILL` 0.04..0.25 (the fill
   is per world: what the ambient leaves short of 8 on the world's scribe art), `DAY_TINT` 0.25 capped by `CAST` 1.12
   (Orbital's blue haze tints less), `TURN` 25° (the plan said 45: at 45 the faces the first view sees kept 0.8 of
   their daylight; 25 keeps 0.9), `SCREEN` 0.25. Lights keep the old candle's luminance in their own hue. The fill is
@@ -96,6 +96,24 @@ Instances (tier2, rooms, 12): 112,022 -> 113,316 (+1,294: the slab and the parap
 
 Lights: a manned desk sends two (candle, slate). Rooms 12 scribes: 39; 24: 67; 32: 86; 40: 105 (open 40: 107), over
 `MAXL` 96 from about 36 scribes. Past the cap `sendLights` drops the dim screens first, never a candle (gate L6).
+
+## Night legibility (coordinator, task_019f92e0bb77 item 3)
+
+Reference: the review pack's shot 2 (the before build, the same kept camera): tier2 14.0, tower 18.7 (bay mean).
+At `FIG_LUM` 8 the dark worlds stood at cyber 9.2, corpo 10.1, rain 9.6: 0.66, 0.72 and 0.69 of tier2's 14.0, about
+half of tower's 18.7 (0.49, 0.54, 0.51). Under both.
+
+Cause of the rest of the gap: the fill already evens out the dark-spot scribes (every world's figure under the ambient
+and fill alone at 8.0, vault 8.5), and the fill is a floor under the lamps' light, so a lamp-lit scribe takes none of
+it. What stays darker is the art under the same lamps: the scribe's art luminance is 29 (cyber), 34 (corpo), 37 (rain)
+against 44 (tier2) and 69 (tower), and the bay's floor and desks follow their palettes.
+
+Raised `FIG_LUM` 8 -> 10.5, the most the figure ceiling allows: cyber's and corpo's fill at the 0.25 cap, rain's 0.23,
+every world's dark-spot figure at most 10.5 (gate L1, `FIG_HI` 11; `FIG_LUM` 12 -> red). Measured (same camera, mean/p90):
+tier2 17.1/27.5 -> 17.3/27.7, tower 19.1/29.2 -> 19.1/29.3, cyber 9.2/11.5 -> 9.4/12.1, corpo 10.1/13.2 -> 10.5/14.1,
+rain 9.6/12.1 -> 9.9/12.9. Within the cap the fill buys 0.2 to 0.4 of bay luminance: the dark worlds stay at 0.67 to
+0.75 of the pack's tier2 and about 0.5 of its tower. Closing it needs a change beyond the fill's cap (a lamp-lit
+figure lift, or the palettes): an open question to the coordinator.
 
 ## Worklog
 
