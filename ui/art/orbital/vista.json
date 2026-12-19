@@ -1,0 +1,91 @@
+{
+  "frames": {
+    "far": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 416,
+        "h": 120
+      }
+    },
+    "mid": {
+      "frame": {
+        "x": 0,
+        "y": 121,
+        "w": 544,
+        "h": 140
+      }
+    },
+    "near": {
+      "frame": {
+        "x": 0,
+        "y": 262,
+        "w": 672,
+        "h": 160
+      }
+    },
+    "low": {
+      "frame": {
+        "x": 0,
+        "y": 423,
+        "w": 544,
+        "h": 72
+      }
+    },
+    "sky earth": {
+      "frame": {
+        "x": 0,
+        "y": 496,
+        "w": 128,
+        "h": 128
+      }
+    },
+    "sky moon": {
+      "frame": {
+        "x": 129,
+        "y": 496,
+        "w": 14,
+        "h": 14
+      }
+    }
+  },
+  "meta": {
+    "app": "tools/sheet_writer.mjs",
+    "image": "vista.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 672,
+      "h": 624
+    },
+    "palette": "key.gpl",
+    "anchors": {
+      "far": {
+        "horizon": 100
+      },
+      "mid": {
+        "horizon": 110
+      },
+      "near": {
+        "horizon": 124
+      },
+      "low": {
+        "horizon": 0
+      },
+      "sky earth": {
+        "x": 0.72,
+        "up": 52,
+        "az": 160,
+        "el": 12
+      },
+      "sky moon": {
+        "x": 0.2,
+        "up": 150,
+        "az": 230,
+        "el": 34
+      },
+      "stars": {
+        "density": 0.003
+      }
+    }
+  }
+}
