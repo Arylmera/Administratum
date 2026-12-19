@@ -57,8 +57,8 @@ function hotel() {
 // level), so the sun stands as a voxel disc. Named to sort first (vista3d.js landmarksOf), so it stands at LAND.start,
 // behind the hall from the first view. S: a disc R px round standing on its foot on the relief, cut by clear bands
 // that thicken downward, from 0.45 R over its centre (the 2D sun bands only its lower half: in 3D the hall hides that
-// half); E: a slab D px deep inking the same rows, so the bands cut through. Slot '1', a dark silhouette at every hour
-// (slot '4' is the haze's colour: it fogs away); amber and rose (slots 6, 7) once the landmark pass reads them.
+// half); E: a slab D px deep inking the same rows, so the bands cut through. Amber over its centre and rose under it
+// (slots 6, 7, read by the landmark pass; slot '4', the haze's colour, would fog away).
 function corona() {
   const R = 47, D = 4, H = 2 * R + 2, W = 2 * R + 2, cz = R, S = new View(W, H), E = new View(D, H);
   const gaps = new Set();
@@ -68,7 +68,7 @@ function corona() {
     if (gaps.has(cz - z)) continue;
     const half = Math.sqrt(Math.max(0, (R + 0.3) ** 2 - (z - cz) ** 2));
     if (half < 1) continue;
-    S.fill(Math.ceil(W / 2 - half), Math.floor(W / 2 - 1 + half), z, z, '1');
+    S.fill(Math.ceil(W / 2 - half), Math.floor(W / 2 - 1 + half), z, z, z < cz ? '6' : '7');
     E.fill(0, D - 1, z, z, '4');
   }
   return { 'corona S': S.rows(), 'corona E': E.rows() };
