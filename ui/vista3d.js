@@ -301,7 +301,7 @@ export const cityOf = () => (T.vista3d === 'none' || T.vista3d === 'terrain' ? T
 // each row `row` texels (texelOf) tall, over the horizon `base` Rh above the sea; a cell of no row is left out (the
 // cloud sea shows). Runs of cells along x of one height merge into one box.
 export const RELIEF = {
-  near: { r: [2.4, 4.3], cell: 0.11, base: 0.45, row: 1, reps: 1 },
+  near: { r: [2.5, 4.3], cell: 0.11, base: 0.45, row: 1, reps: 1 },
   mid: { r: [4.0, 8.0], cell: 0.2, base: 0.6, row: 1.0, reps: 2 },
   far: { r: [7.5, 13.5], cell: 0.38, base: 0.8, row: 1.7, reps: 2 },
   ridge: [0.42, 0.28], copy: 0.75, shape: 0.7,

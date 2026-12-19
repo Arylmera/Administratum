@@ -563,8 +563,9 @@ const await_fs = await import('node:fs');
     }
   }
   Object.keys(VISTA).forEach(k => delete VISTA[k]); Object.assign(VISTA, at0);
-  // TR8: every ring outside the field's inner radius: zooming out never takes the eye (vistaEye) into the relief
-  for (const n of ['far', 'mid', 'near']) assert.ok(RELIEF[n].r[0] >= FIELD.inner, `${n}: from ${RELIEF[n].r[0]} Rh`);
+  // TR8: every ring beyond the farthest eye the vista is seen from (vistaEye: INSIDE x the field's inner radius), so
+  // zooming out and orbiting never take the eye into the rock
+  for (const n of ['far', 'mid', 'near']) assert.ok(RELIEF[n].r[0] > INSIDE * FIELD.inner, `${n}: from ${RELIEF[n].r[0]} Rh, past ${INSIDE * FIELD.inner} Rh`);
   // TR6: the rock pillar: kind 5 only (no windows, no cornice), from just under the floor down to the sea without a
   // gap, inside the hall's floor (nothing wider than the hall)
   {
