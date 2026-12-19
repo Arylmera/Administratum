@@ -189,6 +189,30 @@ The sprite viewer (`ui/sprites.html`, `ui/spritecatalog.js`) lists the vista's l
    coast; ...). Themes whose windows already paint a city (Neon Grid, Corpo Tower, Rain City, Green Code, Sunset
    Drive) get their window art reconciled with their vista then.
 
+## Phase 2 (approved 2026-12-19, after seeing phase 1 and the first 3D)
+
+The user saw the installed phase 1. The rings in 3D "look like nothing": at pitch 0.75 the horizon is never in frame,
+the far rings have the coarsest texels (about 4 px on screen against 1.6 px for a hall voxel), the blocks are bigger
+than the hall's wall and hug it, and there is no fog (Fable's 3D design pass, mockups kept outside the repo). Phase 2
+replaces the rings and draws the real art. Decisions:
+
+| Code | Decision |
+|---|---|
+| D12 (Q12) | **3D: a field of voxel towers in fog** replaces the rings. About 600 towers in an annulus 2.2 to 14 Rh (Rh: the hall's half diagonal) on a jittered 0.8 Rh grid, 75 % filled; each tower extruded from the layer art (the clear columns above `horizon` split a layer into towers; each run of rows of one width is one square tier), at 2 px texels so nothing is coarser than a hall voxel. Roofs slot 4, x faces slot 3, z faces slot 2. Beyond 4.5 Rh about 14 % are great spires (2.4 to 3.7 Rh with a needle). Depth test and write on in the vista pass, depth cleared before the hall. |
+| D13 | **Fog toward a lighter smog**: `f = max(smoothstep(-0.9 Rh, -2.0 Rh, y), 1 - exp(-d / 9 Rh))` toward `haze`, lit windows taking half of it; the sea plane at -2.2 Rh in `haze`, darkened toward `deep` in the abyss under the hall (r 0.6 to 3.2 Rh); two smog sheets at -1.0 and -1.5 Rh (stepped alpha from block noise); the sky gets `haze` over its lowest 0.10 of sine elevation. The night must keep the towers readable: its smog stays a step lighter than its towers. |
+| D14 (Q15) | **The hall stands on its own spire** in 3D: a cornice, a neck, a shaft down to the sea and four buttresses, code only, drawn with the real camera. |
+| D15 (Q18) | **Two levels of 3D city**: the ordinary towers above, for every theme, from the layers alone; and **2 to 4 landmarks per theme**, true voxel models carved from small drawn views like the scribes (`vox3d.js` `carve`), a new optional family `vista39` (for Administratum: a cathedral with an aquila). |
+| D16 (Q13) | **The layers are redrawn as thin separate spires** (aspect 1:3 to 1:8), which also serves the 2D views. |
+| D17 (Q14) | A theme without a city sets `vista3d: "none"` in its `theme.json` (default `"towers"`): sky, sea and smog only, plus its landmarks. |
+| D18 (Q11 b, Q17 a) | **A theme's own vista always wins**, built-in themes and packs alike: B-E get their own scenes though they keep the base windows. The window rule and its `theme_pack check` warning ("never shown") are removed (this reverses Q6). |
+| D19 (Q10) | The 14 vistas: A hive-city spires, cathedral, chimneys, gantries, smog. B forge world: stacks, furnaces, a pour's glow. C alien ruins, two moons, strange growth. D a fortified cathedral under a violet warp storm. E distant pyres, smoke, gibbets. F neon megacity, ground grid, antenna towers. G stars, a planet, far stations (no ground: the sea is the void). H skyscraper roofs from above, corporate signs. I a city in the rain, signs, flying vehicles. J a green wireframe city, glyphs. K a striped setting sun, wireframe mountains, palms. L mountains, a sea of clouds, a moon. M a wasteland of rocks, pylon carcasses, a veiled sun (our own style, not a copy of any game). N a volcanic coast, jungle, a sail offshore. All stay dark (dusk by day, near black by night). |
+| D20 (Q16) | The night share of lit windows is tuned later, by eye. |
+
+**Order.** (1) The tower field and the spire in 3D, the own-vista rule, and the Administratum layer art as the
+pilot, in parallel; the user checks the pilot in the three views. (2) The landmarks (`vista39`, Administratum's
+cathedral). (3) The other themes in waves of four, each with its layers, inks and landmarks; the themes whose windows
+paint a city get their window art reconciled with their vista.
+
 ## Round two
 
 - See-through windows in 3D.
