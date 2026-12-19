@@ -6,16 +6,20 @@
 // stake on a pile, flames, a column of smoke, their glow on the ground), gibbets with a cage, execution scaffolds.
 // The 3D tower field extrudes far, mid and near (vista3d.js), so above the horizon every shape is one span per row on
 // one base, 2 clear columns from the next: a cage hangs tight under its arm, a dark brace between it and the post; a
-// lattice is drawn in shades inside a solid silhouette; crenels are shades. A shape with a gap throws. Fire is slot 4
-// (the ember): the only warm, bright ink besides the lit windows. Seeded, so every run writes the same bytes.
+// lattice is drawn in shades inside a solid silhouette; crenels are shades. A shape with a gap throws. Fire is FIRE
+// (below). Seeded, so every run writes the same bytes.
 import { SIZES, HORIZON, lcg, int, pick, Layer } from './kit.mjs';
 
+// The fire's layer char (the pyres, the torches, the witch-light, the fires under the smoke). Slot 4, a dim brown, for
+// now: every 3D roof takes slot 4 (vista3d.js), so it cannot be a bright ember. Once the always-lit char 'f' lands
+// (painted in ink.lit, untouched by the lit hash, a lit texel in 3D), this becomes 'f'.
+const FIRE = '4';
 // Shape chars -> layer chars. b body (a facade: windows may go there), B body (plain), e lit edge, d dark, l ledge,
-// f fire, k smoke, K smoke's shade. far and low: two shades and no window.
+// f fire, k smoke, K smoke's shade. far: two shades and the fire, no window; low: two shades.
 const INK = {
-  far: { b: '1', B: '1', e: '2', d: '1', l: '2', f: '2', k: '2', K: '1' },
-  mid: { b: '2', B: '2', e: '3', d: '1', l: '3', f: '4', k: '3', K: '2' },
-  near: { b: '2', B: '2', e: '3', d: '1', l: '3', f: '4', k: '3', K: '2' },
+  far: { b: '1', B: '1', e: '2', d: '1', l: '2', f: FIRE, k: '2', K: '1' },
+  mid: { b: '2', B: '2', e: '3', d: '1', l: '3', f: FIRE, k: '3', K: '2' },
+  near: { b: '2', B: '2', e: '3', d: '1', l: '3', f: FIRE, k: '3', K: '2' },
 };
 
 // ---- shapes: chars set at (x, i), i the row up from the base (0 sits on the horizon's row above it) ------------------
