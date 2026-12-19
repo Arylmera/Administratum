@@ -225,6 +225,14 @@ export const starAt = ink => ink.lit.map((v, k) => v + (ink.haze[k] - v) * SKY_H
 // the radii they alternate between (Rh: past the abyss, 3.2, and the inner ring's towers, inside the field); CODE: a
 // view char's code for the box program (kind 3: 1 s1, 2 and 3 the towers' face rule, 4 s4, 5 a window, 6 always lit).
 export const LAND = { start: 0.55 + Math.PI, r: [5.2, 6.6] };
+// The radii under the other modes (Rh): under "none" closer (the void: no field to clear), each pushed out past the
+// farthest eye the vista is seen from by its footprint (INSIDE x the inner radius + R + `margin`); under "terrain" on
+// the relief's mid ring, lifted onto it (reliefTop) but never higher than `lift` Rh over the sea. From 4 landmarks on,
+// they spread over the arc that leaves `wedge` rad free on each side of the default camera's azimuth (the even spread
+// would put one in front of the hall).
+export const LAND_BY = { none: { r: [3.4, 4.4], margin: 0.1 }, terrain: { r: [4.7, 5.9], lift: 1.6 }, wedge: Math.PI / 3 };
+// The azimuth of landmark i of n: evenly from start for n <= 3, else over the arc outside the camera's wedge.
+export const azimuthOf = (i, n) => (n <= 3 ? LAND.start + (2 * Math.PI * i) / n : LAND.start - (Math.PI - LAND_BY.wedge) + (2 * (Math.PI - LAND_BY.wedge) * i) / (n - 1));
 const CODE = { 1: 1, 2: 2, 3: 3, 4: 4, w: 5, f: 6 };
 const hulls = new WeakMap(); // S rows -> { quads (meshOf, voxel units), U, V, H }
 function carved(views) {
@@ -236,14 +244,18 @@ function carved(views) {
 }
 // The landmarks' places, round the hall's centre: { name, x, z (art px off the centre), turn (quarter turns: its S
 // face toward the hall), R (its footprint's half diagonal, art px), H (its height, art px) }, in name order.
-export function landmarksOf(HU, HV, marks = VISTA39) {
+// Under "terrain" also y: its base over the sea (art px), on the relief.
+export function landmarksOf(HU, HV, marks = VISTA39, mode = cityOf()) {
   const Rh = half(HU, HV), vox = texelOf(HU, HV), names = Object.keys(marks).sort();
   return names.map((name, i) => {
-    const a = LAND.start + (2 * Math.PI * i) / names.length, r = LAND.r[i % 2] * Rh, x = r * Math.sin(a), z = r * Math.cos(a);
+    const { U, V, H } = carved(marks[name]), R = (vox * Math.hypot(U, V)) / 2;
+    const r = mode === 'none' ? Math.max(LAND_BY.none.r[i % 2] * Rh, INSIDE * FIELD.inner * Rh + R + LAND_BY.none.margin * Rh) : (mode === 'terrain' ? LAND_BY.terrain.r : LAND.r)[i % 2] * Rh;
+    const a = azimuthOf(i, names.length), x = r * Math.sin(a), z = r * Math.cos(a);
     // the quarter turn taking S's normal (+z) nearest to the hall's direction (-x, -z)
     const turn = [0, 1, 2, 3].reduce((b, k) => { const [dx, dz] = ROT[k](0, 1); const d = -(dx * x + dz * z); return d > b.d ? { k, d } : b; }, { k: 0, d: -Infinity }).k;
-    const { U, V, H } = carved(marks[name]);
-    return { name, x, z, turn, R: (vox * Math.hypot(U, V)) / 2, H: H * vox };
+    const out = { name, x, z, turn, R, H: H * vox };
+    if (mode === 'terrain') out.y = Math.min(reliefTop(HU, HV, x, z), LAND_BY.terrain.lift * Rh);
+    return out;
   });
 }
 // a quarter turn of (x, z), k times: +z to +x to -z to -x
@@ -253,7 +265,7 @@ export const clearOf = (field, lands, HU, HV) => field.filter(s => lands.every(l
 // The landmarks' boxes, 12 floats each as boxesOf's: each merged face (meshOf's quad) a box of no thickness on its
 // face's plane (its one face that looks out drawn, its twin culled), kind 3, the rect: the code, the landmark's centre
 // (world x, z: its windows' 2x2 cells counted from there, the drawn even grid kept even), a seed per landmark. No
-// underside (on the sea).
+// underside (on the sea, or on its plateau under "terrain": l.y).
 export function landBoxesOf(HU, HV, lands = landmarksOf(HU, HV), marks = VISTA39) {
   const P = centreOf(HU, HV), vox = texelOf(HU, HV), out = [];
   lands.forEach((l, i) => {
@@ -266,11 +278,136 @@ export function landBoxesOf(HU, HV, lands = landmarksOf(HU, HV), marks = VISTA39
       ext[ax] = 0;
       const [ax0, az0] = rot(at[0], at[2]), [ax1, az1] = rot(at[0] + ext[0], at[2] + ext[2]);
       const x0 = Math.min(ax0, ax1), z0 = Math.min(az0, az1);
-      out.push(P[0] + l.x + x0 * vox, P[1] + at[1] * vox, P[2] + l.z + z0 * vox, Math.abs(ax1 - ax0) * vox, ext[1] * vox, Math.abs(az1 - az0) * vox, d[o + 7], P[0] + l.x, P[2] + l.z, 0, 3, 2000 + i);
+      out.push(P[0] + l.x + x0 * vox, P[1] + (l.y ?? 0) + at[1] * vox, P[2] + l.z + z0 * vox, Math.abs(ax1 - ax0) * vox, ext[1] * vox, Math.abs(az1 - az0) * vox, d[o + 7], P[0] + l.x, P[2] + l.z, 0, 3, 2000 + i);
     }
   });
   return new Float32Array(out);
 }
 
-// What the theme's 3D vista draws (D17): "towers" (the default) or "none" (sky, sea and smog only).
-export const cityOf = () => (T.vista3d === 'none' ? 'none' : 'towers');
+// What the theme's 3D vista draws (D17, D21): "towers" (the default), "none" (sky, sea and smog only) or "terrain" (a
+// relief round the hall, which stands on a rock pillar). Anything else: towers.
+export const cityOf = () => (T.vista3d === 'none' || T.vista3d === 'terrain' ? T.vista3d : 'towers');
+
+// ---- the relief (D21, plan 2026-12-19-vista-terrain.md) --------------------------------------------------------------
+// A world with no city stands its layers round the hall as a voxel landscape: far, mid and near each a ring (r: its
+// annulus, Rh) on an x/z grid of square cells (cell, Rh: coarser further out). A cell's angle picks the layer's art
+// column (the layer tiled reps times round the circle, turned by a per-ring offset); its height is the silhouette of the
+// columns it spans (rows above horizon, the highest) times a profile across the band: up from the band's front to a
+// ridge line that wanders with the angle (ridge: its mean place 0..1 and its swing), down to the back. A second copy of
+// the layer, turned half a period and on its own ridge line, is `copy` as tall; the higher wins. Heights in whole rows,
+// each row `row` texels (texelOf) tall, over the horizon `base` Rh above the sea; a cell of no row is left out (the
+// cloud sea shows). Runs of cells along x of one height merge into one box.
+export const RELIEF = {
+  near: { r: [2.4, 4.3], cell: 0.09, base: 0.45, row: 1, reps: 1 },
+  mid: { r: [4.0, 8.0], cell: 0.16, base: 0.6, row: 1.4, reps: 2 },
+  far: { r: [7.5, 13.5], cell: 0.3, base: 0.8, row: 2.4, reps: 2 },
+  ridge: [0.42, 0.28], copy: 0.75, shape: 0.7,
+};
+// The relief's slots: each layer's texels above its horizon as their slot ('1'..'9'), 10 a window ('w'), 11 always lit
+// ('f'); a clear texel (and the smoke) takes the slot under it, so a column is solid from its top down (the smoke never
+// cuts a slit through a ridge). Laid out as codesOf (the same `at` and width).
+export function slotsOf() {
+  const c = codesOf(), data = new Uint8Array(c.width * c.height);
+  for (const n of LAYERS) if (VISTA[n]) {
+    const { rows, horizon } = VISTA[n], top = Math.min(horizon, rows.length);
+    for (let x = 0; x < rows[0].length; x++) {
+      let below = 0;
+      for (let y = top - 1; y >= 0; y--) {
+        const ch = rows[y][x];
+        if (!CLEAR.has(ch)) below = ch === 'w' ? 10 : ch === 'f' ? 11 : +ch || 1;
+        data[(c.at[n] + y) * c.width + x] = below;
+      }
+    }
+  }
+  return { width: c.width, height: c.height, data, at: c.at };
+}
+// A layer's silhouette: each column's rows above horizon (0: clear).
+const silCache = new WeakMap();
+function silOf(L) {
+  if (silCache.has(L)) return silCache.get(L);
+  const { rows, horizon } = L, top = Math.min(horizon, rows.length), out = new Int32Array(rows[0].length);
+  for (let x = 0; x < out.length; x++) { let y = 0; while (y < top && CLEAR.has(rows[y][x])) y++; out[x] = top - y; }
+  silCache.set(L, out);
+  return out;
+}
+// A ring's ridge line (0 front .. 1 back of its band) at angle a: smooth, periodic, seeded per ring and copy.
+function ridgeOf(name, k, a) {
+  const ph = j => 2 * Math.PI * rnd(`relief ${name} ${k} ${j}`), [m, sw] = RELIEF.ridge;
+  return m + sw * (Math.sin(3 * a + ph(0)) + 0.6 * Math.sin(7 * a + ph(1)) + 0.3 * Math.sin(13 * a + ph(2))) / 1.9;
+}
+// The relief's height at (x, z) round the centre, in ring `name`: { rows, u (its art column) }, rows 0 outside the band.
+// span: the cell's width (art px), the columns it covers.
+function heightAt(name, x, z, span, Rh) {
+  const g = RELIEF[name], L = VISTA[name], r = Math.hypot(x, z), r0 = g.r[0] * Rh, r1 = g.r[1] * Rh;
+  if (!L || r < r0 || r > r1) return { rows: 0, u: 0 };
+  const sil = silOf(L), W = sil.length, t = (r - r0) / (r1 - r0), a = Math.atan2(x, z), da = span / r;
+  let best = { rows: 0, u: 0 };
+  for (let k = 0; k < 2; k++) {
+    const tr = ridgeOf(name, k, a), p = t < tr ? t / tr : (1 - t) / (1 - tr), turn = rnd(`relief ${name} turn`) + k / 2;
+    const ua = Math.floor(((a - da / 2) / (2 * Math.PI) * g.reps + turn) * W), ub = Math.floor(((a + da / 2) / (2 * Math.PI) * g.reps + turn) * W);
+    let H = 0, u = 0;
+    for (let c = ua; c <= ub; c++) { const w = ((c % W) + W) % W; if (sil[w] > H) { H = sil[w]; u = w; } }
+    const rows = Math.floor(H * (k ? RELIEF.copy : 1) * Math.pow(Math.max(0, p), RELIEF.shape));
+    if (rows > best.rows) best = { rows, u };
+  }
+  return best;
+}
+// The relief's top at (x, z) round the centre, art px over the sea (0 where no ring stands).
+export function reliefTop(HU, HV, x, z) {
+  const Rh = half(HU, HV), ty = texelOf(HU, HV);
+  let top = 0;
+  for (const name of LAYERS) {
+    const g = RELIEF[name], { rows } = heightAt(name, x, z, g.cell * Rh, Rh);
+    if (rows) top = Math.max(top, g.base * Rh + rows * g.row * ty);
+  }
+  return top;
+}
+// The relief's boxes, 12 floats each as boxesOf's: kind 4, standing on the sea, the rect its art column, the row at its
+// top (atlas texels: codesOf's at), a row's height (art px) and the rows down to the horizon (the last repeats down to
+// the sea). lands: the landmarks (landmarksOf), each on its plateau: a cell whose square meets a landmark's footprint
+// stands exactly at its base (l.y), never above it.
+export function reliefOf(HU, HV, lands = [], atlas = codesOf()) {
+  const P = centreOf(HU, HV), Rh = half(HU, HV), ty = texelOf(HU, HV), out = [];
+  for (const name of LAYERS) {
+    if (!VISTA[name]) continue;
+    const g = RELIEF[name], c = g.cell * Rh, n = Math.ceil((g.r[1] * Rh) / c), rowPx = g.row * ty, base = g.base * Rh, hz = Math.min(VISTA[name].horizon, VISTA[name].rows.length);
+    for (let j = -n; j < n; j++) {
+      let run = null;
+      const flush = () => { if (run) { const top = base + run.rows * rowPx; out.push(P[0] + run.x0, P[1], P[2] + j * c, run.x1 - run.x0, top, c, run.u, atlas.at[name] + hz - run.rows, rowPx, run.rows, 4, run.seed); run = null; } };
+      for (let i = -n; i < n; i++) {
+        const x = (i + 0.5) * c, z = (j + 0.5) * c;
+        let { rows, u } = heightAt(name, x, z, c, Rh);
+        for (const l of lands) {
+          const nx = Math.max(i * c, Math.min(l.x, (i + 1) * c)), nz = Math.max(j * c, Math.min(l.z, (j + 1) * c));
+          if (Math.hypot(nx - l.x, nz - l.z) <= l.R) rows = Math.max(0, Math.floor(((l.y ?? 0) - base) / rowPx + 1e-9)); // the plateau
+        }
+        if (!rows) { flush(); continue; }
+        if (run && run.rows === rows) { run.x1 = (i + 1) * c; continue; }
+        flush();
+        run = { x0: i * c, x1: (i + 1) * c, rows, u, seed: 3000 + (j + n) * 2 * n + (i + n) };
+      }
+      flush();
+    }
+  }
+  return new Float32Array(out);
+}
+// The hall's rock pillar (D21, in place of the spire): rough slabs stacked from just under the floor down to the sea,
+// the top one a little inside the hall's floor, the others narrowing and wandering (seeded), kind 5 (no windows, no
+// cornice). 12-float boxes as spireOf's.
+export const PILLAR = { slab: [0.16, 0.34], top: 0.04, foot: 0.3, wander: 0.05 };
+export function pillarOf(HU, HV) {
+  const sea = seaOf(HU, HV).y, Rh = half(HU, HV), out = [];
+  let y = -1, k = 0;
+  while (y > sea) {
+    const r = j => rnd(`pillar ${k} ${j}`), h = Math.min(y - sea, (PILLAR.slab[0] + (PILLAR.slab[1] - PILLAR.slab[0]) * r('h')) * Rh);
+    const f = (PILLAR.top + (PILLAR.foot - PILLAR.top) * Math.min(1, (-1 - y) / (-1 - sea))) * (k ? 1 : 0), w = PILLAR.wander * Rh;
+    const x0 = HU * f + w * (r('a') - 0.5) * (k ? 1 : 0) + HU * PILLAR.top * (k ? 0 : 1), x1 = HU * (1 - f) + w * (r('b') - 0.5) * (k ? 1 : 0) - HU * PILLAR.top * (k ? 0 : 1);
+    const z0 = HV * f + w * (r('c') - 0.5) * (k ? 1 : 0) + HV * PILLAR.top * (k ? 0 : 1), z1 = HV * (1 - f) + w * (r('d') - 0.5) * (k ? 1 : 0) - HV * PILLAR.top * (k ? 0 : 1);
+    out.push(x0, y - h, z0, x1 - x0, h, z1 - z0, 0, 0, 1, 1, 5, 1000 + k);
+    // a ledge on one side of every other slab: the rock is not a stack of plates
+    if (k % 2 === 1) { const s = Math.floor(4 * r('s')), lw = 0.08 * Rh, lh = 0.6 * h, xs = [x0 - lw, x1, x0, x0], zs = [z0, z0, z0 - lw, z1];
+      out.push(xs[s], y - h, zs[s], s < 2 ? lw : x1 - x0, lh, s < 2 ? z1 - z0 : lw, 0, 0, 1, 1, 5, 1500 + k); }
+    y -= h; k++;
+  }
+  return new Float32Array(out);
+}
