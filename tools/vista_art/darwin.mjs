@@ -3,10 +3,12 @@
 // docs/superpowers/plans/2026-12-19-vista-art-darwin.md). Our own coast, no copy of any game's look: far islands and an
 // old cone, the volcano (the landmark) with a faint glow in its crater and a plume leaning downwind, jungle ridges on its
 // flanks, a square-rigged ship standing offshore on the horizon; close by, jungle-topped sea cliffs, a great tree, palms
-// and sea stacks in the surf; the sea below. No city: the theme sets vista3d "none" until the terrain mode (spec D21)
-// lands, so every layer is drawn as solid relief: a continuous ground, 4-connected (no pixel joined to the rest by a
-// corner only), nothing floating but the smoke ('s', clear in 3D). The sky: a thin moon, low in the east. Windows ('w')
-// only on the ship's stern, whole 2x2 cells on the even grid; the only fire ('f') a few pixels on the crater floor.
+// and sea stacks in the surf; the sea below. No city: the theme sets vista3d "terrain" (spec D21), so every layer is
+// drawn as solid relief: a continuous ground, 4-connected (no pixel joined to the rest by a corner only), nothing
+// floating but the smoke ('s', clear in 3D: the plume shows in 2D only). The sky: a thin moon, low in the east. Windows
+// ('w') only on the ship's stern, whole 2x2 cells on the even grid; the only fire ('f') a few pixels on the crater
+// floor. Neither is ever the top of a column the relief picks (the rims and masts stand higher), so neither lights a
+// relief face in 3D; the glow reaches 3D through the cone landmark (tools/vista39_art/darwin.mjs).
 // Seeded, so every run writes the same bytes. Every pattern that crosses the seam is periodic in the layer's width.
 import { SIZES, HORIZON, lcg, int, Layer } from './kit.mjs';
 
