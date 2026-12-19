@@ -117,3 +117,52 @@ by orbiting (hotel and deco show behind the hall near level; the pylon not found
 - The tall window still paints the Neon Grid city's lit dots (`c`, also its sill row), as in Neon Grid's own plan;
   not reachable from this write set without turning the sill to glass.
 - The sprite viewer paints `f` and slots 5-7 from the theme's `px`, not the vista inks (viewer gap noted by Neon Grid).
+
+## Round three (D24: Sunset Drive in 3D as terrain)
+
+Spec: "Round three" D22-D25, D24 for this world. Base: `vista-p1` at 6387f97. Write set: `tools/vista_art/synth.mjs`,
+`tools/vista39_art/synth.mjs`, `ui/art/synth/vista.*`, `ui/art/synth/vista39.*`, `ui/art/synth/theme.json`
+(`vista3d`, the vista inks, the base and crown keys worker B gives), this file. Galleries and banners: the coordinator.
+
+### What the code does (read, not guessed)
+
+- `vista3d.js` `terrainOf`: each ring cell takes the highest column silhouette it spans (the first inked row from the
+  top above `horizon`), times a tent profile across the band. A clear column is a hole in the ring (the sea shows). A
+  thin tall shape (a lamp, a palm, the hotel) becomes a radial fin.
+- `hall3d.js` BOX_FS `kind == 4`: a face takes its column's slot per row; slots 2, 3, 4 their inks, every other slot
+  (`5`, `6`, `7`) falls back to ink `1`. So the far wire in `5` does not show in 3D today.
+- The sky pass draws a body only on rays above level. FOV 0.7 (vertical): at pitch 0.75 the top ray is 0.40 rad
+  (23°) below level, at 0.55 still 11° below. No sky body can show at the default pitch, whatever its `el`. At pitch
+  0.2 the top ray is +8.6°; at the minimum pitch 0.05, +17°. The default yaw 0.55 looks toward az 328.5°.
+
+### Tasks
+
+1. `theme.json`: `"vista3d": "terrain"`.
+2. `far`: one continuous wireframe range (every column inked, the profile periodic in W so the seam meets itself),
+   several overlapping peaks over a rolling base; the wire in `5` as before (ridge, contours, spurs).
+3. `mid`: a continuous mesa line (flat tops, stepped sides) with the low city blocks, palms and a lower hotel standing
+   on it; `near`: a continuous dune and rock line with palms, the diner and lamps on it. 2D keeps its look: same
+   inks, same kinds of shapes.
+4. A relief self-check in the generator (`reliefCheck`, before anything is written): every column above the horizon
+   inked (no hole in the ring), every inked texel 4-connected to the horizon row (0 floating pixels), and the two seam
+   columns within 3 rows of each other.
+5. The sun: `el` 8 (in the brief's 8-15 band, low enough that its lower half enters the frame at pitch 0.2), `az` 330
+   (behind the hall from the default yaw). The default camera cannot see it (above): asked to the coordinator, with the
+   option of a voxel sun landmark (a striped disc carved in `vista39`).
+6. Landmarks: checked on the relief's plateaus (TR5 in `vista3d.test.mjs` already gates it for every terrain world
+   when the theme is set; run with synth).
+7. Ground grid: a mechanism in the vista pass (worker B). Need, sent to the coordinator: on the sea plane under
+   `terrain` (and only for a world that asks, e.g. `ink.vistaGrid` or a theme key B names), lines along x and z every
+   0.25 Rh, 1 texel (Rh / 32) wide, in vista slot `5` (`#5c2a54` day, `#26102a` night, mixed by `night`), faded by the
+   same distance fog as the boxes, none in the abyss under the hall (r < 3.2 Rh), so it reads as the 2D `low` grid.
+   Also: kind 4 faces honouring slots 5-7 (the far wire in `5` as contour stripes on the mountains).
+
+### Gates and perturbations
+
+| Gate | Command | Perturbation (expect red, then revert) |
+|---|---|---|
+| G1 relief contract (no hole, 0 floating, seam) | `node tools/vista_art.mjs synth` | a floating `5` texel 3 rows over a far peak; one clear column in `mid` above the horizon |
+| G2 terrain worlds skip the tower contract | `node ui/art.test.mjs` | `vista3d` back to towers: the tower contract reds on the new continuous layers |
+| G3 landmarks on the plateaus (TR5) | `node ui/vista3d.test.mjs` (setTheme synth in a throwaway copy) | lift a landmark's `y` |
+| G4 checkVista (seam, `f` share, sky dark) | `node ui/art.test.mjs` | as round two P1-P3 |
+| G5 instance budget | the 3D view's instance count, measured | none: a measurement |
