@@ -574,7 +574,7 @@ const await_fs = await import('node:fs');
     L.forEach((l, i) => {
       const r = Math.hypot(l.x, l.z);
       assert.ok(r >= LAND_BY.none.r[i % 2] * Rh - 1e-6 && r - l.R > INSIDE * innerOf(HU, HV), `${l.name}: ${(r / Rh).toFixed(2)} Rh, beyond the farthest eye`);
-      assert.equal(l.y, undefined, 'on the sea');
+      assert.equal(l.y, LAND_BY.none.lift * Rh, 'from the floor level up (Antigravity P8; it stood on the sea)');
       const m = L[(i + 1) % 6];
       if (i < 5) assert.ok(Math.hypot(l.x - m.x, l.z - m.z) > l.R + m.R, `${l.name} and ${m.name}: footprints apart`);
     });
@@ -868,4 +868,42 @@ const await_fs = await import('node:fs');
   assert.ok(Math.abs(gk[0] - 0.25 * Rh0) < 1e-6 && Math.abs(gk[1] - Rh0 / 32) < 1e-6 && Math.abs(gk[2] - 0.7 * Rh0) < 1e-6, 'every 0.25 Rh, a texel wide, from 0.7 Rh');
 }
 
+// B11 (Fable B10, the forge's floating plate): a lit face ('f', a lit window) takes half the distance fog only (D13), the
+// smog by height whole, as its body: under the smog a lit face drowned with its building, not floating on its own
+{
+  const fsB = frame(makeHall3D, 1).find(l => l.startsWith('shaderSource') && l.includes('uniform sampler2D codes'));
+  assert.ok(/float fh = 1\.0 - smoothstep\(fogY\.y, fogY\.x, wp\.y\), fd = 1\.0 - exp\(-length\(vp - eyeV\) \/ fogD\);/.test(fsB), 'the two fogs apart');
+  assert.ok(/float f = max\(fh, fd \* lift\);/.test(fsB), 'lift on the distance fog only');
+  assert.ok(/o = vec4\(mix\(c, haze, f\), 1\.0\);/.test(fsB), 'no second lift on the whole');
+}
+// B12 (Antigravity P8, Orbital shot 3): under none no landmark shows under the hall's floor, at the first view and at
+// the low pitch: each landmark box's corners projected by the real draw's camera (its last mvp, the hall's: at the
+// first view the vista's eye is the camera's), none below the floor's projected outline within its width
+{
+  setTheme('orbital');
+  settings.backdrop = 'vista';
+  for (const H0 of [hallOf(0), { ...hallOf(0), w: 700, h: 600 }]) {
+  const U0 = 2 * H0.w, V0 = 2 * (H0.h - WALL), lb = landBoxesOf(U0, V0);
+  assert.ok(lb.length > 0, 'Orbital has landmarks');
+  for (const pitch of [0.75, 0.2]) {
+    globalThis.location.search = `?yaw3d=0.55&pitch3d=${pitch}`;
+    localStorage.removeItem('adm.cam3d');
+    const { vals, c } = capture();
+    makeHall3D(c).draw({ hall: H0, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] }, new Map(), 1000);
+    const M = vals.filter(v => v[0] === 'uniformMatrix4fv').at(-1)[3];
+    const ndc = ([x, y, z]) => { const cl = [0, 1, 3].map(r => M[r] * x + M[4 + r] * y + M[8 + r] * z + M[12 + r]); return cl[2] > 0 ? [cl[0] / cl[2], cl[1] / cl[2]] : null; };
+    const fl = [[0, 0, 0], [U0, 0, 0], [U0, 0, V0], [0, 0, V0]].map(ndc), xs = fl.map(p => p[0]);
+    const lower = x => Math.min(...fl.map((p, k) => [p, fl[(k + 1) % 4]]).filter(([p, q]) => (x - p[0]) * (x - q[0]) <= 0 && p[0] !== q[0]).map(([p, q]) => p[1] + ((q[1] - p[1]) * (x - p[0])) / (q[0] - p[0])));
+    let under = 0;
+    for (let k = 0; k < lb.length; k += 12) for (const dx of [0, 1]) for (const dy of [0, 1]) for (const dz of [0, 1]) {
+      const q = ndc([lb[k] + dx * lb[k + 3], lb[k + 1] + dy * lb[k + 4], lb[k + 2] + dz * lb[k + 5]]);
+      if (q && Math.abs(q[0]) <= 1 && Math.abs(q[1]) <= 1 && q[0] > Math.min(...xs) && q[0] < Math.max(...xs) && q[1] < lower(q[0])) under++;
+    }
+    assert.equal(under, 0, `hall ${U0}x${V0}, pitch ${pitch}: ${under} landmark corners under the floor`);
+  }
+  }
+  globalThis.location.search = '';
+  localStorage.removeItem('adm.cam3d');
+  setTheme('tier2');
+}
 console.log('vista3d: ok');

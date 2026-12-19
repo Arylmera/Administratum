@@ -224,9 +224,13 @@ void main() {
   // the hall's glow on its base (Fable P3): toward the lit ink, strongest at the floor and fading down over 0.3 Rh,
   // softer on the faces turned down; glow is stronger at night (hall3d.js); never a spot: no edge, no direction
   if (base == 1 && lift == 1.0) c = mix(c, lit, glow * exp(min(wp.y, 0.0) / (0.3 * rh)) * (nrm.y < -0.5 ? 0.5 : 1.0));
-  float f = max(1.0 - smoothstep(fogY.y, fogY.x, wp.y), 1.0 - exp(-length(vp - eyeV) / fogD)); // edges in order (GLSL: undefined otherwise)
+  // the smog by height (edges in order: GLSL is undefined otherwise) and the fog by distance; a lit texel (lift 0.5) takes
+  // half the distance fog only: under the smog it drowns with its building (a lit face left at half fog floated alone,
+  // the forge's plate)
+  float fh = 1.0 - smoothstep(fogY.y, fogY.x, wp.y), fd = 1.0 - exp(-length(vp - eyeV) / fogD);
+  float f = max(fh, fd * lift);
   if (base == 0) f *= mix(nearFog.x, 1.0, smoothstep(nearFog.y, nearFog.z, length(wp.xz - org.xz))); // the inner ring clearer: facades, tiers and windows read
-  o = vec4(mix(c, haze, f * lift), 1.0);
+  o = vec4(mix(c, haze, f), 1.0);
 }`;
 const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; };
 const persp = (f, a, n, z) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (z + n) / (n - z), -1, 0, 0, 2 * z * n / (n - z), 0]); };

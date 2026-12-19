@@ -216,12 +216,14 @@ export const starAt = ink => ink.lit.map((v, k) => v + (ink.haze[k] - v) * SKY_H
 // the radii they alternate between (Rh: past the abyss, 3.2, and the inner ring's towers, inside the field); CODE: a
 // view char's code for the box program (kind 3: 1 s1, 2 and 3 the towers' face rule, 4 s4, 5 a window, 6 always lit).
 export const LAND = { start: 0.55 + Math.PI, r: [5.2, 6.6] };
-// The radii under the other modes (Rh): under "none" closer (the void: no field to clear), each pushed out past the
+// The radii under the other modes (Rh): under "none" closer (the void: no field to clear), standing from the floor's
+// level less 1.2 Rh up (`lift` Rh over the sea: at 0.6 and under they showed under the floor's edge at a low pitch,
+// over 1.4 they left the first view), each pushed out past the
 // farthest eye the vista is seen from by its footprint (INSIDE x the inner radius + R + `margin`); under "terrain" on
 // the relief's mid ring, lifted onto it (reliefTop) but never higher than `lift` Rh over the sea. From 4 landmarks on,
 // they spread over the arc that leaves `wedge` rad free on each side of the default camera's azimuth (the even spread
 // would put one in front of the hall).
-export const LAND_BY = { none: { r: [3.4, 4.4], margin: 0.1 }, terrain: { r: [4.7, 5.9], lift: 1.0 }, wedge: Math.PI / 3 };
+export const LAND_BY = { none: { r: [3.4, 4.4], margin: 0.1, lift: 1.0 }, terrain: { r: [4.7, 5.9], lift: 1.0 }, wedge: Math.PI / 3 };
 // The azimuth of landmark i of n: evenly from start for n <= 3, else over the arc outside the camera's wedge.
 export const azimuthOf = (i, n) => (n <= 3 ? LAND.start + (2 * Math.PI * i) / n : LAND.start - (Math.PI - LAND_BY.wedge) + (2 * (Math.PI - LAND_BY.wedge) * i) / (n - 1));
 const CODE = { 1: 1, 2: 2, 3: 3, 4: 4, w: 5, f: 6, 5: 7, 6: 8, 7: 9 }; // 7 to 9: the extra slots 5 to 7
@@ -245,6 +247,7 @@ export function landmarksOf(HU, HV, marks = VISTA39, mode = cityOf()) {
     // the quarter turn taking S's normal (+z) nearest to the hall's direction (-x, -z)
     const turn = [0, 1, 2, 3].reduce((b, k) => { const [dx, dz] = ROT[k](0, 1); const d = -(dx * x + dz * z); return d > b.d ? { k, d } : b; }, { k: 0, d: -Infinity }).k;
     const out = { name, x, z, turn, R, H: H * vox };
+    if (mode === 'none') out.y = LAND_BY.none.lift * Rh; // in the void, lifted off the sea: never under the hall's floor on screen (Antigravity P8)
     if (mode === 'terrain') { // on the relief, snapped down to the row grid of the ring under its centre: its plateau's top (terrainOf)
       const y = Math.min(reliefTop(HU, HV, x, z), LAND_BY.terrain.lift * Rh), g = LAYERS.map(n => RELIEF[n]).find(q => r >= q.r[0] * Rh && r <= q.r[1] * Rh), row = g && g.row * vox;
       out.y = g && y > g.base * Rh ? g.base * Rh + Math.floor((y - g.base * Rh) / row + 1e-9) * row : 0;
@@ -569,8 +572,11 @@ const CROWN = {
     const at = ctx.piers?.length ? ctx.piers : corners(HU, HV, 40).map(([x, z]) => [x, z, -0.18 * half(HU, HV)]);
     for (const [x, z, y] of at) { post(out, x, z, 10, y, -40, 0, 1700); post(out, x, z, 6, -40, -20, 4, 1701); post(out, x, z, 2, -20, -2, 1, 1702); }
   },
-  chimneys(out, HU, HV) { // four stacks at the corners, a dark collar, their mouths lit
-    for (const [x, z] of corners(HU, HV, 52)) { post(out, x, z, 18, -0.6 * half(HU, HV), -14, 0, 1710); post(out, x, z, 20, -22, -14, 1, 1711); post(out, x, z, 14, -14, -4, 6, 1712); }
+  chimneys(out, HU, HV) { // four dark stacks at the corners, a collar, their lit mouths sunk inside a rim (a lit top alone read as a floating plate)
+    for (const [x, z] of corners(HU, HV, 52)) {
+      post(out, x, z, 18, -0.6 * half(HU, HV), -14, 1, 1710); post(out, x, z, 20, -26, -18, 4, 1711); post(out, x, z, 12, -14, -8, 6, 1712);
+      for (const [a, b, c, d] of [[-18, -12, -18, 18], [12, 18, -18, 18], [-12, 12, -18, -12], [-12, 12, 12, 18]]) put(out, x + a, -14, z + c, x + b, -4, z + d, 1, 1713);
+    }
   },
   turrets(out, HU, HV) { // corner bartizans: a round-ish body of two crossed boxes, slits, a stepped cap
     for (const [x, z] of corners(HU, HV, 44)) {
