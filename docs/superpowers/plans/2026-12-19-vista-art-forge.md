@@ -81,7 +81,7 @@ forge's own art turns them on. `ui/art.test.mjs` and `ui/theme.test.mjs` are out
 - Every `ui/*.test.mjs` and `orca-plugin/*.test.mjs` once, in sequence: 61 passed, 0 failed.
 - Looked at (served on 127.0.0.1:8247): `ui/sprites.html` VISTA rows B245-B248, `tools/preview.html` forge 39° day
   and night, 3D day and night, flat day and night (the windows' glass), the pilot 39° day and 3D day beside it.
-  Shots in `%LOCALAPPDATA%\Tempista-p1\shots\`: `B-sprites-mid-pass1.png`, `B-sprites-mid-pass2.png`,
+  Shots in `%LOCALAPPDATA%\Temp\vista-p1\shots\`: `B-sprites-mid-pass1.png`, `B-sprites-mid-pass2.png`,
   `B-sprites-low-slag.png`, `B-39-day-pass1-full.png`, `B-39-day-pass1-corner.png`, `B-39-day-pass2-left.png`,
   `B-39-day-pass2-right.png`, `B-39-night-full.png`, `B-39-night-corner.png`, `B-3d-day.png`, `B-3d-night.png`,
   `B-flat-day-windows.png`, `B-flat-night-windows.png`, `B-pilot-39-day-corner.png`, `B-pilot-3d-day.png`,
