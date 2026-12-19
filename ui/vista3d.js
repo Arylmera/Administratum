@@ -43,7 +43,7 @@ export function ringMesh(r, segs = 48 * r.k) {
   let o = 0;
   const vert = (i, up) => {
     const a = 2 * Math.PI * i / segs;
-    out.set([r.R * Math.sin(a), up ? top : 0, r.R * Math.cos(a), i / segs, up ? 0 : vb], o); o += 5;
+    out.set([-r.R * Math.sin(a), up ? top : 0, r.R * Math.cos(a), i / segs, up ? 0 : vb], o); o += 5; // -sin: u runs to the right seen from inside
   };
   for (let i = 0; i < segs; i++) { // seen from inside: either winding, culling is off for the vista
     vert(i, true); vert(i, false); vert(i + 1, false);
