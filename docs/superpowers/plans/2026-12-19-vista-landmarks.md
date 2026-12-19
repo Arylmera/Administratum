@@ -108,7 +108,8 @@ Spec: `docs/superpowers/specs/2026-12-19-vista-design.md` D15, D17, D18, D19. Br
   (`skyRgb`: a slot halfway to the haze, `SKY_HAZE`; no brighter than the ink's `lit`, never red). Selected with the
   vista (`sprites.js` `SKY`).
 - Delta from the proposal: the brightness rule is "no brighter than the ink's `lit`" day and night (one rule), not
-  "darker than the flame by night"; a body takes the vista's slots only (no extra slots).
+  "darker than the flame by night". Extra slots work as proposed (`themepack.js` accepts any one-char key in the vista
+  inks; `checkVista` wants it in both).
 - 2D: `vistaview.js` `drawSky` (stars tiled from the scene's origin, then the bodies at `vista.js` `skyAt`, clipped
   above the horizon) in the corners and the margins; the glass `Q` / `R` in flat (`glassMap`, the whole hall's wall
   width from `scene.js` `winW`) and 39° (`isohall.js` `glassIn39` returns 2).
@@ -119,5 +120,44 @@ Spec: `docs/superpowers/specs/2026-12-19-vista-design.md` D15, D17, D18, D19. Br
   degrees over 692 art px = 0.0497. Gated within 15 % in `vista3d.test.mjs` (0.04 and 0.06 both red).
 - Finding (open): with today's inks a body is faint. Each world's slot 4, hazed, is only 18 to 31 luminance above its
   sky's top colour, less near the horizon where the gradient is lighter. A body placed low in 2D (up under ~150 art
-  px) nearly vanishes into the gradient. A world that wants a readable moon needs a lighter slot in its vista inks.
+  px) nearly vanishes into the gradient. A world that wants a readable moon adds a lighter extra slot (`5`) to both
+  vista inks and draws the body in it (documented in the guide's *The sky*); `SKY_HAZE` 0.5 stays.
 - Delta: in 3D a star is a whole cell (about 2 art px of angle); in 2D a star is the cell's first px (1 art px).
+- Delta: the 3D star (a cell's whole) against the 2D star (its first px), and the 2D stars repeat every `STAR_TILE`
+  (256 art px) and do not fade near the horizon (the layers cover the low sky); the 3D stars do not repeat.
+- Delta: the `SKY_DEG` gate holds at the test's 800 x 500 aspect only (the first view's distance depends on it). The
+  under-8 degrees cover is gated on the shader's source order; its behaviour was seen live (a body at el 4 sunk).
+
+### Part 2: perturbations (each red; tools: a Python mutator, the file restored after each)
+
+| Mutation | File | Red in |
+|---|---|---|
+| no SKY_MAX count | artcheck.js | vistasky |
+| no brightness / red gate | artcheck.js | vistasky |
+| stars bound 1 | artcheck.js | vistasky |
+| el from -90 | artcheck.js | vistasky |
+| bodies unsorted | sprites.js | vistasky |
+| body unhazed | vista.js | vistasky |
+| star density doubled | vista.js | vistasky |
+| glass sky dropped | vista.js | vistasky |
+| sky over a building | vista.js | vistasky |
+| glass mix 0.5 | vista.js | vistasky |
+| 39° glass sky dropped | isohall.js | vistasky |
+| drawSky: no stars; body unscaled; clip to the horizon + 1 | vistaview.js | vistasky |
+| SKY_DEG 0.04; 0.06 | vista.js | vista3d |
+| az sign | vista3d.js | vista3d |
+| haze before the bodies; no fade | hall3d.js | vista3d |
+| nb unset | hall3d.js | vista3d |
+| night atlas = day | vista3d.js | vista3d |
+
+### Proof (2026-12-19)
+
+Every `ui/*.test.mjs` and `orca-plugin/*.test.mjs` once, one at a time: 63 files, 63 exit 0 (the vista ones: `art ok`,
+`artcheck ok`, `sprites ok`, `vista ok`, `vista39: ok`, `vista3d: ok`, `vistasky: ok`, `vistaview: ok`, `vox3d ok`,
+`isohall ok`, `themepack vista3d ok`, `themes` exit 0 with its expected `boom` line).
+
+Browser (a fixture sky injected at runtime into the page's sheet; no art file edited): flat (the glass, offscreen
+render with and without: 331 px change, only at the two windows behind bodies), 39° day and night (bodies, stars,
+the margins), 3D day (a moon at el 10 whole, a planet at el 4 sunk) and night. The flat margins were not seen live:
+the preview's hall fills the window (the 39° margins, seen, use the same `drawSky`). Shots in
+`%LOCALAPPDATA%/Temp/vista-p1/shots/M-*` (.jpg and .png: the capture tool's formats).

@@ -54,6 +54,12 @@ one(vs({}, { stars: 0.001 }), 'anchors.stars');
   assert.equal(SKY_HAZE, 0.5);
   assert.equal(redOf([200, 40, 40]), true); assert.equal(redOf([200, 180, 40]), false);
 }
+// an extra slot (the guide's fix for a faint body): accepted where both inks hold it, refused where one does not
+{
+  const pale = moon.map(r => r.replace(/4/g, '5')), five = { day: { ...inks.day, 5: '#a0a0a0' }, night: { ...inks.night, 5: '#909090' } };
+  assert.deepEqual(checkVista(vs({ 'sky moon': pale }, { 'sky moon': at }), five), [], "slot '5' in both inks");
+  one(vs({ 'sky moon': pale }, { 'sky moon': at }), "'5'", { day: five.day, night: inks.night });
+}
 // knownVista keeps the sky's frames (an unknown frame still left out)
 {
   const k = knownVista(vs({ mid: ['1'], 'sky moon': moon, cloud: ['1'] }, {}));

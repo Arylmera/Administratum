@@ -376,8 +376,10 @@ Your vista may hang **bodies** in its sky (a moon, a planet, a sun: up to 3) and
 and live in the `vista` sheet; the default vista has neither (the hive's sky is smog).
 
 - **A body.** A frame `sky <name>` (a name of `a`-`z`, `0`-`9` and `-`) in `vista.png`, at most 128 x 128 art pixels,
-  drawn in the slots `1` to `4` and transparency only (no `w`, `f` or `s`). Its colours are the vista inks' slots
-  mixed halfway toward the `haze`, day and night, so a body sits in the sky's mist. Each mixed colour must be no
+  drawn in slots and transparency only (no `w`, `f` or `s`). Its colours are the vista inks' slots mixed halfway
+  toward the `haze`, day and night, so a body sits in the sky's mist. The building slots `1` to `4` are dark, so a
+  body in them is faint; for a moon that reads, give your vista inks an extra slot (`5`, `6`: any one character, in
+  both `vistaDay` and `vistaNight`) in a lighter colour and draw the body in it. Each mixed colour must be no
   brighter than the ink's `lit` and never red; a brighter or red body is refused. The vista stays dark.
 - **Its anchor.** `meta.anchors["sky <name>"]`: `{ "x": 0.3, "up": 80, "az": 120, "el": 25 }`.
   - `x` and `up` place it in the flat and 2.5D views: its centre at `x` of the scene's width (-1 to 2; 0 the scene's

@@ -128,6 +128,7 @@ const overs = new Map();
 export const glassOver = day => {
   const key = `${T.id} ${T.gen} ${day}`, hit = overs.get(key);
   if (hit && hit.bodies === SKY.bodies) return hit.over;
+  for (const k of overs.keys()) if (!k.startsWith(`${T.id} ${T.gen} `)) overs.delete(k); // another theme or generation
   const over = overOf(day ? T.ink.windowDay : T.ink.windowNight, day);
   overs.set(key, { bodies: SKY.bodies, over });
   return over;
