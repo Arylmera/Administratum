@@ -3,10 +3,11 @@
 // docs/superpowers/plans/2026-12-19-vista-art-vault.md). Our own wasteland, no copy of any game's look: a broken mesa
 // line far off, a collapsed lattice power pylon (the landmark) and a ruined water tower in the middle distance, rocks,
 // dead trees, a broken fence and a toppled pylon section close by, the cracked plain below. No city: the theme sets
-// vista3d "none", so these layers are drawn in the flat and 2.5D views and the window glass only (no tower contract).
-// The sky: one veiled sun, low in the west, a dim disc in the lighter slot 5 behind bands of dust. Windows ('w') only on
-// the ruined shack, whole 2x2 cells on the even grid; a few embers ('f') in a barrel. Seeded, so every run writes the
-// same bytes. Every pattern that crosses the seam is periodic in the layer's width.
+// vista3d "terrain" (spec D21), so in 3D far, mid and near stand round the hall as relief (each column's silhouette, no
+// tower contract); every line 4-connected, nothing floating. The sky: one veiled sun, low in the west, a dim disc in the
+// lighter slot 5 behind bands of dust; it is the only light. No 'w', no 'f': in the relief a lit texel low in a column
+// shows on the face of every cell that rises past it, a lit streak across the whole band (the shack's windows are dark
+// holes, the barrel is cold). Seeded, so every run writes the same bytes. Every pattern that crosses the seam is periodic in the layer's width.
 import { SIZES, HORIZON, lcg, int, Layer } from './kit.mjs';
 
 // ---- helpers ----------------------------------------------------------------------------------------------------------
@@ -179,9 +180,9 @@ function shack(L, x0, base, ink, r) {
     for (let k = 0; k <= roof; k++) L.set(x0 + i, base - k, i === 0 ? ink.lit : k === roof ? ink.hi : i === w - 1 ? ink.dark : ink.body);
   }
   line(L, x0 + 2, base - h + 1, x0 + 30, base - 6, ink.dark); // the fallen slab inside
-  // windows: 2x2 cells on the even grid (absolute x, y even)
+  // windows: dark empty holes, 2x2 on the even grid (absolute x, y even); unlit, nothing is lived in up here
   const y = base - 10 - ((base - 10) & 1);
-  for (const dx of [5, 11]) { const x = x0 + dx + ((x0 + dx) & 1); for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) L.set(x + a, y + b, 'w'); }
+  for (const dx of [5, 11]) { const x = x0 + dx + ((x0 + dx) & 1); for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) L.set(x + a, y + b, ink.dark); }
   for (let k = 0; k < 8; k++) for (let i = 20; i < 24; i++) L.set(x0 + i, base - k, ink.dark); // the doorway
   for (let i = -4; i < w + 6; i++) { const k = Math.max(0, 2 - Math.abs(i - w) / 3) + (r() < 0.3 ? 1 : 0); for (let j = 0; j < k; j++) L.set(x0 + i, base - j, ink.lit); }
 }
@@ -236,10 +237,9 @@ function near(seed) {
     const sag = x => hz + y0 + Math.round((i === 3 ? 7 : 3) * Math.sin((Math.PI * (x - a)) / (b - a)));
     for (let x = a; x < b; x++) line(L, x, sag(x), x + 1, sag(x + 1), '2'); // from post to post, 4-connected
   }
-  // a rusted barrel with a few embers glowing in it (the only fire)
+  // a rusted barrel, cold
   const bx = 444;
   for (let k = 0; k < 10; k++) for (let dx = 0; dx < 7; dx++) L.set(bx + dx, hz - 2 - k, dx === 0 ? ink.lit : k % 4 === 2 ? ink.dark : dx > 4 ? ink.dark : ink.body);
-  for (const [dx, k] of [[2, 11], [3, 12], [4, 11], [3, 11]]) L.set(bx + dx, hz - 2 - k + 1, 'f');
   return L.rows();
 }
 
