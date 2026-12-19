@@ -4,9 +4,11 @@
 // towers are extruded from the layer art (towersOf), placed by fieldOf, cut into boxes by boxesOf (one instanced draw).
 // The hall stands on its own spire (spireOf). The vista is seen from an attenuated eye (vistaEye): the same picture as
 // the vista scaled about its centre, so zooming out never takes the camera into the field.
-import { VISTA } from './sprites.js';
+import { VISTA, VISTA39, SKY } from './sprites.js';
+import { hull, meshOf } from './vox3d.js';
 import { T, rgb } from './theme.js';
-import { layerImage, LIT_SHARE } from './vista.js';
+import { layerImage, LIT_SHARE, SKY_DEG, STAR_CELL, bodyImage } from './vista.js';
+import { SKY_HAZE } from './artcheck.js';
 import { rnd } from './liveliness.js';
 
 // The field, in Rh: its sea under the floor, the annulus the towers stand in, the grid cell and how full it is, the
@@ -40,6 +42,8 @@ export function seaOf(HU, HV) {
   return { y: -SEA.drop * Rh, R: SEA.r * Rh, abyss: [0.6 * Rh, 3.2 * Rh] };
 }
 
+// What the 3D view takes for clear: '.' and the smoke 's' (a plume is never a tower, a tier or a texel).
+const CLEAR = new Set(['.', 's']);
 // A layer's towers: the columns clear in every row above `horizon` split it; in a tower each run of rows with one
 // opaque extent (first to last opaque texel of the row) is a square tier. Rows below horizon are the smog: not drawn.
 // A tower: { x0, x1 (its columns, x1 past the last), tiers top to bottom: { y0, y1, x0, x1 } (rows and extent, ends
@@ -48,7 +52,7 @@ const towerCache = new WeakMap();
 export function towersOf(L) {
   if (towerCache.has(L)) return towerCache.get(L);
   const { rows, horizon } = L, W = rows[0].length, top = Math.min(horizon, rows.length);
-  const used = c => { for (let y = 0; y < top; y++) if (rows[y][c] !== '.') return true; return false; };
+  const used = c => { for (let y = 0; y < top; y++) if (!CLEAR.has(rows[y][c])) return true; return false; };
   const out = [];
   for (let c = 0; c < W;) {
     if (!used(c)) { c++; continue; }
@@ -56,7 +60,7 @@ export function towersOf(L) {
     const tiers = [];
     for (let y = 0; y < top; y++) {
       let a = -1, b = -1;
-      for (let x = c; x < e; x++) if (rows[y][x] !== '.') { if (a < 0) a = x; b = x + 1; }
+      for (let x = c; x < e; x++) if (!CLEAR.has(rows[y][x])) { if (a < 0) a = x; b = x + 1; }
       if (a < 0) { if (tiers.length) tiers.at(-1).gap = true; continue; } // a clear row inside a tower: the tier above ends
       const t = tiers.at(-1);
       if (t && !t.gap && t.x0 === a && t.x1 === b && t.y1 === y) t.y1 = y + 1;
@@ -121,8 +125,9 @@ export function boxesOf(HU, HV, field = fieldOf(HU, HV), pool = poolOf(), atlas 
   return new Float32Array(out);
 }
 
-// The layers' texels above their horizon as codes, one layer under the other (`at`: each layer's first row): 0 clear,
-// 1 a dark trim ('1'), 2 a window ('w'), 3 the body (any other slot: the face picks its colour).
+// The layers' texels above their horizon as codes, one layer under the other (`at`: each layer's first row): 0 clear
+// (and the smoke 's'), 1 a dark trim ('1'), 2 a window ('w'), 3 the body (any other slot: the face picks its colour),
+// 4 always lit ('f').
 export function codesOf() {
   const names = LAYERS.filter(n => VISTA[n]), at = {};
   let H = 0, W = 1;
@@ -132,7 +137,7 @@ export function codesOf() {
     const { rows, horizon } = VISTA[n];
     for (let y = 0; y < Math.min(horizon, rows.length); y++) for (let x = 0; x < rows[y].length; x++) {
       const ch = rows[y][x];
-      data[(at[n] + y) * W + x] = ch === '.' ? 0 : ch === '1' ? 1 : ch === 'w' ? 2 : 3;
+      data[(at[n] + y) * W + x] = CLEAR.has(ch) ? 0 : ch === '1' ? 1 : ch === 'w' ? 2 : ch === 'f' ? 4 : 3;
     }
   }
   return { width: W, height: Math.max(1, H), data, at };
@@ -183,6 +188,88 @@ export function inksAt(night) {
     share: LIT_SHARE.day + (LIT_SHARE.night - LIT_SHARE.day) * night };
   for (const s of [1, 2, 3, 4]) out[`s${s}`] = mix(rgb(D[s]), rgb(N[s]));
   return out;
+}
+
+// ---- the sky (plan 2026-12-19-vista-landmarks.md part 2) -------------------------------------------------------------
+// The sky pass's bodies (sprites.js SKY): each body's fixed direction (az from north, clockwise; el above the
+// horizon: x east, y up, z south), its rect in one atlas (day rows on top, night rows nightOff below), every body drawn
+// at SKY_DEG degrees per art px (tanD, on the plane tangent at its direction); the stars' cells (STAR_CELL px of
+// SKY_DEG each: starK cells a radian) and density. SKY_MAX bodies at most (artcheck.js).
+export const SKY_N = 3;
+export const dirOf = (az, el) => { const a = (az * Math.PI) / 180, e = (el * Math.PI) / 180; return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)]; };
+export function skyOf() {
+  const bodies = SKY.bodies.slice(0, SKY_N), dirs = new Float32Array(3 * SKY_N), rects = new Float32Array(4 * SKY_N);
+  const imgs = bodies.map(b => [bodyImage(b, true), bodyImage(b, false)]), W = Math.max(1, imgs.reduce((s, [d]) => s + d.width, 0)), H = Math.max(1, ...imgs.map(([d]) => d.height));
+  const data = new Uint8Array(4 * W * 2 * H);
+  let x = 0;
+  bodies.forEach((b, i) => {
+    dirs.set(dirOf(b.az, b.el), 3 * i);
+    const [d, n] = imgs[i];
+    rects.set([x, 0, d.width, d.height], 4 * i);
+    for (let y = 0; y < d.height; y++) {
+      data.set(d.data.subarray(4 * y * d.width, 4 * (y + 1) * d.width), 4 * (y * W + x));
+      data.set(n.data.subarray(4 * y * d.width, 4 * (y + 1) * d.width), 4 * ((H + y) * W + x));
+    }
+    x += d.width;
+  });
+  return { n: bodies.length, dirs, rects, atlas: { width: W, height: 2 * H, data }, nightOff: H, tanD: Math.tan((SKY_DEG * Math.PI) / 180),
+    starK: 1 / ((STAR_CELL * SKY_DEG * Math.PI) / 180), stars: SKY.stars };
+}
+// The stars' colour at the night (inksAt): the lit mixed toward the haze by SKY_HAZE, as vista.js starRgb (0..1).
+export const starAt = ink => ink.lit.map((v, k) => v + (ink.haze[k] - v) * SKY_HAZE);
+
+// ---- the landmarks (D15, plan 2026-12-19-vista-landmarks.md) --------------------------------------------------------
+// A world's landmarks (sprites.js VISTA39: drawn views) carved as visual hulls (vox3d.js hull), one voxel a tower's row
+// (texelOf: scaled to the hall), standing on the sea round the hall. LAND: the first one's azimuth (behind the hall
+// from the first view, hall3d.js's yaw 0.55: the camera looks at it over the hall), the others spread evenly after it;
+// the radii they alternate between (Rh: past the abyss, 3.2, and the inner ring's towers, inside the field); CODE: a
+// view char's code for the box program (kind 3: 1 s1, 2 and 3 the towers' face rule, 4 s4, 5 a window, 6 always lit).
+export const LAND = { start: 0.55 + Math.PI, r: [5.2, 6.6] };
+const CODE = { 1: 1, 2: 2, 3: 3, 4: 4, w: 5, f: 6 };
+const hulls = new WeakMap(); // S rows -> { quads (meshOf, voxel units), U, V, H }
+function carved(views) {
+  if (hulls.has(views.S)) return hulls.get(views.S);
+  const q = meshOf([{ b: hull(views) }], p => [CODE[p.c] ?? 2, 0, 0]);
+  const out = { q, U: views.S[0].length, V: views.E[0].length, H: views.S.length };
+  hulls.set(views.S, out);
+  return out;
+}
+// The landmarks' places, round the hall's centre: { name, x, z (art px off the centre), turn (quarter turns: its S
+// face toward the hall), R (its footprint's half diagonal, art px), H (its height, art px) }, in name order.
+export function landmarksOf(HU, HV, marks = VISTA39) {
+  const Rh = half(HU, HV), vox = texelOf(HU, HV), names = Object.keys(marks).sort();
+  return names.map((name, i) => {
+    const a = LAND.start + (2 * Math.PI * i) / names.length, r = LAND.r[i % 2] * Rh, x = r * Math.sin(a), z = r * Math.cos(a);
+    // the quarter turn taking S's normal (+z) nearest to the hall's direction (-x, -z)
+    const turn = [0, 1, 2, 3].reduce((b, k) => { const [dx, dz] = ROT[k](0, 1); const d = -(dx * x + dz * z); return d > b.d ? { k, d } : b; }, { k: 0, d: -Infinity }).k;
+    const { U, V, H } = carved(marks[name]);
+    return { name, x, z, turn, R: (vox * Math.hypot(U, V)) / 2, H: H * vox };
+  });
+}
+// a quarter turn of (x, z), k times: +z to +x to -z to -x
+const ROT = [(x, z) => [x, z], (x, z) => [z, -x], (x, z) => [-x, -z], (x, z) => [-z, x]];
+// The field's spots clear of the landmarks: none within a landmark's footprint plus a wide tower's half width.
+export const clearOf = (field, lands, HU, HV) => field.filter(s => lands.every(l => Math.hypot(s.x - l.x, s.z - l.z) > l.R + (FIELD.width[1] * half(HU, HV)) / 2));
+// The landmarks' boxes, 12 floats each as boxesOf's: each merged face (meshOf's quad) a box of no thickness on its
+// face's plane (its one face that looks out drawn, its twin culled), kind 3, the rect: the code, the landmark's centre
+// (world x, z: its windows' 2x2 cells counted from there, the drawn even grid kept even), a seed per landmark. No
+// underside (on the sea).
+export function landBoxesOf(HU, HV, lands = landmarksOf(HU, HV), marks = VISTA39) {
+  const P = centreOf(HU, HV), vox = texelOf(HU, HV), out = [];
+  lands.forEach((l, i) => {
+    const { q, U, V } = carved(marks[l.name]), d = q.data, rot = ROT[l.turn], du = Math.floor(U / 2) & 1, dv = Math.floor(V / 2) & 1; // hull centres on floor(U / 2)
+    for (let k = 0; k < q.n; k++) {
+      const o = 11 * k, f = d[o + 6];
+      if (f === 3) continue; // the underside
+      const at = [d[o] + du, d[o + 1], d[o + 2] + dv], ext = [d[o + 3], d[o + 4], d[o + 5]], ax = f >> 1;
+      if (f % 2 === 0) at[ax] += 1; // a face looking toward + lies on its voxel's far plane
+      ext[ax] = 0;
+      const [ax0, az0] = rot(at[0], at[2]), [ax1, az1] = rot(at[0] + ext[0], at[2] + ext[2]);
+      const x0 = Math.min(ax0, ax1), z0 = Math.min(az0, az1);
+      out.push(P[0] + l.x + x0 * vox, P[1] + at[1] * vox, P[2] + l.z + z0 * vox, Math.abs(ax1 - ax0) * vox, ext[1] * vox, Math.abs(az1 - az0) * vox, d[o + 7], P[0] + l.x, P[2] + l.z, 0, 3, 2000 + i);
+    }
+  });
+  return new Float32Array(out);
 }
 
 // What the theme's 3D vista draws (D17): "towers" (the default) or "none" (sky, sea and smog only).

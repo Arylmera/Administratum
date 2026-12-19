@@ -331,6 +331,30 @@ function carveSeen(F, f, k, depth, tilt) {
   return b;
 }
 
+// The visual hull of a building's drawn views (the vista's landmarks, vista39): square-cornered, where carve rounds a
+// body. F: { S, E (required), N, W, T (optional) }, rows of chars ('.' clear). S is seen from +v (its columns +u), N from
+// -v (columns -u), E from +u (columns -v), W from -u (columns +v), T from above (rows +v, columns +u: the plan). S, N, E,
+// W share one height; S and N are U wide, E and W V wide, T U x V. A missing N is S seen from behind, a missing W E's,
+// a missing T no limit. A voxel stands where every view inks its line of sight; a surface voxel takes the char of the
+// view facing it (S, N, E, W, then the plan on a top), an inner one S's. Centred on the plan, z 0 the bottom row.
+// -> VoxBuf
+export function hull(F) {
+  const { S, E } = F, h = S.length, U = S[0].length, V = E[0].length;
+  const N = F.N ?? S.map(r => [...r].reverse().join('')), W = F.W ?? E.map(r => [...r].reverse().join('')), T = F.T;
+  const u0 = fl(U / 2), v0 = fl(V / 2), on = (m, r, c) => { const ch = m[r]?.[c]; return ch && ch !== '.' ? ch : null; };
+  const solid = (c, j, z) => c >= 0 && c < U && j >= 0 && j < V && z >= 0 && z < h && (() => { const r = h - 1 - z;
+    return !!(on(S, r, c) && on(N, r, U - 1 - c) && on(E, r, V - 1 - j) && on(W, r, j) && (!T || on(T, j, c))); })();
+  const b = new VoxBuf();
+  for (let z = 0; z < h; z++) for (let j = 0; j < V; j++) for (let c = 0; c < U; c++) {
+    if (!solid(c, j, z)) continue;
+    const r = h - 1 - z;
+    const ch = (!solid(c, j + 1, z) && on(S, r, c)) || (!solid(c, j - 1, z) && on(N, r, U - 1 - c)) || (!solid(c + 1, j, z) && on(E, r, V - 1 - j))
+      || (!solid(c - 1, j, z) && on(W, r, j)) || (!solid(c, j, z + 1) && T && on(T, j, c)) || on(S, r, c);
+    b.put(c - u0, j - v0, z, ch, 0, 1);
+  }
+  return b;
+}
+
 const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]; // GL: x = u, y = z (up), z = v
 const AXES = [[0, 1, 2], [0, 1, 2], [1, 0, 2], [1, 0, 2], [2, 0, 1], [2, 0, 1]]; // per face: its normal's axis, the plane's two
 const STEP = [2048 * 16384, -2048 * 16384, 16384, -16384, 1, -1]; // vkey's change one cell along each of DIRS

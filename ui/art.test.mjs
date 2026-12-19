@@ -9,7 +9,7 @@ import { THEMES, setTheme, t, resolve } from './theme.js';
 import { BREAKOUT_SIZES, ENCLAVE_SIZES } from './layout.js';
 import { markOf, bodyOf, bodyOf39, liftOf } from './actors.js';
 import { catalog } from './spritecatalog.js';
-import { checkSheet, checkVista } from './artcheck.js';
+import { checkSheet, checkVista, checkVista39, VISTA39_MAX } from './artcheck.js';
 import { loadAllArt } from './sprites.js';
 await loadAllArt(); // sprites.js loads the active theme's art only: these tests visit every world
 
@@ -73,7 +73,7 @@ const sheets = Object.fromEntries(await Promise.all(fs.readdirSync(new URL('./ar
   .map(async f => [f.slice(0, -5), await loadSheet(f.slice(0, -5))])));
 const owner = {};
 for (const [fam, sh] of Object.entries(sheets)) for (const n of Object.keys(sh.frames)) {
-  if (['scribe', 'adept', 'magos', 'watch', 'vista', ...FAMILIES39].includes(fam) || fam.startsWith('room-')) continue; // characters (flat and 39°), the vista's layers and room tiles: named per family
+  if (['scribe', 'adept', 'magos', 'watch', 'vista', 'vista39', ...FAMILIES39].includes(fam) || fam.startsWith('room-')) continue; // characters (flat and 39°), the vista's layers and landmarks and room tiles: named per family
   assert.ok(!owner[n], `frame ${n} in both ${owner[n]} and ${fam}`); owner[n] = fam;
 }
 for (const n of Object.keys(MAPS)) assert.ok(SHEET_OF[n] && sheets[SHEET_OF[n]], `MAPS.${n} has no sheet`);
@@ -121,7 +121,7 @@ const dirs = fs.readdirSync(new URL('./art/', import.meta.url), { withFileTypes:
 for (const id of dirs) assert.ok(THEMES[id]?.art?.length, `ui/art/${id}/ is no theme's art (theme.art)`);
 for (const [id, fams] of Object.entries(ART.themed)) for (const [fam, sh] of Object.entries(fams)) {
   assert.ok(fs.existsSync(new URL(`./art/${id}/${fam}.png`, import.meta.url)), `${id}/${fam}.png`);
-  if (fam === 'vista') continue; // free sizes: checkVista, below
+  if (fam === 'vista' || fam === 'vista39') continue; // free sizes: checkVista, checkVista39, below
   assert.deepEqual(checkSheet(`${id}/${fam}`, sh, ART.base[fam]), [], `${id}/${fam}: frames of the default's at its size, anchors and fill rules of its shape (artcheck.js)`);
 }
 // The vista, strict (a shipped sheet's unknown layer is a problem): the base's with Ordo Administratum's inks, each
@@ -130,6 +130,20 @@ for (const [id, fams] of Object.entries(ART.themed)) for (const [fam, sh] of Obj
   const inks = id => { const k = resolve(THEMES[id]).ink; return { day: k.vistaDay, night: k.vistaNight }; };
   assert.deepEqual(checkVista(ART.base.vista, inks('tier2')), [], 'the base vista (artcheck.js checkVista)');
   for (const [id, fams] of Object.entries(ART.themed)) if (fams.vista) assert.deepEqual(checkVista(fams.vista, inks(id)), [], `${id}/vista (artcheck.js checkVista)`);
+  // the landmarks (vista39, spec D15): strict, each world's with its inks; 2 to 4 a world (at most VISTA39_MAX.count is
+  // the pack's limit); every window a whole 2x2 cell on the even grid of its view (the 3D lit hash's cell, bottom up)
+  const sheets39 = [['tier2', ART.base.vista39], ...Object.entries(ART.themed).filter(([, f]) => f.vista39).map(([id, f]) => [id, f.vista39])];
+  assert.ok(Object.keys(ART.base.vista39.frames).length, 'ui/art/vista39.*: the base landmarks');
+  for (const [id, sh] of sheets39) {
+    assert.deepEqual(checkVista39(sh, inks(id)), [], `${id}/vista39 (artcheck.js checkVista39)`);
+    const n = new Set(Object.keys(sh.frames).map(f => f.split(' ')[0])).size;
+    assert.ok(n >= 2 && n <= VISTA39_MAX.count, `${id}/vista39: ${n} landmarks, 2 to ${VISTA39_MAX.count}`);
+    for (const [f, rows] of Object.entries(sh.frames)) for (let r = 0; r < rows.length; r++) for (let x = 0; x < rows[r].length; x++) {
+      if (rows[r][x] !== 'w') continue;
+      const z = rows.length - 1 - r, x0 = x & ~1, z0 = z & ~1, at = (a, b) => rows[rows.length - 1 - b]?.[a];
+      assert.ok(at(x0, z0) === 'w' && at(x0 + 1, z0) === 'w' && at(x0, z0 + 1) === 'w' && at(x0 + 1, z0 + 1) === 'w', `${id}/vista39 ${f}: the window at ${x}, row ${r} is a whole 2x2 cell on the even grid`);
+    }
+  }
 }
 // The 3D tower field's contract (vista3d.js: clear columns above the horizon split a layer into towers, a row's run is
 // one square tier), on every vista a world extrudes (vista3d not 'none', spec D12, D17): far, mid and near keep columns
@@ -138,7 +152,7 @@ for (const [id, fams] of Object.entries(ART.themed)) for (const [fam, sh] of Obj
 const towersOf = (id, { frames, anchors }) => {
   const out = {};
   for (const n of ['far', 'mid', 'near']) {
-    const rows = frames[n], hz = anchors[n].horizon, W = rows[0].length;
+    const rows = frames[n].map(r => r.replace(/s/g, '.')), hz = anchors[n].horizon, W = rows[0].length; // the smoke is clear in 3D (vista3d.js)
     const inked = x => rows.slice(0, hz).some(r => r[x] !== '.');
     assert.ok(!inked(0) && !inked(W - 1), `${id} vista ${n}: columns 0 and ${W - 1} clear above the horizon (no tower cut by the seam)`);
     const runs = [];
@@ -318,11 +332,15 @@ setTheme('tier2');
 // The vista rows come last in the catalogue (every earlier cell ref such as C12 keeps its row): one per layer, a day
 // and a night cell in the theme's vista inks; none for a world whose own windows have no vista.
 {
-  const ids = catalog().map(e => e.id), VL = ['far', 'mid', 'near', 'low'];
-  assert.deepEqual(ids.slice(-4), VL.map(l => `VISTA.${l}`), 'tier2: the catalogue ends with the four vista rows');
-  assert.equal(ids.filter(i => i.startsWith('VISTA.')).length, 4, 'tier2: no vista row before the end');
+  const ids = catalog().map(e => e.id), VL = ['far', 'mid', 'near', 'low'], LM = ['cathedral', 'habspire', 'manufactorum'];
+  assert.deepEqual(ids.slice(-7), [...VL.map(l => `VISTA.${l}`), ...LM.map(n => `VISTA39.${n}`)], 'tier2: the catalogue ends with the four vista rows, then the three landmarks');
+  assert.equal(ids.filter(i => i.startsWith('VISTA')).length, 7, 'tier2: no vista row before the end');
   assert.deepEqual(ids.slice(0, 5), ['SCRIBE.high.down', 'SCRIBE.high.up', 'SCRIBE.high.right', 'SCRIBE.high.left', 'SCRIBE.standard.down'], 'tier2: the first rows are unchanged');
-  assert.equal(ids.at(-5), 'SCRIBE39.agy.novice', 'tier2: the last row before the vista is the Antigravity 39° scribe');
+  assert.equal(ids.at(-8), 'SCRIBE39.agy.novice', 'tier2: the last row before the vista is the Antigravity 39° scribe');
+  for (const e of catalog().filter(e => e.id.startsWith('VISTA39.'))) {
+    const n = e.id.slice(8), views = ['S', 'N', 'E', 'W', 'T'].map(v => ART.base.vista39.frames[`${n} ${v}`]).filter(Boolean);
+    assert.deepEqual(e.cells.map(c => c.rows), views, `${e.id}: the base landmark's drawn views, in order`);
+  }
   const ink = resolve(THEMES.tier2).ink;
   for (const e of catalog().filter(e => e.id.startsWith('VISTA.'))) {
     assert.equal(e.cells.length, 2, `${e.id}: a day and a night cell`);

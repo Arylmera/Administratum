@@ -153,12 +153,47 @@ export function checkSheet(family, own, base) {
 export const VISTA_LAYERS = ['far', 'mid', 'near', 'low'];
 const VISTA_W = 2048, VISTA_H = 512;
 const SLOT = /^[^\s]$/; // an ink's layer slot: one char ('1', '2', ...); sky, haze, deep, lit are not slots
+// The chars every layer (and landmark) may hold besides the slots: 'w' a window (a few lit), 'f' always lit (fires,
+// pours, glows, signs: in the ink's lit colour), 's' smoke and steam (the haze toward slot 2; clear in 3D: never a
+// tower). FIRE_MAX: the restraint on 'f', its share of a layer's (or a landmark view's) ink at most.
+export const VISTA_CHARS = ['w', 'f', 's'];
+// The sky (plan 2026-12-19-vista-landmarks.md part 2): up to SKY_MAX bodies, frames `sky <name>` (a moon, a planet, a
+// sun) drawn in slots only, at most SKY_PX square, each with its anchor `sky <name>`: { x (where it stands in 2D: a
+// fraction of the scene's width, -1 to 2), up (its centre's art px above the horizon, 0 to 512), az (degrees from
+// north, clockwise, 0 to 360), el (degrees above the horizon, 0 to 90): its fixed direction in 3D }; and the stars,
+// anchor `stars`: { density (the share of sky cells with a star, above 0, at most STARS_MAX) }. Bright: every body
+// pixel, mixed toward the haze by SKY_HAZE, no lighter than the ink's lit (day and night) and never red.
+export const SKY_MAX = 3, SKY_PX = 128, STARS_MAX = 0.004, SKY_HAZE = 0.5;
+const SKY = /^sky [a-z0-9-]+$/;
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const lumOf = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+export const redOf = ([r, g, b]) => r > 1.6 * g && r > 1.6 * b && r > 60; // a red light (the beacon's and petitions' only)
+// A sky body's slot s as drawn: the ink's slot mixed toward its haze by SKY_HAZE, 0..255.
+export const skyRgb = (ink, s) => hexRgb(ink[s]).map((v, k) => Math.round(v + (hexRgb(ink.haze)[k] - v) * SKY_HAZE));
+function skyBad(n, f, a, inks) {
+  const bad = [];
+  if (f.length > SKY_PX || f[0].length > SKY_PX) bad.push(`'${n}' is ${sizeOf(f)}, at most ${SKY_PX}x${SKY_PX}`);
+  const num = (k, lo, hi, int) => { const v = a?.[k]; if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi || (int && !Number.isInteger(v))) bad.push(`anchors['${n}'].${k} must be ${int ? 'a whole number' : 'a number'} from ${lo} to ${hi}, not ${say(v)}`); };
+  if (!isObj(a)) bad.push(`'${n}': anchors['${n}'] must be { x, up, az, el }`);
+  else { for (const k of Object.keys(a)) if (!['x', 'up', 'az', 'el'].includes(k)) bad.push(`anchor ${n}.${k} unknown: a sky body has x, up, az, el`); num('x', -1, 2); num('up', 0, 512, true); num('az', 0, 360); num('el', 0, 90); }
+  const used = [...new Set(f.join(''))].filter(c => c !== '.');
+  for (const ink of inks) {
+    const odd = used.filter(c => !(SLOT.test(c) && Object.hasOwn(ink, c)) || VISTA_CHARS.includes(c));
+    if (odd.length) { bad.push(`'${n}': ${odd.map(c => `'${c}'`).join(', ')} not a slot of the theme's vista inks (a sky body is drawn in slots only)`); break; }
+    const lit = lumOf(hexRgb(ink.lit)), hot = used.filter(c => lumOf(skyRgb(ink, c)) > lit + 1e-9 || redOf(skyRgb(ink, c)));
+    if (hot.length) { bad.push(`'${n}': slot ${hot.map(c => `'${c}'`).join(', ')}, hazed, is brighter than the ink's lit or red: the vista stays dark`); break; }
+  }
+  return bad;
+}
+export const FIRE_MAX = 0.015;
+const fireBad = (n, f) => { const ink = f.join('').replace(/\./g, '').length, fire = (f.join('').match(/f/g) ?? []).length;
+  return ink && fire / ink > FIRE_MAX ? `'${n}': ${fire} 'f' pixels, ${((100 * fire) / ink).toFixed(1)} % of its ink: at most ${100 * FIRE_MAX} % (restraint: the vista stays dark)` : null; };
 
 // A pack's vista without the layers this version of the app does not know: { sheet, unknown: their names }, as
 // knownFrames. One that is not a sheet comes back as it is, unknown [].
 export function knownVista(own) {
   if (!isObj(own) || !isObj(own.frames)) return { sheet: own, unknown: [] };
-  const all = Object.entries(own.frames), unknown = all.filter(([n]) => !VISTA_LAYERS.includes(n)).map(([n]) => n);
+  const all = Object.entries(own.frames), unknown = all.filter(([n]) => !VISTA_LAYERS.includes(n) && !SKY.test(n)).map(([n]) => n);
   return { sheet: { ...own, frames: Object.fromEntries(all.filter(([n]) => !unknown.includes(n))) }, unknown };
 }
 
@@ -175,9 +210,16 @@ export function checkVista(own, { day, night } = {}) {
   if (bad.length) return out();
   const inks = [day, night].filter(isObj);
   const slot = c => inks.every(i => SLOT.test(c) && Object.hasOwn(i, c));
-  for (const n of Object.keys(own.anchors)) if (!VISTA_LAYERS.includes(n)) bad.push(`anchor ${n} unknown: not a vista layer (${VISTA_LAYERS.join(', ')})`);
+  for (const n of Object.keys(own.anchors)) if (!VISTA_LAYERS.includes(n) && n !== 'stars' && !(SKY.test(n) && own.frames[n])) bad.push(`anchor ${n} unknown: not a vista layer (${VISTA_LAYERS.join(', ')}), a sky body's or the stars`);
+  if (own.anchors.stars !== undefined) {
+    const s = own.anchors.stars, d = isObj(s) ? s.density : undefined;
+    if (!isObj(s) || Object.keys(s).some(k => k !== 'density') || typeof d !== 'number' || !(d > 0 && d <= STARS_MAX)) bad.push(`anchors.stars must be { density }, a number above 0 and at most ${STARS_MAX}, not ${say(s)}`);
+  }
+  const bodies = Object.keys(own.frames).filter(n => SKY.test(n));
+  if (bodies.length > SKY_MAX) bad.push(`${bodies.length} sky bodies, at most ${SKY_MAX}`);
   for (const [n, f] of Object.entries(own.frames)) {
-    if (!VISTA_LAYERS.includes(n)) { bad.push(`'${n}' is not a vista layer (${VISTA_LAYERS.join(', ')})`); continue; }
+    if (SKY.test(n)) { const r = rowsBad(f); if (r) bad.push(`'${n}': ${r}`); else bad.push(...skyBad(n, f, own.anchors[n], inks)); continue; }
+    if (!VISTA_LAYERS.includes(n)) { bad.push(`'${n}' is not a vista layer (${VISTA_LAYERS.join(', ')}) nor a sky body ('sky <name>')`); continue; }
     const r = rowsBad(f);
     if (r) { bad.push(`'${n}': ${r}`); continue; }
     const W = f[0].length, H = f.length;
@@ -188,9 +230,68 @@ export function checkVista(own, { day, night } = {}) {
     const solid = x => f.flatMap((row, y) => (y >= h && row[x] !== '.' ? [y] : [])).join(',');
     if (solid(0) !== solid(W - 1)) bad.push(`'${n}': seam: below the horizon, column 0 is solid at rows [${solid(0)}], column ${W - 1} at [${solid(W - 1)}]: the tiled layer shows a cut`);
     if (inks.length) {
-      const odd = [...new Set(f.join(''))].filter(c => c !== '.' && c !== 'w' && !slot(c));
+      const odd = [...new Set(f.join(''))].filter(c => c !== '.' && !VISTA_CHARS.includes(c) && !slot(c));
       if (odd.length) bad.push(`'${n}': ${odd.map(c => `'${c}'`).join(', ')} ${odd.length === 1 ? 'is not a slot' : 'are not slots'} of the theme's vistaDay and vistaNight inks`);
     }
+    const fire = fireBad(n, f);
+    if (fire) bad.push(fire);
+  }
+  return out();
+}
+
+// ---- vista39: the vista's landmarks ----------------------------------------------------------------------------------
+// The landmarks (spec D15, plan 2026-12-19-vista-landmarks.md): buildings carved in 3D from small drawn views
+// (vox3d.js hull). Frames `<name> <view>`: S and E required per landmark, N, W and T optional. S, N, E, W one height;
+// N as wide as S (U), W as wide as E (V); T, the plan, V rows of U. At most VISTA39_MAX.count landmarks (the frame's
+// budget: one instanced draw), each at most w x w in plan and h tall. No anchor. Chars: the vista's slots and 'w'.
+export const VISTA39_VIEWS = ['S', 'N', 'E', 'W', 'T'];
+export const VISTA39_MAX = { count: 4, w: 96, h: 160 };
+const LANDMARK = /^([a-z0-9-]+) ([A-Z])$/;
+// A pack's vista39 without the frames this version does not know (a name not `<name> <view>`, or another view): as
+// knownVista.
+export function knownVista39(own) {
+  if (!isObj(own) || !isObj(own.frames)) return { sheet: own, unknown: [] };
+  const ok = n => { const m = n.match(LANDMARK); return !!m && VISTA39_VIEWS.includes(m[2]); };
+  const all = Object.entries(own.frames), unknown = all.filter(([n]) => !ok(n)).map(([n]) => n);
+  return { sheet: { ...own, frames: Object.fromEntries(all.filter(([n]) => ok(n))) }, unknown };
+}
+// The problems of a vista39 sheet, each starting 'vista39: '. Strict, as checkVista.
+export function checkVista39(own, { day, night } = {}) {
+  const bad = [], out = () => bad.map(m => `vista39: ${m}`);
+  if (!isObj(own)) return ['vista39: not a sheet'];
+  for (const k of ['frames', 'anchors']) if (!isObj(own[k])) bad.push(`${k} must be an object`);
+  if (bad.length) return out();
+  for (const n of Object.keys(own.anchors)) bad.push(`anchor ${n} unknown: a landmark has no anchor`);
+  const inks = [day, night].filter(isObj), slot = c => inks.every(i => SLOT.test(c) && Object.hasOwn(i, c));
+  const marks = new Map(), broken = new Set(); // name -> view -> rows; the landmarks with a frame already reported
+  for (const [n, f] of Object.entries(own.frames)) {
+    const m = n.match(LANDMARK);
+    if (!m) { bad.push(`'${n}' is not '<name> <view>' (a name of a-z, 0-9 and -; a view of ${VISTA39_VIEWS.join(', ')})`); continue; }
+    if (!VISTA39_VIEWS.includes(m[2])) { bad.push(`'${n}': ${m[2]} is not a view (${VISTA39_VIEWS.join(', ')})`); continue; }
+    const r = rowsBad(f), was = bad.length;
+    if (r) bad.push(`'${n}': ${r}`);
+    else if (f.length > VISTA39_MAX.h) bad.push(`'${n}' is ${f.length} rows tall, at most ${VISTA39_MAX.h}`);
+    else if (f[0].length > VISTA39_MAX.w) bad.push(`'${n}' is ${f[0].length} px wide, at most ${VISTA39_MAX.w}`);
+    if (bad.length > was) { broken.add(m[1]); continue; }
+    if (inks.length) {
+      const odd = [...new Set(f.join(''))].filter(c => c !== '.' && c !== 'w' && c !== 'f' && !slot(c));
+      if (odd.length) bad.push(`'${n}': ${odd.map(c => `'${c}'`).join(', ')} ${odd.length === 1 ? 'is not a slot' : 'are not slots'} of the theme's vistaDay and vistaNight inks`);
+    }
+    const fire = fireBad(n, f);
+    if (fire) bad.push(fire);
+    (marks.get(m[1]) ?? marks.set(m[1], {}).get(m[1]))[m[2]] = f;
+  }
+  for (const name of broken) if (!marks.has(name)) marks.set(name, {});
+  if (marks.size > VISTA39_MAX.count) bad.push(`${marks.size} landmarks, at most ${VISTA39_MAX.count}`);
+  for (const [name, v] of marks) {
+    if (broken.has(name)) continue;
+    const miss = ['S', 'E'].filter(k => !v[k]);
+    if (miss.length) { bad.push(`${miss.map(k => `'${name} ${k}'`).join(' and ')} missing: a landmark needs its S and E views`); continue; }
+    const h = v.S.length, U = v.S[0].length, V = v.E[0].length;
+    for (const k of ['N', 'E', 'W']) if (v[k] && v[k].length !== h) bad.push(`'${name} ${k}' is ${v[k].length} rows, not S's height ${h}`);
+    if (v.N && v.N[0].length !== U) bad.push(`'${name} N' is ${v.N[0].length} px wide, as wide as S (${U})`);
+    if (v.W && v.W[0].length !== V) bad.push(`'${name} W' is ${v.W[0].length} px wide, as wide as E (${V})`);
+    if (v.T && (v.T.length !== V || v.T[0].length !== U)) bad.push(`'${name} T' is ${sizeOf(v.T)}: the plan is ${U}x${V} (S's width x E's)`);
   }
   return out();
 }

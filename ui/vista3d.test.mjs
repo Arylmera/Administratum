@@ -10,7 +10,8 @@ const { VISTA, loadAllArt } = await import('./sprites.js');
 await loadAllArt();
 setTheme('tier2');
 const V3 = await import('./vista3d.js');
-const { FIELD, SEA, texelOf, MAXW, INSIDE, centreOf, seaOf, towersOf, poolOf, fieldOf, boxesOf, codesOf, spireOf, vistaEye, innerOf, inksAt, lowColour, cityOf } = V3;
+const { FIELD, SEA, texelOf, MAXW, INSIDE, centreOf, seaOf, towersOf, poolOf, fieldOf, boxesOf, codesOf, spireOf, vistaEye, innerOf, inksAt, lowColour, cityOf, LAND, landmarksOf, landBoxesOf, clearOf } = V3;
+const { VISTA39 } = await import('./sprites.js');
 
 const HU = 700, HV = 500, Rh = Math.hypot(HU, HV) / 2;
 assert.ok(VISTA.far && VISTA.mid && VISTA.near && VISTA.low, 'the base vista has its four layers (the fixture reaches every layer)');
@@ -38,6 +39,20 @@ assert.ok(VISTA.far && VISTA.mid && VISTA.near && VISTA.low, 'the base vista has
   const keep = { ...VISTA };
   VISTA.far = bar; VISTA.mid = L; delete VISTA.near;
   assert.deepEqual(poolOf().map(t => [t.layer, t.x0]), [['mid', 6], ['mid', 1]], 'the bar left out; tallest last (4 rows < 6 rows)');
+  Object.assign(VISTA, keep);
+}
+
+// F/S: the smoke 's' is clear in 3D (a plume floating over a tower, leaning onto another, is never a tower, a tier or
+// a texel); the fire 'f' is a tower's texel, coded 4 (always lit)
+{
+  const L = { horizon: 4, rows: ['ss.......', '.ss.2....', '..s222...', '...2f2...', '111111111'] };
+  assert.deepEqual(towersOf(L), [{ x0: 3, x1: 6, tiers: [{ y0: 1, y1: 2, x0: 4, x1: 5 }, { y0: 2, y1: 4, x0: 3, x1: 6 }] }], 'the plume left out, the tower as drawn');
+  const keep = { ...VISTA };
+  for (const k of Object.keys(VISTA)) delete VISTA[k];
+  VISTA.mid = L;
+  const c = codesOf(), at = (x, y) => c.data[y * c.width + x];
+  assert.deepEqual([at(0, 0), at(2, 2), at(4, 3), at(3, 3), at(4, 1)], [0, 0, 4, 3, 3], 'smoke 0, fire 4, body 3');
+  for (const k of Object.keys(VISTA)) delete VISTA[k];
   Object.assign(VISTA, keep);
 }
 
@@ -187,6 +202,57 @@ assert.ok(poolOf().length >= 5, 'the base art gives a pool of towers');
   delete T.vista3d;
 }
 
+// ---- the landmarks (D15, plan 2026-12-19-vista-landmarks.md) -------------------------------------------------------
+// L1: placed deterministically round the hall, each wholly outside the abyss and inside the field, its S face toward
+// the hall
+const lands = landmarksOf(HU, HV);
+assert.deepEqual(lands.map(l => l.name), ['cathedral', 'habspire', 'manufactorum'], 'the base landmarks, in name order');
+assert.deepEqual(landmarksOf(HU, HV), lands, 'the same places twice');
+for (const l of lands) {
+  const r = Math.hypot(l.x, l.z);
+  assert.ok(r - l.R > seaOf(HU, HV).abyss[1], `${l.name}: wholly outside the abyss under the hall (${((r - l.R) / Rh).toFixed(2)} Rh)`);
+  assert.ok(r - l.R > FIELD.inner * Rh, `${l.name}: outside the field's inner ring`);
+  assert.ok(r + l.R < FIELD.outer * Rh, `${l.name}: inside the field`);
+  const n = [[0, 1], [1, 0], [0, -1], [-1, 0]][l.turn]; // S's normal after the turn
+  assert.ok(-(n[0] * l.x + n[1] * l.z) / r > Math.SQRT1_2 - 1e-9, `${l.name}: its S face toward the hall`);
+  assert.ok(l.H > 2.5 * Rh && l.H < 5 * Rh, `${l.name}: ${(l.H / Rh).toFixed(2)} Rh tall, scaled to the hall`);
+}
+// L2: the landmarks' boxes: kind 3, a code of the view's chars, on the sea or above, flat (no thickness on one axis),
+// each inside its landmark's footprint and height; within the frame's budget
+const LB = landBoxesOf(HU, HV), nL = LB.length / 12, P0 = centreOf(HU, HV);
+assert.ok(nL > 500 && nL < 6000, `${nL} landmark boxes, within the budget`);
+for (let i = 0; i < nL; i++) {
+  const b = LB.subarray(12 * i, 12 * i + 12);
+  assert.equal(b[10], 3, 'kind 3'); assert.ok([1, 2, 3, 4, 5].includes(b[6]), `code ${b[6]}`);
+  assert.equal([b[3], b[4], b[5]].filter(v => v === 0).length, 1, 'a face: no thickness on exactly one axis');
+  assert.ok(b[1] >= P0[1] - 1e-3, 'on the sea or above (Float32)');
+  const l = lands[b[11] - 2000], cx = b[0] + b[3] / 2 - P0[0] - l.x, cz = b[2] + b[5] / 2 - P0[2] - l.z;
+  assert.ok(Math.hypot(cx, cz) <= l.R + 1e-3 && b[1] + b[4] <= P0[1] + l.H + 1e-3, `${l.name}: its box inside its footprint and height`);
+}
+assert.ok([...Array(nL).keys()].some(i => LB[12 * i + 6] === 5), 'some windows');
+// L3: the field cleared under them: no tower box's footprint meets a landmark's
+{
+  const field = fieldOf(HU, HV), kept = clearOf(field, lands, HU, HV), b = boxesOf(HU, HV, kept);
+  assert.ok(kept.length < field.length && kept.length > field.length - 40, `a few spots cleared (${field.length - kept.length})`);
+  for (let i = 0; i < b.length / 12; i++) for (const l of lands) {
+    const x = b[12 * i] - P0[0], z = b[12 * i + 2] - P0[2], w = b[12 * i + 3], d = b[12 * i + 5];
+    const nx = Math.max(x, Math.min(l.x, x + w)), nz = Math.max(z, Math.min(l.z, z + d)); // the box's nearest point to the landmark's axis
+    assert.ok(Math.hypot(nx - l.x, nz - l.z) > l.R, `a tower box inside ${l.name}'s footprint`);
+  }
+}
+// L4: the landmarks never hide the hall: the vista is seen from an eye never further out than INSIDE x the field's inner
+// radius (vistaEye), and the hall is drawn after the depth clear; so a landmark wholly beyond that eye can never stand
+// between it and the hall, at the default pitch or any other. (A sight-line test from the first views was tried first:
+// it stayed green with landmarks three times as tall, vacuous by this same bound.)
+for (const l of lands) assert.ok(Math.hypot(l.x, l.z) - l.R > INSIDE * innerOf(HU, HV), `${l.name}: beyond the farthest eye the vista is seen from`);
+// L5: a world with no landmarks: none placed, no box
+{
+  const keep = { ...VISTA39 };
+  for (const k of Object.keys(VISTA39)) delete VISTA39[k];
+  assert.deepEqual(landmarksOf(HU, HV), []); assert.equal(landBoxesOf(HU, HV).length, 0);
+  Object.assign(VISTA39, keep);
+}
+
 // ---- hall3d.js: the backdrop in the real draw(), on a recording fake WebGL2 ----
 // Every gl call is logged (name and args, objects by their creation id, typed arrays by length and sum). G1: under
 // Plates, and under Vista with a theme with no vista, the frame's backdrop is today's: the clear colour and the clear,
@@ -278,6 +344,17 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
   assert.equal(inst.length, 2, 'the towers and the spire: one instanced box draw each');
   assert.ok(inst.every(([l]) => l.startsWith('drawArraysInstanced TRIANGLES 0 36 ')), 'boxes of 36 vertices');
   assert.ok(Number(inst[0][0].split(' ').at(-1)) >= 500, 'the whole field in one draw');
+  { // the landmarks in that same draw: the towers clear of them plus their faces, no third draw
+    const H0 = hallOf(0), U0 = 2 * H0.w, V0 = 2 * (H0.h - WALL), L0 = landmarksOf(U0, V0);
+    const tw = boxesOf(U0, V0, clearOf(fieldOf(U0, V0), L0, U0, V0)), ld = landBoxesOf(U0, V0, L0), all = new Float32Array(tw.length + ld.length);
+    all.set(tw); all.set(ld, tw.length);
+    assert.equal(Number(inst[0][0].split(' ').at(-1)), all.length / 12, 'one draw: the towers and the landmarks');
+    const sum = `[Float32Array ${all.length} ${Array.prototype.reduce.call(all, (q, x) => q + x, 0).toFixed(3)}]`;
+    assert.ok(log.some(l => l.startsWith('bufferData') && l.includes(sum)), 'its buffer holds the towers clear of the landmarks, then the faces of the landmarks');
+    const fs3 = log.find(l => l.startsWith('shaderSource') && l.includes('uniform sampler2D codes'));
+    assert.ok(fs3?.includes('if (kind == 3)'), 'the box program draws kind 3');
+    assert.ok(fs3?.includes('if (code == 4) { c = lit; lift = 0.5; }') && fs3.includes('else if (code == 6) { c = lit; lift = 0.5; }'), "'f' lit in the windows' half fog, a tower's and a landmark's");
+  }
   const nf = part.find(l => /^uniform3f \S+:nearFog /.test(l))?.split(' ').slice(2).map(Number), H0 = hallOf(0), Rh0 = Math.hypot(2 * H0.w, 2 * (H0.h - WALL)) / 2;
   assert.ok(nf && nf[0] > 0 && nf[0] < 0.6, 'the fog of the inner ring cut down (its facades read)');
   assert.ok(nf && Math.abs(nf[1] - FIELD.nearFog[1] * Rh0) < 1e-6 && nf[2] > nf[1] && nf[2] < FIELD.outer * Rh0, 'from the inner ring back to the whole fog well inside the field');
@@ -344,13 +421,20 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
   }
 }
 
-// D17: a theme whose vista3d is "none": the sky, the sea and the smog, no tower and no spire
+// D17: a theme whose vista3d is "none": the sky, the sea and the smog, no tower and no spire, "plus its landmarks";
+// with no landmarks either, no box at all
 {
   T.vista3d = 'none';
   const { part } = vistaOf(frame(makeHall3D, 1));
+  const keep = { ...VISTA39 };
+  for (const k of Object.keys(VISTA39)) delete VISTA39[k];
+  const bare = vistaOf(frame(makeHall3D, 1)).part;
+  Object.assign(VISTA39, keep);
   delete T.vista3d;
-  assert.equal(part.filter(l => l.startsWith('drawArraysInstanced')).length, 0, 'no box drawn');
-  assert.equal(part.filter(l => l.startsWith('drawArrays ')).length, 4, 'the sky, the sea and two sheets');
+  const H0 = hallOf(0), inst = part.filter(l => l.startsWith('drawArraysInstanced'));
+  assert.deepEqual(inst, [`drawArraysInstanced TRIANGLES 0 36 ${landBoxesOf(2 * H0.w, 2 * (H0.h - WALL)).length / 12}`], 'one box draw: the landmarks alone (no tower, no spire)');
+  assert.equal(bare.filter(l => l.startsWith('drawArraysInstanced')).length, 0, 'no landmarks either: no box drawn');
+  for (const p of [part, bare]) assert.equal(p.filter(l => l.startsWith('drawArrays ')).length, 4, 'the sky, the sea and two sheets');
 }
 
 // G9: a vista program that fails to link (a driver's own rule) falls back to the plain clear for good, the 3D view kept
@@ -366,6 +450,81 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
   assert.ok(log.some(l => l.startsWith('clearColor')) && !log.some(l => l === 'depthMask false'), 'the vista failed: the clear colour');
   assert.equal(log.filter(l => l.startsWith('createProgram')).length, 0, 'never tried again each frame');
   void h;
+}
+
+// ---- the sky (plan 2026-12-19-vista-landmarks.md part 2): its 3D side ------------------------------------------------
+// SKY_DEG, one scale for every body: a body N art px wide is N / HU of the wall's width in flat (HU its art px) and
+// N * SKY_DEG degrees in 3D; at the first view (the default hall, the test's 800 x 500 canvas) the north wall subtends
+// angW degrees, so the two match where SKY_DEG = angW / HU. Measured on the real draw's camera (its last mvp, the
+// hall's) and the FOV read from hall3d.js's source: within 15 %.
+const { SKY } = await import('./sprites.js');
+const { SKY_DEG, STAR_CELL, bodyImage, starRgb } = await import('./vista.js');
+const { SKY_HAZE } = await import('./artcheck.js');
+const capture = () => { // the fake, its matrices and uniforms kept by value
+  const log = [], c = canvas3d(log), real = c.gl, vals = [];
+  const gl = new Proxy({}, { get: (o, k) => (typeof k === 'string' && k.startsWith('uniform') ? (...a) => { vals.push([k, a[0]?.__id, ...a.slice(1).map(x => (ArrayBuffer.isView(x) ? [...x] : x))]); return real[k](...a); } : real[k]) });
+  return { log, vals, c: { ...c, gl, getContext: () => gl } };
+};
+const angleOf = () => {
+  settings.backdrop = 'vista';
+  const { vals, c } = capture(), h = makeHall3D(c), H0 = hallOf(0);
+  h.draw({ hall: H0, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] }, new Map(), 1000);
+  const M = vals.filter(v => v[0] === 'uniformMatrix4fv').at(-1)[3], fs = await_fs.readFileSync(new URL('./hall3d.js', import.meta.url), 'utf8');
+  const F = +fs.match(/const FOV = ([\d.]+);/)[1], a = 800 / 500, t = Math.tan(F / 2), HU = 2 * H0.w;
+  const ray = ([x, y, z]) => { const cl = [0, 1, 3].map(r => M[r] * x + M[4 + r] * y + M[8 + r] * z + M[12 + r]); const d = [(cl[0] / cl[2]) * t * a, (cl[1] / cl[2]) * t, -1], l = Math.hypot(...d); return d.map(v => v / l); };
+  const A = ray([0, WALL, 0]), B = ray([HU, WALL, 0]);
+  return { deg: (Math.acos(A.reduce((s, v, k) => s + v * B[k], 0)) * 180) / Math.PI, HU, vals };
+};
+const await_fs = await import('node:fs');
+{
+  const { deg, HU } = angleOf(), want = deg / HU;
+  assert.ok(Math.abs(SKY_DEG / want - 1) <= 0.15, `SKY_DEG ${SKY_DEG}: the hall's ${deg.toFixed(2)}° over ${HU} px gives ${want.toFixed(4)} °/px`);
+}
+// skyOf: each body's direction (az from north clockwise, el up: x east, y up, z south), its atlas rect (day on top,
+// night nightOff below, both its bodyImage), the tangent scale, the stars' cell and density; starAt the 2D star colour
+{
+  const was = { bodies: SKY.bodies, stars: SKY.stars };
+  const moon = { name: 'moon', rows: ['.2.', '232', '.2.'], x: 0.2, up: 60, az: 90, el: 30 }, sun = { name: 'sun', rows: ['44', '44'], x: 0.8, up: 40, az: 180, el: 10 };
+  Object.assign(SKY, { bodies: [moon, sun], stars: 0.002 });
+  try {
+    const k = V3.skyOf();
+    assert.equal(k.n, 2);
+    const near = (a, b, why, tol = 1e-6) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < tol, `${why}: ${a} vs ${b}`));
+    near([...k.dirs.slice(0, 3)], [Math.cos(Math.PI / 6), 0.5, 0], 'az 90 el 30: east, up');
+    near([...k.dirs.slice(3, 6)], [0, Math.sin(Math.PI / 18), Math.cos(Math.PI / 18)], 'az 180 el 10: south, up');
+    near([...k.rects.slice(0, 8)], [0, 0, 3, 3, 3, 0, 2, 2], 'the rects side by side');
+    assert.equal(k.nightOff, 3); assert.deepEqual([k.atlas.width, k.atlas.height], [5, 6]);
+    for (const [b, x0, i] of [[moon, 0, 0], [sun, 3, 1]]) for (const [day, y0] of [[true, 0], [false, k.nightOff]]) {
+      const img = bodyImage(SKY.bodies[i], day);
+      for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) assert.deepEqual([...k.atlas.data.subarray(4 * ((y0 + y) * 5 + x0 + x), 4 * ((y0 + y) * 5 + x0 + x) + 4)], [...img.data.subarray(4 * (y * img.width + x), 4 * (y * img.width + x) + 4)], `${b.name} ${day}`);
+    }
+    assert.ok(Math.abs(k.tanD - Math.tan((SKY_DEG * Math.PI) / 180)) < 1e-12);
+    assert.ok(Math.abs(1 / k.starK - (STAR_CELL * SKY_DEG * Math.PI) / 180) < 1e-12, 'a star cell: STAR_CELL px of SKY_DEG');
+    assert.equal(k.stars, 0.002);
+    for (const night of [0, 1]) near(V3.starAt(V3.inksAt(night)), starRgb(!night).map(v => v / 255), `the stars' colour, night ${night}`, 1 / 255); // 2D rounds to a byte
+    // the frame: the bodies' uniforms and the atlas on unit 3, once (the second frame binds it, makes nothing)
+    const { log, vals, c } = capture(), h = makeHall3D(c), view = { hall, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] };
+    h.draw(view, new Map(), 1000); h.draw(view, new Map(), 1001);
+    const u = n => vals.filter(v => v[1]?.endsWith(`:${n}`));
+    assert.deepEqual(u('nb').map(v => v[2]), [2, 2], 'two bodies, each frame');
+    assert.deepEqual(u('bD').at(-1)[2], [...k.dirs], 'their directions');
+    assert.deepEqual(u('stars').map(v => v[2]), [0.002, 0.002]);
+    assert.equal(log.filter(l => l.startsWith('texImage2D') && l.includes(`${5} ${6}`)).length, 1, 'the atlas uploaded once');
+    assert.ok(log.includes('activeTexture TEXTURE3'), 'on unit 3');
+    Object.assign(SKY, { bodies: [], stars: 0 });
+    const bare = capture(), hb = makeHall3D(bare.c);
+    hb.draw(view, new Map(), 1000);
+    assert.deepEqual(bare.vals.filter(v => v[1]?.endsWith(':nb')).map(v => v[2]), [0], 'no sky: no body');
+    assert.ok(!bare.log.includes('activeTexture TEXTURE3') && !bare.vals.some(v => v[1]?.endsWith(':bD')), 'no sky: no atlas, no body uniform');
+  } finally { Object.assign(SKY, was); }
+}
+// the sky pass's shader: the stars and the bodies fade in over smoothstep(0, 0.14) of sine elevation (8° the horizon's
+// cover), and the haze band is laid over them after (a body low down sinks into it, it never draws on top)
+{
+  const src = await_fs.readFileSync(new URL('./hall3d.js', import.meta.url), 'utf8'), fs0 = src.slice(src.indexOf('const VISTA_FS'), src.indexOf('const BOX_VS'));
+  const vis = fs0.indexOf('float vis = smoothstep(0.0, 0.14, e);'), body = fs0.indexOf('c = mix(c, mix(cd.rgb, cn.rgb, night), vis)'), star = fs0.indexOf('c = mix(c, starC, vis)'), band = fs0.indexOf('mix(c, haze, 1.0 - smoothstep(0.0, 0.10, e))');
+  assert.ok(vis > 0 && star > vis && body > star && band > body, `the order: visibility, stars, bodies, then the haze band (${vis} ${star} ${body} ${band})`);
+  assert.ok(Math.abs(Math.asin(0.14) * 180 / Math.PI - 8) < 0.1, 'smoothstep 0.14: some 8°');
 }
 
 console.log('vista3d: ok');

@@ -6,7 +6,11 @@ A theme pack for [Administratum](https://github.com/Arylmera/Administratum): two
 - `workshop/`: **Workshop**, a small world of its own, with one sheet of art (the break-out room, copied from Ordo
   Machinum to start from). Its `ink.vistaDay` and `ink.vistaNight` colour the world seen outside the hall (the
   vista): Workshop has no vista of its own and keeps the default windows, so it shows the default vista in these
-  colours. To draw your own, add a `vista` sheet; it shows with the default windows too (the guide's *The vista*).
+  colours, with the default landmarks in 3D (the cathedral). To draw your own, add a `vista` sheet; it shows with the
+  default windows too (the guide's *The vista*). Your own vista drops the default landmarks: add a `vista39` sheet for
+  your own (the guide's *Landmarks*). Besides the slots and `w`, a layer may hold `f` (always lit: fires, glows, signs,
+  at most 1.5 % of its ink) and `s` (smoke and steam, clear in 3D). A vista may also hold up to 3 sky bodies (`sky
+  <name>` frames: a moon, a planet, a sun) and sparse stars (the guide's *The sky*); the default has none.
 
 ## Install
 

@@ -3,11 +3,11 @@
 // entry (app.js, back.vista): the frame cuts the scene to the hall's shape, then lays them under it (cutToHall), so the
 // darkness pass never reaches them and the night vista is drawn complete by its own inks. Around the stage, the #vista
 // canvas (index.html, hall.css) carries the same world in the page's margins (syncMargins).
-import { VISTA, RES } from './sprites.js';
+import { VISTA, SKY, RES } from './sprites.js';
 import { T } from './theme.js';
-import { toScreen, view } from './view.js';
+import { toScreen, view, sceneSize } from './view.js';
 import { wallArt } from './wallart.js';
-import { layerImage, REPEATS, vistaOn } from './vista.js';
+import { layerImage, REPEATS, vistaOn, bodyImage, starsImage, skyAt } from './vista.js';
 
 // The corners' horizon this far down the north wall's drop (tuned on the placeholders); the sky's gradient height
 // above it and the depths' below it, in logical px; the hall's drop shadow.
@@ -35,6 +35,37 @@ export function strip(name, day) {
   return cv;
 }
 
+// The sky's canvases (vista.js bodyImage, starsImage): one per body or the stars, per theme, generation and light.
+const skies = new Map();
+const canvasOf = src => {
+  const cv = document.createElement('canvas');
+  cv.width = src.width; cv.height = src.height;
+  const g = cv.getContext('2d'), img = g.createImageData(src.width, src.height);
+  img.data.set(src.data);
+  g.putImageData(img, 0, 0);
+  return cv;
+};
+export function skyCanvases(day) {
+  const key = `${T.id} ${T.gen} ${day}`, hit = skies.get(key);
+  if (hit && hit.bodies === SKY.bodies && hit.stars === SKY.stars) return hit;
+  for (const k of skies.keys()) if (!k.startsWith(`${T.id} ${T.gen} `)) skies.delete(k);
+  const out = { bodies: SKY.bodies, stars: SKY.stars, starCv: SKY.stars > 0 ? canvasOf(starsImage(day)) : null, bodyCv: SKY.bodies.map(b => canvasOf(bodyImage(b, day))) };
+  skies.set(key, out);
+  return out;
+}
+// The sky's stars and bodies above the horizon row Y on g, in art px scaled by k (device px per art px) from origin
+// (ox, oy), over [0, W) x [0, H): the stars tiled from the origin, under the bodies (vista.js skyAt: x of the scene's
+// width Sw art px, up above Y). Drawn after the sky's gradient, before the layers.
+export function drawSky(g, day, { ox = 0, oy = 0, k = 1, W, Y, Sw }) {
+  const sc = skyCanvases(day), top = oy + Math.round(Y * k);
+  if (top <= 0) return;
+  g.save();
+  g.beginPath(); g.rect(0, 0, W, top); g.clip();
+  if (sc.starCv) for (const t of tiles(ox, k, sc.starCv.width, 0, W)) for (const u of tiles(oy, k, sc.starCv.height, 0, top)) g.drawImage(sc.starCv, 0, 0, sc.starCv.width, sc.starCv.height, t.x, u.x, t.w, u.w);
+  sc.bodies.forEach((b, i) => { const at = skyAt(b, Sw, Y), cv = sc.bodyCv[i]; g.drawImage(cv, ox + Math.round(at.x * k), oy + Math.round(at.y * k), Math.round(cv.width * k), Math.round(cv.height * k)); });
+  g.restore();
+}
+
 // The corners' one horizontal horizon, in logical px: HORIZON_DROP down from the NW wall top to the NE one. Reads the
 // 39° offset: call after sceneSize(hall).
 export function cornerHorizon(hall) {
@@ -53,6 +84,7 @@ export function bakeCorners(S, hall, h39, day) {
   sky.addColorStop(0, ink.sky[0]); sky.addColorStop(1, ink.sky[1]);
   g.fillStyle = sky;
   g.fillRect(0, 0, c.width, Y);
+  drawSky(g, day, { W: c.width, Y, Sw: c.width });
   const deep = g.createLinearGradient(0, Y, 0, Y + DEPTH_AT * RES);
   deep.addColorStop(0, ink.haze); deep.addColorStop(1, ink.deep);
   g.fillStyle = deep;
@@ -113,7 +145,7 @@ export function syncMargins({ stage, pan, scale, day, hall }) {
   const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect(), dpr = globalThis.devicePixelRatio || 1;
   const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr), k = scale * dpr / RES;
   const ox = Math.round((s.left - r.left + Math.round(pan.x)) * dpr), oy = Math.round((s.top - r.top + Math.round(pan.y)) * dpr);
-  const Y = Math.round(marginHorizon(hall) * RES), key = `${ox} ${oy} ${k} ${W} ${H} ${day} ${T.id} ${T.gen} ${Y}`;
+  const Y = Math.round(marginHorizon(hall) * RES), key = `${ox} ${oy} ${k} ${W} ${H} ${day} ${T.id} ${T.gen} ${Y} ${SKY.bodies.length} ${SKY.stars}`;
   if (key === marginKey) return false;
   marginKey = key;
   const cv = el.firstElementChild;
@@ -125,6 +157,7 @@ export function syncMargins({ stage, pan, scale, day, hall }) {
   sky.addColorStop(0, ink.sky[0]); sky.addColorStop(1, ink.sky[1]);
   g.fillStyle = sky;
   g.fillRect(0, 0, W, dev(Y));
+  drawSky(g, day, { ox, oy, k, W, Y, Sw: sceneSize(hall).w * RES });
   const deep = g.createLinearGradient(0, dev(Y), 0, dev(Y + DEPTH_AT * RES));
   deep.addColorStop(0, ink.haze); deep.addColorStop(1, ink.deep);
   g.fillStyle = deep;

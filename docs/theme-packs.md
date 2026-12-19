@@ -306,7 +306,8 @@ gestures (below): the default art draws them for its own scribe, never for yours
 | `skull39` (2.5D) | `skull` 20x20 |
 | `watch39` (2.5D) | `E 0` 32x36, `E 1` 32x36, `E 2` 32x36, `W 0` 32x36, `W 1` 32x36, `W 2` 32x36, `S 0` 32x36, `S 1` 32x36, `S 2` 32x36, `N 0` 32x36, `N 1` 32x36, `N 2` 32x36, `ring` 32x36 |
 | `mailbox39` (2.5D) | `MAILBOX` 38x44, `SHELF_ARCHIVE.0` 40x78, `SHELF_ARCHIVE.1` 40x78, `SHELF_ARCHIVE.2` 40x78, `SHELF_ARCHIVE.3` 40x78 |
-| `vista` | `far`, `mid`, `near`, `low`: layers of any size, see [The vista](#the-vista) |
+| `vista` | `far`, `mid`, `near`, `low`: layers of any size, see [The vista](#the-vista); optional `sky <name>` bodies, see [The sky](#the-sky) |
+| `vista39` (3D) | landmarks, `<name> S`, `<name> E` (and `N`, `W`, `T`), views of any size, see [Landmarks](#landmarks) |
 
 ### The vista
 
@@ -336,7 +337,14 @@ layers, back to front:
   `"anchors": { "far": { "horizon": 100 }, "mid": { "horizon": 110 } }`. A layer has no other anchor.
 - **The characters.** Draw with these key palette slots only: `1`, `2`, `3`, `4` (four shades of your buildings,
   coloured by `ink.vistaDay` / `ink.vistaNight`, not by `px`), `w` a window (a few are lit, chosen by their place in
-  the world, the others take slot `1`), and transparency. Any other colour is refused.
+  the world, the others take slot `1`), `f`, `s` and transparency. Any other colour is refused.
+  - `f` **always lit**: a fire, a furnace's pour, a glow, a sign. Painted in the ink's own `lit` colour, by day and by
+    night, never dimmed by the haze; in 3D a lit face of the tower it is on, in half the fog. Restraint: at most 1.5 %
+    of a layer's ink (its pixels that are not transparent) is `f`; more is refused. The vista stays dark.
+  - `s` **smoke and steam**: plumes, a pyre's smoke column. Painted in the `haze` mixed a third of the way toward slot
+    `2` (slot `1` if you have no `2`), by day and by night: never lighter than the haze. In 3D it is clear: a plume is
+    never extruded into a tower, so it may float, lean and touch a tower in the drawing. The window glass does not
+    darken behind it (it is no building).
 - **The seam rule.** A layer repeats, so its two ends must meet: at and below the horizon, the rows that are solid in
   the first column must be the rows solid in the last column. A building cut by the frame's edge is refused
   (`seam: ... the tiled layer shows a cut`). Above the horizon, spires may stop at the edge.
@@ -361,6 +369,68 @@ Every value is `#rrggbb`. Day and night are two palettes for the same drawing, n
 rules the check does not enforce, but the shipped themes keep: the day sky is a low-saturation overcast, and the
 night `lit` stays dimmer than the theme's flame (`ink.flame`, by default `px.f`) and is never red (red light belongs to the hall's
 beacon and petitions). The template's `workshop/theme.json` has a complete pair.
+
+### The sky
+
+Your vista may hang **bodies** in its sky (a moon, a planet, a sun: up to 3) and scatter **stars**. Both are optional
+and live in the `vista` sheet; the default vista has neither (the hive's sky is smog).
+
+- **A body.** A frame `sky <name>` (a name of `a`-`z`, `0`-`9` and `-`) in `vista.png`, at most 128 x 128 art pixels,
+  drawn in slots and transparency only (no `w`, `f` or `s`). Its colours are the vista inks' slots mixed halfway
+  toward the `haze`, day and night, so a body sits in the sky's mist. The building slots `1` to `4` are dark, so a
+  body in them is faint; for a moon that reads, give your vista inks an extra slot (`5`, `6`: any one character, in
+  both `vistaDay` and `vistaNight`) in a lighter colour and draw the body in it. Each mixed colour must be no
+  brighter than the ink's `lit` and never red; a brighter or red body is refused. The vista stays dark.
+- **Its anchor.** `meta.anchors["sky <name>"]`: `{ "x": 0.3, "up": 80, "az": 120, "el": 25 }`.
+  - `x` and `up` place it in the flat and 2.5D views: its centre at `x` of the scene's width (-1 to 2; 0 the scene's
+    left edge, 1 its right edge: in the flat view, the hall's) and `up` art pixels above the horizon (a whole number, 0 to 512). The window glass
+    in front of a body takes its tint where no building covers it.
+  - `az` and `el` place it in the 3D view, fixed in the sky: `az` the compass bearing in degrees (0 north, the hall's
+    back wall; 90 east; 0 to 360), `el` degrees above the horizon (0 to 90). Under about 8 degrees a body sinks into
+    the haze: keep `el` above 10 for a body that shows whole.
+  - **One size in every view.** A body's pixel is the same angle in 3D in every world (`SKY_DEG`, 0.05 degrees): a
+    body 40 pixels wide covers as much of the hall's width at the 3D first view as it does in the flat view.
+- **Stars.** `meta.anchors.stars`: `{ "density": 0.002 }`, the share of the sky's 2x2 pixel cells that hold a star
+  (above 0, at most 0.004: sparse). A star is one pixel of the ink's `lit` mixed halfway toward the `haze`, by day
+  and by night, fixed in the sky (it pans with the world in 2D; in 3D it keeps its direction). Bodies are drawn over
+  the stars; the buildings over both.
+
+### Landmarks
+
+The 3D view extrudes your vista's layers into a field of towers. **Landmarks** are what stands out among them: 2 to 4
+buildings of your world (a cathedral, a reactor, a lighthouse), true 3D models carved from small views you draw. They
+are 3D only (the flat and 2.5D views already show your landmarks in the `mid` layer). Optional: a theme without them
+has none.
+
+**The sheet.** `vista39.png` + `vista39.json` in your theme's folder, with `vista39` in its `art`. Per landmark, frames
+named `<name> <view>` (a name of `a`-`z`, `0`-`9` and `-`):
+
+| View | Seen from | Required |
+|---|---|---|
+| `S` | the front (the side that faces the hall) | yes |
+| `E` | the right side (its left column is the front) | yes |
+| `N` | the back | no: `S` seen from behind |
+| `W` | the left side | no: `E` seen from behind |
+| `T` | above: the plan, the front at the bottom | no: no limit |
+
+- **The shape.** A cell of the model is solid where every view you drew has ink on its line of sight: the views are
+  cut out of a block, square-cornered (a visual hull). So a part stands only where all views agree: two towers in `S`
+  and one tower in `E` give two towers; a `T` plan cuts what the side views cannot (a cross plan, an octagon). Where
+  runs in `S` and in `E` cross at the same height, a block appears there: place parts so they do not cross.
+- **The sizes.** `S`, `N`, `E` and `W` share one height. `N` is as wide as `S`, `W` as wide as `E`, and `T` is as wide
+  as `S` and as tall as `E` is wide. At most 96 art pixels wide and 160 tall; at most 4 landmarks.
+- **The scale.** One pixel of a view is one row of a tower (about a thirty-second of the hall's half diagonal): a view
+  140 pixels tall stands about four times the hall's half diagonal above the smog sea. Most of its lower third is lost
+  in the fog.
+- **The characters.** The vista's: `1`, `2`, `3`, `4`, `w`, and `f` (a beacon, a lit sign; at most 1.5 % of a view's ink).
+  No `s`: a landmark is solid. `2` and `3` are shaded by the face they are on, as the
+  towers are (roofs in `4`, the sides in `3` and `2`); `1` is a dark trim, `4` a light ledge or ornament. Draw windows as
+  whole 2x2 cells on the even grid, counted from the bottom-left of the view: a few are lit at night.
+- **Where they stand.** The app places them round the hall, in name order, past the deep under the hall and clear of
+  the nearest towers, each turned so its `S` view faces the hall. You do not place them.
+- **Which landmarks show.** Your theme's own `vista39` always. Without one, a theme that shows the default vista shows
+  the default landmarks, and a theme with its own vista shows none (never another world's cathedral).
+- **With `"vista3d": "none"`** (a world with no city) the landmarks still stand on the sea.
 
 
 ### Gestures
