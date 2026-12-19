@@ -170,6 +170,34 @@ const towersOf = (id, { frames, anchors }) => {
   return out;
 };
 for (const [id, fams] of Object.entries(ART.themed)) if (fams.vista && !['none', 'terrain'].includes(resolve(THEMES[id]).vista3d)) towersOf(id, fams.vista);
+// The relief's contract (vista3d.js terrainOf, spec D21, D24), on every vista a world extrudes as terrain: far, mid and
+// near each a ring of columns, a column as tall as its first inked row above the horizon. So: every inked texel
+// 4-connected to the horizon row (0 floating pixels: a stray texel stands as a whole column), the two seam columns
+// within 3 rows (the ring meets itself). A world whose relief is one continuous ring (UNBROKEN: Sunset Drive's range,
+// mesas and dunes, D24) also has no column clear above the horizon; the others leave gaps on purpose (Arcane Tower's
+// near rocks over the cloud sea, Darwin's coast). The smoke 's' is clear in 3D.
+const UNBROKEN = new Set(['synth']);
+const reliefOf = (id, { frames, anchors }) => {
+  for (const n of ['far', 'mid', 'near']) {
+    const rows = frames[n].map(r => r.replace(/s/g, '.')), hz = anchors[n].horizon, W = rows[0].length;
+    const ink = (x, y) => y >= 0 && y < hz && x >= 0 && x < W && rows[y][x] !== '.';
+    const height = x => { let y = 0; while (y < hz && rows[y][x] === '.') y++; return hz - y; };
+    if (UNBROKEN.has(id)) for (let x = 0; x < W; x++) assert.ok(height(x) > 0, `${id} vista ${n}: column ${x} clear above the horizon (a hole in the relief)`);
+    assert.ok(Math.abs(height(0) - height(W - 1)) <= 3, `${id} vista ${n}: the seam columns ${height(0)} and ${height(W - 1)} rows high`);
+    const seen = new Set(), todo = [];
+    for (let x = 0; x < W; x++) if (ink(x, hz - 1)) { seen.add((hz - 1) * W + x); todo.push([x, hz - 1]); }
+    while (todo.length) {
+      const [x, y] = todo.pop();
+      for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (ink(a, b) && !seen.has(b * W + a)) { seen.add(b * W + a); todo.push([a, b]); }
+    }
+    const loose = [];
+    for (let y = 0; y < hz; y++) for (let x = 0; x < W; x++) if (ink(x, y) && !seen.has(y * W + x)) loose.push(`${x},${y}`);
+    assert.equal(loose.length, 0, `${id} vista ${n}: ${loose.length} floating texels (not 4-connected to the horizon row), first ${loose.slice(0, 4).join(' ')}`);
+  }
+};
+const TERRAIN = Object.entries(ART.themed).filter(([id, fams]) => fams.vista && resolve(THEMES[id]).vista3d === 'terrain');
+assert.ok(TERRAIN.length >= 4 && [...UNBROKEN].every(id => TERRAIN.some(([t]) => t === id)), `the terrain worlds: ${TERRAIN.map(([id]) => id).join(', ')}`); // tower, vault, darwin, synth: never an empty set
+for (const [id, fams] of TERRAIN) reliefOf(id, fams.vista);
 // Every vista, extruded or not: each window ('w', any layer) a whole 2x2 cell on the even grid, the lit hash's cell in
 // the flat and 39° glass (vista.js layerImage) as in 3D.
 for (const [id, { frames }] of [['tier2', ART.base.vista], ...Object.entries(ART.themed).filter(([, f]) => f.vista).map(([id, f]) => [id, f.vista])]) {
