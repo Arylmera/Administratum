@@ -41,3 +41,61 @@ list, vista inks, `vista3d`, windowVista inks), this file.
 | Relief, 0 floating pixels (throwaway, not committed) | flood fill from the bottom row | One pixel drawn alone in the sky of `near` |
 
 At the end: every `ui/*.test.mjs` and `orca-plugin/*.test.mjs`, once, with the count.
+
+## As built
+
+- **Layers** (`tools/vista_art/darwin.mjs`). `far`: low islands and headlands, an old cone with its top broken flat,
+  the sea below with long glints; two shades. `mid`: the landmark, the volcano (92 rows over the horizon, base half
+  width 150): the west flank lit, the east in shadow, dithered across the ridge line, gullies drawn down both flanks;
+  jungle ridges and crowns below about 30 rows; a crater dip between two rims, its floor 9 `f` pixels on a dark row
+  (well under 1.5 %); a plume (`s`) leaning east and thinning as it rises. Open water around a square-rigged ship
+  (three masts, tiers of sails with a gap under each yard, a jib on the forestay), standing on the horizon; two stern
+  windows (the only `w`). `near`: a jungle headland across the seam (west wall lit, east wall in shadow), a canopy of
+  uneven crowns with a few emergent trees, a great umbrella tree, palms leaning over the cliff edges, a rocky islet
+  with two palms, four eroded sea stacks (tapered, rough sides, broken strata, a wave-cut notch, a rounded top).
+  `low`: the sea, swells longer and further apart toward the bottom.
+- **Relief, for the coming terrain mode (spec D21).** `vista3d` stays `"none"` in this task (coordinator). Every line
+  is 4-connected; a throwaway flood fill from the bottom row (x wrapping, `s` clear) finds 0 floating pixels in far,
+  mid and near. The switch to `"terrain"` and its 3D look come after that mechanism lands.
+- **Sky.** `sky moon`: a thin crescent (radius 12) in slot 5, its inner edge and a sparse earthshine in slot 6. Anchor
+  x 0.9, up 104 (moved off the volcano's plume after pass 1), az 110, el 12. No stars.
+- **Inks.** Day: an ash-and-moss dusk (sky `#1f1b1d` -> `#4a3a2e`, haze `#3c3530`), lit `#c07c3a`. Night: near black
+  (sky `#030304` -> `#0e0c0c`, haze `#191714`), lit `#7e5228` (luma about 88; the flame `#f0a840` about 176).
+- **The window.** Darwin's `WINDOW` paints an English garden; `ink.windowVistaDay` / `windowVistaNight` cover all its
+  scene slots (`u h g x v c C`) with the vista's dusk and dark. `windowDay` / `windowNight` unchanged.
+- **Landmarks** (`vista39`): `ship` (90 x 64: S the broadside, E the bow, T a hull pointed at the bow and square at the
+  stern; sails edge on in E, so they carve as thin slabs), `stack` (40 x 108: a stratified pillar, a ruined round
+  watchtower with a broken crown and one window; T an ellipse), `tree` (88 x 92: buttressed trunk, a three-tier
+  umbrella crown; T an ellipse).
+
+## Proofs
+
+| Code | Perturbation | Result |
+|---|---|---|
+| P1 | `low` column 0 cleared at row 10 | `vista_art.mjs darwin` exit 1: "'low': seam: below the horizon, column 0 is solid at rows [...]" |
+| P2 | the stern windows 1 px off the grid | `art.test.mjs` exit 1: "darwin vista mid: the window at 513,104 is a whole 2x2 cell on the even grid" |
+| P3 | a 120 x 40 `f` block on `mid` | `vista_art.mjs` exit 1: "'mid': 4809 'f' pixels, 15.0 % of its ink: at most 1.5 %" |
+| P4 | night slot 5 white | `vista_art.mjs` exit 1: "'sky moon': slot '5', hazed, is brighter than the ink's lit or red" |
+| P5 | `stack E` one row taller | `vista39_art.mjs` exit 1: "'stack E' is 109 rows, not S's height 108" |
+| P6 | night lit `#f8d8a0` | `theme.test.mjs` exit 1: "at night a lit vista window is dimmer than the theme's flame" |
+| P7 | `vista3d` removed | `art.test.mjs` exit 1: "darwin vista far: columns 0 and 415 clear above the horizon" |
+| P8 | night haze `#0a0a09` | `theme.test.mjs` exit 1: "darwin: ink.vistaNight.haze #0a0a09 lighter than slot 3 #10130e" |
+| R1 | one lone pixel at near 300,5 | the throwaway relief check exit 1: "near: 1 floating 300,5" |
+
+Each reverted, then green. Last run: every `ui/*.test.mjs` and `orca-plugin/*.test.mjs` once, 63 pass, 0 fail.
+
+## Seen
+
+Served on 127.0.0.1:8147. `ui/sprites.html` N245-N248 and the landmark rows (pass 1: the volcano's hard vertical
+shading seams dithered away, gullies drawn instead of a column pattern, the ship's merged sails split into tiers, the
+lit cliff face swapped to the west wall; the ship's plan fixed at the stern). `tools/preview.html` darwin: 39° day and
+night (pass 1: the headland lowered and rounded so the volcano shows, the moon moved off the plume; pass 2: the sea
+stacks read as chimneys, redrawn eroded; the canopy made uneven), flat day and night (the window glass), the pilot 39°
+day beside it, 3D day (the ship and the stack stand on the sea; the hall floats over sky, sea and smog, as `none` draws
+it) and 3D night. Shots: `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\darwin-*`. Not seen: the tree in 3D (out of
+frame under the hall), the moon in 3D, the vista in the flat view's margins (the window filled the viewport).
+
+## Deltas from the spec
+
+- No stars: optional; a dusk under volcanic haze.
+- The sail stands in `mid` and is also a landmark (`ship`), so it shows in 2D and 3D alike.
