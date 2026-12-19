@@ -113,7 +113,7 @@ Every key but `format`, `name` and one of `world` / `base` is optional: a theme 
 | `light` | The light pools and glows, by name |
 | `ui` | The colours of the panels around the hall, by CSS name (`"--green": "#ffb347"`); `--display` picks one of the bundled fonts, `"'VT323', monospace"` or `"'Pirata One', serif"` |
 | `text` | The wording: `subtitle`, `motto`, the names of rooms and characters, the notifications... |
-| `vista3d` | The 3D view's city: `"towers"` (the default: towers extruded from the vista's layers) or `"none"` (a world with no city: sky, sea and smog only). A style keeps its base's unless it sets its own |
+| `vista3d` | The 3D view's city: `"towers"` (the default: towers extruded from the vista's layers), `"terrain"` (a world with no city but with land: `far`, `mid` and `near` raised as a voxel relief in three rings round the hall, which stands on a rock pillar; see *Landmarks*) or `"none"` (a world with no ground: sky and smog only, space below the horizon, its stars all round). A style keeps its base's unless it sets its own |
 | `notes` | Free text for you and other authors. The app never reads it |
 
 A colour is `#rrggbb`, `rgb(r, g, b)`, `rgba(r, g, b, a)` or `r,g,b`; `px`, `sash` and `rank` take `#rrggbb` only. In a
@@ -434,7 +434,15 @@ named `<name> <view>` (a name of `a`-`z`, `0`-`9` and `-`):
   the nearest towers, each turned so its `S` view faces the hall. You do not place them.
 - **Which landmarks show.** Your theme's own `vista39` always. Without one, a theme that shows the default vista shows
   the default landmarks, and a theme with its own vista shows none (never another world's cathedral).
-- **With `"vista3d": "none"`** (a world with no city) the landmarks still stand on the sea.
+- **With `"vista3d": "none"`** (a world with no ground) the landmarks stand in the void, closer to the hall (about 3.4
+  to 4.4 Rh, a wide one pushed out so it never stands between the eye and the hall). Up to 6 a world: from 4 on they
+  spread over the arc behind the hall, never in front of it.
+- **With `"vista3d": "terrain"`** the layers become a relief: each column of a layer's art a column of rock as tall as
+  its silhouette above `horizon`, on a ridge line that wanders round the hall (near, mid and far, each its own ring, the
+  further the coarser), a copy of the layer half a turn on standing lower behind it. The rock takes the art's slots row
+  by row from its top (the roofs lighter, the faces shaded by direction), `w` and `f` lit as the towers' windows, `s`
+  and holes under a column's top filled by the slot below. The landmarks stand on plateaus cut into the relief. The
+  tower contract (one span a row, gaps between towers) does not apply: draw the ridges joined.
 
 
 ### Gestures

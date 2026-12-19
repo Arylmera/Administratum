@@ -10,7 +10,9 @@ A theme pack for [Administratum](https://github.com/Arylmera/Administratum): two
   default windows too (the guide's *The vista*). Your own vista drops the default landmarks: add a `vista39` sheet for
   your own (the guide's *Landmarks*). Besides the slots and `w`, a layer may hold `f` (always lit: fires, glows, signs,
   at most 1.5 % of its ink) and `s` (smoke and steam, clear in 3D). A vista may also hold up to 3 sky bodies (`sky
-  <name>` frames: a moon, a planet, a sun) and sparse stars (the guide's *The sky*); the default has none.
+  <name>` frames: a moon, a planet, a sun) and sparse stars (the guide's *The sky*); the default has none. In 3D the
+  layers stand as towers; a world with no city sets `"vista3d": "terrain"` (its layers raised as a rock relief round
+  the hall) or `"none"` (the void: no ground, only the sky and the landmarks).
 
 ## Install
 
