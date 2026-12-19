@@ -98,6 +98,9 @@ the hall's own lights only). The pilot in the same views: flat day, 39° day and
 `darwin-flat-night-window`, `darwin-3d-day-first-view`, `darwin-3d-day-horizon-ship`, `darwin-3d-night`,
 `darwin-sprites-vista`, `darwin-sprites-vista39`, `darwin-pilot-tier2-{flat-day,39-day,39-night,3d-day,3d-night}`.
 
+Deleted later (wave 3, by the terrain worker's shot cleanup, a pattern `darwin-3d*.jpg`; not recoverable):
+`darwin-3d-day-first-view`, `darwin-3d-day-horizon-ship`, `darwin-3d-night`.
+
 Not seen: the tree in 3D (never in frame in the orbits tried), the moon in 3D (one search to the east, not found), the
 vista in the flat view's margins (the hall fills the viewport; `scale=0.5` did not free them), the ship's plan fix in 3D.
 
@@ -115,3 +118,68 @@ vista in the flat view's margins (the hall fills the viewport; `scale=0.5` did n
   39° and the window. If the viewer should show `s` as the app does, that is a viewer change (outside this write set).
 - **Q3.** Under `none` the 3D view is sky, sea and smog with three landmarks; the coast itself shows only once
   `vista3d` switches to `"terrain"` (spec D21), after that mechanism lands.
+
+## Terrain (wave 3, spec D21)
+
+Base: `vista-p1` at dbfcdd7 (the terrain mechanism, plan `2026-12-19-vista-terrain.md`). Branch
+`Arylmera/vista7-terr`. Write set: `ui/art/darwin/theme.json` (vista3d, vista inks), `tools/vista_art/darwin.mjs`,
+`tools/vista39_art/darwin.mjs`, `ui/art/darwin/vista.*`, `vista39.*`, this file.
+
+### Tasks
+
+1. `"vista3d": "terrain"` in `ui/art/darwin/theme.json`.
+2. Look in 3D: day and night, default pitch, zoomed out, low pitch, orbiting; each landmark aimed at by `yaw3d`
+   (its azimuth from `landmarksOf`, less pi); beside Arcane Tower and the pilot. Answer Q1 (the tree in 3D).
+3. Fix in the art only: landmarks on plateaus (a ship on a hill top), the volcano's `f` glow and `s` plume in 3D, the
+   relief's roofs and the sea level.
+4. Two passes at least; shots `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\darwin-3d-*`.
+
+### Gates and their perturbations
+
+| Gate | Command | Perturbation (expect red, then revert) |
+|---|---|---|
+| Terrain skips the tower contract | `node ui/art.test.mjs` | `vista3d` back to `"towers"` |
+| checkVista (seam, `f` share, sky body) | `node tools/vista_art.mjs darwin` | a large `f` block on `mid` |
+| checkVista39 (sizes, views) | `node tools/vista39_art.mjs darwin` | a new landmark's `E` view one row taller than `S` |
+| 2 to 6 landmarks | `node ui/art.test.mjs` | the landmarks cut to one |
+| Lit relief faces and roofs (throwaway probe) | `probe/terr.mjs darwin` | the summit glow moved under a clear gap |
+
+### As built (terrain)
+
+- `"vista3d": "terrain"` (02b7070). Green jungle relief under a brown dusk; the volcano's tall cones among it.
+- **The ship on a hill (fixed).** Under terrain every landmark is lifted onto a plateau of the mid ring, so the ship
+  stood on a hill top in front of the default camera (shot `darwin-3d-day-ship-on-hill-pass0`). The `ship` landmark is
+  gone; the ship still sails in the mid layer (2D).
+- **Q1, the tree (answered).** Landmarks stand in name order from the default camera's azimuth (`azimuthOf`, n = 3:
+  the first in front). The tree is now `banyan`, first: it stands in front of the default view (aimed at by
+  `yaw3d=0.55`, the default). Placement printed by a throwaway probe from `landmarksOf`.
+- **The volcano's glow in 3D.** The crater's `f` is never the top of a column a relief cell picks (the rims stand
+  higher), so the relief shows no glow (probe: 0 lit faces). A new landmark, `cone` (84 x 40, S x E x an elliptic T): a
+  cinder cone with gullies and a notched crater, 6 `f` pixels on the vent floor, under the rims. In 3D it is a dim cone
+  in the haze with a small amber vent, by day and by night (shot `darwin-3d-night-cone-glow-zoom-pass1`).
+- **The plume.** `s` is clear in 3D by design (`vista3d.js` CLEAR, test F/S): no plume in 3D. Not an art matter.
+- **Sea level.** The relief covers the band; the cloud sea shows under the rings as in Arcane Tower. No change.
+- Inks, sky and the layers' pixels unchanged (header comment only).
+
+### Proofs (terrain)
+
+| Perturbation | Result |
+|---|---|
+| `vista3d` back to `"towers"` | `art.test.mjs` exit 1: "darwin vista far: columns 0 and 415 clear above the horizon" |
+| `cone E` one row taller | `vista39_art.mjs darwin` exit 1: "'cone E' is 41 rows, not S's height 40" |
+| the landmarks cut to `stack` only | `art.test.mjs` exit 1: "darwin/vista39: 1 landmarks, 2 to 6" |
+
+The planned "summit glow" probe row was dropped: the glow went into a landmark, not the relief. Each reverted. Last
+run: every `ui/*.test.mjs` and `orca-plugin/*.test.mjs` once, one at a time: 63 pass, 0 fail.
+
+### Seen (terrain)
+
+`tools/preview.html` on 127.0.0.1:8167, `view=3d`: default pitch, zoomed out, low pitch, orbiting, day and night; each
+landmark aimed at by `yaw3d`; the pilot and Arcane Tower at the same yaw and pitch; the 39° view at night;
+`ui/sprites.html` VISTA39.cone (N column). Shots `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\darwin-*-pass0/1.png`.
+
+### Deltas (terrain)
+
+- 3 landmarks: banyan, cone, stack (was ship, stack, tree). D19 row N's sail stays in 2D only.
+- The sprite catalogue's VISTA39 rows change (ship and tree out, banyan and cone in): cell refs after them shift; the
+  galleries are the coordinator's to regenerate.

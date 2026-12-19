@@ -1,6 +1,6 @@
 // Vault 111's landmarks (ui/art/vault/vista39.*): what still stands on the wasteland over the vault (spec
 // docs/superpowers/specs/2026-12-19-vista-design.md D15, D17, D19 row M; docs/theme-packs.md "Landmarks"). The theme
-// sets vista3d "none" (no tower field), so these three stand alone on the dust sea. Each is carved from its drawn views
+// sets vista3d "terrain" (spec D21), so these three stand on plateaus of the relief. Each is carved from its drawn views
 // as a visual hull (ui/vox3d.js hull): a voxel stands where every drawn view has ink on its line, so legs drawn in S and
 // in E multiply into four legs, and bracing drawn on S lands on the front and back faces.
 //   pylon       a lattice power pylon carcass: four legs, braced, one cross-arm left, its head bent over and snapped

@@ -103,3 +103,61 @@ it, 3D day (the arch, the water tower, the sun at el 11, the pylon at the frame'
 - No stars: optional in the brief; a dust sky hides them.
 - The sun sits in the east of the 2D sky (x 0.78) but az 250 (west-south-west) in 3D: in 39° the west wall hides
   anything placed left, and the two views are independent anchors.
+
+## Terrain (wave 3, spec D21)
+
+Base: `vista-p1` at dbfcdd7 (the terrain mechanism, plan `2026-12-19-vista-terrain.md`). Branch
+`Arylmera/vista7-terr`. Write set: `ui/art/vault/theme.json` (vista3d, vista inks), `tools/vista_art/vault.mjs`,
+`tools/vista39_art/vault.mjs`, `ui/art/vault/vista.*`, `vista39.*`, this file.
+
+### Tasks
+
+1. `"vista3d": "terrain"` in `ui/art/vault/theme.json`.
+2. Look in 3D (`tools/preview.html?theme=vault&view=3d`, `yaw3d` / `pitch3d` to aim at a landmark): day and night,
+   the default pitch, zoomed out, a low pitch, orbiting; beside Arcane Tower and the pilot.
+3. Fix what reads badly in the art only: relief roofs (slot 4), lit texels on relief faces, landmarks on their plateaus.
+4. Two passes at least; shots `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\vault-3d-*`.
+
+### Gates and their perturbations
+
+| Gate | Command | Perturbation (expect red, then revert) |
+|---|---|---|
+| Terrain skips the tower contract | `node ui/art.test.mjs` | `vista3d` back to `"towers"` |
+| checkVista (seam, `f` share, sky body) | `node tools/vista_art.mjs vault` | `low` column 0 cleared at one row |
+| checkVista39, 2 to 6 landmarks | `node tools/vista39_art.mjs vault`, `node ui/art.test.mjs` | `pylon E` one row taller |
+| Lit relief faces (throwaway probe, not committed) | `probe/terr.mjs vault`: relief boxes whose face shows a `w` or `f` slot | the barrel embers put back |
+
+### As built (terrain)
+
+- `"vista3d": "terrain"` (02b7070). The relief reads as eroded mesas in dust; the arch stands in front of the default
+  camera, the pylon and the water tower on their plateaus, their tops out of frame at a low pitch.
+- **Lit streaks, cause.** A relief box takes its roof from the top row of the one art column it shows. The barrel's
+  embers were the top of their columns at 12-13 rows over the horizon, so 25 near cells got an always-lit roof: tall
+  amber slabs across the near band (shot `vault-3d-day-ember-streak-pass0`). An A/B (shack windows dark: slabs stay;
+  embers dark: slabs gone) named the embers. A `w` or `f` low in a column also shows on the face of every cell that
+  rises past it.
+- **Fix (art).** The barrel is cold and the shack's windows are dark holes: no `w`, no `f` in the layers. The veiled
+  sun is the world's only light. Probe: 0 relief boxes with a lit slot; the windows alone gave 21 faces and 6 roofs
+  (lit by the windows' hash, so few by day), the embers alone 26 faces and 25 roofs. The shot `vault-3d-night-pass0`
+  shows the art with the embers already removed and the windows still lit.
+- Inks, sky and landmarks unchanged. The sun (el 11) shows at night in 3D.
+
+### Proofs (terrain)
+
+| Perturbation | Result |
+|---|---|
+| `vista3d` back to `"towers"` | `art.test.mjs` exit 1: "vault vista far: columns 0 and 415 clear above the horizon" |
+| the barrel's embers put back | probe: 26 relief faces with a lit slot, 25 lit roofs (0 after the fix) |
+
+Each reverted. Last run: every `ui/*.test.mjs` and `orca-plugin/*.test.mjs` once, one at a time: 63 pass, 0 fail.
+
+### Seen (terrain)
+
+`tools/preview.html` on 127.0.0.1:8167, `view=3d`, `yaw3d` / `pitch3d` to aim: default pitch, zoomed out, low pitch,
+orbiting, day and night; each landmark aimed at; the pilot and Arcane Tower at the same yaw and pitch; the flat and
+39° views (the shack and barrel changes). Shots `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\vault-*-pass0/1.png`.
+
+### Deltas (terrain)
+
+- The barrel embers and the shack's lit windows are gone from the 2D views too (one art for both): the 2x2 window gate
+  has no vault window left to check.
