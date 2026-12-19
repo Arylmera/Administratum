@@ -131,6 +131,54 @@ for (const [id, fams] of Object.entries(ART.themed)) for (const [fam, sh] of Obj
   assert.deepEqual(checkVista(ART.base.vista, inks('tier2')), [], 'the base vista (artcheck.js checkVista)');
   for (const [id, fams] of Object.entries(ART.themed)) if (fams.vista) assert.deepEqual(checkVista(fams.vista, inks(id)), [], `${id}/vista (artcheck.js checkVista)`);
 }
+// The base vista's art direction (Ordo Administratum's hive city, spec 2026-12-19-vista-design.md D16): thin separate
+// spires, so the 3D view's tower field (clear columns above the horizon split a layer into towers) gets towers, not
+// walls. Base only: other worlds' scenes need not be spires (a planet, a coast).
+{
+  const { frames, anchors } = ART.base.vista;
+  const MIN_RUNS = { far: 10, mid: 8, near: 5 }, spires = {};
+  for (const [n, min] of Object.entries(MIN_RUNS)) {
+    const rows = frames[n], hz = anchors[n].horizon, W = rows[0].length;
+    const inked = x => rows.slice(0, hz).some(r => r[x] !== '.');
+    assert.ok(!inked(0) && !inked(W - 1), `vista ${n}: columns 0 and ${W - 1} clear above the horizon (no tower cut by the seam)`);
+    const runs = [];
+    for (let x = 0; x < W; x++) if (inked(x)) { if (runs.length && runs.at(-1)[1] === x - 1) runs.at(-1)[1] = x; else runs.push([x, x]); }
+    assert.ok(runs.length >= min, `vista ${n}: ${runs.length} spires above the horizon, at least ${min}`);
+    runs.forEach(([a, b], i) => {
+      if (i) assert.ok(a - runs[i - 1][1] - 1 >= 2, `vista ${n}: spires at x ${runs[i - 1][0]} and ${a} at least 2 clear columns apart`);
+      const base = rows[hz - 1].slice(a, b + 1), solid = base.replace(/^\.+|\.+$/g, '');
+      assert.ok(solid.length && !solid.includes('.'), `vista ${n}: the spire at x ${a}..${b} stands on one base`);
+      const top = rows.findIndex(r => r.slice(a, b + 1) !== '.'.repeat(b - a + 1)), aspect = (hz - top) / solid.length;
+      assert.ok(aspect >= 3 && aspect <= 8, `vista ${n}: the spire at x ${a}..${b} is ${hz - top} rows over a ${solid.length} px base (aspect 1:${aspect.toFixed(1)}, want 1:3 to 1:8)`);
+      // one span per row: a row's tier in 3D is one square, so two spans side by side would fill to a slab
+      for (let y = top; y < hz; y++) assert.ok(!rows[y].slice(a, b + 1).replace(/^\.+|\.+$/g, '').includes('.'), `vista ${n}: the spire at x ${a}..${b}, row ${y}: one span (join it by a ledge, or split it off by 2 clear columns)`);
+    });
+    spires[n] = { rows, hz, runs };
+  }
+  const chars = n => new Set(frames[n].join('').replace(/\./g, ''));
+  for (const n of ['far', 'low']) assert.deepEqual([...chars(n)].sort(), ['1', '2'], `vista ${n}: two shades, no window`);
+  for (const n of ['mid', 'near']) {
+    const c = chars(n), slots = [...c].filter(k => k !== 'w').length, rows = frames[n], hz = anchors[n].horizon;
+    assert.ok(c.has('w') && slots >= 3 && slots <= 4, `vista ${n}: 3-4 shades and windows`);
+    // every window a whole 2x2 cell on the even grid: the lit hash's cell (vista.js layerImage)
+    rows.forEach((r, y) => [...r].forEach((k, x) => {
+      if (k !== 'w') return;
+      const x0 = x & ~1, y0 = y & ~1;
+      assert.ok(rows[y0][x0] === 'w' && rows[y0][x0 + 1] === 'w' && rows[y0 + 1]?.[x0] === 'w' && rows[y0 + 1]?.[x0 + 1] === 'w', `vista ${n}: the window at ${x},${y} is a whole 2x2 cell on the even grid`);
+    }));
+    // the windows where the glass and the 3D towers show them (above the horizon), denser in each spire's lower third
+    const count = parts => { const s = parts.join(''); return [(s.match(/w/g) ?? []).length, s.replace(/\./g, '').length]; };
+    const [wAll, inkAll] = count(rows.slice(0, hz));
+    assert.ok(wAll / inkAll >= 0.04, `vista ${n}: ${(100 * wAll / inkAll).toFixed(1)} % of the ink above the horizon is windows, at least 4 %`);
+    let low = [0, 0], high = [0, 0];
+    for (const [a, b] of spires[n].runs) {
+      const top = rows.findIndex(r => r.slice(a, b + 1) !== '.'.repeat(b - a + 1)), cut = hz - Math.round((hz - top) / 3);
+      const l = count(rows.slice(cut, hz).map(r => r.slice(a, b + 1))), h = count(rows.slice(top, cut).map(r => r.slice(a, b + 1)));
+      low = [low[0] + l[0], low[1] + l[1]]; high = [high[0] + h[0], high[1] + h[1]];
+    }
+    assert.ok(low[0] / low[1] > high[0] / Math.max(1, high[1]), `vista ${n}: windows denser in the spires' lower third (${low[0]}/${low[1]}) than above (${high[0]}/${high[1]})`);
+  }
+}
 // The shell cog's turn (scene.js spinCog) is one set: a world that redraws one SHELL_COG frame redraws them all, so its
 // turn never mixes in the 40k cog's frames.
 const cogTurn = Object.keys(ART.base.workstations.frames).filter(n => n.startsWith('SHELL_COG_'));
