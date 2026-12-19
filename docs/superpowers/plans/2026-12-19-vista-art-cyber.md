@@ -87,16 +87,30 @@ No new test: the existing gates walk every themed vista and vista39 once `cyber`
   `cyber-39-night-corner-pass2.png`, `cyber-flat-day.jpg`, `cyber-flat-day-windows.png`, `cyber-flat-night-windows.png`,
   `cyber-3d-day.jpg`, `cyber-3d-night.jpg`, `cyber-3d-day-low-pitch.jpg`, `cyber-3d-day-arcology.jpg`,
   `cyber-pilot-39-day-corner.png`, `cyber-pilot-3d-day.jpg`.
-- Not looked at: the flat view's `#vista` margins (the window filled the stage); the four styles that inherit this
-  vista, in a browser (their inks pass the theme gates); the `megablock` landmark in 3D (not found in frame while
-  orbiting); `ui/sprites.html` paints `f` and slot `5` from the theme's `px`, not the vista inks (`spritecatalog.js`
-  `vistaOver` maps only 1-4 and `w`), so its VISTA cells show the signs orange and the grid in another colour: a
-  viewer gap, mechanism, not in this write set.
+- Seen after the first report draft: the flat view's `#vista` margins at `scale=1`, day (the skyline at the windows'
+  band row, depths below, under the vignette): `cyber-flat-margin-left-day.png`, `cyber-flat-margin-right-day.png`,
+  `cyber-flat-scale1-night.jpg`; a near-level 3D orbit, `cyber-3d-day-level-arcology-orbit.jpg`. Six shots are `.jpg`
+  (full screenshots), the zooms `.png`.
+- Not looked at, or not certain: the four styles that inherit this vista, in a browser (their inks pass the theme
+  gates); the `megablock` landmark in 3D: arcology and mast are plainly seen, but in a near-level orbit I could not tell
+  the megablock from the tower field's slabs (it carves: `vista39: ok`); `ui/sprites.html` paints `f` and slot `5` from
+  the theme's `px`, not the vista inks (`spritecatalog.js` `vistaOver` maps only 1-4 and `w`), so its VISTA cells show
+  the signs orange and the grid in another colour: a viewer gap, mechanism, not in this write set.
 
 ## Deltas from the spec and brief
 
-- The window's own painted city (the lower panes, `W n o F c` in the walls art) stays as drawn: `windowVista*` can only
-  reach the window ink slots `u v g x`. Only the sky panes turn to dusk and carry the vista's silhouette.
+- **Open question (window, not an accepted delta).** The window is only half reconciled. `windowVista*` reaches only
+  the window ink slots (`u v g x`; the theme gate holds them to windowDay's slots, `vista.js` `glassMap` rewrites only
+  `u` / `v`). In `WINDOW_TALL` (cyber's walls art) 703 glass px are reachable (`u` 538, `v` 106, `g` 38, `x` 21) and
+  1108 px, 61 % of the glass, are the painted city (`W` 485, `n` 507, `c` 70, `o` 34, `F` 10, `a` 2), out of reach:
+  that lit neon city stays in front of the vista by day and night. `WINDOW` is fully reachable (`u v x g` only). The
+  fix needs a mechanism or art outside this write set: (a) let `windowVista*` name the window's `px` chars
+  (`windowInk` / `overOf`, the theme gate's OPTIONAL_INK rule); (b) give cyber's world a `WINDOW_TALL` whose city is
+  `u` / `v` glass; (c) accept the gap.
 - No sky body and no stars: the brief names none for this world; a smog city's sky stays empty.
 - The ground grid is not perspective rays (a tiled layer cannot converge): rows spaced wider toward the viewer and
   straight columns thinned with distance.
+- **Cross-worker risk.** Corpo Tower, Rain City, Green Code and Sunset Drive rehue cyber's inks: they now inherit
+  this vista's inks and `windowVista*` rehued (before, the base inks). A worker drawing one of them who tested against
+  the inherited inks sees other colours after the merge unless its theme sets whole `vistaDay` / `vistaNight`; re-run
+  `node ui/theme.test.mjs` after each style merges (corpo's day haze margin over slot 3 is thin: luma 49.1 to 45.6).
