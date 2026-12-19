@@ -35,3 +35,68 @@ No new test: the existing gates walk every themed vista and vista39 once `cyber`
 | Landmarks 2..6, valid views, windows 2x2 | `node ui/art.test.mjs` (checkVista39) | the sheet cut to 1 landmark |
 | Vista inks: keys, hex, lit not red, night lit under the flame, haze over slot 3, same extra slots | `node ui/theme.test.mjs` | a night lit `#ffe0f0`; a magenta lit `#ff2e88`; night haze darker than slot 3; slot 5 dropped from night |
 | windowVista inks only known slots | `node ui/theme.test.mjs` (OPTIONAL_INK) | a `windowVistaDay` key `q` not in windowDay |
+
+## As built
+
+- **Layers** (`tools/vista_art/cyber.mjs`, seeded): `slab` (a base, 0-2 setbacks each under a ledge, a roof, a
+  rooftop box, a mast with crossbars, some with a light `f` on the tip), `needle` (a thin antenna tower: a tapered
+  shaft, a platform, a long mast), the landmark `arcology` (mid only: a plinth, four terraces, a crown ring of `f`
+  between dark ends, a shaft, a great antenna with its light). Signs: `sign()` sets a 1 px line of `f` (vertical or
+  horizontal) on a 1 px dark frame, only where the whole box is plain facade, on rows above `hz - 8`, so a dark facade
+  row always stands under it (trap 1: never a tower's bottom rows). `f` share: mid 0.27 %, near 0.12 %, far and low 0.
+  low: the ground grid, rows spaced wider toward the viewer, columns every 32 px (544 = 17 x 32), thinned to every
+  other or fourth px with distance, in slot `5`; the feet of far towers dark over its far rows. No sky body, no stars
+  (a smog city).
+- **Inks** (`ui/art/cyber/theme.json`): day a violet smog dusk (sky `#1b1428` -> `#46304a`, haze `#433a4e`), night
+  near black (haze `#1b1828`, a step over slot 3); lit a cool cyan `#6cc4d2` / `#3496a8`; slot 5 the grid's dim
+  magenta (`#36203e` / `#1e0e24`). The window's glass under the vista: `windowVistaDay` u, v `#2a2136`, x `#352c48`,
+  g `#4e2650`; `windowVistaNight` u, v `#0b0913`, x `#110e1d`, g `#24102a` (windowDay / windowNight unchanged).
+- **The styles** (Corpo Tower, Rain City, Green Code, Sunset Drive rehue cyber's inks, so they inherit this vista and
+  these inks rehued): first draft broke two theme gates through them, not through cyber: corpo's rehued night lit
+  (`#3fa8bc` -> a grey of luma 176) equalled the flame, and corpo's day haze fell under its slot 3. Fixed in cyber's
+  inks (night lit `#3496a8`, a greyer haze); every style now passes (corpo day haze 49.1 against slot 3 45.6: the
+  smallest margin).
+- **Landmarks** (`tools/vista39_art/cyber.mjs`, 3): `arcology` (S, E, T octagonal plan; terraces, crown ring, antenna,
+  a sign on the front), `mast` (S, E: a braced lattice shaft tapering 20 -> 6 px, an observation pod with windows, a
+  long antenna, a tip light), `megablock` (S, E: floor bands, dense windows, a vertical sign on the front, a rooftop box
+  and mast). The arcology's sign is drawn before its windows (drawn after, it split a window cell: the art test's
+  landmark window gate caught it).
+- **Visual passes** (served on 127.0.0.1:8263). Pass 1: the city, the arcology's ring and the signs read in 39° day;
+  the ground grid (columns every 16 px, slot 5 `#46224e`) read as a fence wall under the skyline. Pass 2: columns
+  every 32 px, thinned with distance, slot 5 darker; seen 39° day and night, flat day and night, 3D day and night at
+  the saved camera and near level (both landmarks found by orbiting), the pilot 39° and 3D day beside it.
+
+## Proof
+
+- `node tools/vista_art.mjs cyber`, `node tools/vista39_art.mjs cyber` (`cyber: 3 landmarks, 7 views, 146x392`); a
+  second run leaves git clean.
+- One file at a time: `node ui/art.test.mjs` -> `art ok`; `node ui/theme.test.mjs` -> `theme ok`;
+  `node ui/sprites.test.mjs` -> `sprites ok`; `node ui/vista.test.mjs` -> `vista ok`; `node ui/vista39.test.mjs` ->
+  `vista39: ok`; `node ui/vista3d.test.mjs` -> `vista3d: ok`; `node ui/vistaview.test.mjs` -> `vistaview: ok`.
+- Every `ui/*.test.mjs` and `orca-plugin/*.test.mjs` once, in sequence: 63 passed, 0 failed.
+- Perturbations (throwaway mutator outside the repo, each restored from git, tree clean after), each red on its gate:
+  P1 a `9` in mid (checkVista: not a slot); P2 a hole in near column 0 below the horizon (checkVista: seam); P3 mid's
+  band flooded with `f` to 2.5 % (checkVista: at most 1.5 %) — P1-P3 are refused by the generator first, so the sheet
+  was written past it to prove the art test's own `cyber/vista (artcheck.js checkVista)` red; P4 ink in mid column 0
+  above the horizon (seam columns); P5 a `.` inside a mid tower row (one span); P6 a stray `w` beside a cell (2x2
+  cell); P7 the landmarks cut to 1 (`1 landmarks, 2 to 6`); P8 a night lit `#ffe0f0` (dimmer than the flame); P9 a
+  magenta lit `#ff2e88` (not red); P10 a night haze under slot 3 (the haze rule); P11 slot 5 dropped from night (same
+  extra slots); P12 a `windowVistaDay` key `q` (a slot of windowDay).
+- Shots in `%LOCALAPPDATA%\Temp\vista-p1\shots\`: `cyber-39-day-pass1-full.jpg`, `cyber-39-day-pass1-corner.png`,
+  `cyber-39-day-left.png` (pass 1), `cyber-39-day-corner-pass2.png`, `cyber-39-night-full.jpg` (pass 1),
+  `cyber-39-night-corner-pass2.png`, `cyber-flat-day.jpg`, `cyber-flat-day-windows.png`, `cyber-flat-night-windows.png`,
+  `cyber-3d-day.jpg`, `cyber-3d-night.jpg`, `cyber-3d-day-low-pitch.jpg`, `cyber-3d-day-arcology.jpg`,
+  `cyber-pilot-39-day-corner.png`, `cyber-pilot-3d-day.jpg`.
+- Not looked at: the flat view's `#vista` margins (the window filled the stage); the four styles that inherit this
+  vista, in a browser (their inks pass the theme gates); the `megablock` landmark in 3D (not found in frame while
+  orbiting); `ui/sprites.html` paints `f` and slot `5` from the theme's `px`, not the vista inks (`spritecatalog.js`
+  `vistaOver` maps only 1-4 and `w`), so its VISTA cells show the signs orange and the grid in another colour: a
+  viewer gap, mechanism, not in this write set.
+
+## Deltas from the spec and brief
+
+- The window's own painted city (the lower panes, `W n o F c` in the walls art) stays as drawn: `windowVista*` can only
+  reach the window ink slots `u v g x`. Only the sky panes turn to dusk and carry the vista's silhouette.
+- No sky body and no stars: the brief names none for this world; a smog city's sky stays empty.
+- The ground grid is not perspective rays (a tiled layer cannot converge): rows spaced wider toward the viewer and
+  straight columns thinned with distance.
