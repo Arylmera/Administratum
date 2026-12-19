@@ -36,7 +36,7 @@ vista inks, windowVista inks), this file.
 | Seam rule (checkVista) | `node ui/art.test.mjs` | `low` column 0 cleared at one row |
 | `f` restraint (checkVista) | `node ui/art.test.mjs` | `mid` flooded with `f` past 1.5 % |
 | Sky body dark and not red (checkVista) | `node ui/art.test.mjs` | day slot 6 `#ffffff` |
-| Tower contract (3D) | `node ui/art.test.mjs` | a `.` inside a palm crown row; ink in `far` column 0 above the horizon |
+| Tower contract (3D) | `node ui/art.test.mjs` | a `.` inside a mid shape's row (as run, it landed in the hotel); ink in `far` column 0 above the horizon |
 | 2x2 windows on the even grid | `node ui/art.test.mjs` | one stray `w` |
 | checkVista39 | `node ui/art.test.mjs` | the sheet cut to 1 landmark |
 | Vista inks (lit not red, night lit < flame, haze > slot 3, same extra slots) | `node ui/theme.test.mjs` | night lit `#ffe0f0`; day lit `#e02080`; night haze under slot 3; slot 7 dropped at night |
@@ -82,7 +82,7 @@ throwaway script outside the repo edits the sheet), so the art test's own red is
 | P1 | `low` column 0 cleared at row 40 | `node ui/art.test.mjs` exit 1: "'low': seam: below the horizon, column 0 is solid at rows ..." |
 | P2 | `mid` below row 115 flooded with `f` | exit 1: "'mid': 11251 'f' pixels, 45.4 % of its ink: at most 1.5 %" |
 | P3 | ink in `far` column 0 above the horizon | exit 1: "synth vista far: columns 0 and 415 clear above the horizon" |
-| P4 | a `.` inside a mid shape's row | exit 1: "synth vista mid: the tower at x 153..192, row 18: one span" |
+| P4 | a `.` inside a mid shape's row (the hotel, x 153..192) | exit 1: "synth vista mid: the tower at x 153..192, row 18: one span" |
 | P5 | a stray `w` beside a near window | exit 1: "synth vista near: the window at 177,108 is a whole 2x2 cell on the even grid" |
 | P6 | the landmarks cut to `hotel` alone | exit 1: "synth/vista39: 1 landmarks, 2 to 6" |
 | P7 | day slot `6` `#ffffff` | art exit 1: "'sky sun': slot '6', hazed, is brighter than the ink's lit or red" |
@@ -106,7 +106,7 @@ windows). 3D near level: the hotel's rooftop sign read as big bright glyphs and 
 signs a row of lit dots, the sun moved to az 330, el 12: now low and striped over the field). Seen: 39° day and night,
 the window glass day and night (39° and flat), flat day full and at `scale=1` (the margins), 3D day (default camera
 and near level) and night (default camera), the pilot 39° day and 3D day. Shots:
-`C:\Users\guill\AppData\Local\Temp\vista-p1\shots\synth-*`. Not seen: 3D night near level; each landmark singled out
+`C:\Users\guill\AppData\Local\Temp\vista-p1\shots\synth-*` (12 `.png` zooms, 9 `.jpg` full screenshots). Not seen: 3D night near level; each landmark singled out
 by orbiting (hotel and deco show behind the hall near level; the pylon not found for sure).
 
 ## Deltas and open points
