@@ -131,6 +131,34 @@ function diner(r, ink, bw) {
   return trim(S);
 }
 
+// A periodic value noise in [0, 1]: n control points round the width, cosine-interpolated, so it tiles (the idea from
+// tools/vista_art/vault.mjs).
+function wrapNoise(r, W, n) {
+  const v = Array.from({ length: n }, () => r());
+  return x => {
+    const t = (((x / W) * n) % n + n) % n, i = Math.floor(t), f = (1 - Math.cos((t - i) * Math.PI)) / 2;
+    return v[i] * (1 - f) + v[(i + 1) % n] * f;
+  };
+}
+
+// The ground line under a layer's shapes (the relief's continuous base, spec D24): mid a line of mesas (flat tops,
+// sides stepped every 2 rows) over a low rolling floor, near a line of dunes; every column at least 3 rows, periodic in
+// W. Returns each column's height in rows over the horizon.
+function groundOf(name, r, W) {
+  const roll = wrapNoise(r, W, name === 'mid' ? 11 : 9), fine = wrapNoise(r, W, name === 'mid' ? 47 : 37);
+  const h = Array.from({ length: W }, (_, x) => Math.round(3 + (name === 'mid' ? 4 : 8) * roll(x) + 3 * fine(x)));
+  if (name === 'mid') for (let x = int(r, 0, 20); x < W + 20;) {
+    const top = int(r, 10, 22), w = int(r, 24, 70), sl = int(r, 3, 8), sr = int(r, 3, 8);
+    for (let i = -2 * sl; i < w + 2 * sr; i++) {
+      const d = i < 0 ? -i : i >= w ? i - w + 1 : 0, s = i < 0 ? sl : sr, v = d ? top - 2 * Math.ceil(d / 2) * (top / (2 * s)) : top;
+      const k = ((x + i) % W + W) % W;
+      h[k] = Math.max(h[k], Math.round(v));
+    }
+    x += w + 2 * sr + int(r, 12, 40);
+  }
+  return h;
+}
+
 const trim = S => { while (S.px[0].every(c => c === '.')) { S.px.shift(); S.h--; } return S; };
 
 // ---- painting --------------------------------------------------------------------------------------------------------
@@ -167,6 +195,9 @@ function windows(L, r, ink, W, H, p) {
 function scene(name, seed) {
   const r = lcg(seed), [W, H] = SIZES[name], hz = HORIZON[name], ink = INK[name];
   const L = Array.from({ length: H }, (_, y) => Array(W).fill(y >= hz ? ink.dark : '.'));
+  // the ground line first, the shapes over it: in 3D the ring never breaks between two shapes
+  const gh = groundOf(name, lcg(seed ^ 0x9e37), W), rock = name === 'mid' ? ink.dark : ink.dark, rim = name === 'mid' ? ink.lit : ink.body;
+  gh.forEach((g, x) => { for (let k = 0; k < g; k++) L[hz - 1 - k][x] = k === g - 1 ? rim : rock; });
   let make, gap;
   if (name === 'mid') {
     const at = 6;
@@ -198,38 +229,35 @@ function scene(name, seed) {
   return L.map(row => row.join(''));
 }
 
-// far: wireframe mountains. Each peak a column profile rising by random steps to its summit and falling after it (so
-// every row is one span), 2+ clear columns from the next. The wire in '5': the ridge (each column's top), contour
-// rows every 7 px (dotted), and spurs from the summit down to the base.
+// far: wireframe mountains, one continuous range (spec D24: in 3D a ring of relief, so no column is clear): a rolling
+// foothill line, periodic in W, under peaks whose column profiles rise by random steps to the summit and fall after it,
+// overlapping (the higher wins), placed round the seam too. The wire in '5': the ridge (each column's top), contour rows
+// every 7 px (dotted), and spurs from each summit down the slopes, never above the ridge.
 function far(seed) {
-  const r = lcg(seed), [W, H] = SIZES.far, hz = HORIZON.far, ink = INK.far;
+  const r = lcg(seed), [W, H] = SIZES.far, hz = HORIZON.far, ink = INK.far, mod = x => ((x % W) + W) % W;
   const L = Array.from({ length: H }, (_, y) => Array(W).fill(y >= hz ? ink.body : '.'));
+  const roll = wrapNoise(r, W, 9), fine = wrapNoise(r, W, 41);
+  const top = Array.from({ length: W }, (_, x) => Math.round(8 + 12 * roll(x) + 4 * fine(x)));
   const peaks = [];
-  for (let x = 2; ;) {
-    const bw = int(r, 34, 62), h = Math.min(hz - 6, int(r, Math.round(bw * 0.8), Math.round(bw * 1.45)));
-    if (x + bw - 1 > W - 3) break;
-    peaks.push({ x, bw, h });
-    x += bw + int(r, 2, 6);
-  }
-  const shift = Math.floor((W - 3 - (peaks.at(-1).x + peaks.at(-1).bw - 1)) / 2);
-  for (const p of peaks) {
-    const x0 = p.x + shift, pk = int(r, Math.round(p.bw * 0.3), Math.round(p.bw * 0.7)), hs = Array(p.bw).fill(0);
-    // up from the left foot to the summit, down to the right foot, by random steps that sum to the height
-    const side = (n, dir) => { let v = p.h; for (let k = 0; k < n; k++) { hs[pk + dir * k] = Math.max(1, Math.round(v)); v -= (p.h / n) * (0.4 + 1.2 * r()); } };
-    side(pk + 1, -1); side(p.bw - pk, 1);
-    // monotone: never higher toward the feet
+  for (let x = int(r, 0, 12); x < W;) {
+    const bw = int(r, 40, 76), h = Math.min(hz - 6, int(r, Math.round(bw * 0.7), Math.round(bw * 1.25))), pk = int(r, Math.round(bw * 0.35), Math.round(bw * 0.65)), hs = Array(bw).fill(0);
+    const side = (n, dir) => { let v = h; for (let k = 0; k < n; k++) { hs[pk + dir * k] = Math.max(1, Math.round(v)); v -= (h / n) * (0.4 + 1.2 * r()); } };
+    side(pk + 1, -1); side(bw - pk, 1);
     for (let k = pk - 1; k >= 0; k--) hs[k] = Math.max(1, Math.min(hs[k], hs[k + 1]));
-    for (let k = pk + 1; k < p.bw; k++) hs[k] = Math.max(1, Math.min(hs[k], hs[k - 1]));
-    hs.forEach((h, i) => { for (let y = hz - h; y < hz; y++) L[y][x0 + i] = ink.body; L[hz - h][x0 + i] = ink.wire; });
-    // contours, dotted
-    for (let y = hz - 7; y > hz - p.h; y -= 7) for (let i = 0; i < p.bw; i++) if (hs[i] > hz - y && (x0 + i) % 2 === 0) L[y][x0 + i] = ink.wire;
-    // spurs: lines from the summit to points on the base
-    for (const t of [0.12, 0.38, 0.64, 0.9].slice(0, int(r, 2, 4))) {
-      const bx = Math.round(t * (p.bw - 1)), n = p.h;
-      for (let k = 0; k <= n; k++) {
-        const i = Math.round(pk + (bx - pk) * (k / n)), y = hz - p.h + k;
-        if (y < hz && i >= 0 && i < p.bw && hs[i] >= hz - y) L[y][x0 + i] = ink.wire;
-      }
+    for (let k = pk + 1; k < bw; k++) hs[k] = Math.max(1, Math.min(hs[k], hs[k - 1]));
+    hs.forEach((v, i) => { const c = mod(x + i); top[c] = Math.max(top[c], v); });
+    peaks.push({ x, bw, h, pk });
+    x += Math.round(bw * (0.45 + 0.35 * r()));
+  }
+  for (let x = 0; x < W; x++) { for (let y = hz - top[x]; y < hz; y++) L[y][x] = ink.body; L[hz - top[x]][x] = ink.wire; }
+  // contours, dotted, under the ridge
+  for (let y = hz - 7; y > 0; y -= 7) for (let x = 0; x < W; x += 2) if (top[x] > hz - y + 1) L[y][x] = ink.wire;
+  // spurs: from each summit down toward its feet, only where the summit's own slope is the ridge's
+  for (const p of peaks) for (const t of [0.12, 0.38, 0.64, 0.9].slice(0, int(r, 2, 4))) {
+    const bx = Math.round(t * (p.bw - 1));
+    for (let k = 0; k <= p.h; k++) {
+      const c = mod(p.x + Math.round(p.pk + (bx - p.pk) * (k / p.h))), y = hz - p.h + k;
+      if (y < hz && y > hz - top[c]) L[y][c] = ink.wire;
     }
   }
   return L.map(row => row.join(''));
@@ -260,7 +288,8 @@ function low() {
 }
 
 // ---- the sky: the setting sun, banded: its upper part slot '6' (amber), its lower slot '7' (rose), cut by clear bands
-// that thicken toward the bottom. Low, its foot behind the mountains (up 30, el 12). ----------------------------------
+// that thicken toward the bottom. Low, its foot behind the mountains (up 30). In 3D at az 330 (behind the hall from the default yaw 0.55) and el 8:
+// its lower half enters the frame at pitch 0.2 (the top ray +8.6°); no sky body shows at the default pitch 0.75. ----------------------------------
 function sun(R) {
   const d = 2 * R + 1, rows = [];
   // the bands: from just below the centre, each gap a row thicker, each bar a row thinner
@@ -279,7 +308,29 @@ function sun(R) {
 
 export const sky = {
   frames: { 'sky sun': sun(28) },
-  anchors: { 'sky sun': { x: 0.58, up: 30, az: 330, el: 12 }, stars: { density: 0.0012 } },
+  anchors: { 'sky sun': { x: 0.58, up: 30, az: 330, el: 8 }, stars: { density: 0.0012 } },
 };
 
-export default () => ({ far: far(0x5d01), mid: scene('mid', 0x5d02), near: scene('near', 0x5d03), low: low() });
+// The relief contract (vista3d "terrain", spec D21, D24): in 3D each column above the horizon stands as its silhouette
+// round the hall, so a clear column is a hole in the ring and an inked texel with clear under it all the way down
+// stands as a full column anyway. Checked before anything is written: every column above the horizon inked, every
+// inked texel 4-connected to the horizon row (0 floating pixels), the two seam columns' heights within 3 rows.
+export function reliefCheck(name, rows, hz) {
+  const W = rows[0].length, ink = (x, y) => y >= 0 && y < hz && x >= 0 && x < W && rows[y][x] !== '.';
+  const height = x => { let y = 0; while (y < hz && rows[y][x] === '.') y++; return hz - y; };
+  for (let x = 0; x < W; x++) if (!height(x)) throw new Error(`synth ${name}: column ${x} clear above the horizon (a hole in the relief)`);
+  if (Math.abs(height(0) - height(W - 1)) > 3) throw new Error(`synth ${name}: the seam columns ${height(0)} and ${height(W - 1)} rows high`);
+  const seen = new Set(), todo = [];
+  for (let x = 0; x < W; x++) if (ink(x, hz - 1)) { seen.add((hz - 1) * W + x); todo.push([x, hz - 1]); }
+  while (todo.length) {
+    const [x, y] = todo.pop();
+    for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (ink(a, b) && !seen.has(b * W + a)) { seen.add(b * W + a); todo.push([a, b]); }
+  }
+  for (let y = 0; y < hz; y++) for (let x = 0; x < W; x++) if (ink(x, y) && !seen.has(y * W + x)) throw new Error(`synth ${name}: the texel at ${x},${y} floats (not 4-connected to the horizon row)`);
+}
+
+export default () => {
+  const out = { far: far(0x5d01), mid: scene('mid', 0x5d02), near: scene('near', 0x5d03), low: low() };
+  for (const n of ['far', 'mid', 'near']) reliefCheck(n, out[n], HORIZON[n]);
+  return out;
+};
