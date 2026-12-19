@@ -42,6 +42,15 @@ one({ ui: { '--display': 'Comic Sans' } }, 'ui.--display');
 one({ ink: { brass: 12 } }, 'ink.brass');
 one({ ink: { windowDay: { u: 'blue' } } }, 'ink.windowDay');
 assert.deepEqual(checkTheme({ ...ok, ink: { windowDay: { u: '#102030' }, lamp: { on: ['#102030', '#ffffff'] } } }, { bases }), [], 'ink: sets of colours');
+// The vista inks: complete objects of #rrggbb (theme.js resolve merges ink shallowly, a partial one loses keys).
+const vista = { 1: '#101112', 2: '#202122', sky: ['#303132', '#404142'], haze: '#505152', deep: '#000000', lit: '#c8964a' };
+assert.deepEqual(checkTheme({ ...ok, ink: { vistaDay: vista, vistaNight: { ...vista, 3: '#303030', 4: '#404040' } } }, { bases }), [], 'ink.vistaDay: complete');
+{ const { haze, ...partial } = vista; one({ ink: { vistaDay: partial } }, 'ink.vistaDay.haze'); }
+one({ ink: { vistaDay: { ...vista, 2: 'rgb(1,2,3)' } } }, 'ink.vistaDay.2');
+one({ ink: { vistaNight: { ...vista, sky: ['#303132'] } } }, 'ink.vistaNight.sky');
+one({ ink: { vistaDay: { ...vista, 12: '#121212' } } }, 'ink.vistaDay.12');
+{ const { 1: s1, ...noSlot } = vista; one({ ink: { vistaDay: noSlot } }, 'ink.vistaDay.1'); }
+one({ ink: { vistaDay: '#101112' } }, 'ink.vistaDay');
 one({ text: { nope: 'x' } }, 'text.nope');
 assert.deepEqual(checkTheme({ ...ok, notes: 'a note' }, { bases }), [], 'notes: a text');
 assert.deepEqual(checkTheme({ ...ok, notes: ['a note', 'px: another'] }, { bases }), [], 'notes: texts');

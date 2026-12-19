@@ -78,6 +78,10 @@ const inkOf = px => ({
   // lattice-gem red 'a')
   windowDay: { u: '#6a8fb0', v: '#8aa86a', g: '#e0b85a', x: '#b8423a', a: '#ff3a20' },
   windowNight: { u: '#3a2236', v: '#36401f', g: '#7a5a28', x: '#3a0d09', a: '#3a0d09' },
+  // the vista behind the hall by day and night: the layer slots '1'..'4' (far to near), the sky's top and bottom,
+  // the haze, the deep shadow, a lit window (ui/art/vista; themepack.js checkTheme wants each complete, #rrggbb)
+  vistaDay: { 1: '#3a3d42', 2: '#51555b', 3: '#6c7076', 4: '#868b90', sky: ['#8d9399', '#b7b8b3'], haze: '#a9a9a2', deep: '#2a2b2e', lit: '#e9e2c4' },
+  vistaNight: { 1: '#0e0f13', 2: '#15171c', 3: '#1c1e25', 4: '#23262e', sky: ['#0b0d14', '#1d2029'], haze: '#1b1d25', deep: '#07080b', lit: '#c8964a' },
   // the riveted iron tile behind the scene (chrome.js)
   backdrop: '#17181b', backdropLit: '#24262a', backdropEdge: '#202226', backdropDark: '#0b0b0c',
   backdropSeam: '#101113', backdropSeamLit: '#1f2124', backdropRivet: '#3a3d42', backdropRivetLit: px.m,
