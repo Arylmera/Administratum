@@ -362,9 +362,9 @@ const STEP = [2048 * 16384, -2048 * 16384, 16384, -16384, 1, -1]; // vkey's chan
 // (left out), asked once a colour character (a voxel's c: the colour must follow from it alone). No bottom faces at
 // z = -1 (a floor's underside). -> { data: Float32Array, n: quads, faces, voxels, lights, tints }
 // A buffer's light [u, z, v, map?, k?]: lights its glowing pixels' colour (tintOf), k times; tints: its colour (3 floats a
-// light, as lights' positions).
+// light, as lights' positions); dims: a dim light (k < 1, a screen), dropped first past the cap (hall3d.js sendLights).
 export function meshOf(bufs, colourOf) {
-  const cols = [], colIx = new Map(), byChar = new Map(), grid = new Map(), lights = [], tints = [];
+  const cols = [], colIx = new Map(), byChar = new Map(), grid = new Map(), lights = [], tints = [], dims = [];
   for (const { b, ox = 0, oy = 0, oz = 0 } of bufs) {
     for (const p of b.vox.values()) {
       const kind = p.kind === 'pane' ? 2 : p.kind ? 1 : 0, chk = `${kind}${p.c}`;
@@ -377,7 +377,7 @@ export function meshOf(bufs, colourOf) {
       }
       if (i >= 0) grid.set(vkey(p.u + ox, p.v + oy, p.z + oz), i);
     }
-    for (const [u, z, v, map, k = 1] of b.lights) { lights.push(u + ox + 0.5, z + oz, v + oy + 0.5); tints.push(...tintOf(map, colourOf).map(x => x * k)); }
+    for (const [u, z, v, map, k = 1] of b.lights) { lights.push(u + ox + 0.5, z + oz, v + oy + 0.5); tints.push(...tintOf(map, colourOf).map(x => x * k)); dims.push(k < 1); }
   }
   // the cells as flat arrays: key, GL x (u), y (z), z (v), colour
   const N = grid.size, K = new Float64Array(N), P = new Int32Array(3 * N), C = new Int32Array(N);
@@ -410,7 +410,7 @@ export function meshOf(bufs, colourOf) {
       }
     }
   });
-  return { data: new Float32Array(out), n: out.length / 11, faces, voxels: grid.size, lights, tints };
+  return { data: new Float32Array(out), n: out.length / 11, faces, voxels: grid.size, lights, tints, dims };
 }
 // A light's colour (0..1): the mean of its art's pixels (map: rows; the outline 'k' and transparent '.' left out) as
 // colourOf gives them, as bright as FLAME (the candles' orange the 3D view always lit with: luminance kept, the hue

@@ -447,6 +447,14 @@ export function edgeOf(hall) {
   return { U, V, slab, south, east, gateBuf, gate: [g0, g1], gz };
 }
 const SUN = (s => s.map(x => x / Math.hypot(...s)))([0.45, 0.8, 0.35]); // the sun's direction (GL world, normalised)
+// The lights a frame sends: at most MAXL, the full ones (flames, the room's lamps) first, then the dim ones (screens),
+// so past the cap (about 36 scribes) a slate goes dark, never a candle. -> { n, lp, lc } (lc: Float32Arrays, n = 0: none)
+export function sendLights(lights, tints, dims) {
+  const ix = [...dims.keys()].sort((a, b) => dims[a] - dims[b] || a - b).slice(0, MAXL), n = ix.length;
+  const pick = src => n && new Float32Array(ix.flatMap(i => src.slice(3 * i, 3 * i + 3)));
+  return { n, lp: pick(lights), lc: pick(tints) };
+}
+
 // The hall's light (LIGHT's uniforms), from its world (round three, D25: "the world tints the hall"):
 //   amb    the night's ambient: AMB luminance (was a moon of 0.06), its hue the moon's blue toward the world's night
 //          haze by NIGHT_TINT; under Plates (no world drawn) the moon's
@@ -663,7 +671,7 @@ export function makeHall3D(canvas) {
     gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, m.data, gl.STATIC_DRAW);
     for (const [loc, n, o] of [[0, 3, 0], [1, 3, 12], [2, 1, 24], [3, 4, 28]]) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 44, o); gl.vertexAttribDivisor(loc, 1); }
     gl.bindVertexArray(null);
-    return { vao, buf, n: m.n, lights: m.lights, tints: m.tints };
+    return { vao, buf, n: m.n, lights: m.lights, tints: m.tints, dims: m.dims };
   }
   const drop = m => { if (m) { gl.deleteBuffer(m.buf); gl.deleteVertexArray(m.vao); } };
 
@@ -860,8 +868,8 @@ export function makeHall3D(canvas) {
     }
     cam.hall = hk;
     draws.length = 0;
-    const lights = [], tints = []; // the lights' positions and colours (3 floats each)
-    const lit = (m, u0, v0) => { for (let i = 0; i < m.lights.length; i += 3) lights.push(m.lights[i] + u0, m.lights[i + 1], m.lights[i + 2] + v0); tints.push(...m.tints); };
+    const lights = [], tints = [], dims = []; // the lights' positions and colours (3 floats each), dim or not
+    const lit = (m, u0, v0) => { for (let i = 0; i < m.lights.length; i += 3) lights.push(m.lights[i] + u0, m.lights[i + 1], m.lights[i + 2] + v0); tints.push(...m.tints); dims.push(...m.dims); };
     const r = roomMesh(hall, day);
     floorDecal(view, actors, now, r);
     put(r, 0, 0, 0); lit(r, 0, 0);
@@ -918,7 +926,7 @@ export function makeHall3D(canvas) {
     const mvp = viewOf(cam.dist, W / H);
     last = { mvp, W, H, spots };
     gl.uniformMatrix4fv(u.mvp, false, mvp);
-    const n = Math.min(MAXL, lights.length / 3), lp = n && new Float32Array(lights.slice(0, 3 * n)), lc = n && new Float32Array(tints.slice(0, 3 * n)), L = hallLight();
+    const { n, lp, lc } = sendLights(lights, tints, dims), L = hallLight();
     const light = U => {
       gl.uniform3fv(U.sun, L.sun); gl.uniform3fv(U.skyT, L.skyT); gl.uniform3fv(U.amb, L.amb); gl.uniform3fv(U.fill, L.fill);
       gl.uniform1f(U.night, night); gl.uniform1f(U.fig, 0); gl.uniform1i(U.nl, n); if (n) { gl.uniform3fv(U.lp, lp); gl.uniform3fv(U.lc, lc); }

@@ -119,6 +119,24 @@ for (const id of ['tier2', 'cyber']) {
 }
 setTheme('tier2'); settings.backdrop = 'vista';
 
+// L6: past MAXL lights (about 36 scribes: a desk has a candle and a slate) the dim screens are dropped first, never a
+// candle; meshOf marks a dim light (k < 1) in `dims`
+{
+  const { VoxBuf, meshOf } = await import('./vox3d.js');
+  const b = new VoxBuf(); // lights alone, no voxels
+  b.lights.push([1, 1, 1, ['o']], [1, 1, 1, ['o'], 0.25]);
+  assert.deepEqual(meshOf([{ b }], () => [1, 1, 1]).dims, [false, true], 'meshOf: the screen marked dim, the flame not');
+  const lights = [], tints = [], dims = [];
+  for (let i = 0; i < 60; i++) for (const dim of [false, true]) { lights.push(i, dim ? 1 : 0, 0); tints.push(1, 1, 1); dims.push(dim); }
+  const S = H3.sendLights(lights, tints, dims);
+  assert.equal(S.n, 96, `capped at MAXL (${S.n})`);
+  assert.equal(S.lp.length, 3 * S.n); assert.equal(S.lc.length, 3 * S.n);
+  const sent = new Set(); for (let i = 0; i < S.n; i++) if (S.lp[3 * i + 1] === 0) sent.add(S.lp[3 * i]);
+  assert.equal(sent.size, 60, `every candle sent (${sent.size} of 60)`);
+  const few = H3.sendLights(lights.slice(0, 30), tints.slice(0, 30), dims.slice(0, 10));
+  assert.equal(few.n, 10, 'under the cap: every light');
+}
+
 // L5: the real draw() on a recording fake WebGL2: the light's uniforms are hallLight()'s, in both programs (the voxels'
 // and the floor's); fig is 1 for a figure's draw (the Magos) and 0 for the room's; every light sent has its colour
 {
