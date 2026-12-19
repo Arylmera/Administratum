@@ -312,7 +312,7 @@ gestures (below): the default art draws them for its own scribe, never for yours
 The vista is the world outside the hall: a city, a landscape, whatever your world looks out on. The app shows it
 through the windows' glass (a dark silhouette of the buildings behind each window), in the corners of the 2.5D view,
 and in the page margins around the hall. The 3D view does not show it yet. It is optional: a theme without one shows
-the riveted plates, as before. The player can always turn it off (Settings > Appearance > *Backdrop*: *Plates*).
+the default vista or the riveted plates (see *Which vista shows* below). The player can always turn it off (Settings > Appearance > *Backdrop*: *Plates*).
 
 **The sheet.** `vista.png` + `vista.json` in your theme's folder, with `vista` in its `art`. It holds up to four
 layers, back to front:
@@ -339,12 +339,11 @@ layers, back to front:
 - **The seam rule.** A layer repeats, so its two ends must meet: at and below the horizon, the rows that are solid in
   the first column must be the rows solid in the last column. A building cut by the frame's edge is refused
   (`seam: ... the tiled layer shows a cut`). Above the horizon, spires may stop at the edge.
-- **The window rule.** A vista shows only with the windows of the same art folder. The app draws the vista of the
-  folder that draws the theme's `WINDOW` frame. So give the theme its own `walls` sheet with its own `WINDOW` (a
-  theme of a shipped world uses that world's windows, and so its vista or none). The check warns about a vista that
-  can never show: `vista: never shown: its windows are drawn by another art folder`. A theme whose windows are the
-  default's (a style of Warhammer 40k, or a world of its own without a `walls` sheet) shows the default vista, in its
-  own `vistaDay` / `vistaNight` colours.
+- **Which vista shows.** Your theme's own vista always shows, whatever windows the theme has (its own or the
+  default's). Without a vista of its own, a theme whose windows are the default's (a style of Warhammer 40k, or a
+  world of its own without a `WINDOW`) shows the default vista, in its own `vistaDay` / `vistaNight` colours, and a
+  theme whose windows are its own shows the plates. A theme of a shipped world uses that world's vista when it has
+  one. The window glass always shows the silhouette of the vista that shows.
 
 **The colours.** `ink.vistaDay` and `ink.vistaNight` in `theme.json`, each a whole object (a partial one is refused:
 the app does not merge it with the default's):
@@ -444,8 +443,7 @@ It ends with exit code 0 only when there is none. Lines starting `warning:` name
 out (a `.js`, a file two folders deep, a file over 2 MiB), a missing `pack.json` or licence, and a frame this version
 of the app does not know (`is not a frame this version of the app knows: ignored`: a frame of a newer version, or a
 typo). They do not fail the check, but those files will not reach anyone who installs the pack, and those frames are
-not drawn by this version. A vista adds two warnings: a layer name this version does not know (ignored), and a
-vista that never shows because the theme has no walls sheet of its own (see [The vista](#the-vista)). The app says
+not drawn by this version. A vista adds one warning: a layer name this version does not know (ignored). The app says
 the same under Settings > Themes, on the pack's line.
 
 ---
