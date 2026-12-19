@@ -32,7 +32,7 @@ one(sh({ 'tower S': S, 'tower E': E, 'tower W': E.map(r => r + '3') }), 'wide');
 one(sh({ 'tower S': S, 'tower E': E, 'tower T': T.slice(1) }), "'tower T'"); // the plan U x V
 one(sh({ 'tower S': S.map((r, y) => (y === 1 ? '2922' : r)), 'tower E': E }), "'9'"); // not a slot
 assert.deepEqual(checkVista39(sh({ 'tower S': S.map((r, y) => (y === 1 ? '2922' : r)), 'tower E': E })), [], 'no inks: the chars are not checked');
-one(sh(Object.fromEntries(['a', 'b', 'c', 'd', 'e'].flatMap(n => [[`${n} S`, S], [`${n} E`, E]]))), `at most ${VISTA39_MAX.count}`);
+one(sh(Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f', 'g'].flatMap(n => [[`${n} S`, S], [`${n} E`, E]]))), `at most ${VISTA39_MAX.count}`);
 one(sh({ 'tower S': Array.from({ length: VISTA39_MAX.h + 1 }, () => '2222'), 'tower E': E }), 'tall'); // and not S's height: its own problem only once (S too tall)
 one(sh({ 'tower S': ['2'.repeat(VISTA39_MAX.w + 1)], 'tower E': ['3'] }), 'at most');
 one({ ...sh({ 'tower S': S, 'tower E': E }), anchors: { feet: [1, 1] } }, 'anchor');
