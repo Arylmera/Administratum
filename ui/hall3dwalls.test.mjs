@@ -67,6 +67,8 @@ assert.ok(south >= 3, `G4: the rooms plan's south wall gets standing props where
 for (const plan of ['rooms', 'open']) for (const size of SIZES) for (const th of SHIPPED) {
   setHallPlan(plan); setTheme(th);
   const hall = hallOf(0, size), tag = `${plan} ${size.w}x${size.h} ${th}`;
+  // G7: no shipped world lights its north wall's dressing, so no dressed wall gets a light (none copied from the floor)
+  { const W = H3.wallsOf(hall); for (const w of NEW) assert.equal(W[w].lights.length, 0, `G7 ${tag}: no light on the ${w} wall`); }
   const R0 = H3.roomOf(hall), src = R0.b.vox; // the north wall as built: the oracle
   const reach = Math.max(4, ...R0.placed.filter(p => p.on === 'wall').map(p => p.foot.v1)); // how far its hung props stand off it
   const W = H3.wallsOf(hall), U = W.U, V = W.V, E = H3.edgeOf(hall), [g0, g1] = E.gate;
@@ -109,8 +111,10 @@ for (const plan of ['rooms', 'open']) for (const size of SIZES) for (const th of
   const hall = hallOf(0, { w: 640, h: 400 }), R = H3.roomOf(hall), V = H3.edgeOf(hall).V;
   const hang = R.placed.find(p => p.on === 'wall' && p.foot.u1 < V - 10);
   const L = [(hang.foot.u0 + hang.foot.u1) / 2, 60, 2.5, ['kf'], 1];
-  R.b.lights.push(L);
+  const floor = [(hang.foot.u0 + hang.foot.u1) / 2, 20, 30, ['kf'], 1]; // a candle on the floor before it: not the wall's
+  R.b.lights.push(L, floor);
   const W = H3.wallsOf(hall, R);
+  for (const w of ['west', 'south', 'east']) assert.ok(!W[w].lights.some(l => l[1] === floor[1]), `G7: a light on the floor before a hanging stays off the ${w} wall`);
   assert.ok(W.west.lights.some(l => l[0] === L[2] && l[1] === L[1] && l[2] === V - L[0]), 'G7: the light turned onto the west wall');
   assert.ok(W.east.lights.some(l => l[0] === W.U - L[2] && l[1] === L[1] && l[2] === L[0]), 'G7: and onto the east wall');
 }

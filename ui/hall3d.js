@@ -552,9 +552,11 @@ export function wallsOf(hall, R = roomOf(hall), E = edgeOf(hall)) {
     const q = p.id >= ID.prop ? byId.get(p.id) : p.id === ID.window || p.id === ID.decal ? pieces.find(q => q.p.ids[0] === p.id && p.u >= q.u0 && p.u < q.u1) : null;
     if (q) (q.stands ? q.g.stand : q.g.hung).push(p);
   }
+  // a light goes with the piece it lies on (its foot; a hanging's relief 3 px off it), not with a prop on the floor before it
+  const on = (q, l) => l[0] >= q.u0 && l[0] < q.u1 && l[2] >= q.p.foot.v0 - 1 && l[2] < q.p.foot.v1 + (q.stands ? 0 : 3);
   for (const l of b.lights) {
-    const g = l[2] <= 40 && groups.find(g => l[0] >= g.a0 && l[0] < g.a1);
-    if (g) (g.pieces.some(q => q.stands && l[0] >= q.u0 && l[0] < q.u1 && l[2] >= q.p.foot.v0) ? g.standLights : g.lights).push(l);
+    const q = pieces.find(q => on(q, l));
+    if (q) (q.stands ? q.g.standLights : q.g.lights).push(l);
   }
   // onto the other walls
   const T4 = turnsOf(U, V), bufs = { west, south, east }, busy = busyOf(hall, R, E), added = [], allFeet = [...feet];
