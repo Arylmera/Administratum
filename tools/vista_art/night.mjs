@@ -2,8 +2,8 @@
 // docs/superpowers/specs/2026-12-19-vista-design.md, phase 2 D16, D19 row D). Not a hive: bastions with a stretch of
 // curtain wall, battered feet, machicolated parapets, battlements drawn as a darker parting (never a gap: one span per
 // row, the 3D extruder's contract), keeps under pointed roofs, monastery spires; on mid only, the landmark: a great
-// armoured cathedral under a hammer crest. near: close bastions with braziers on their parapets and purity seals hanging
-// down the shaft. far: distant bastions and spires lost in the storm. low: the crag the fortress stands on, sinking into
+// armoured cathedral under a hammer crest. near: close bastions with braziers (witch-fire, always lit: 'f') on their
+// parapets and purity seals hanging down the shaft. far: distant bastions and spires lost in the storm. low: the crag the fortress stands on, sinking into
 // the storm's cloud. Windows are whole 2x2 cells on the even grid (the lit hash's cell, ui/vista.js), few: a fortress,
 // not a hive. Seeded, so every run writes the same bytes. Helpers from the pilot (tools/vista_art/tier2.mjs) are copied,
 // not shared, so the pilot's bytes never move with this world.
@@ -100,8 +100,8 @@ function cathedral(bw, H) {
   return { rows: out.slice(0, H), rose: [Math.floor(bw / 2), Math.round(H * 0.33)] };
 }
 
-// A near bastion with a brazier and seals: a bastion whose parapet carries a brazier (a window cell in the crest row,
-// lit by the hash), and purity seals hanging down one face (a ribbon and a wax disc).
+// A near bastion with braziers and seals: a bastion whose parapet carries braziers (an always-lit pair in the crest row,
+// a dark bowl under it), and purity seals hanging down one face (a ribbon and a wax disc).
 function sealed(r, bw, H) {
   return bastion(r, bw, H, pick(r, ['flat', 'turret', 'roof', 'flat']));
 }
@@ -205,11 +205,12 @@ function fortress(name, seed) {
       for (const [a, b] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) L.set(cx + a, cy + b, ink.dark);
     }
     if (p.seals && name === 'near') {
-      // braziers: a window cell set into the parapet's merlon row, one or two per bastion
+      // braziers: a witch-fire ('f', always lit, ink.lit) in the parapet's merlon row, its dark bowl under it, two per
+      // bastion; inside the parapet's span, so the 3D tower keeps one span per row
       const crest = spans.find(o => o.role === 'crest' && o.r - o.l > 8);
-      if (crest) for (const x of [crest.l + 2, crest.r - 3].map(x => x & ~1)) {
-        const y = crest.y & ~1; // the cell's top row, on the even grid (it reaches the row under the crest)
-        if ([[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].every(([a, b]) => L.get(a, b) !== '.')) for (const [a, b] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) L.set(a, b, 'w');
+      if (crest) for (const x of [crest.l + 2, crest.r - 3]) {
+        const y = crest.y;
+        if ([[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].every(([a, b]) => L.get(a, b) !== '.')) { L.set(x, y, 'f'); L.set(x + 1, y, 'f'); L.set(x, y + 1, ink.seal); L.set(x + 1, y + 1, ink.seal); }
       }
       // purity seals: a ribbon down the face from under the parapet, a wax disc at its foot
       const sh = spans[Math.floor(spans.length * 0.3)].shaft;

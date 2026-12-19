@@ -62,3 +62,31 @@ hour: a bruised violet dusk by day, near black by night; only the lit cells are 
     to 1:4.8 (squatter: a fortress).
 - **Seen**: the sprite viewer (column D, VISTA rows), and `tools/preview.html` in the flat, 39° and 3D views, day and
   night, with the pilot in 3D by day. Screenshots: `%TEMP%\vista-p1\shots-night-*` (png and jpg).
+
+## Wave 2 (task R: Forge, Malleus, Hereticus follow-up)
+
+Gates and their perturbations: the forge plan's Wave 2 section (shared by the three worlds).
+
+**Tasks**
+1. Braziers on the near bastions' parapets in `f` (always lit, in the witch-light `lit`), a few, under the 1.5 %
+   restraint; the brazier cells that were `w` become fire bowls.
+2. Night `lit` stays the pale violet witch-light (`#7c6e9c`, the coordinator's recommendation; the user may change it).
+3. Landmarks `tools/vista39_art/night.mjs` -> `ui/art/night/vista39.*`, `vista39` in the art list: `cathedral` (the
+   armoured cathedral under the hammer, sorts first: behind the hall), `keep` (a bastion keep), `spire` (a monastery
+   spire).
+4. Slot 4 as the 3D roofs, checked; the browser passes.
+
+### Wave 2 as built
+
+- **Braziers**: the near bastions' parapets carry two witch-fires each (`f`, 2 px in the merlon row, a dark bowl
+  under), 40 px, 0.11 % of near, inside the parapet's span (the one-span rule holds). Lit in the pale violet `lit`.
+- **Night lit** kept `#7c6e9c` (day `#a898c8`), as the coordinator recommended; `theme.test.mjs` keeps it under the
+  flame and not red.
+- **Slot 4** (`#352c40` day, `#16121e` night) kept: in 3D the roofs read as dark violet slate, never brighter than the
+  witch-light.
+- **Landmarks** (`tools/vista39_art/night.mjs`): `cathedral` (44x156: plinth plated, low aisles, a rose window, the
+  great tower flush with the front, a belfry, a plated spire, the hammer), `keep` (36x112, four corner turrets as two
+  runs times two, a witch-fire brazier on the parapet), `spire` (octagonal `T`, two-cell lancets, the witch-light).
+- **Deltas**: no gable on the nave (with a tower over the front, a gable's runs and the tower's cross into a slab);
+  the parapets' merlons are shades (real crenels would grid the whole roof).
+- Proof, tests, shots: the forge plan's "Wave 2 as built".
