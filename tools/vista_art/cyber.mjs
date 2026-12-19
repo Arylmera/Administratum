@@ -204,15 +204,17 @@ function city(name, seed) {
 }
 
 // low: the ground grid under the city's feet: the floor in '1', the feet of far towers sinking into it in '2', the
-// grid's thin lines in the dim slot '5': rows spaced wider toward the viewer, columns every 16 px (544 = 34 x 16, so
-// the seam never cuts), thinned to every other px in the distance. Every pattern periodic in W.
+// grid's thin lines in the dim slot '5': rows spaced wider toward the viewer, columns every 32 px (544 = 17 x 32, so
+// the seam never cuts), thinned to every other or fourth px in the distance. Every pattern periodic in W.
 function low(seed) {
   const r = lcg(seed), [W, H] = SIZES.low, L = new Layer(W, H);
   L.fill(0, 0, W, H, '1');
   const rows = [];
   for (let k = 1; ; k++) { const y = Math.round(2 + 0.95 * k * k); if (y >= H) break; rows.push(y); }
-  for (const y of rows) for (let x = 0; x < W; x++) if (y > 8 || x % 2 === 0) L.set(x, y, '5');
-  for (let x = 0; x < W; x += 16) for (let y = rows[0]; y < H; y++) if (y > 8 || y % 2 === 0) L.set(x, y, '5');
+  // the distance thins a line: every px near, every other px past the third row, every fourth in the far rows
+  const on = (y, t) => (y > 24 ? true : y > 10 ? t % 2 === 0 : t % 4 === 0);
+  for (const y of rows) for (let x = 0; x < W; x++) if (on(y, x)) L.set(x, y, '5');
+  for (let x = 0; x < W; x += 32) for (let y = rows[1]; y < H; y++) if (on(y, y)) L.set(x, y, '5');
   // the feet of the towers, dark over the grid's far rows
   for (let x = 6; x < W - 16;) {
     const bw = int(r, 3, 12), d = int(r, 4, 14);
