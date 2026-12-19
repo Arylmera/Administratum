@@ -315,10 +315,10 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 
 | Sprite | Logical size | Notes | Image |
 |---|---|---|---|
-| <a id="vista-far"></a>`VISTA.far` | 208×60 | Vista, far layer: by day, then by night (windows shown lit); its row 100 sits on the horizon. Source: `ui/art/vista.png` | <img src="xenos/VISTA.far.png" height="160"> |
-| <a id="vista-mid"></a>`VISTA.mid` | 272×70 | Vista, mid layer: by day, then by night (windows shown lit); its row 110 sits on the horizon. Source: `ui/art/vista.png` | <img src="xenos/VISTA.mid.png" height="160"> |
-| <a id="vista-near"></a>`VISTA.near` | 336×80 | Vista, near layer: by day, then by night (windows shown lit); its row 124 sits on the horizon. Source: `ui/art/vista.png` | <img src="xenos/VISTA.near.png" height="160"> |
-| <a id="vista-low"></a>`VISTA.low` | 272×36 | Vista, low layer: by day, then by night (windows shown lit); its row 0 sits on the horizon. Source: `ui/art/vista.png` | <img src="xenos/VISTA.low.png" height="160"> |
-| <a id="vista39-cathedral"></a>`VISTA39.cathedral` | 16×75 | Landmark cathedral (3D only): its views S, E, T, carved as a visual hull (T: the plan). Source: `ui/art/vista39.png` | <img src="xenos/VISTA39.cathedral.png" height="160"> |
-| <a id="vista39-habspire"></a>`VISTA39.habspire` | 12×64 | Landmark habspire (3D only): its views S, E, T, carved as a visual hull (T: the plan). Source: `ui/art/vista39.png` | <img src="xenos/VISTA39.habspire.png" height="160"> |
-| <a id="vista39-manufactorum"></a>`VISTA39.manufactorum` | 24×50 | Landmark manufactorum (3D only): its views S, E, carved as a visual hull (T: the plan). Source: `ui/art/vista39.png` | <img src="xenos/VISTA39.manufactorum.png" height="160"> |
+| <a id="vista-far"></a>`VISTA.far` | 208×60 | Vista, far layer: by day, then by night (windows shown lit); its row 100 sits on the horizon. Source: `ui/art/xenos/vista.png` | <img src="xenos/VISTA.far.png" height="160"> |
+| <a id="vista-mid"></a>`VISTA.mid` | 272×70 | Vista, mid layer: by day, then by night (windows shown lit); its row 110 sits on the horizon. Source: `ui/art/xenos/vista.png` | <img src="xenos/VISTA.mid.png" height="160"> |
+| <a id="vista-near"></a>`VISTA.near` | 336×80 | Vista, near layer: by day, then by night (windows shown lit); its row 124 sits on the horizon. Source: `ui/art/xenos/vista.png` | <img src="xenos/VISTA.near.png" height="160"> |
+| <a id="vista-low"></a>`VISTA.low` | 272×36 | Vista, low layer: by day, then by night (windows shown lit); its row 0 sits on the horizon. Source: `ui/art/xenos/vista.png` | <img src="xenos/VISTA.low.png" height="160"> |
+| <a id="vista39-monolith"></a>`VISTA39.monolith` | 11×59 | Landmark monolith (3D only): its views S, E, carved as a visual hull (T: the plan). Source: `ui/art/xenos/vista39.png` | <img src="xenos/VISTA39.monolith.png" height="160"> |
+| <a id="vista39-ringgate"></a>`VISTA39.ringgate` | 36×42 | Landmark ringgate (3D only): its views S, E, carved as a visual hull (T: the plan). Source: `ui/art/xenos/vista39.png` | <img src="xenos/VISTA39.ringgate.png" height="160"> |
+| <a id="vista39-spire"></a>`VISTA39.spire` | 15×76 | Landmark spire (3D only): its views S, E, T, carved as a visual hull (T: the plan). Source: `ui/art/xenos/vista39.png` | <img src="xenos/VISTA39.spire.png" height="160"> |
