@@ -10,7 +10,8 @@ const { VISTA, loadAllArt } = await import('./sprites.js');
 await loadAllArt();
 setTheme('tier2');
 const V3 = await import('./vista3d.js');
-const { FIELD, SEA, texelOf, MAXW, INSIDE, centreOf, seaOf, towersOf, poolOf, fieldOf, boxesOf, codesOf, spireOf, vistaEye, innerOf, inksAt, lowColour, cityOf } = V3;
+const { FIELD, SEA, texelOf, MAXW, INSIDE, centreOf, seaOf, towersOf, poolOf, fieldOf, boxesOf, codesOf, spireOf, vistaEye, innerOf, inksAt, lowColour, cityOf, LAND, landmarksOf, landBoxesOf, clearOf } = V3;
+const { VISTA39 } = await import('./sprites.js');
 
 const HU = 700, HV = 500, Rh = Math.hypot(HU, HV) / 2;
 assert.ok(VISTA.far && VISTA.mid && VISTA.near && VISTA.low, 'the base vista has its four layers (the fixture reaches every layer)');
@@ -185,6 +186,57 @@ assert.ok(poolOf().length >= 5, 'the base art gives a pool of towers');
   T.vista3d = 'none'; assert.equal(cityOf(), 'none');
   T.vista3d = 'rings'; assert.equal(cityOf(), 'towers', 'anything else: towers');
   delete T.vista3d;
+}
+
+// ---- the landmarks (D15, plan 2026-12-19-vista-landmarks.md) -------------------------------------------------------
+// L1: placed deterministically round the hall, each wholly outside the abyss and inside the field, its S face toward
+// the hall
+const lands = landmarksOf(HU, HV);
+assert.deepEqual(lands.map(l => l.name), ['cathedral', 'habspire', 'manufactorum'], 'the base landmarks, in name order');
+assert.deepEqual(landmarksOf(HU, HV), lands, 'the same places twice');
+for (const l of lands) {
+  const r = Math.hypot(l.x, l.z);
+  assert.ok(r - l.R > seaOf(HU, HV).abyss[1], `${l.name}: wholly outside the abyss under the hall (${((r - l.R) / Rh).toFixed(2)} Rh)`);
+  assert.ok(r - l.R > FIELD.inner * Rh, `${l.name}: outside the field's inner ring`);
+  assert.ok(r + l.R < FIELD.outer * Rh, `${l.name}: inside the field`);
+  const n = [[0, 1], [1, 0], [0, -1], [-1, 0]][l.turn]; // S's normal after the turn
+  assert.ok(-(n[0] * l.x + n[1] * l.z) / r > Math.SQRT1_2 - 1e-9, `${l.name}: its S face toward the hall`);
+  assert.ok(l.H > 2.5 * Rh && l.H < 5 * Rh, `${l.name}: ${(l.H / Rh).toFixed(2)} Rh tall, scaled to the hall`);
+}
+// L2: the landmarks' boxes: kind 3, a code of the view's chars, on the sea or above, flat (no thickness on one axis),
+// each inside its landmark's footprint and height; within the frame's budget
+const LB = landBoxesOf(HU, HV), nL = LB.length / 12, P0 = centreOf(HU, HV);
+assert.ok(nL > 500 && nL < 6000, `${nL} landmark boxes, within the budget`);
+for (let i = 0; i < nL; i++) {
+  const b = LB.subarray(12 * i, 12 * i + 12);
+  assert.equal(b[10], 3, 'kind 3'); assert.ok([1, 2, 3, 4, 5].includes(b[6]), `code ${b[6]}`);
+  assert.equal([b[3], b[4], b[5]].filter(v => v === 0).length, 1, 'a face: no thickness on exactly one axis');
+  assert.ok(b[1] >= P0[1] - 1e-3, 'on the sea or above (Float32)');
+  const l = lands[b[11] - 2000], cx = b[0] + b[3] / 2 - P0[0] - l.x, cz = b[2] + b[5] / 2 - P0[2] - l.z;
+  assert.ok(Math.hypot(cx, cz) <= l.R + 1e-3 && b[1] + b[4] <= P0[1] + l.H + 1e-3, `${l.name}: its box inside its footprint and height`);
+}
+assert.ok([...Array(nL).keys()].some(i => LB[12 * i + 6] === 5), 'some windows');
+// L3: the field cleared under them: no tower box's footprint meets a landmark's
+{
+  const field = fieldOf(HU, HV), kept = clearOf(field, lands, HU, HV), b = boxesOf(HU, HV, kept);
+  assert.ok(kept.length < field.length && kept.length > field.length - 40, `a few spots cleared (${field.length - kept.length})`);
+  for (let i = 0; i < b.length / 12; i++) for (const l of lands) {
+    const x = b[12 * i] - P0[0], z = b[12 * i + 2] - P0[2], w = b[12 * i + 3], d = b[12 * i + 5];
+    const nx = Math.max(x, Math.min(l.x, x + w)), nz = Math.max(z, Math.min(l.z, z + d)); // the box's nearest point to the landmark's axis
+    assert.ok(Math.hypot(nx - l.x, nz - l.z) > l.R, `a tower box inside ${l.name}'s footprint`);
+  }
+}
+// L4: the landmarks never hide the hall: the vista is seen from an eye never further out than INSIDE x the field's inner
+// radius (vistaEye), and the hall is drawn after the depth clear; so a landmark wholly beyond that eye can never stand
+// between it and the hall, at the default pitch or any other. (A sight-line test from the first views was tried first:
+// it stayed green with landmarks three times as tall, vacuous by this same bound.)
+for (const l of lands) assert.ok(Math.hypot(l.x, l.z) - l.R > INSIDE * innerOf(HU, HV), `${l.name}: beyond the farthest eye the vista is seen from`);
+// L5: a world with no landmarks: none placed, no box
+{
+  const keep = { ...VISTA39 };
+  for (const k of Object.keys(VISTA39)) delete VISTA39[k];
+  assert.deepEqual(landmarksOf(HU, HV), []); assert.equal(landBoxesOf(HU, HV).length, 0);
+  Object.assign(VISTA39, keep);
 }
 
 // ---- hall3d.js: the backdrop in the real draw(), on a recording fake WebGL2 ----
