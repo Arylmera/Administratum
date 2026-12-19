@@ -56,12 +56,11 @@ const VISTA_KEYS = ['1', '2', '3', '4', 'deep', 'haze', 'lit', 'sky'];
 const HEX = /^#[0-9a-f]{6}$/;
 const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const luma = h => { const [r, g, b] = rgbOf(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-assert.equal(tier.ink.vistaDay.lit, '#e9e2c4');
-assert.deepEqual(tier.ink.vistaNight.sky, ['#0b0d14', '#1d2029']);
-// Night keeps Ordo Administratum's vista inks under a lavender flame no brighter than them: its own
-// vista inks come with the phase 2 palette. The set is exact, so a theme that newly breaks the rule, or one fixed,
-// turns this red.
-const OUTSHINE = new Set(['night']), outshine = new Set();
+assert.equal(tier.ink.vistaDay.lit, '#c4974f');
+assert.deepEqual(tier.ink.vistaNight.sky, ['#030407', '#0b0d13']);
+// No theme's flame is outshone since the darker inks (2026-12-19; Night was the exception before). Kept exact, so
+// a theme that newly breaks the rule turns this red.
+const OUTSHINE = new Set(), outshine = new Set();
 for (const id of Object.keys(THEMES)) {
   const t = resolve(THEMES[id]);
   for (const v of ['vistaDay', 'vistaNight']) {

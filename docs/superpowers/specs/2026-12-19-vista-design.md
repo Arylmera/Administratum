@@ -69,7 +69,8 @@ The theme gives two objects, `ink.vistaDay` and `ink.vistaNight`, each holding:
 
 All values `#rrggbb` (checked by `themepack.js`). Two keys, not five, so a night never gets the day's sky.
 
-**Restraint (art direction).** The day sky is a low-saturation overcast. Every layer gets some haze, `near`
+**Restraint (art direction).** The vista is dark at every hour (user, 2026-12-19, after seeing phase 1): the day is a
+smoggy dusk (a brown-grey sky, an ochre glow at the horizon), the night near black. Every layer gets some haze, `near`
 included (at least 0.25); `far` the most. At night at most about 2 % of the `w` pixels are lit, dimmer than the hall's
 flame (`theme.js` flame `#f0a83c`). **No red light** in the vista: red belongs to the beacon and the petitions.
 
