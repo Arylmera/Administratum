@@ -53,7 +53,7 @@ export class VoxBuf {
   bill(map, u, v, z, id = 0, dz, name) {
     const glows = name === undefined || LIT.test(name);
     puff(this, map, u - (map[0].length >> 1), v, z, 2, id, glows);
-    if (glows) this.lights.push([u, z + map.length * 0.7, v]);
+    if (glows) this.lights.push([u, z + map.length * 0.7, v, map]); // the light in its own pixels' colour (meshOf)
   }
   outline() {}
 }
@@ -360,9 +360,11 @@ const AXES = [[0, 1, 2], [0, 1, 2], [1, 0, 2], [1, 0, 2], [2, 0, 1], [2, 0, 1]];
 const STEP = [2048 * 16384, -2048 * 16384, 16384, -16384, 1, -1]; // vkey's change one cell along each of DIRS
 // The voxels of bufs ([{ b, ox, oy, oz }]: u + ox, v + oy, z + oz) meshed: colourOf(voxel) -> [r, g, b] (0..1) or null
 // (left out), asked once a colour character (a voxel's c: the colour must follow from it alone). No bottom faces at
-// z = -1 (a floor's underside). -> { data: Float32Array, n: quads, faces, voxels, lights }
+// z = -1 (a floor's underside). -> { data: Float32Array, n: quads, faces, voxels, lights, tints }
+// A buffer's light [u, z, v, map?, k?]: lights its glowing pixels' colour (tintOf), k times; tints: its colour (3 floats a
+// light, as lights' positions).
 export function meshOf(bufs, colourOf) {
-  const cols = [], colIx = new Map(), byChar = new Map(), grid = new Map(), lights = [];
+  const cols = [], colIx = new Map(), byChar = new Map(), grid = new Map(), lights = [], tints = [];
   for (const { b, ox = 0, oy = 0, oz = 0 } of bufs) {
     for (const p of b.vox.values()) {
       const kind = p.kind === 'pane' ? 2 : p.kind ? 1 : 0, chk = `${kind}${p.c}`;
@@ -375,7 +377,7 @@ export function meshOf(bufs, colourOf) {
       }
       if (i >= 0) grid.set(vkey(p.u + ox, p.v + oy, p.z + oz), i);
     }
-    for (const [u, z, v] of b.lights) lights.push(u + ox + 0.5, z + oz, v + oy + 0.5);
+    for (const [u, z, v, map, k = 1] of b.lights) { lights.push(u + ox + 0.5, z + oz, v + oy + 0.5); tints.push(...tintOf(map, colourOf).map(x => x * k)); }
   }
   // the cells as flat arrays: key, GL x (u), y (z), z (v), colour
   const N = grid.size, K = new Float64Array(N), P = new Int32Array(3 * N), C = new Int32Array(N);
@@ -408,5 +410,21 @@ export function meshOf(bufs, colourOf) {
       }
     }
   });
-  return { data: new Float32Array(out), n: out.length / 11, faces, voxels: grid.size, lights };
+  return { data: new Float32Array(out), n: out.length / 11, faces, voxels: grid.size, lights, tints };
+}
+// A light's colour (0..1): the mean of its art's pixels (map: rows; the outline 'k' and transparent '.' left out) as
+// colourOf gives them, as bright as FLAME (the candles' orange the 3D view always lit with: luminance kept, the hue
+// the light's own, no channel over 1); FLAME itself when it has no map or no coloured pixel.
+export const FLAME = [1, 0.62, 0.30];
+const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+export function tintOf(map, colourOf) {
+  const m = [0, 0, 0]; let n = 0;
+  for (const row of map ?? []) for (const c of row) {
+    if (c === '.' || c === 'k') continue;
+    const rgb = colourOf({ c, kind: true }); if (!rgb) continue;
+    m[0] += rgb[0]; m[1] += rgb[1]; m[2] += rgb[2]; n++;
+  }
+  if (!n || lum(m) <= 0) return FLAME;
+  const t = m.map(x => x * lum(FLAME) / lum(m)), top = Math.max(...t);
+  return top > 1 ? t.map(x => x / top) : t;
 }

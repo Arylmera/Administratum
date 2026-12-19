@@ -36,7 +36,7 @@ import { settings } from './settings.js';
 import { vistaOn, windowInk } from './vista.js';
 import { FIELD, texelOf, centreOf, seaOf, vistaEye, innerOf, inksAt, codesOf, slotsOf, boxesOf, spireOf, pillarOf, terrainOf, cityOf, fieldOf, landmarksOf, landBoxesOf, clearOf, skyOf, starAt, SKY_N } from './vista3d.js';
 
-const MAXL = 64;
+const MAXL = 96; // the lights a frame sends (lp, lc: 2 x 96 vec3, under WebGL2's 224 fragment uniform vectors): a desk has two (its flame, its slate)
 const WALL_Z = () => 2 * WALL; // isohall.js roomPlan Z: the walls' height (art px)
 const FOV = 0.7; // the camera's vertical field of view (rad)
 const ADEPT_FIG = 1.1; // an adept's scale (vox3d.js FIG the scribes'): at FIG it stood a barrel over its console
@@ -44,19 +44,22 @@ const ADEPT_FIG = 1.1; // an adept's scale (vox3d.js FIG the scribes'): at FIG i
 // art's last LAP rows are its legs (the 39° view lifts the art 4 px over the floor: the row over them on a seat 12
 // high); SEAT: a throne with no seat under him (seatOf null), as the base art's
 const SEAT_V = 14, LAP = 8, SEAT = { seat: 12, front: SEAT_V };
-// The light on a surface (its colour vc, normal vn, world point wp) for the voxels and the floor alike: the sun and the
-// sky by day, the moon and every flame (lp, nl of them) by night. kind: 0 plain, 1 glows, 2 a window pane.
-const LIGHT = `uniform vec3 sun; uniform float night; uniform int nl; uniform vec3 lp[${MAXL}];
+// The light on a surface (its colour vc, normal vn, world point wp) for the voxels and the floor alike (hallLight: the
+// uniforms' values): by day the sun and the sky, the sky's part tinted by the world (skyT); by night the ambient (amb,
+// the world's night haze), a figure's fill (fill, where fig is 1: a figure is never black) and every light (lp, nl of
+// them: a flame, a screen) in its own colour (lc). kind: 0 plain, 1 glows, 2 a window pane.
+const LIGHT = `uniform vec3 sun; uniform vec3 skyT; uniform float night; uniform vec3 amb; uniform vec3 fill; uniform float fig;
+uniform int nl; uniform vec3 lp[${MAXL}]; uniform vec3 lc[${MAXL}];
 vec3 lit(vec3 vc, vec3 vn, vec3 wp, float kind) {
   float d = max(dot(vn, sun), 0.0), sky = 0.5 + 0.5 * vn.y;
-  vec3 day = vc * (0.42 * sky + 0.30 + 0.55 * d);
+  vec3 day = vc * (skyT * (0.42 * sky + 0.30) + 0.55 * d);
   if (kind > 1.5) day = vc * 1.3; // a window pane, lit from outside
   if (night <= 0.0) return day;
-  vec3 L = vec3(0.05, 0.06, 0.10) * (0.6 + 0.4 * sky); // moonlight
+  vec3 L = amb * (0.6 + 0.4 * sky) + fig * fill;
   for (int i = 0; i < ${MAXL}; i++) {
     if (i >= nl) break;
     vec3 r = lp[i] - wp; float dist = length(r);
-    L += vec3(1.0, 0.62, 0.30) * (0.25 + 0.75 * max(dot(vn, r / dist), 0.0)) * 0.9 / (1.0 + dist * dist / 500.0);
+    L += lc[i] * (0.25 + 0.75 * max(dot(vn, r / dist), 0.0)) * 0.9 / (1.0 + dist * dist / 500.0);
   }
   vec3 dark = kind > 1.5 ? vc * 0.22 + vc * L : kind > 0.5 ? vc * 1.25 : vc * L;
   return mix(day, dark, night);
@@ -422,6 +425,65 @@ export function roomOf(hall) {
   return { b, feet };
 }
 const SUN = (s => s.map(x => x / Math.hypot(...s)))([0.45, 0.8, 0.35]); // the sun's direction (GL world, normalised)
+// The hall's light (LIGHT's uniforms), from its world (round three, D25: "the world tints the hall"):
+//   amb    the night's ambient: AMB luminance (was a moon of 0.06), its hue the moon's blue toward the world's night
+//          haze by NIGHT_TINT; under Plates (no world drawn) the moon's
+//   fill   a figure's own night light (neutral): what its ambient leaves short of FIG_LUM on its art (the world's scribe,
+//          front frame: mean luminance 0..255), within FILL: a scribe with no lamp near is never black, and no
+//          brighter in a pale world than Ordo Administratum's by its candles
+//   skyT   the day sky's part tinted toward the day haze by DAY_TINT (less where its channels would part by more than
+//          CAST), its luminance kept: a tint, not a cast
+//   sun    turned toward the world's largest sky body by TURN degrees at most (the faces the first view sees keep 0.9
+//          of their light), as high as today's; under Plates, or with no body, today's
+export const AMB = 0.07, NIGHT_TINT = 0.5, FIG_LUM = 8, FILL = [0.04, 0.25], DAY_TINT = 0.25, CAST = 1.12, TURN = 25, SCREEN = 0.25;
+const lumOf = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const hueOf = c => { const l = lumOf(c); return c.map(x => x / l); }; // luminance 1
+const MOON = hueOf([0.05, 0.06, 0.10]);
+let lightKey = '', lightBodies = null, light0 = null;
+export function hallLight() {
+  const world = vistaOn() && T.ink?.vistaDay && T.ink?.vistaNight, k = `${T.id}:${T.gen}:${!!world}`;
+  if (k === lightKey && lightBodies === SKY.bodies) return light0;
+  lightBodies = SKY.bodies;
+  const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t), haze = h => hueOf(rgb(h).map(x => x / 255));
+  const amb = (world ? hueOf(mix(MOON, haze(T.ink.vistaNight.haze), NIGHT_TINT)) : MOON).map(x => x * AMB);
+  let sl = 0, sn = 0;
+  for (const row of SCRIBE39.S?.[0] ?? []) for (const c of row) if (c !== '.' && T.px[c]) { sl += lumOf(rgb(T.px[c])); sn++; }
+  const f = Math.max(FILL[0], Math.min(FILL[1], FIG_LUM / (sn ? sl / sn : 40) - 0.8 * lumOf(amb))); // 0.8: a face's ambient (LIGHT: sky 0.5)
+  let skyT = [1, 1, 1];
+  if (world) for (let t = DAY_TINT; t > 0.01; t *= 0.8) { // a strong haze (Orbital's blue) tints less: CAST at most
+    skyT = hueOf(mix([1, 1, 1], haze(T.ink.vistaDay.haze), t));
+    if (Math.max(...skyT) / Math.min(...skyT) <= CAST) break;
+  }
+  let sun = SUN;
+  const b = world && [...SKY.bodies].sort((p, q) => q.rows.length * q.rows[0].length - p.rows.length * p.rows[0].length)[0];
+  if (b) {
+    const a0 = Math.atan2(SUN[0], -SUN[2]), d = (((b.az * Math.PI / 180 - a0) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+    const a = a0 + Math.max(-TURN, Math.min(TURN, d * 180 / Math.PI)) * Math.PI / 180, h = Math.hypot(SUN[0], SUN[2]);
+    sun = [Math.sin(a) * h, SUN[1], -Math.cos(a) * h];
+  }
+  lightKey = k;
+  return light0 = { amb, fill: [f, f, f], skyT, sun };
+}
+// A face sheet's screens (faces.js sheetOf: a recess or a box detail named screen or monitor), each a dim light (SCREEN)
+// 2 px before its glass's middle in its glass's colours: [u, z, v, map, k] as VoxBuf.lights (vox3d.js meshOf).
+export function screensOf(s) {
+  const out = [], is = n => /screen|monitor/.test(n ?? ''), crop = (m, x, y, w, h) => m.slice(y, y + h).map(r => r.slice(x, x + w));
+  const recesses = (list, map, [x, y, , h], U, Z, front) => { for (const r of list ?? []) if (is(r.name)) {
+    const [rx, ry, rw, rh] = r.rect;
+    out.push([U + rx - x + rw / 2, Z + h - (ry - y) - rh / 2, front + 2, crop(map, rx - x, ry - y, rw, rh), SCREEN]);
+  } };
+  if (s.front) recesses(s.recess, s.front, s.rect, s.x0, 0, s.d);
+  const walk = p => {
+    if (p.kind === 'box') {
+      const w = p.map[0].length, h = p.map.length;
+      if (is(p.name)) out.push([p.u + w / 2, p.z + h / 2, p.v + p.d + 2, p.map, SCREEN]);
+      else recesses(p.recess, p.map, p.rect, p.u, p.z, p.v + p.d);
+    }
+    for (const q of p.parts ?? []) walk(q);
+  };
+  for (const p of s.details ?? []) walk(p);
+  return out;
+}
 const ROT = { S: 0, E: 1, N: 2, W: 3 }; // a figure facing +v (S), turned to face +u (E), -v (N), -u (W)
 const colourOf = (pal, over) => p => { const hex = over?.[p.c] ?? pal[p.c]; if (!hex) return null; const c = rgb(hex); return [c[0] / 255, c[1] / 255, c[2] / 255]; };
 
@@ -463,7 +525,8 @@ export function makeHall3D(canvas) {
   }
   gl.linkProgram(fprog);
   if (!gl.getProgramParameter(fprog, gl.LINK_STATUS)) throw new Error(`hall3d floor: ${gl.getProgramInfoLog(fprog)}`);
-  const fu = Object.fromEntries(['lift', 'plates', 'mvp', 'size', 'night', 'sun', 'nl', 'lp'].map(n => [n, gl.getUniformLocation(fprog, n)]));
+  const LU = ['sun', 'skyT', 'night', 'amb', 'fill', 'fig', 'nl', 'lp', 'lc']; // LIGHT's uniforms, in both programs
+  const fu = Object.fromEntries(['lift', 'plates', 'mvp', 'size', ...LU].map(n => [n, gl.getUniformLocation(fprog, n)]));
   const fvao = gl.createVertexArray(), fbuf = gl.createBuffer(), ftex = gl.createTexture(), ptex = gl.createTexture();
   gl.bindVertexArray(fvao); gl.bindBuffer(gl.ARRAY_BUFFER, fbuf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0]), gl.STATIC_DRAW);
@@ -544,7 +607,7 @@ export function makeHall3D(canvas) {
   }
 
   const backdrop = makeBackdrop3D(gl);
-  const U = n => gl.getUniformLocation(prog, n), u = { mvp: U('mvp'), off: U('off'), rot: U('rot'), scl: U('scl'), sun: U('sun'), night: U('night'), nl: U('nl'), lp: U('lp') };
+  const U = n => gl.getUniformLocation(prog, n), u = Object.fromEntries(['mvp', 'off', 'rot', 'scl', ...LU].map(n => [n, U(n)]));
 
   // a mesh on the GPU: its own buffer and vertex array (11 floats an instance, vox3d.js meshOf)
   function upload(m) {
@@ -552,7 +615,7 @@ export function makeHall3D(canvas) {
     gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, m.data, gl.STATIC_DRAW);
     for (const [loc, n, o] of [[0, 3, 0], [1, 3, 12], [2, 1, 24], [3, 4, 28]]) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 44, o); gl.vertexAttribDivisor(loc, 1); }
     gl.bindVertexArray(null);
-    return { vao, buf, n: m.n, lights: m.lights };
+    return { vao, buf, n: m.n, lights: m.lights, tints: m.tints };
   }
   const drop = m => { if (m) { gl.deleteBuffer(m.buf); gl.deleteVertexArray(m.vao); } };
 
@@ -603,7 +666,9 @@ export function makeHall3D(canvas) {
     let m = furn.get(kind);
     if (!m) {
       const b = new VoxBuf();
-      build39(b, placeOf(kind, { x: 0, y: 0 }).k.s, 0, 0, 1);
+      const s = placeOf(kind, { x: 0, y: 0 }).k.s;
+      build39(b, s, 0, 0, 1);
+      b.lights.push(...screensOf(s)); // its screens: dim lights (its flames are lights already: vox3d.js bill)
       furn.set(kind, m = upload(meshOf([{ b }], colourOf(T.px))));
     }
     return m;
@@ -723,7 +788,7 @@ export function makeHall3D(canvas) {
 
   const draws = [];
   const ONE = [1, 1, 1]; // a draw's scale: the meshes as built (a carved figure's: figure)
-  function put(m, x, y, z, rot = 0, scl = ONE) { if (m?.n) draws.push({ m, x, y, z, rot, scl }); }
+  function put(m, x, y, z, rot = 0, scl = ONE, fig = 0) { if (m?.n) draws.push({ m, x, y, z, rot, scl, fig }); } // fig: a figure (LIGHT's fill)
 
   // the camera's projection x view at distance dist (aspect a), round cam.target at cam.yaw and cam.pitch; near and far
   // by the distance: a fixed near of 4 left the far floor some 0.02 art px of depth precision
@@ -757,10 +822,11 @@ export function makeHall3D(canvas) {
     }
     cam.hall = hk;
     draws.length = 0;
-    const lights = [];
+    const lights = [], tints = []; // the lights' positions and colours (3 floats each)
+    const lit = (m, u0, v0) => { for (let i = 0; i < m.lights.length; i += 3) lights.push(m.lights[i] + u0, m.lights[i + 1], m.lights[i + 2] + v0); tints.push(...m.tints); };
     const r = roomMesh(hall, day);
     floorDecal(view, actors, now, r);
-    put(r, 0, 0, 0); lights.push(...r.lights);
+    put(r, 0, 0, 0); lit(r, 0, 0);
     const t0 = cam.target, cp0 = Math.cos(cam.pitch), ex = t0[0] + cam.dist * cp0 * Math.sin(cam.yaw), ez = t0[2] + cam.dist * cp0 * Math.cos(cam.yaw);
     if (ez > 0) { put(r.north, 0, 0, 0); put(r.panes, 0, 0, 0); } // the camera south of the north wall: inside the hall's side of it
     if (ex > 0) put(r.west, 0, 0, 0);
@@ -771,10 +837,10 @@ export function makeHall3D(canvas) {
     for (const d of view.desks ?? []) {
       const kind = S.kindOf(d), p = placeOf(kind, d), m = furniture(kind);
       put(m, p.u0, 0, p.v0); desks.set(d.id, p); feet.push(p.foot);
-      if (d.id) for (let i = 0; i < m.lights.length; i += 3) lights.push(m.lights[i] + p.u0, m.lights[i + 1], m.lights[i + 2] + p.v0);
+      if (d.id) lit(m, p.u0, p.v0); // a manned desk's candle and slate
     }
-    for (const c of view.consoles ?? []) { const p = placeOf('console', c); put(furniture('console'), p.u0, 0, p.v0); desks.set(c.id, p); feet.push(p.foot); }
-    for (const spots of view.computers?.values() ?? []) { const p = placeOf('roomcog', S.computerAt(spots[0])); put(furniture('roomcog'), p.u0, 0, p.v0); feet.push(p.foot); }
+    for (const c of view.consoles ?? []) { const p = placeOf('console', c), m = furniture('console'); put(m, p.u0, 0, p.v0); desks.set(c.id, p); feet.push(p.foot); if (c.id) lit(m, p.u0, p.v0); }
+    for (const spots of view.computers?.values() ?? []) { const p = placeOf('roomcog', S.computerAt(spots[0])), m = furniture('roomcog'); put(m, p.u0, 0, p.v0); feet.push(p.foot); lit(m, p.u0, p.v0); }
     // the links, and a working Suzerain's pulse down each (scene.js pulseAt), a glowing bead on the cable's top
     const runs = S.linkRuns(view.desks ?? [], actors);
     if (runs.length) put(linksMesh(runs), 0, 0, 0);
@@ -783,7 +849,7 @@ export function makeHall3D(canvas) {
       if (hit) put(pulseMesh(), Math.round(2 * hit[0]), 2, Math.round(2 * (hit[1] - WALL)));
     }
     const mg = magosMesh(hall);
-    if (mg) put(mg, mg.u, 0, mg.v, 0);
+    if (mg) put(mg, mg.u, 0, mg.v, 0, ONE, 1);
     const spots = [];
     for (const a of actors.values()) {
       if (a.leaving) continue;
@@ -800,7 +866,7 @@ export function makeHall3D(canvas) {
       const hu = turned ? m.hv : m.hu, hv = turned ? m.hu : m.hv;
       const bed = a.pose === 'nap' && benchUnder(x, z, hv, r.feet); // a nap: on the bench, not a table beside it
       if (!p && !bed && a.pose !== 'walk') [x, z] = standOff(x, z, hu, hv, feet);
-      put(m, Math.round(x), bed ? bed.z1 : 0, Math.round(z), ROT[face], m.scl);
+      put(m, Math.round(x), bed ? bed.z1 : 0, Math.round(z), ROT[face], m.scl, 1);
       spots.push({ a, x: Math.round(x), z: Math.round(z) });
     }
 
@@ -813,10 +879,15 @@ export function makeHall3D(canvas) {
     const mvp = viewOf(cam.dist, W / H);
     last = { mvp, W, H, spots };
     gl.uniformMatrix4fv(u.mvp, false, mvp);
-    const n = Math.min(MAXL, lights.length / 3), lp = n && new Float32Array(lights.slice(0, 3 * n));
-    const light = U => { gl.uniform3f(U.sun, SUN[0], SUN[1], SUN[2]); gl.uniform1f(U.night, night); gl.uniform1i(U.nl, n); if (n) gl.uniform3fv(U.lp, lp); };
+    const n = Math.min(MAXL, lights.length / 3), lp = n && new Float32Array(lights.slice(0, 3 * n)), lc = n && new Float32Array(tints.slice(0, 3 * n)), L = hallLight();
+    const light = U => {
+      gl.uniform3fv(U.sun, L.sun); gl.uniform3fv(U.skyT, L.skyT); gl.uniform3fv(U.amb, L.amb); gl.uniform3fv(U.fill, L.fill);
+      gl.uniform1f(U.night, night); gl.uniform1f(U.fig, 0); gl.uniform1i(U.nl, n); if (n) { gl.uniform3fv(U.lp, lp); gl.uniform3fv(U.lc, lc); }
+    };
     light(u);
+    let fig = 0;
     for (const d of draws) {
+      if (d.fig !== fig) gl.uniform1f(u.fig, fig = d.fig);
       gl.uniform3f(u.off, d.x, d.y, d.z); gl.uniform1i(u.rot, d.rot); gl.uniform3f(u.scl, d.scl[0], d.scl[1], d.scl[2]);
       gl.bindVertexArray(d.m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, d.m.n);
     }
