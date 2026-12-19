@@ -35,14 +35,20 @@ planet low in the sky, far stations. No city and no ground (`vista3d: "none"`).
   utility craft; low, the station's own lower girder across the layer (periodic in 544), the void under it. Nothing
   stands on a ground. 'f' only for engine glows and beacons.
 - **Sky** (the `sky` export, merged by `tools/vista_art.mjs` since d812251): an Earth 128 px (ocean '5', cloud '6',
-  land '7', a curved terminator, the dark side in '1'), `x 0.72, up 52, az 160, el 12`; a moon 14 px, `x 0.2, up 150,
-  az 230, el 34`; stars at density 0.003.
+  land '7', a curved terminator, a thin night crescent in '1' under the atmosphere's rim in '5', so the disc reads
+  round), `x 0.72, up 52, az 312, el 10`: in 3D it stands in the first view's bearing (yaw 0.55 looks toward az 328),
+  left of the cruiser, and shows once the camera is tilted level; a moon 14 px, `x 0.2, up 150, az 230, el 34`; stars at
+  density 0.003.
 - **Inks**: space near black, a faint blue nebula glow at the horizon (`sky[1]`) so the stations read as silhouettes;
   slots 1 to 3 darker than the haze (the gate), slot 4 the sunlit edges, slots 5 to 7 the planet, the same slots by day
   and night. `vista3d: "none"`.
 - **Landmarks** (`tools/vista39_art/orbital.mjs`): cruiser (S, E, N with lit engines, T wedge plan), ring (a torus by
   its T plan, hub, masts), spar (a truss mast with module arms at three heights, solar wings, a beacon). They **float**:
-  their views keep clear bottom rows (40 to 62), so the carved hull starts that high above the sea. No mechanism change.
+  their views keep clear bottom rows (cruiser 18, ring 17, spar 10), so the carved hull starts that high above the sea.
+  No mechanism change. They were first drawn at the hall's height (40 to 62 rows up); at the spec's judging pitch
+  (0.75) that left the default view with the hall alone over the sea, so each is lowered (`lower`: cruiser 40, ring and
+  spar 30). The cruiser behind the hall now reaches into the default frame, its keel flat and its prow sloping up to the
+  deck (seen from above, not a stepped underside); at a pitch near 0.25 the hall hides it but for its mast.
 - **Window** (coordinator Q2 a): the walls art is unchanged. The porthole keeps its own Earth; the glass silhouette
   darkens that Earth where the mid and near stations stand behind it (checked in the browser: 36 to 192 glass px
   covered per window). `windowVistaDay` / `windowVistaNight` were not needed.
@@ -67,17 +73,27 @@ correct; the perturbation had to cross the limit.
 
 Whole suite: 63 test files (`ui/*.test.mjs`, `orca-plugin/*.test.mjs`), 63 passed.
 
+### Seen in the browser (port 8163, `tools/preview.html`, `ui/sprites.html`)
+
+Flat day and night (the windows: the porthole's own Earth, darkened by the stations behind it), 39° day and night (the
+corners: the stations against the horizon glow, the ring, the Earth, the moon, the stars), 3D day at the default pitch
+(only the cruiser's prow over the hall, the rest the dark sea), at pitch 0.3 toward each landmark, level toward the
+Earth, 3D night (the cruiser). The pilot beside it: 39° day, 3D day, flat night. Not seen: the flat view's margins
+(the window was never wider than the scene at the default scale), the moving parts (smog, lights) at length.
+
 ### Deltas from the spec
 
 - The planet is an Earth, not "a banded or cratered world", so it agrees with the porthole's Earth and the theme's
   "Low Earth Orbit" (coordinator Q2 a).
 - A floating landmark is open underneath (`ui/vista3d.js` `landBoxesOf` draws no underside). The default camera looks
   down and never shows it.
-- In 3D the void below the horizon is the haze sea, a flat near-black blue: the stars show only above the horizon (the
-  sky pass). Looking down, there are no stars under the station.
 
-### Open questions
+### Open questions (for the coordinator)
 
-- In 3D, the Earth looks taller than it is wide at a low pitch (the sky body's projection); the mechanism's, not the
-  art's.
+- **The 3D void (a mechanism gap).** Under `vista3d: "none"` the view below the horizon is the haze sea, a flat
+  near-black blue, and the stars show only above the horizon (the sky pass). At the default pitch 0.75 the user sees the
+  hall over that flat sea, the cruiser's prow at the top edge, no star. Space looking down should have stars: the sea
+  would need the star field too (or no sea under "none"). Not in my write set (`ui/hall3d.js`, `ui/vista3d.js`).
+- **The landmarks' height.** Lowered so one shows at the default pitch; the cost is that the hall hides the cruiser at a
+  pitch near 0.25. The other choice is to let them float at the hall's height and show only when the camera is tilted.
 - The night share of lit windows (D20) is left to the user's eye.

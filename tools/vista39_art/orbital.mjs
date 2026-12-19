@@ -78,9 +78,10 @@ function cruiser() {
     const half = j > 50 ? 12 * (1 - (j - 50) / 44) : 12;
     return Math.abs(u + 0.5 - U / 2) <= half;
   });
-  // E: its columns run toward -v: column 0 the bow (south), V-1 the stern. The hull rises from the bow's point.
+  // E: its columns run toward -v: column 0 the bow (south), V-1 the stern. The deck rises from the bow's point over a flat
+// keel line (seen from above, the default camera sees a sloping prow, not a stepped underside).
   for (let x = 0; x < V; x++) {
-    const h = x < 40 ? 3 + Math.round((x / 40) * 13) : 16, z0 = 60 + Math.round((16 - h) / 2);
+    const h = x < 40 ? 3 + Math.round((x / 40) * 13) : 16, z0 = 60; // a flat keel line, the prow sloping up to the deck
     E.fill(x, x, z0, z0 + h - 1, '2'); E.set(x, z0 + h - 1, '4'); E.set(x, z0, '1');
   }
   for (let x = 44; x < V; x += 12) E.fill(x, x, 61, 74, '1'); // armour seams
@@ -101,4 +102,9 @@ function cruiser() {
   return { 'cruiser S': S.rows(), 'cruiser E': E.rows(), 'cruiser N': N.rows(), 'cruiser T': T };
 }
 
-export default () => ({ ...cruiser(), ...ring(), ...spar() });
+// Lower a landmark by n rows (its views' bottom rows are clear, so it still floats): the default 3D camera (pitch 0.75)
+// looks down past the horizon, so a landmark floating at the hall's height stays above its frame; lowered, the cruiser
+// behind the hall reaches into it. The plan T is a plan: unchanged. Lowest ink after it: cruiser row 18, ring 17, spar 10.
+const lower = (views, n) => Object.fromEntries(Object.entries(views).map(([k, v]) => [k, k.endsWith(' T') ? v : [...Array(n).fill('.'.repeat(v[0].length)), ...v.slice(0, v.length - n)]]));
+
+export default () => ({ ...lower(cruiser(), 40), ...lower(ring(), 30), ...lower(spar(), 30) });

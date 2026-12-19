@@ -180,7 +180,7 @@ export default () => ({ far: far(0x0b17a1), mid: mid(0x0b17a2), near: near(0x0b1
 
 // The Earth from low orbit: a disc D px across, lit from the left; ocean '5' banded by cloud '6' (latitude bands
 // broken by a seeded noise), land '7' patches, a dithered terminator, the dark side in '1' (a body holds no window, so
-// no city lights), a faint rim on the dark side and the lit limb in '6'.
+// no city lights) under the atmosphere's rim in '5', so the disc reads round, and the lit limb in '6'.
 function earth(D) {
   const r = lcg(0xea27), R = D / 2, rows = [];
   const blobs = Array.from({ length: 14 }, () => [int(r, 0, D), int(r, 0, D), int(r, 6, 16)]);
@@ -191,8 +191,8 @@ function earth(D) {
       const dx = x + 0.5 - R, dy = y + 0.5 - R, d = Math.hypot(dx, dy);
       if (d > R) { s += '.'; continue; }
       const nx = dx / R, ny = dy / R, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
-      const lit = -0.72 * nx - 0.3 * ny + 0.62 * nz; // the sun to the upper left, a little behind us: a curved terminator
-      if (lit < -0.05) { s += d > R - 1.2 ? '2' : '1'; continue; } // the dark side, its rim a faint line
+      const lit = -0.5 * nx - 0.25 * ny + 0.83 * nz; // the sun to the upper left, behind us: a thin crescent of night
+      if (lit < -0.05) { s += d > R - 1.5 ? '5' : '1'; continue; } // the dark side, its rim the atmosphere's faint blue line
       if (lit < 0.07) { s += (x + y) % 2 ? '2' : '1'; continue; } // the terminator, dithered
       if (d > R - 1.5) { s += '6'; continue; } // the lit limb
       const band = Math.sin((dy / R) * 9 + Math.sin((dx / R) * 3) * 1.2);
@@ -222,7 +222,7 @@ function moon(D) {
 export const sky = {
   frames: { 'sky earth': earth(128), 'sky moon': moon(14) },
   anchors: {
-    'sky earth': { x: 0.72, up: 52, az: 160, el: 12 },
+    'sky earth': { x: 0.72, up: 52, az: 312, el: 10 },
     'sky moon': { x: 0.2, up: 150, az: 230, el: 34 },
     stars: { density: 0.003 },
   },
