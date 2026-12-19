@@ -165,7 +165,7 @@ for (const k in GRID) assert.equal(got[k], GRID[k], `${k}: the 39° background c
   const { VISTA } = await import('./sprites.js');
   const { settings } = await import('./settings.js');
   const { glassMap, glassOver } = await import('./vista.js');
-  const { glassIn39, buildHallInto, ID } = await import('./isohall.js');
+  const { glassIn39, glassPasses, buildHallInto, ID } = await import('./isohall.js');
   const { IsoBuf, VS39 } = await import('./iso.js');
   const { WIN_Y, wallArt } = await import('./wallart.js');
   const { propsOf } = await import('./scene.js');
@@ -222,6 +222,17 @@ for (const k in GRID) assert.equal(got[k], GRID[k], `${k}: the 39° background c
     const j = buf.id.findIndex((k, n) => k === ID.window && buf.ch[n] === 'u' && !flags[n] && !shade[n]), glass = (day ? T.ink.windowDay : T.ink.windowNight).u;
     assert.deepEqual([...D.slice(4 * j, 4 * j + 3)], [1, 3, 5].map(k => parseInt(glass.slice(k, k + 2), 16)), `${day ? 'day' : 'night'}: clear glass as today`);
   }
+  // Plates, Off, or no vista: buildHall39 makes no glass pass (no full-buffer walk, no allocation); the vista: one
+  const passes = backdropTo => {
+    globalThis.document = { createElement: () => ({ getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(4 * w * h) }), putImageData() {} }) }) };
+    settings.backdrop = backdropTo; const n0 = glassPasses.n; buildHall39(hall, true);
+    delete globalThis.document;
+    return glassPasses.n - n0;
+  };
+  assert.equal(passes('vista'), 1, 'the vista: one glass pass');
+  assert.equal(passes('plates'), 0, 'Plates: no glass pass');
+  assert.equal(passes('off'), 0, 'Off: no glass pass');
+  use({}); assert.equal(passes('vista'), 0, 'no vista in the theme: no glass pass'); use(LAYERS);
   // Plates, or no vista: nothing flagged
   settings.backdrop = 'plates';
   assert.equal(glassIn39(buf).some(f => f), false, 'Plates: no glass flagged');

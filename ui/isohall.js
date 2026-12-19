@@ -329,7 +329,10 @@ export function renderHall39(hall, day = true) {
 
 // The vista behind the 39° glass (vista.js): 1 on a window's 'u' / 'v' pixel where mid or near is opaque at its point
 // in the wall's plane (px u, py down from the wall top), the plane the flat view samples; all 0 with no vista shown.
+// glassPasses counts the calls (each allocates the buffer's size): buildHall39 makes none with no vista (the tests).
+export const glassPasses = { n: 0 };
 export function glassIn39(buf) {
+  glassPasses.n++;
   const out = new Uint8Array(buf.ch.length);
   if (!vistaOn()) return out;
   const W3 = buf.world;
@@ -349,7 +352,7 @@ export function buildHall39(hall, day = true) {
   const { buf, shade, ox, oy, anchors } = renderHall39(hall, day);
   const pal = { ...T.px }, win = { ...T.px, ...(day ? T.ink.windowDay : T.ink.windowNight) }, RGB = new Map(), GLASS = new Map(), DARK = new Map();
   const colour = (c, glass) => { const m = glass ? GLASS : RGB; let v = m.get(c); if (!v) m.set(c, v = rgb((glass ? win : pal)[c] ?? '#000000')); return v; };
-  const behind = glassIn39(buf), over = behind.some(f => f) ? glassOver(day) : null;
+  const behind = vistaOn() ? glassIn39(buf) : null, over = behind?.some(f => f) ? glassOver(day) : null; // no vista: no pass
   const dark = c => { let v = DARK.get(c); if (!v) DARK.set(c, v = rgb(over[c.toUpperCase()])); return v; };
   const shadow = T.light.shadow.split(',').map(Number);
   const cv = document.createElement('canvas');
@@ -358,7 +361,7 @@ export function buildHall39(hall, day = true) {
   for (let i = 0; i < buf.ch.length; i++) {
     const c = buf.ch[i];
     if (c === '.' || !pal[c]) continue;
-    blendInto(D, i, behind[i] ? dark(c) : colour(c, buf.id[i] === ID.window), shade[i], shadow);
+    blendInto(D, i, over && behind[i] ? dark(c) : colour(c, buf.id[i] === ID.window), shade[i], shadow);
   }
   g.putImageData(img, 0, 0);
   return { canvas: cv, ox, oy, anchors, ids: buf.id };
