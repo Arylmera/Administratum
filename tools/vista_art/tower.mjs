@@ -109,7 +109,7 @@ function keep(L, cx, base, ink) {
   const l = cx - 7, w = 14, h = 14;
   for (let y = base - h; y < base; y++) for (let x = l; x < l + w; x++) L.set(x, y, x < cx ? ink.shade : ink.lit);
   // crenels left (broken: every other merlon gone), the turret right, the broken corner left in steps
-  for (let x = l; x < l + w; x += 3) L.set(x, base - h - 1, x < cx ? ink.shade : ink.lit);
+  for (let x = l + 3; x < l + w; x += 3) L.set(x, base - h - 1, x < cx ? ink.shade : ink.lit); // none over the broken corner: it would float
   for (let y = base - h - 9; y < base - h; y++) for (let x = l + w - 5; x < l + w; x++) L.set(x, y, x === l + w - 5 ? ink.shade : ink.lit);
   for (let x = l + w - 6; x <= l + w; x++) L.set(x, base - h - 10, ink.snow); // the turret's cap under snow
   for (let x = l + w - 5; x < l + w; x += 2) L.set(x, base - h - 11, ink.snow);

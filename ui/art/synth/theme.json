@@ -2,6 +2,10 @@
   "format": 1,
   "name": "Sunset Drive",
   "base": "cyber",
+  "vista3d": "terrain",
+  "plinth": "crag",
+  "crown": "pylons",
+  "seaGrid": true,
   "bands": [
     { "hue": [300, 345], "to": 318, "sat": 1, "light": 0.02 },
     { "hue": [260, 300], "to": 285, "sat": 1, "light": 0.02 },
