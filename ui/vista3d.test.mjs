@@ -135,7 +135,7 @@ assert.ok(poolOf().length >= 5, 'the base art gives a pool of towers');
   assert.ok(sea === -FIELD.sea * Rh && SEA.drop === FIELD.sea, 'the sea FIELD.sea Rh under the floor');
 }
 
-// G6: the attenuated eye; at the first view (the hall's whole in sight at pitch 0.75) it is the camera itself
+// G6: the attenuated eye (the first view's m: G6b, through the real draw)
 {
   const P = centreOf(HU, HV), rn = innerOf(HU, HV);
   assert.equal(rn, FIELD.inner * Rh);
@@ -274,6 +274,7 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
   for (const [, i] of flat.slice(2)) {
     assert.ok(i > inst[1][1], 'the sheets after the boxes');
     assert.equal(state(part, i, 'enable BLEND', 'disable BLEND'), true, 'a sheet blended');
+    assert.equal(part.slice(0, i).filter(l => l.startsWith('blendFunc')).at(-1), 'blendFuncSeparate SRC_ALPHA ONE_MINUS_SRC_ALPHA ZERO ONE', 'its alpha never written: the canvas stays opaque (the page behind showed through as a dot grid)');
     assert.equal(state(part, i, 'depthMask true', 'depthMask false'), false, 'a sheet writes no depth');
     assert.equal(state(part, i, 'enable DEPTH_TEST', 'disable DEPTH_TEST'), true, 'a sheet behind the towers');
   }
@@ -307,6 +308,19 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
   log.length = 0;
   h.draw(v, new Map(), 6);
   assert.ok(!log.some(l => l.startsWith('clearColor')) && log.some(l => l === `clear ${0x100}`), 'the art in: the vista');
+}
+
+// G6b: at the first view (the whole hall in sight at the default angle) the vista is seen from the camera itself (m 1:
+// the spire drawn at scale 1), on a square canvas (the farthest first view) and a wide one, for a small and a large hall
+{
+  for (const [w, h] of [[800, 800], [1600, 900]]) for (const hl of [hallOf(0), { ...hallOf(0), w: 700, h: 600 }]) {
+    localStorage.removeItem('adm.cam3d');
+    const log = [], c = canvas3d(log); c.clientWidth = w; c.clientHeight = h;
+    makeHall3D(c).draw({ hall: hl, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] }, new Map(), 1);
+    const scl = log.filter(l => /^uniform1f \S+:scl /.test(l)).map(l => +l.split(' ').at(-1));
+    assert.equal(scl.length, 2, 'the scale of the towers and of the spire set');
+    assert.equal(scl[1], 1, `${w}x${h}, hall ${hl.w}x${hl.h}: the first view sees the vista at m 1`);
+  }
 }
 
 // D17: a theme whose vista3d is "none": the sky, the sea and the smog, no tower and no spire

@@ -18,7 +18,10 @@ export const FIELD = { sea: 2.2, inner: 2.2, outer: 14, cell: 0.8, fill: 0.75, g
   fogY: [-0.9, -2.0], fogD: 9, sheets: [-1.5, -1.0] };
 export const SEA = { drop: FIELD.sea, r: 40 };
 export const TEXEL = 2, MAXW = 64;
-export const INSIDE = 0.8;
+// INSIDE: how far out (of the field's inner radius) the camera sees the vista as it is. The first view stands at most
+// 2.36 Rh out (a square window); normal towers stay under the floor's height and great spires start at 4.5 Rh, so the
+// camera never meets one this far in.
+export const INSIDE = 1.1;
 const LAYERS = ['far', 'mid', 'near'];
 
 const half = (HU, HV) => Math.hypot(HU, HV) / 2;
