@@ -1,0 +1,218 @@
+# Vista: a themed world behind the hall
+
+**Status.** Draft 2026-12-19, revised the same day after the design review (Fable, Antigravity; findings and what
+was done with them at the end). Decisions D1-D4 are the user's.
+
+**Why.** Behind the hall there is nothing to see. Around the stage the page shows riveted iron plates
+(`chrome.js` `backdrop()`, a 40x40 art px tile as the body's CSS background, under a radial vignette). In the 39°
+view the hall's corners are transparent onto those plates. In the 3D view the background is
+`gl.clearColor(T.ink.backdrop)` (`hall3d.js`), a flat colour. The back wall's windows paint their own small sky,
+which nothing around the hall continues. The hall stands in a theme's world, but you never see that world.
+
+**Goal.** One vista per theme: the world outside the hall, drawn in layers, seen around the hall and through its
+windows, in the flat, 39° and 3D views. The first theme is A, Ordo Administratum: a hive city seen from a high spire.
+
+**Non-goals (this round).** Vistas for the themes with their own window art (one issue each, after A is approved in
+the real UI). See-through windows in 3D. The mobile and remote views. The desktop strip and column. The bay walls'
+extra windows (`scene.js` `bayWall()`): they stay painted.
+
+**Anti-goals.** A moving backdrop (Q3: it stays still; only small lights and smog move). A higher frame rate at rest.
+Anything that competes with the hall: the vista is quieter than the candles, the labels, the petitions and the
+beacon. Art that copies an existing game's look: the hive city is our own.
+
+## Decisions (user, 2026-12-19)
+
+| Code | Decision |
+|---|---|
+| D1 (Q1 a) | The vista shows **around the hall** and **through the existing windows**. The back wall stays: no new bay window. |
+| D2 (Q2) | **Hand-drawn layers** (O1) are the source. Code adds only what art cannot do well: the sky and depth gradients, the haze, lit windows at night, drifting smog, moving lights. |
+| D3 (Q3 a) | **No parallax** in the flat and 39° views. The vista is fixed to the hall: it pans with it, like the back wall. |
+| D4 (Q4) | First theme: **A, Ordo Administratum** (the default `BASE` theme). |
+
+## What a vista is
+
+A vista is one optional art family, `vista`: `ui/art/vista.png` + `.json` for the base art; a theme's own in
+`ui/art/<theme>/vista.*`, listed in its `theme.json` `art`. All sizes below are **art px** (`RES` = 2 art px per
+logical px). It holds up to four **layer** frames, back to front:
+
+| Frame | Width | Administratum content | Key slots |
+|---|---|---|---|
+| `far` | 416 | Pale spire silhouettes, almost lost in the smog | 2 shades |
+| `mid` | 544 | Hive stacks: gothic hab blocks, chimney stacks; the **landmarks** (a cathedral spire with an aquila) live here only | 3-4 shades + `w` |
+| `near` | 672 | Close structure: a gantry, chains, a pipe run | 3-4 shades + `w` |
+| `low` (optional) | 544 | The top of the underhive smog, the lower stacks fading into it | 2 shades |
+
+- **Drawn once, in key-palette slots** (`ui/art/key.gpl`). Day and night are two palettes, never two drawings.
+- **Widths are coprime-ish and wider than a window period** (a window every 80 logical px, `props.js` `alcoves`), so
+  neighbouring windows never show the same crop, and the layers' repeats do not line up.
+- **Anchored on a horizon**: a `horizon` anchor in each frame's JSON (the row where the layer's base meets the smog).
+  Each view places it on its own horizon (below). Spires may rise above it.
+- **The sheet is whole.** A theme's own `vista` replaces the base one entirely: no frame of the base vista is merged in
+  (unlike other families, `sprites.js` `sheetOf`), so a theme that omits `low` has no `low`.
+
+**Which themes show a vista.** The vista follows the window, as `wallart.js` already pairs the tall window with its
+hangings: a theme shows the vista drawn by the same art directory as its `WINDOW`. So B-E (styles of the base art,
+same windows) get the hive city, recoloured by their own palette; a theme with its own window art (F-N) keeps the
+plates until it has its own vista. A theme pack follows the same rule.
+
+### Colours
+
+The theme gives two objects, `ink.vistaDay` and `ink.vistaNight`, each holding:
+
+| Key | What |
+|---|---|
+| slots (`'1'`, `'2'`, ...) | The layer slots' colours |
+| `sky` | `[zenith, horizon]` |
+| `haze` | The colour layers fade toward with depth |
+| `deep` | The underhive depths below the lowest layer |
+| `lit` | A lit window |
+
+All values `#rrggbb` (checked by `themepack.js`). Two keys, not five, so a night never gets the day's sky.
+
+**Restraint (art direction).** The day sky is a low-saturation overcast. Every layer gets some haze, `near`
+included (at least 0.25); `far` the most. At night at most about 2 % of the `w` pixels are lit, dimmer than the hall's
+flame (`theme.js` flame `#f0a83c`). **No red light** in the vista: red belongs to the beacon and the petitions.
+
+### Procedural part
+
+All deterministic, seeded with `rnd()` (`liveliness.js`):
+
+| Part | What | When |
+|---|---|---|
+| Sky | A vertical gradient above the art, `sky[0]` -> `sky[1]` | Always |
+| Depths | Below the lowest layer, a gradient into `deep` | Always |
+| Haze | Each layer mixed toward `haze` by depth | Always |
+| Lit windows | Lit or dark by a hash of the 2x2 cell at its **world** x (not the tile x), so repeats differ | Always (still) |
+| Smog | The back wall's cloud band (`backwall.js` `drawClouds`) is kept for a theme with a vista, tinted with `haze`; 2-3 soft bands drift across the corners | Liveliness > 0 |
+| Lights | A few points cross the sky (a shuttle, servo-skull eyes); a searchlight sweeps the smog by night | Liveliness > 0 |
+
+The moving parts follow Liveliness (`ambience.js` `AMOUNT`): off draws none; they run at the idle frame rate.
+
+## Where it shows, per view
+
+### Through the windows (flat and 39°)
+
+The Administratum window is `WINDOW_TALL` (sheet `walls`), a stained-glass lancet. Its glass cannot carry a picture:
+444 `u` pixels of 3024, in 214 runs, the longest 6 art px; the `v` panes are a leaded band at rows 54-65, beside the
+figure. A mixed-in picture reads as noise by day and black by night. So the window shows a **two-tone silhouette**:
+
+- Each `u` and `v` pixel takes either its glass colour (as today) or a darker **building** shade (the glass colour
+  darkened), from the opaque mask of `mid` and `near` at that pixel.
+- The lit `w` windows of the vista are drawn over it **untinted**, after the darkness pass (`lighting.js`), so at night
+  the glass shows dark stacks and a few warm points.
+- The lead, the tracery and the eye stay as drawn. The smog band (kept clouds) crosses the glass.
+- **Sampling is in the wall's plane, in both views**: the window band (`WIN_Y` .. `winBottom`, `wallart.js`) shows the
+  upper `mid` layer, at the window's x in the hall. In 39° the windows do not sample the corners' screen position (the
+  wall top is slanted: a horizontal horizon would give the west window sky and the east ones smog). The city in a
+  window is not meant to continue the city in the corner beside it.
+
+### 39° view: the corners
+
+The corners lie inside the scene canvas (`view.js` `sceneSize` is the hall's bounding box), so the vista is **baked
+into `background()`'s cached canvas** there, under the hall, cut by the hall's shape. The wall top runs from about
+y = -62 (west) to +53 (east) logical px for a 346 px hall: there is no sky above the NW peak. The corners' horizon is
+**one horizontal line about 40 % down the north wall's drop**, tuned in phase 1 on placeholder art, so the east wedge
+shows spires and sky, and the near corners show `low` and the depths. The darkness overlay is cut to the hall
+(`app.js`, `lighting.js`): the night vista is therefore drawn complete by `vistaNight`, not dimmed by that pass.
+
+A soft drop shadow under the hall's diamond keeps the hall above the vista.
+
+### Around the stage (flat, and 39° margins)
+
+Outside the scene canvas (a window wider than the scene, an explicit Scale), a `#vista` canvas replaces the plates:
+
+- Drawn at the hall's pixel size (`scale`, `viewport.js`, fractional: about 1.93), `image-rendering: pixelated`, and
+  **snapped to the scene's origin** so it never drifts a pixel against the stage while panning.
+- Each layer is cached once as a strip (theme, day/night); the canvas tile-blits the strips at the pan offset. Resize
+  and pan blit, they never rebuild.
+- The radial vignette moves above `#vista`. `#vista` is hidden under `html.strip`, `html.three` and `html.iso.bare`.
+- In the flat view its horizon is the windows' band row; below the floor line it is all depths. Checked against the
+  brass frame in phase 1.
+
+### 3D view
+
+At the default camera (pitch 0.75 rad, FOV 0.7, `hall3d.js`) the view spans 0.4 to 1.1 rad below level: the
+horizon is not in frame. So the 3D vista is mostly **seen from above**:
+
+- **Sky and depths**: one full-screen view-ray pass (sky above the horizon, `deep` below), replacing `clearColor`. It
+  covers any pitch.
+- **A smog sea**: a horizontal disc below the floor, `low`'s colour fading to `deep` by distance, with the `far` and
+  `mid` spires rising through it.
+- **Cylinders for the horizon band**: `far`, `mid`, `near` on concentric cylinders, drawn first with no depth write,
+  their translation attenuated with the camera so zoom never clips them, 3 to 5 repeats around the circle.
+- **Their own small program**, like the floor's, unlit: day and night textures mixed by the `night` uniform (it is
+  continuous 0..1, not a switch), the lit windows baked into the night texture's emissive part. Nearest magnification;
+  minification tuned in phase 3 against shimmer while orbiting.
+- Judged at pitch 0.75, not at level.
+- The windows stay painted panes this round (`kind` 2).
+
+## Settings
+
+Settings > Appearance > **Backdrop**: *Vista* (default) / *Plates*, and in the 39° view a third choice *Off (show
+the desktop)*.
+
+- *Vista*: this design. A theme with no vista shows the plates.
+- *Plates*: exactly today's look, windows and clouds included (the escape hatch).
+- The existing `isoBackdrop` boolean migrates: `false` -> *Off*, `true` -> *Vista*.
+
+## Theme packs
+
+- `vista` is an **optional** family: a pack without it is valid. No existing key becomes required.
+- `themepack.js` learns `ink.vistaDay` / `ink.vistaNight` (shape and `#rrggbb` values); `artcheck.js` learns the frame
+  names, free layer sizes (not the base's), the `horizon` anchor and the seam rule (R5);
+  `tools/theme_pack.mjs check` reports them.
+- `docs/theme-packs.md` and `docs/theme-pack-template/` get a vista section.
+
+## Proof (round one)
+
+| Code | Gate |
+|---|---|
+| R1 | `ui/vista.test.mjs`: the same theme, size and day give the same pixels; lit windows differ by day and night and between two repeats of a layer; Liveliness off draws no moving part. |
+| R2 | A theme with no vista, and the *Plates* setting, draw the plates exactly as before (pixel compare against today's `backdrop()` tile). |
+| R3 | The window glass: with a vista, a `u` pixel is glass or building by the mask behind it; the lead (`k`) never changes. Perturb: an empty vista leaves all glass as today. |
+| R4 | `themepack` / `artcheck` accept a pack with a valid vista and with none; reject a bad frame name, a missing `horizon`, a non-hex colour, a broken seam. |
+| R5 | Seam: for each layer, the solid occupancy below `horizon` at column 0 matches column `W-1` (no cut silhouette). The gate fails on a deliberately cut sheet. |
+| R6 | Themes B-E show the hive city recoloured; F-N show the plates (until their own vista). |
+| R7 | After the art: `node ui/art.test.mjs`, `node ui/sprites.test.mjs`, the galleries (`node tools/sprite_sheet.mjs`), the Orca banners (`node tools/orca_banner.mjs`), the whole suite. |
+| R8 | Seen in the real app, flat, 39° and 3D (at the default pitch), day and night, by the user. |
+
+The sprite viewer (`ui/sprites.html`, `ui/spritecatalog.js`) lists the vista's layers as cells.
+
+## Phases
+
+1. **Mechanism + placeholder art**: the family, the inks, the glass silhouette, the 39° corners in the cached
+   background, `#vista` for the margins, the setting. Placeholder layers (blocks) to tune the horizons in every view.
+2. **Administratum art**: the layers, the day and night palettes, lit windows, smog, lights.
+3. **3D**: the sky pass, the smog sea, the cylinders.
+4. **Other themes**, one issue each (Orbital: a planet and stars; Rain City / Corpo: the megacity; Darwin: a volcanic
+   coast; ...). Themes whose windows already paint a city (Neon Grid, Corpo Tower, Rain City, Green Code, Sunset
+   Drive) get their window art reconciled with their vista then.
+
+## Round two
+
+- See-through windows in 3D.
+- A dawn and dusk sky between day and night.
+
+## Design review (2026-12-19)
+
+Fable (`Fa`) and Antigravity (`Ag`) read the first draft and the code. Their key code claims were checked:
+the 3D default pitch 0.75 (`hall3d.js:424`), frame merging from the base (`sprites.js` `sheetOf`), a window every
+other 40 px alcove (`props.js` `alcoves`), the 39° bounding box (`view.js` `sceneSize`).
+
+| Finding | Source | Outcome |
+|---|---|---|
+| 39° horizon at the wall top is a slanted line: no sky at NW | Fa F1, Ag F1 | Accepted: windows sample in the wall's plane; corners get one horizontal horizon ~40 % down the drop |
+| 3D default pitch never shows the horizon | Fa F2, Ag F4 | Accepted: sky/depth view-ray pass, smog sea, cylinders for the band only |
+| Stained glass cannot carry a picture; 0.5 mix is mud | Fa F3, Ag F3 | Accepted: two-tone silhouette (Fa); lights untinted after the darkness pass |
+| `VW` 320 repeats per window; lights cloned | Fa F4, Ag F7 | Accepted: coprime widths, landmarks in `mid`, world-x hash, art px stated |
+| Base frames merge into every theme | Fa F5, Ag F5 | Accepted: the sheet is whole; the vista follows the window's art directory |
+| Sky / haze / deep had no night value | Ag F2 | Accepted: `vistaDay` / `vistaNight` objects, hex checked |
+| Night continuity window <-> corner fails | Fa F6 | Accepted: the claim is dropped; `vistaNight` is complete |
+| `#vista` drifts against a fractional scale; corners are inside the scene | Fa F7, Ag F8 | Accepted: corners baked in `background()`; `#vista` margins only, snapped, strip-cached |
+| 3D `night` is continuous; `kind` is per voxel | Fa F8, Ag F4 | Accepted: own program, textures mixed by `night` |
+| Clouds were the only motion in the glass | Fa F9, Ag F8 | Accepted: kept, tinted with `haze` |
+| The vista competes with the hall | Ag F6 | Accepted: restraint rules, no red, drop shadow |
+| `v` panes are not low | Fa F10 | Accepted: text corrected |
+| *Off* is the same as *Plates* outside 39° | Fa F11 | Accepted: *Off* offered in 39° only |
+| Margin horizon unspecified | Fa F12 | Accepted: the windows' band row, checked in phase 1 |
+| Bay walls' extra windows | Ag F9 | Accepted: stated as a non-goal (they stay painted) |
