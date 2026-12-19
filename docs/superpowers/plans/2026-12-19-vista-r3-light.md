@@ -65,12 +65,30 @@ Antigravity P1, P3, P4. Worker L (Orca task `task_ee8dabba673e`), base `6387f97`
 - **G6b** (`vista3d.test.mjs`, worker B's): at pitch 0.60 the first view on a square canvas sees the vista from an
   eye attenuated by m 1.06 to 1.08; the coordinator chose that worker B raises the inner radius. Red until B lands.
 
-## Measured (rooms, n = 12, default camera at 0.75 for the light pass, canvas pixels only)
+## Measured (rooms, n = 12, night, the same kept camera on both builds: yaw 0.55, pitch 0.75, dist 1539)
 
-Night, the scribe bay's mean luminance (box 700..960 x 360..590 of a 1280-wide frame), before -> after the tuning:
-tier2 12.7 -> 16.6, tower 16.9 -> 17.9, corpo 6.0 -> 9.9, darwin 6.5 -> 7.8 (first pass, before the tuning: cyber
-5.4 -> 13.6, forge 12.4 -> 22.2, orbital 10.4 -> 28.2, rain 5.6 -> 15.1, matrix 5.7 -> 15.4, synth 5.5 -> 13.3,
-vault 10.0 -> 25.6, xenos 12.4 -> 25.0, night 12.2 -> 21.7, contrast 12.4 -> 21.3; the tuning lowered every world).
+The scribe bay's luminance (box 700..960 x 360..590 of a 1280 x 800 frame, canvas pixels), before (`6387f97`) -> after
+(`efcf184`), mean / p90:
+
+| world | before | after | world | before | after |
+| --- | --- | --- | --- | --- | --- |
+| tier2 | 14.0 / 21.9 | 17.2 / 27.5 | orbital | 10.8 / 12.5 | 17.1 / 23.8 |
+| forge | 13.7 / 21.6 | 16.9 / 27.2 | corpo | 6.2 / 7.1 | 10.1 / 13.2 |
+| xenos | 13.7 / 21.6 | 16.8 / 25.8 | rain | 5.8 / 5.9 | 9.6 / 12.1 |
+| night | 13.5 / 21.7 | 16.7 / 27.3 | matrix | 5.9 / 6.4 | 9.8 / 12.7 |
+| contrast | 13.8 / 22.4 | 17.0 / 28.3 | synth | 5.7 / 5.6 | 9.3 / 11.8 |
+| cyber | 5.6 / 5.7 | 9.2 / 11.5 | tower | 18.7 / 28.8 | 19.1 / 29.3 |
+| vault | 11.1 / 13.5 | 15.9 / 21.4 | darwin | 7.4 / 9.4 | 8.7 / 13.6 |
+
+The spread between worlds falls from 3.3x to 2.2x; the dark worlds gain about 65 %, the candle worlds about 23 % (the
+ambient 0.07 and its haze tint light the floor too). Open plan (the whole-hall view on both): cyber 2.4 -> 3.4, tier2
+5.7 -> 6.3.
+
+Frame time (the frame's callback plus `gl.finish()`, 30 frames): median 0.5 to 0.7 ms on both builds in every world.
+Instances (tier2, rooms, 12): 112,022 -> 113,316 (+1,294: the slab and the parapets). 40 scribes: 207,379, 0.9 ms.
+
+Lights: a manned desk sends two (candle, slate). Rooms 12 scribes: 39; 24: 67; 32: 86; 40: 105 (open 40: 107), over
+`MAXL` 96 from about 36 scribes. Past the cap `sendLights` drops the dim screens first, never a candle (gate L6).
 
 ## Worklog
 
