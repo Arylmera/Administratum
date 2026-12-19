@@ -21,12 +21,12 @@ Write set: `tools/vista_art.mjs`, `tools/vista_art/*`, `ui/art/vista.png`, `ui/a
 |---|---|---|
 | G1 separation | far, mid, near: the columns with ink above the horizon form runs split by >= 2 clear columns; column 0 and the last column clear above the horizon (no tower cut by the seam) | join two spires with a 1-row bridge; put ink in column 0 above the horizon |
 | G2 aspect | each run stands on one contiguous base (row horizon - 1), its height over that base width from 3 to 8; at least 10 / 8 / 5 runs in far / mid / near | a wide low block; a 1 px needle alone |
-| G3 windows | every `w` pixel lies in a whole 2x2 cell on the even grid (the lit hash's cell, `vista.js`); far and low use only slots 1-2 and no `w`; mid and near 3-4 slots and `w`; `w` denser below the horizon than above | shift one window by 1 px; a `w` in far |
+| G3 windows | every `w` pixel lies in a whole 2x2 cell on the even grid (the lit hash's cell, `vista.js`); far and low use only slots 1-2 and no `w`; mid and near 3-4 slots and `w`; at least 4 % of the ink above the horizon is `w`, denser in each spire's lower third | shift one window by 1 px; a `w` in far; no window above the horizon; the lower third's windows moved up |
 | G4 seam | `checkVista` (existing) | already proven in phase 1 |
 
 ## As built
 
-- Gates added beyond the table (advisor, coordinator-approved contract): **one contiguous span per row** above the
+- Gates added beyond the table (the contract agreed with the coordinator for the 3D extruder): **one contiguous span per row** above the
   horizon inside each spire (the 3D extruder relies on it); at least 4 % of the ink above the horizon is windows (mid,
   near); the density rule is measured per spire, lower third against the rest, above the horizon (where the glass and
   the 3D towers show it), not against the band below the horizon.

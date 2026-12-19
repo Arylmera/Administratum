@@ -25,9 +25,3 @@ export class Layer {
   rows() { return this.px.map(r => r.join('')); }
 }
 
-// A spire's silhouette from its widths, bottom row first, centred on a base of width bw at x0 (one span per row: the 3D
-// view extrudes each row's span as a square tier). Returns { top, spans: [[y, l, r], ...] } and paints nothing.
-export function silhouette(x0, bw, hz, widths) {
-  const spans = widths.map((w, i) => { const l = x0 + Math.floor((bw - w) / 2); return [hz - 1 - i, l, l + w - 1]; });
-  return { top: hz - widths.length, spans };
-}

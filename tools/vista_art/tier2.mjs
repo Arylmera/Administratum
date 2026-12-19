@@ -6,7 +6,7 @@
 // horizon (the 3D view makes each row's span one square tier). Windows are whole 2x2 cells on the even grid (the lit
 // hash's cell, ui/vista.js), in rows and columns, denser low in the stacks. far the palest and simplest. Seeded, so
 // every run writes the same bytes.
-import { NAMES, SIZES, HORIZON, lcg, int, pick, Layer } from './kit.mjs';
+import { SIZES, HORIZON, lcg, int, pick, Layer } from './kit.mjs';
 
 // The chars of each part, per layer: far and low two shades and no window, mid and near four.
 const INK = {
@@ -37,7 +37,7 @@ function gothic(r, bw, H, top) {
   }
   if (top === 'needle') {
     let k = 0;
-    while (out.length < H - 3) { push(w - (k % 3 === 2 && w > 4 ? 0 : 0), k % 4 === 3 ? 'ledge' : 'body'); k++; if (k % 3 === 0 && w > 2) w -= 2; }
+    while (out.length < H - 3) { push(w, k % 4 === 3 ? 'ledge' : 'body'); k++; if (k % 3 === 0 && w > 2) w -= 2; }
     push(4, 'cap'); push(2, 'body'); push(2, 'body'); // the finial and its point
     while (out.length > H) out.pop();
   } else if (top === 'cap') {
@@ -228,5 +228,4 @@ function low(seed) {
   return L.rows();
 }
 
-export default () => ({ far: city('far', 0x5157a), mid: city('mid', 0x5157b), near: city('near', 0x5157c), low: low(0x5157d) });
-void NAMES;
+export default () => ({ far: city('far', 0x5157a), mid: city('mid', 0x5157b), near: city('near', 0x5157c), low: low(0x5157d) });
