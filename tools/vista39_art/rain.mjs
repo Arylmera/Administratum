@@ -6,7 +6,7 @@
 //              a spire and an antenna under its beacon ('f'); an octagonal plan
 //   arcology   a slab block in three setbacks, a landing pad cantilevered off its east side on a brace, a flyer parked
 //              on the pad, its nose light 'f'; the plan (T) keeps the pad and the flyer narrower than the block
-//   mast       a lattice signal mast: four legs braced in an X, two platforms, beacons at its head
+//   mast       a lattice signal mast: four legs, braced in an X on its front and back, two platforms, a beacon
 // Chars: the vista slots ('1' dark trim and bracing, '2' body: the 3D view shades it by face, '4' ledges, the pad, the
 // ring), 'w' a window (whole 2x2 cells on the even grid), 'f' a beacon or a light. Seeded: the same bytes on every run.
 // The View helper is copied from tools/vista39_art/tier2.mjs, not shared, so its bytes never move with this world.
@@ -82,14 +82,17 @@ function arcology() {
   return { 'arcology S': S.rows(), 'arcology E': E.rows(), 'arcology T': T };
 }
 
-// The mast: legs at the edges of a tapering square, braced in an X, the same from both sides.
+// The mast: legs at the corners of a tapering square. The X braces and the rings are drawn in S only (E has the legs):
+// drawn in both, the hull would cross the diagonals into rods through the core and the rings into plates. So the
+// braces stand on the front and back faces; the platforms, drawn in both, are floors.
 function mast() {
   const U = 18, H = 136;
-  const draw = V => {
+  const draw = (V, braced) => {
     const hw = z => Math.max(1, Math.round(8 - (7 * z) / 118)); // the half width, from 8 at the foot to 1 at the head
     for (let z = 0; z < 120; z++) {
       const w = hw(z), l = 9 - w, rr = 8 + w, period = Math.max(4, 2 * w), t = z % period;
       V.fill(l, l, z, z, '2'); V.fill(rr, rr, z, z, '2'); // the legs
+      if (!braced) continue;
       if (t === 0) V.fill(l, rr, z, z, '1'); // a ring
       const a = l + Math.round(((rr - l) * t) / period); // the X
       V.set(a, z, '1'); V.set(rr - (a - l), z, '1');
@@ -99,7 +102,7 @@ function mast() {
     V.fill(7, 10, 132, 132, '1'); V.fill(8, 9, 132, 132, 'f'); V.fill(8, 9, 133, 135, '1');
   };
   const S = new View(U, H), E = new View(U, H);
-  draw(S); draw(E);
+  draw(S, true); draw(E, false);
   return { 'mast S': S.rows(), 'mast E': E.rows() };
 }
 
