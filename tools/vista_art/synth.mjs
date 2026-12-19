@@ -1,13 +1,14 @@
 // Sunset Drive's vista (ui/art/synth/vista.*): a coast road at a smoggy dusk under a striped setting sun (spec
 // docs/superpowers/specs/2026-12-19-vista-design.md, phase 2 D18, D19 row K; plan
-// docs/superpowers/plans/2026-12-19-vista-art-synth.md). far: wireframe mountains, each a single peak (one span per
-// row: in 3D a stepped spire), the wire in the dim magenta slot '5'. mid: low city blocks, palm silhouettes and the
+// docs/superpowers/plans/2026-12-19-vista-art-synth.md). far: wireframe mountains, one range of overlapping
+// peaks, the wire in the dim magenta slot '5'. mid: low city blocks, palm silhouettes and the
 // landmark, a tall hotel under a rooftop sign. near: big palms, a motel, a diner with a pole sign, street lamps. low:
 // the road toward the horizon over a perspective grid. The sky: the sun, banded in slots '6' and '7', low behind the
-// mountains, and sparse stars. The 3D view extrudes far, mid and near into towers (ui/art.test.mjs towersOf): every
-// shape a separate run above the horizon, 2 clear columns apart, on one base, one span per row (palm fronds joined in
-// a crown). Lit things ('f': signs, lamps) stand high on a dark row, never on a shape's bottom rows (in 3D the lowest
-// tier stretches to the sea). Windows are whole 2x2 cells on the even grid (the lit hash's cell, ui/vista.js). Seeded,
+// mountains, and sparse stars. In 3D the world is relief (vista3d "terrain", round three D24): far, mid and near stand
+// round the hall as rings of columns, so each layer is one continuous line (far a range of overlapping peaks, mid a
+// line of mesas, near a line of dunes, the shapes standing on it), nothing floating (reliefCheck, before writing; the
+// same contract in ui/art.test.mjs). Shapes are still drawn one span per row (Shape.check). Lit things ('f': signs,
+// lamps) stand high on a dark row. Windows are whole 2x2 cells on the even grid (the lit hash's cell, ui/vista.js). Seeded,
 // so every run writes the same bytes. The layout idea (shapes left to right, the leftover split at the seam) follows
 // tools/vista_art/cyber.mjs.
 import { SIZES, HORIZON, lcg, int } from './kit.mjs';
