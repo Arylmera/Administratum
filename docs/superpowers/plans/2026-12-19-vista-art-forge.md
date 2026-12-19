@@ -34,4 +34,34 @@ forge's own art turns them on. `ui/art.test.mjs` and `ui/theme.test.mjs` are out
 
 ## As built
 
-(filled at the end)
+- **Structures** (`tools/vista_art/forge.mjs`, seeded): `stack` (flared foot, banded shaft tapering 2 px, a lip,
+  sometimes a gallery ring), `cooling` (hyperbolic waist at 72 %), `works` (2-3 tiers stepped back to one side, vents,
+  a stack on top), `holder` (a gas holder: guide columns, bands, a low dome; mid only), `hall` (vent wall, gabled roof,
+  monitor ridge, one stack), `crane` (lattice mast, cab and machinery house against the mast, jib and counter-jib,
+  A-frame peak; near), `furnace` (a blast furnace: bosh swell, top house, bleeder stack; near), and the landmark
+  `manufactorum` (mid): buttressed plinth, two tiers, a sloped roof, a tower, a neck and a cog (ten teeth, one on top,
+  a rim, six spokes, a hub and its axle). Copied from tier2.mjs: `spansOf`, `windows`, `layout` (paint adapted).
+- **Inks** (`ui/art/forge/theme.json`): day a rust-brown smog (sky `#1f1613` -> `#4e3220`, haze `#43332a`), night
+  near black with a haze a step above slot 3; lit amber `#cc8a3c` / `#a46c2e` (g >= 0.55 r; night under the flame).
+  Slot 4 (roofs in 3D, caps and lit edges in 2D) stays dull rust, never emissive.
+- **First draft passed every gate**; the visual passes changed the art, not the gates. Pass 1 (sprites viewer):
+  mid read as a village of gabled houses with thin sticks; the cog was cut by the frame top and read as a blob.
+  Pass 2: works blocks, gas holders and thicker tapered stacks; vents sparser; the cog redrawn with spokes and its
+  heights derived from the space left (it throws if it overflows); the day sky toned down toward the pilot's
+  brown-grey after comparing the 39° corners.
+- **Perturbations**, each red on its own gate, then restored from git (throwaway script outside the repo):
+  P1 ink in near column 0 above the horizon (seam columns); P2 a 1-row bridge between the first two mid towers (one
+  base); P3 a far pixel 1 clear column from a tower (2 clear columns); P4 the top row of a near window moved 2 px, its cell split (2x2 cell);
+  P5 a `'5'` in mid (checkVista: not a slot); P6 a hole in near column 0 below the horizon (checkVista: seam);
+  P7 `deep` dropped from vistaNight (the theme loader: `ink.vistaNight.deep: required`); P8 a red day lit (not red);
+  P9 a night lit `#ffe0b0` (dimmer than the flame); P10 / P11 a day / night haze darker than slot 3 (the haze rule).
+- **Deltas from the spec / brief**:
+  - The pour's glow is a small patch of slot 4 against slot 1 at the foot of a near furnace hall, below the horizon:
+    2D only (rows below the horizon are not drawn in 3D) and not emissive. No char is lit by force (`w` lights by a
+    hash, 1-2 %), and a warm or bright slot 4 would light every 3D roof. A real glow needs a mechanism (open question).
+  - No smoke plumes in far / mid / near: a plume would extrude into a tower in 3D and can join two runs. The smog is
+    the procedural part's.
+  - Pipe runs only below the horizon (a pipe between halls is the bridge perturbation); above it pipes run down one
+    works facade per near works block.
+  - No hoist line free under a crane's jib (a second span in its rows).
+  - `vista3d` left at the default (towers).
