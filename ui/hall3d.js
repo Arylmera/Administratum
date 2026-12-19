@@ -18,7 +18,7 @@
 //               the Suzerains' daises on it too; their links cables of voxels (cableInto), a glowing bead running on them
 //   backdrop   Settings > Backdrop: Plates clears to the theme's backdrop colour; Vista draws the world outside under
 //               the hall (makeBackdrop3D, vista3d.js): the sky, a smog sea far under the floor, a field of towers
-//               extruded from the layer art in fog, smog sheets, and the spire the hall stands on
+//               extruded from the layer art in fog, smog sheets, and the base the hall stands on
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again; a click picks an actor (actorAt).
 import { VoxBuf, carve, seated, seatOf, meshOf, halfOf, standOff, benchUnder, reliefOf, cableInto, FIG, DEPTH, TILT } from './vox3d.js';
 import { buildHallInto, placeProps, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z } from './isohall.js';
@@ -107,7 +107,7 @@ void main() {
 // SKY_DEG a px), both fading into the sky under smoothstep(0, 0.14) of sine elevation (some 8°), then the haze band
 // over them; 1 the smog sea, a quad in vista space (y = 0), the haze darkened toward deep in the abyss under the
 // hall; 3 a smog sheet, the same quad lifted, its alpha stepped from block noise, faded out round the hall. BOXES: the
-// towers and the spire, one instanced box draw each, their facades from the layer art's codes (vista3d.js codesOf), in
+// towers and the hall's base, one instanced box draw each, their facades from the layer art's codes (vista3d.js codesOf), in
 // fog; the landmarks (kind 3, vista3d.js landBoxesOf) in the towers' draw, each face its view's code. Colours are the
 // inks mixed by the continuous night (inksAt), never lit by the hall's flames.
 const HASH = `float h3(ivec3 p) {
@@ -182,7 +182,7 @@ const int I[6] = int[6](0, 1, 2, 0, 2, 3);
 void main() {
   int f = gl_VertexID / 6; nrm = N[f]; b0 = at; bs = ext; fr = rect; fk = ks;
   wp = at + C[f * 4 + I[gl_VertexID % 6]] * ext;
-  vp = (wp - org) * scl; // vista space: the towers as they are (scl 1), the spire scaled by 1/m (the real camera's picture)
+  vp = (wp - org) * scl; // vista space: the towers as they are (scl 1), the base scaled by 1/m (the real camera's picture)
   gl_Position = mvp * vec4(vp, 1.0);
 }`;
 const BOX_FS = `#version 300 es
@@ -244,10 +244,10 @@ function look(e, c) {
 // What lies behind the hall, drawn first each frame (Settings > Backdrop): Plates, or a theme with no vista (or its art not
 // in yet), clears to the theme's backdrop as it always did and makes nothing. Vista (vista3d.js), from the attenuated
 // eye: the sky and the sea (no depth), then with depth test and writes on the towers (unless the theme's vista3d is
-// "none") and the hall's spire (scaled by 1/m about the vista's centre: the real camera's picture, in the same depth),
+// "none") and the hall's base (scaled by 1/m about the vista's centre: the real camera's picture, in the same depth),
 // the two smog sheets blended over them, and the depth cleared: the hall, drawn after, is never cut by the vista. Its
 // programs and buffers are made on its first frame and kept: the codes texture and the towers a layer art and hall size,
-// the spire a hall size.
+// the base a hall size, mode, theme, art and landmarks.
 // state: { W, H, eye, target (world art px), HU, HV (the hall's floor, art px), night (0..1) }
 export function makeBackdrop3D(gl) {
   let v; // the vista's GL objects: undefined not made yet, false a program failed
@@ -280,7 +280,7 @@ export function makeBackdrop3D(gl) {
     gl.bindVertexArray(null);
     return { vao, buf, n: data.length / 5 };
   }
-  // boxes (vista3d.js boxesOf, spireOf: 12 floats each) -> an instanced vertex array
+  // boxes (vista3d.js boxesOf, baseOf: 12 floats each) -> an instanced vertex array
   function boxes(data) {
     const vao = gl.createVertexArray(), buf = gl.createBuffer();
     gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);

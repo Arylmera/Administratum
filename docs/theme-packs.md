@@ -113,7 +113,10 @@ Every key but `format`, `name` and one of `world` / `base` is optional: a theme 
 | `light` | The light pools and glows, by name |
 | `ui` | The colours of the panels around the hall, by CSS name (`"--green": "#ffb347"`); `--display` picks one of the bundled fonts, `"'VT323', monospace"` or `"'Pirata One', serif"` |
 | `text` | The wording: `subtitle`, `motto`, the names of rooms and characters, the notifications... |
-| `vista3d` | The 3D view's city: `"towers"` (the default: towers extruded from the vista's layers), `"terrain"` (a world with no city but with land: `far`, `mid` and `near` raised as a voxel relief in three rings round the hall, which stands on a rock pillar; see *Landmarks*) or `"none"` (a world with no ground: sky and smog only, space below the horizon, its stars all round). A style keeps its base's unless it sets its own |
+| `vista3d` | The 3D view's city: `"towers"` (the default: towers extruded from the vista's layers), `"terrain"` (a world with no city but with land: `far`, `mid` and `near` raised as a voxel relief in three rings round the hall; see *Landmarks*) or `"none"` (a world with no ground: sky and smog only, space below the horizon, its stars all round). A style keeps its base's unless it sets its own |
+| `plinth` | What the hall stands on in 3D (see [The hall's base](#the-halls-base)): `"bastion"`, `"deck"`, `"crag"` or `"station"`. Without it, the base follows `vista3d` (towers a bastion, terrain a crag, none a station). A style keeps its base's unless it sets its own |
+| `crown` | What dresses the base: one name or a list (see [The hall's base](#the-halls-base)). Without it a bastion has `pinnacles`, a station `thrusters`, a deck and a crag nothing. A style keeps its base's unless it sets its own |
+| `seaGrid` | `true`: lines of a ground grid on the 3D sea, in your vista's slot `5` (see [The hall's base](#the-halls-base)). Default `false` |
 | `notes` | Free text for you and other authors. The app never reads it |
 
 A colour is `#rrggbb`, `rgb(r, g, b)`, `rgba(r, g, b, a)` or `r,g,b`; `px`, `sash` and `rank` take `#rrggbb` only. In a
@@ -444,7 +447,34 @@ named `<name> <view>` (a name of `a`-`z`, `0`-`9` and `-`):
   further the coarser), a copy of the layer half a turn on standing lower behind it. The rock takes the art's slots row
   by row from its top (the roofs lighter, the faces shaded by direction), `w` and `f` lit as the towers' windows, `s`
   and holes under a column's top filled by the slot below. The landmarks stand on plateaus cut into the relief. The
-  tower contract (one span a row, gaps between towers) does not apply: draw the ridges joined.
+  tower contract (one span a row, gaps between towers) does not apply: draw the ridges joined. The first landmark (the
+  one behind the hall from the first view, the first by name) stands closer, about 3 Rh, so it shows in the default
+  frame.
+- **Extra slots.** A vista ink may have slots `5`, `6` and `7` (both `vistaDay` and `vistaNight`): the relief and the
+  landmarks draw them in their own colours; without them they show as slot `1`.
+
+### The hall's base
+
+In 3D the hall stands on a base made of your world, chosen by `plinth` in `theme.json`, and dressed by `crown`. The
+base is code, not art: it takes your vista's colours and your vista's own towers and relief.
+
+| `plinth` | The base |
+|---|---|
+| `bastion` | A gothic bastion: a corbelled cornice right under the floor, a band of tall lancets at the scale of the hall's windows, your vista's four tallest towers as its mass, flying buttresses on a foot that sinks into the smog |
+| `deck` | A megastructure deck: a dark deck and machine layer with ribs, your vista's towers as its corner piers and core, vertical trim strips in your vista's `lit` colour |
+| `crag` | A stepped crag: a voxel rock at the scale of the relief, narrowing toward the foot, in your relief's slots |
+| `station` | A station module: a hull, ribs, a keel and its spine, two truss arms with solar panels, a docking arm toward the nearest landmark, a red and a green nav light |
+
+`crown` names, any of them on any base: `pinnacles` (on the bastion's buttresses), `chimneys` (lit mouths),
+`turrets`, `braziers`, `ribs` (rib horns at the corners, and the bastion's band ribbed instead of its lancets),
+`blades` (thin lit blades), `antenna`, `aviation` (red aviation lights), `logo` (a sign box in a lit frame), `glyphs`,
+`lanterns`, `collar` (a crenellated ring), `bunker` (a poured concrete collar), `mast`, `roots`, `pylons` (striped
+lights), `thrusters`; and two that dress the base's faces: `pipes` and `struts`. A crown stands outside the floor and
+never rises above it (the hall is drawn over the world: anything higher in front of it would be painted over).
+
+The hall glows on its base and on the smog sheet under it, a little by day and more by night, in your vista's `lit`
+colour. `"seaGrid": true` draws a ground grid on the sea, lines every quarter of the hall's half diagonal, in slot `5`
+(slot `1` without it), from the base's edge outward in the fog.
 
 
 ### Gestures

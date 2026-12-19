@@ -2,7 +2,7 @@
 // its pure part, no GL. hall3d.js makeBackdrop3D draws it. Everything is in art px (the 3D world's unit). Rh: the hall's
 // half diagonal. A field of voxel towers in fog stands round the hall on a smog sea, FIELD.sea Rh under the floor; the
 // towers are extruded from the layer art (towersOf), placed by fieldOf, cut into boxes by boxesOf (one instanced draw).
-// The hall stands on its own spire (spireOf). The vista is seen from an attenuated eye (vistaEye): the same picture as
+// The hall stands on its base (baseOf: a bastion, a deck, a crag or a station, crowned). The vista is seen from an attenuated eye (vistaEye): the same picture as
 // the vista scaled about its centre, so zooming out never takes the camera into the field.
 import { VISTA, VISTA39, SKY } from './sprites.js';
 import { hull, meshOf } from './vox3d.js';
@@ -285,7 +285,7 @@ export function landBoxesOf(HU, HV, lands = landmarksOf(HU, HV), marks = VISTA39
 }
 
 // What the theme's 3D vista draws (D17, D21): "towers" (the default), "none" (sky, sea and smog only) or "terrain" (a
-// relief round the hall, which stands on a rock pillar). Anything else: towers.
+// relief round the hall, which stands on a crag). Anything else: towers.
 export const cityOf = () => (T.vista3d === 'none' || T.vista3d === 'terrain' ? T.vista3d : 'towers');
 
 // ---- the relief (D21, plan 2026-12-19-vista-terrain.md) --------------------------------------------------------------
@@ -509,7 +509,7 @@ function deck(out, HU, HV, crowns, ctx) {
   bundle(out, HU, HV, [{ cx: HU / 2, cz: HV / 2, w: Math.min(0.5 * HV, 0.3 * HU), k: 0 }, ...spots], -80, ctx.pool, ctx.atlas);
   for (const s of spots) for (const [dx, dz] of [[Math.sign(s.cx - HU / 2), 0], [0, Math.sign(s.cz - HV / 2)]]) { // a strip on each outer face, 1 px proud
     const x = s.cx + dx * (w / 2 + 1), z = s.cz + dz * (w / 2 + 1);
-    put(out, x - 1.5 * Math.abs(dz) - 0.5 * Math.abs(dx), -0.9 * Rh, z - 1.5 * Math.abs(dx) - 0.5 * Math.abs(dz), x + 1.5 * Math.abs(dz) + 0.5 * Math.abs(dx), -86, z + 1.5 * Math.abs(dx) + 0.5 * Math.abs(dz), 6, 1400);
+    put(out, x - 1.5 * Math.abs(dz) - 0.5 * Math.abs(dx), -0.55 * Rh, z - 1.5 * Math.abs(dx) - 0.5 * Math.abs(dz), x + 1.5 * Math.abs(dz) + 0.5 * Math.abs(dx), -86, z + 1.5 * Math.abs(dx) + 0.5 * Math.abs(dz), 6, 1400);
   }
 }
 
@@ -608,7 +608,7 @@ const CROWN = {
   },
   blades(out, HU, HV) { // neon holo-blades out from the deck's corners and long sides: a dark mount, a thin lit blade
     for (const [x, z] of [...corners(HU, HV, 26), [HU / 2, -26], [HU / 2, HV + 26]]) {
-      post(out, x, z, 6, -0.32 * half(HU, HV) - 8, -0.32 * half(HU, HV), 1, 1750); put(out, x - 2, -0.32 * half(HU, HV), z - 7, x + 2, -6, z + 7, 6, 1751);
+      post(out, x, z, 6, -0.22 * half(HU, HV) - 8, -0.22 * half(HU, HV), 1, 1750); put(out, x - 1, -0.22 * half(HU, HV), z - 6, x + 1, -6, z + 6, 6, 1751);
     }
   },
   antenna(out, HU, HV) { // two masts at the back corners, cross bars, a lit tip
@@ -622,10 +622,11 @@ const CROWN = {
   aviation(out, HU, HV) { // red aviation lights on short posts at the corners
     for (const [x, z] of corners(HU, HV, 24)) { post(out, x, z, 3, -0.2 * half(HU, HV), -10, 1, 1770); post(out, x, z, 3, -10, -4, 8, 1771, BASE.nav.aviation); }
   },
-  logo(out, HU, HV) { // the company's sign box out from the south side, under the floor: a dark panel, three lit bars
-    const z = HV + 22;
-    put(out, 0.38 * HU, -78, z, 0.62 * HU, -22, z + 8, 1, 1780);
-    for (let i = 0; i < 3; i++) put(out, 0.42 * HU + i * 0.06 * HU, -66, z + 8, 0.46 * HU + i * 0.06 * HU, -34, z + 9, 6, 1781);
+  logo(out, HU, HV) { // the company's sign box out from the south side, under the floor: a dark panel in a thin lit frame, a lit mark (thick lit bars read as floating plates at night)
+    const z = HV + 22, x0 = 0.38 * HU, x1 = 0.62 * HU, y0 = -78, y1 = -22;
+    put(out, x0, y0, z, x1, y1, z + 8, 1, 1780);
+    for (const [a, b, c, d] of [[x0, x1, y1 - 2, y1], [x0, x1, y0, y0 + 2], [x0, x0 + 2, y0, y1], [x1 - 2, x1, y0, y1]]) put(out, a, c, z + 8, b, d, z + 9, 6, 1781);
+    put(out, (x0 + x1) / 2 - 10, -52, z + 8, (x0 + x1) / 2 + 10, -48, z + 9, 6, 1782); put(out, (x0 + x1) / 2 - 2, -62, z + 8, (x0 + x1) / 2 + 2, -38, z + 9, 6, 1782);
   },
   glyphs(out, HU, HV) { // strips of glyphs hanging out from the deck's long sides: dashes, a hashed gap here and there
     for (const s of sides(HU, HV).slice(0, 2)) for (let t = 0.1; t < 0.95; t += 0.11) {
