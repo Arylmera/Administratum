@@ -164,13 +164,13 @@ void main() {
     int u = int(floor(along / texel)), v = int(floor(down / texel)), code = 3;
     if (kind == 0) {
       int tw = int(fr.z + 0.5), th = int(fr.w + 0.5);
-      u = clamp(u, 0, tw - 1); v = v % th;
-      code = int(texelFetch(codes, ivec2(int(fr.x + 0.5) + u, int(fr.y + 0.5) + v), 0).r * 255.0 + 0.5);
+      u = clamp(u, 0, tw - 1);
+      code = int(texelFetch(codes, ivec2(int(fr.x + 0.5) + u, int(fr.y + 0.5) + v % th), 0).r * 255.0 + 0.5); // a stretched tier's rows repeat; its windows are lit by the unwrapped row
     } else if (u % 4 <= 1 && v % 6 >= 2 && v % 6 <= 3 && h3(ivec3(u / 4, v / 6, seed)) < 0.45) code = 2; // the spire's own windows
     if (code == 1) c = s1;
     if (code == 2) { if (h3(ivec3(u / 2, v / 2, seed + 7919)) < share) { c = lit; lift = 0.5; } else c = s1; }
   }
-  float f = max(smoothstep(fogY.x, fogY.y, wp.y), 1.0 - exp(-length(vp - eyeV) / fogD));
+  float f = max(1.0 - smoothstep(fogY.y, fogY.x, wp.y), 1.0 - exp(-length(vp - eyeV) / fogD)); // edges in order (GLSL: undefined otherwise)
   o = vec4(mix(c, haze, f * lift), 1.0);
 }`;
 const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; };
@@ -290,7 +290,7 @@ export function makeBackdrop3D(gl) {
     }
     // the smog sheets, lower first, blended over what they cover, writing no depth
     gl.useProgram(S.prog); gl.uniform1i(u.mode, 3); gl.bindVertexArray(v.sea.vao);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); // the canvas stays opaque: the page never shows through
     for (const y of FIELD.sheets) { gl.uniform1f(u.ly, (y + FIELD.sea) * Rh); gl.drawArrays(gl.TRIANGLES, 0, v.sea.n); }
     gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null);
     gl.clear(gl.DEPTH_BUFFER_BIT); // the hall over all of it
