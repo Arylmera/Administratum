@@ -66,3 +66,12 @@ night haze), `ui/themepack.js`, `ui/themepack.test.mjs` (the `vista3d` key).
   preview) the towers look thinner against the field than in the mockups (Rh 385).
 - **Frame cost** (headless Chrome, software GL, `tools/perf_profile.mjs` with a `backdrop` setting, n = 9, 2 runs
   each): Vista 895-897 ms tasks a second, Plates 834-848; script time equal (20-21 against 23-33 ms).
+- **The first view sees the vista at m 1** (the brief): `INSIDE` 0.8 gave m up to 1.34 on a square window (the first
+  view stands up to 2.36 Rh out); `INSIDE` is now 1.1 (2.42 Rh). Normal tower tops stay under the floor's height and
+  great spires start at 4.5 Rh, so the camera does not meet one. Gate G6b, through the real draw (the spire's `scl`).
+- **Found in the browser:** the sheets' blend wrote their alpha into the canvas, so the page behind showed through as a
+  dot grid (fixed: `blendFuncSeparate(..., ZERO, ONE)`, gated in G2); lit windows on a stretched tier repeated in
+  vertical lines (now hashed by the unwrapped row); the height fog's `smoothstep` had its edges reversed (undefined in
+  GLSL ES; now in order).
+- **Perf rerun** with a screenshot from the headless run itself (the vista drawn): Vista 899 ms tasks a second, Plates
+  825; script 18 against 20 ms.
