@@ -42,3 +42,46 @@ vista inks, windowVista inks), this file.
 | Vista inks (night lit < flame, not red, haze > slot 3) | `node ui/theme.test.mjs` | Night `haze` darker than slot 3 |
 
 At the end: every `ui/*.test.mjs` and `orca-plugin/*.test.mjs`, once, with the count.
+
+## As built
+
+- **Layers** (`tools/vista_art/corpo.mjs`). `far`: thin glass towers with flat, mast and crown tops, two shades.
+  `mid`: setback towers under chrome cornices with masts, helipads, crowns, plant rooms, roof gardens and a few
+  rooftop logos; the landmark, the rival's tower (30 px, the tallest), ribbed, two setbacks, a dark crown band with a
+  6 px logo (`f`), a crown of chrome fins stepping in, a needle. `near`: short wide roofs just above the horizon
+  (helipad decks on a stem, roof gardens, louvred plant rooms with fan cowls, masts, a crown, rooftop logos on a dark
+  plinth); each tower's lowest 10 rows a plain shaft. Windows: ribbon or punched, 2x2 cells on the even grid. `low`:
+  the smog with sinking shafts. No sky body, no stars.
+- **Inks.** Day: warm graphite under a brown-copper dusk (sky `#181415` -> `#4a3b33`, haze `#3d3431`), lit a pale
+  warm white `#c4bba8`. Night: near black, lit `#8a8272` (dimmer than the flame `#f0a83c`). Hues kept out of corpo's
+  `bands` ranges; the resolved inks equal the written ones (checked).
+- **The window.** `windowVistaDay` / `windowVistaNight` set `u v g x` to the dusk glass (`#352d2a`, `#0e0c0c`): the
+  Neon Grid sky, painted towers and neon go dark and the vista's silhouette shows in the glass.
+- **Landmarks** (`tools/vista39_art/corpo.mjs`): `rival` (40x40x156), `helipad` (a deck on four corner struts, edge
+  lights), `mast` (a lattice antenna to a beacon, a name board). No T plan (it would open the roofs the camera sees).
+
+### Perturbation proofs (each reverted, the tree clean after)
+
+| # | Perturbation | Result |
+|---|---|---|
+| P1 | `low` row 10, column 0 cleared | `vista_art.mjs` exit 1: "'low': seam: ... the tiled layer shows a cut" |
+| P2 | a 60x20 `f` block on `near` (a 40x12 one, 480 px, stayed under 1.5 %) | exit 1: "'near': 1208 'f' pixels, 3.5 % of its ink: at most 1.5 %" |
+| P3 | one px cleared in a `near` roof row | `art.test.mjs`: "corpo vista near: the tower at x 21..54, row 110: one span" |
+| P4 | one `w` off the even grid on `mid` | `art.test.mjs`: "corpo vista mid: the window at 168,60 is a whole 2x2 cell on the even grid" |
+| P5 | `mast E` one row taller | `vista39_art.mjs`: "'mast E' is 153 rows, not S's height 152" |
+| P6 | night haze `#0a0909` | `theme.test.mjs`: "corpo: ink.vistaNight.haze #0a0909 lighter than slot 3 #100f0f" |
+
+### Seen in the browser
+
+`ui/sprites.html` column H (VISTA mid and near, VISTA39 rival, helipad, mast); `tools/preview.html` flat day and night
+(the windows), 2.5D day and night (the corner) beside the pilot 2.5D day, 3D day (default and low pitch, two bearings)
+and 3D night. Pass 1 found `near` too plain (flat boxes) and the 3D logo the brightest thing: the roofs got plant
+rooms, bigger pads, gardens and crowns; the mid logo went from 8 to 6 px. Shots:
+`C:\Users\guill\AppData\Local\Temp\vista-p1\shots\corpo-*`. Not seen: the margins round the hall (the preview's hall
+fills the window), each landmark singled out in 3D.
+
+### Open
+
+- `WINDOW_TALL`'s lower half paints its city in `px` chars (`W`, `o`, `l`, `a`, `n`), which no window ink reaches: under
+  the vista that half still shows the Neon Grid city. A fix needs the shared walls art or a new mechanism.
+- The pool reuses the mid layer's rival tower across the 3D field (as tier2's cathedral), so its logo shows several times.
