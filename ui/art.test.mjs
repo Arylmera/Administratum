@@ -332,11 +332,15 @@ setTheme('tier2');
 // The vista rows come last in the catalogue (every earlier cell ref such as C12 keeps its row): one per layer, a day
 // and a night cell in the theme's vista inks; none for a world whose own windows have no vista.
 {
-  const ids = catalog().map(e => e.id), VL = ['far', 'mid', 'near', 'low'];
-  assert.deepEqual(ids.slice(-4), VL.map(l => `VISTA.${l}`), 'tier2: the catalogue ends with the four vista rows');
-  assert.equal(ids.filter(i => i.startsWith('VISTA.')).length, 4, 'tier2: no vista row before the end');
+  const ids = catalog().map(e => e.id), VL = ['far', 'mid', 'near', 'low'], LM = ['cathedral', 'habspire', 'manufactorum'];
+  assert.deepEqual(ids.slice(-7), [...VL.map(l => `VISTA.${l}`), ...LM.map(n => `VISTA39.${n}`)], 'tier2: the catalogue ends with the four vista rows, then the three landmarks');
+  assert.equal(ids.filter(i => i.startsWith('VISTA')).length, 7, 'tier2: no vista row before the end');
   assert.deepEqual(ids.slice(0, 5), ['SCRIBE.high.down', 'SCRIBE.high.up', 'SCRIBE.high.right', 'SCRIBE.high.left', 'SCRIBE.standard.down'], 'tier2: the first rows are unchanged');
-  assert.equal(ids.at(-5), 'SCRIBE39.agy.novice', 'tier2: the last row before the vista is the Antigravity 39° scribe');
+  assert.equal(ids.at(-8), 'SCRIBE39.agy.novice', 'tier2: the last row before the vista is the Antigravity 39° scribe');
+  for (const e of catalog().filter(e => e.id.startsWith('VISTA39.'))) {
+    const n = e.id.slice(8), views = ['S', 'N', 'E', 'W', 'T'].map(v => ART.base.vista39.frames[`${n} ${v}`]).filter(Boolean);
+    assert.deepEqual(e.cells.map(c => c.rows), views, `${e.id}: the base landmark's drawn views, in order`);
+  }
   const ink = resolve(THEMES.tier2).ink;
   for (const e of catalog().filter(e => e.id.startsWith('VISTA.'))) {
     assert.equal(e.cells.length, 2, `${e.id}: a day and a night cell`);

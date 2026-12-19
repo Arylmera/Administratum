@@ -307,6 +307,7 @@ gestures (below): the default art draws them for its own scribe, never for yours
 | `watch39` (2.5D) | `E 0` 32x36, `E 1` 32x36, `E 2` 32x36, `W 0` 32x36, `W 1` 32x36, `W 2` 32x36, `S 0` 32x36, `S 1` 32x36, `S 2` 32x36, `N 0` 32x36, `N 1` 32x36, `N 2` 32x36, `ring` 32x36 |
 | `mailbox39` (2.5D) | `MAILBOX` 38x44, `SHELF_ARCHIVE.0` 40x78, `SHELF_ARCHIVE.1` 40x78, `SHELF_ARCHIVE.2` 40x78, `SHELF_ARCHIVE.3` 40x78 |
 | `vista` | `far`, `mid`, `near`, `low`: layers of any size, see [The vista](#the-vista) |
+| `vista39` (3D) | landmarks, `<name> S`, `<name> E` (and `N`, `W`, `T`), views of any size, see [Landmarks](#landmarks) |
 
 ### The vista
 
@@ -361,6 +362,42 @@ Every value is `#rrggbb`. Day and night are two palettes for the same drawing, n
 rules the check does not enforce, but the shipped themes keep: the day sky is a low-saturation overcast, and the
 night `lit` stays dimmer than the theme's flame (`ink.flame`, by default `px.f`) and is never red (red light belongs to the hall's
 beacon and petitions). The template's `workshop/theme.json` has a complete pair.
+
+### Landmarks
+
+The 3D view extrudes your vista's layers into a field of towers. **Landmarks** are what stands out among them: 2 to 4
+buildings of your world (a cathedral, a reactor, a lighthouse), true 3D models carved from small views you draw. They
+are 3D only (the flat and 2.5D views already show your landmarks in the `mid` layer). Optional: a theme without them
+has none.
+
+**The sheet.** `vista39.png` + `vista39.json` in your theme's folder, with `vista39` in its `art`. Per landmark, frames
+named `<name> <view>` (a name of `a`-`z`, `0`-`9` and `-`):
+
+| View | Seen from | Required |
+|---|---|---|
+| `S` | the front (the side that faces the hall) | yes |
+| `E` | the right side (its left column is the front) | yes |
+| `N` | the back | no: `S` seen from behind |
+| `W` | the left side | no: `E` seen from behind |
+| `T` | above: the plan, the front at the bottom | no: no limit |
+
+- **The shape.** A cell of the model is solid where every view you drew has ink on its line of sight: the views are
+  cut out of a block, square-cornered (a visual hull). So a part stands only where all views agree: two towers in `S`
+  and one tower in `E` give two towers; a `T` plan cuts what the side views cannot (a cross plan, an octagon). Where
+  runs in `S` and in `E` cross at the same height, a block appears there: place parts so they do not cross.
+- **The sizes.** `S`, `N`, `E` and `W` share one height. `N` is as wide as `S`, `W` as wide as `E`, and `T` is as wide
+  as `S` and as tall as `E` is wide. At most 96 art pixels wide and 160 tall; at most 4 landmarks.
+- **The scale.** One pixel of a view is one row of a tower (about a thirty-second of the hall's half diagonal): a view
+  140 pixels tall stands about four times the hall's half diagonal above the smog sea. Most of its lower third is lost
+  in the fog.
+- **The characters.** The vista's: `1`, `2`, `3`, `4`, `w`. `2` and `3` are shaded by the face they are on, as the
+  towers are (roofs in `4`, the sides in `3` and `2`); `1` is a dark trim, `4` a light ledge or ornament. Draw windows as
+  whole 2x2 cells on the even grid, counted from the bottom-left of the view: a few are lit at night.
+- **Where they stand.** The app places them round the hall, in name order, past the deep under the hall and clear of
+  the nearest towers, each turned so its `S` view faces the hall. You do not place them.
+- **Which landmarks show.** Your theme's own `vista39` always. Without one, a theme that shows the default vista shows
+  the default landmarks, and a theme with its own vista shows none (never another world's cathedral).
+- **With `"vista3d": "none"`** (a world with no city) the landmarks still stand on the sea.
 
 
 ### Gestures
