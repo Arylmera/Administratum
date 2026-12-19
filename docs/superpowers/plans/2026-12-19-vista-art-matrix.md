@@ -61,7 +61,8 @@ No new test: the existing gates walk every themed vista and vista39 once `matrix
   the file's).
 - **Landmarks** (`tools/vista39_art/matrix.mjs`, 3): `spire` (S, E: the mid spire in the round, glyph columns on its
   front and one on its side, code cells), `monolith` (S, E: a wide black block under a coarse 6 px wire grid, a
-  stepped crown, two glyph columns on the front, one on the side), `relay` (S, E: a square lattice mast tapering 14 ->
+  stepped crown, two glyph columns on the front, one on the side, code cells one a grid cell at most, two columns
+  clear of the glyphs: a free scatter read as noise in the viewer), `relay` (S, E: a square lattice mast tapering 14 ->
   6 px, a platform, an upper shaft and ring, a light on its tip). Names shared with other worlds' landmarks
   (`spire`, `monolith`, `relay`), so the sprite viewer adds no row. The monolith's first glyphs (40 rows) were 1.7 %
   of its ink: checkVista39 refused it; cut to 26 rows (1.0 %).
@@ -69,7 +70,15 @@ No new test: the existing gates walk every themed vista and vista39 once `matrix
   sprite viewer showed the mid row as a flat band of towers at the cap; 3D day read strongly green, brighter in hue
   than Neon Grid. Pass 2: mid heights varied (aspect 2.2..7.2), day slots desaturated, stars sparser; seen 39° day and
   night, flat day and the flat margins at `scale=1` by night, 3D day at the saved camera and near level (two orbits),
-  3D night, beside the pilot's 3D day and Neon Grid's 3D day and night.
+  3D night, beside the pilot's 3D day and Neon Grid's 3D day and night. Pass 3 (a fresh origin, 127.0.0.1:8319,
+  after an advisor review: are the views stale?): the sprite viewer's column J for every row (far, mid, near, low, and
+  the three landmarks): the monolith's code cells, a free scatter, were reordered on its grid. A browser cache check:
+  the page's fetches return the current files (`vista.png` 12747 bytes, the current haze); the 39° corner changes when
+  mid is blanked (a throwaway perturbation, restored), so it reads the current file: the mid height change (2919 px,
+  several towers 5 to 19 rows lower) sits behind the near layer in the corner and is too small to see there; it shows
+  in the viewer. The art the viewer showed was stale once: the monolith after its regeneration, until the files were
+  fetched with `cache: 'reload'`. Then 39° day and night, 3D day, flat day margins at `scale=1`, and the pilot in 39°
+  day, flat day and 3D night.
 
 ## Proof
 
@@ -87,17 +96,21 @@ No new test: the existing gates walk every themed vista and vista39 once `matrix
   the theme's flame`); P9 day lit `#ff2e2e` (`is not red`); P10 night haze `#08100a` (`lighter than slot 3`); P11
   slot 5 dropped from night (`same extra slots`); P12 a `windowVistaDay` key `q` (`a slot of ink.windowDay`). P1-P3
   and P7 are refused by the generators first; the sheet was written past them to prove the art test's own red.
-- Shots in `%LOCALAPPDATA%\Temp\vista-p1\shots\`: `matrix-39-day-pass1-corner.png`, `matrix-39-day-pass2-corner.png`,
-  `matrix-39-night-full.jpg`, `matrix-39-night-corner.png`, `matrix-glass-39-night.png`, `matrix-flat-day.jpg`,
+- Shots in `%LOCALAPPDATA%\Tempista-p1\shots\` (`matrix-*`). Sprite viewer: `matrix-sprites-far.jpg`,
+  `matrix-sprites-mid-pass2.jpg`, `matrix-sprites-low.jpg`, `matrix-sprites-vista39-spire.jpg`,
+  `matrix-sprites-vista39-monolith-before.jpg`, `matrix-sprites-vista39-monolith-after.png`,
+  `matrix-sprites-vista39-relay.jpg`. 39°: `matrix-39-day-pass1-corner.png`, `matrix-39-day-pass2-corner.png`,
+  `matrix-39-day-blankmid-proof.jpg` (mid blanked, the cache proof), `matrix-39-night-full.jpg`,
+  `matrix-39-night-corner.png`, `matrix-39-night-pass2.jpg`, `matrix-glass-39-night.png`. Flat: `matrix-flat-day.jpg`,
   `matrix-glass-flat-day.png`, `matrix-flat-scale1-night.jpg`, `matrix-flat-margin-left-night.png`,
-  `matrix-3d-day-pass1.jpg`, `matrix-3d-day-pass2.jpg`, `matrix-3d-night.jpg`, `matrix-3d-day-level.jpg`,
-  `matrix-3d-day-level-orbit1.jpg`, `matrix-3d-day-level-orbit2.jpg`, `matrix-pilot-3d-day.jpg`,
-  `matrix-sprites-mid-pass2.jpg`.
+  `matrix-flat-margin-left-day.png`, `matrix-flat-margin-right-day.png`. 3D: `matrix-3d-day-pass1.jpg`,
+  `matrix-3d-day-pass2.jpg`, `matrix-3d-night.jpg`, `matrix-3d-day-level.jpg`, `matrix-3d-day-level-orbit1.jpg`,
+  `matrix-3d-day-level-orbit2.jpg`. Pilot: `matrix-pilot-39-day-corner.png`, `matrix-pilot-flat-day.jpg`,
+  `matrix-pilot-3d-day.jpg`, `matrix-pilot-3d-night.jpg`.
 - Not looked at, or not certain: each landmark singled out in 3D (in two near-level orbits a tall dark shaft and a
-  lit mast tip showed, but I could not tell them from the tower field's own towers); the flat view by day at
-  `scale=1`; the 39° corner after the mid height change (the change, 2919 px of mid, several towers 5 to 19 rows
-  lower, is seen in the sprite viewer: `matrix-sprites-mid-pass2.jpg`; the `matrix-39-day-pass2-corner.png` shot is
-  from before it and looks the same as pass 1, I expect because the corner shows mostly the near layer).
+  lit mast tip showed, but I could not tell them from the tower field's own towers; the views are seen in the
+  viewer); the window glass after pass 1 (its inks did not change since). Beside the pilot, the 39° corner carries
+  more line contrast (the wireframe is the world's look) but stays dark.
 
 ## Deltas from the spec and brief
 
