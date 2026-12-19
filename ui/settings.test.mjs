@@ -102,8 +102,11 @@ assert.equal(settings.stripSide, 'right');
   assert.equal(off.hidden, true, 'flat: Off not offered');
   assert.equal(field('backdrop').value, 'plates', 'flat: Off shows as Plates');
   assert.equal(settings.backdrop, 'off', 'the choice kept for 39°');
-  setView('3d');
-  assert.equal(row.hidden, true, '3D: no Backdrop row');
+  setView('3d'); // mode stays '39' under 3D (view.js): Off must still not be offered there
+  assert.equal(row.hidden, false, '3D: the Backdrop row shown (Vista / Plates, hall3d.js)');
+  assert.equal(off.hidden, true, '3D: Off not offered');
+  assert.equal(field('backdrop').value, 'plates', '3D: Off shows as Plates');
+  assert.equal(settings.backdrop, 'off', 'the choice kept for 39°');
   setView('strip');
   assert.equal(row.hidden, true, 'strip: no Backdrop row');
   setView('39');
