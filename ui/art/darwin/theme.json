@@ -37,7 +37,7 @@
     "vista",
     "vista39"
   ],
-  "vista3d": "none",
+  "vista3d": "terrain",
   "px": {
     "0": "#6c7a52",
     "1": "#6a4428",
