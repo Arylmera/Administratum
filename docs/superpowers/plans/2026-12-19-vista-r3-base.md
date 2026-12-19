@@ -26,6 +26,9 @@ B7, B10; Antigravity P5, P7, P8. Branch `Arylmera/vista-r3-b` on `vista-p1` (638
 | 3 | `baseOf` deck, crag, station | deck: lit strips vertical; crag: kind 4 on the relief's row grid, narrower toward the foot; station: 30 to 60 boxes, a red and a green light | crag widened at the foot; station without lights |
 | 4 | Crowns: pinnacles, chimneys, turrets, braziers, ribs, blades, antenna, aviation, logo, glyphs, lanterns, mast, roots, pylons, thrusters | every crown: outside the footprint, top <= floor; its lit parts dimmer than the badges (no pure red over the lit ink's value) | lift one crown 10 px: red |
 | 5 | `hall3d.js` base draw in every mode (none too), `base` uniform, kind 6, the glow on base and near sheet | fake GL: the base draw's count = `baseOf`; glow uniform stronger at night | glow equal day and night: red |
-| 6 | The forge's plate (B10): lit texels' fog | shader: a lit texel fully fogged where its body is | revert to `f * 0.5`: red |
-| 7 | Landmarks never under the hall's lower edge (P8): under none they float at or above the floor | landmarksOf none: every base >= the floor | old placement: red |
+| 6 | The forge's plate (B10): lit texels' fog, split height smog (whole) from distance fog (halved for a lit texel) | B11: the shader's fog split | the old `f * 0.5` on the whole fog: red |
+| 7 | Landmarks never under the hall's lower edge (P8): under none lifted `LAND_BY.none.lift` 1 Rh; terrain's first landmark at 3 Rh (Synth's sun) | B12: projected corners never under the floor's outline, Orbital and Arcane Tower, pitch 0.75, 0.6 and 0.2; TR9 | lift 0.6 Rh, pitch 0.6 added: red |
+| 7b | The first view at m 1 at pitch 0.60 (G6b): `INSIDE` 1.22, the near relief ring from 2.75 Rh | G6b at 0.75 and 0.6 | INSIDE 1.1: red at 0.6 |
+| 7c | Worker S's asks: theme key `seaGrid` (the sea's ground grid, `SEA_GRID`), slots 5 to 7 for the relief and the landmarks | D3, D4: fixture slots, the grid uniforms | slots dropped: red |
+| 7d | Worker T's sky bodies weighed by their texels' alpha through dusk | B13: the blend evaluated from the shader source | weight `vis` without `b.a`: red |
 | 8 | Budget, docs (theme-packs, template README, DEVELOPMENT rows), visual pass in rooms then open | instance count and frame time measured | — |

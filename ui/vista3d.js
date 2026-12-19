@@ -102,7 +102,7 @@ export function fieldOf(HU, HV, seed = 'vista') {
 }
 
 // The boxes of the field, 12 floats each (the instanced draw's): x0 y0 z0 (world art px), sx sy sz, the facade's art
-// rect u0 v0 tw th (atlas texels: codesOf), kind (0 a tower's tier, 1 the spire, 2 a needle) and a seed (its windows'
+// rect u0 v0 tw th (atlas texels: codesOf), kind (0 a tower's tier, 2 a needle; 3 a landmark's face, 4 a relief column, 6 a base part: landBoxesOf, reliefOf, baseOf) and a seed (its windows'
 // hash). A spot's tower (great spires from the tallest third of the pool) stands on the sea, its top at the spot's height
 // or the art's own, whichever is higher, stacked down from there: each row texelOf px tall, each column as wide unless
 // that puts its widest tier outside FIELD.width Rh (then the column is widened or narrowed for this tower), centred on
