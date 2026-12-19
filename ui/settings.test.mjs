@@ -70,6 +70,54 @@ assert.equal(settings.stripSide, 'right');
   change('view', 'flat');
   assert.equal(store.get('adm.stripKind'), 'strip'); // a hall view leaves it
 }
+// The Backdrop (vista.js): Vista by default; a saved choice wins; the old isoBackdrop checkbox migrates (false: Off,
+// true: Vista) only when no valid backdrop is saved; an unknown value falls back to Vista.
+{
+  const { backdropOf } = await import('./settings.js');
+  assert.equal(settings.backdrop, 'vista', 'nothing saved: Vista');
+  assert.equal('isoBackdrop' in settings, false, 'the old key is gone from the live settings');
+  assert.equal(backdropOf({}), 'vista');
+  assert.equal(backdropOf({ isoBackdrop: false }), 'off');
+  assert.equal(backdropOf({ isoBackdrop: true }), 'vista');
+  assert.equal(backdropOf({ backdrop: 'plates', isoBackdrop: false }), 'plates', 'a saved backdrop wins over the old key');
+  assert.equal(backdropOf({ backdrop: 'off', isoBackdrop: true }), 'off');
+  assert.equal(backdropOf({ backdrop: 'nope' }), 'vista');
+  assert.equal(backdropOf({ backdrop: 'nope', isoBackdrop: false }), 'off', 'an invalid backdrop: the old key still read');
+  const { setView } = await import('./view.js');
+  const root = document.documentElement, row = field('backdrop').closest('label');
+  const off = [...field('backdrop').querySelectorAll('option')].find(o => o.value === 'off');
+  let calls = 0; hooks.backdropChanged = () => calls++;
+  setView('39');
+  assert.equal(row.hidden, false, '39°: the row shown');
+  assert.equal(off.hidden, false, '39°: Off offered');
+  change('backdrop', 'off');
+  assert.equal(settings.backdrop, 'off');
+  assert.equal(calls, 1, 'backdropChanged once');
+  assert.ok(root.classList.contains('bare'), 'Off: html.bare');
+  const saved = JSON.parse(store.get('adm.settings'));
+  assert.equal(saved.backdrop, 'off');
+  assert.equal('isoBackdrop' in saved, false, 'isoBackdrop never saved again');
+  setView('flat');
+  assert.equal(row.hidden, false, 'flat: the row shown');
+  assert.equal(off.hidden, true, 'flat: Off not offered');
+  assert.equal(field('backdrop').value, 'plates', 'flat: Off shows as Plates');
+  assert.equal(settings.backdrop, 'off', 'the choice kept for 39°');
+  setView('3d');
+  assert.equal(row.hidden, true, '3D: no Backdrop row');
+  setView('strip');
+  assert.equal(row.hidden, true, 'strip: no Backdrop row');
+  setView('39');
+  assert.equal(field('backdrop').value, 'off', '39° again: Off');
+  change('backdrop', 'vista');
+  assert.equal(settings.backdrop, 'vista');
+  assert.equal(calls, 2);
+  assert.ok(!root.classList.contains('bare'), 'Vista: no html.bare');
+  change('backdrop', 'plates');
+  assert.ok(!root.classList.contains('bare'), 'Plates: no html.bare');
+  change('backdrop', 'vista');
+  delete hooks.backdropChanged;
+  setView('flat');
+}
 // Show the card when I click a character: on by default, saved (card.js cardOnPick reads it), back on at reset (below).
 assert.equal(settings.cardOnClick, true);
 assert.equal(field('cardOnClick').checked, true);
