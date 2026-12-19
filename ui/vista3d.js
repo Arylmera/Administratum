@@ -41,6 +41,8 @@ export function seaOf(HU, HV) {
   return { y: -SEA.drop * Rh, R: SEA.r * Rh, abyss: [0.6 * Rh, 3.2 * Rh] };
 }
 
+// What the 3D view takes for clear: '.' and the smoke 's' (a plume is never a tower, a tier or a texel).
+const CLEAR = new Set(['.', 's']);
 // A layer's towers: the columns clear in every row above `horizon` split it; in a tower each run of rows with one
 // opaque extent (first to last opaque texel of the row) is a square tier. Rows below horizon are the smog: not drawn.
 // A tower: { x0, x1 (its columns, x1 past the last), tiers top to bottom: { y0, y1, x0, x1 } (rows and extent, ends
@@ -49,7 +51,7 @@ const towerCache = new WeakMap();
 export function towersOf(L) {
   if (towerCache.has(L)) return towerCache.get(L);
   const { rows, horizon } = L, W = rows[0].length, top = Math.min(horizon, rows.length);
-  const used = c => { for (let y = 0; y < top; y++) if (rows[y][c] !== '.') return true; return false; };
+  const used = c => { for (let y = 0; y < top; y++) if (!CLEAR.has(rows[y][c])) return true; return false; };
   const out = [];
   for (let c = 0; c < W;) {
     if (!used(c)) { c++; continue; }
@@ -57,7 +59,7 @@ export function towersOf(L) {
     const tiers = [];
     for (let y = 0; y < top; y++) {
       let a = -1, b = -1;
-      for (let x = c; x < e; x++) if (rows[y][x] !== '.') { if (a < 0) a = x; b = x + 1; }
+      for (let x = c; x < e; x++) if (!CLEAR.has(rows[y][x])) { if (a < 0) a = x; b = x + 1; }
       if (a < 0) { if (tiers.length) tiers.at(-1).gap = true; continue; } // a clear row inside a tower: the tier above ends
       const t = tiers.at(-1);
       if (t && !t.gap && t.x0 === a && t.x1 === b && t.y1 === y) t.y1 = y + 1;
@@ -122,8 +124,9 @@ export function boxesOf(HU, HV, field = fieldOf(HU, HV), pool = poolOf(), atlas 
   return new Float32Array(out);
 }
 
-// The layers' texels above their horizon as codes, one layer under the other (`at`: each layer's first row): 0 clear,
-// 1 a dark trim ('1'), 2 a window ('w'), 3 the body (any other slot: the face picks its colour).
+// The layers' texels above their horizon as codes, one layer under the other (`at`: each layer's first row): 0 clear
+// (and the smoke 's'), 1 a dark trim ('1'), 2 a window ('w'), 3 the body (any other slot: the face picks its colour),
+// 4 always lit ('f').
 export function codesOf() {
   const names = LAYERS.filter(n => VISTA[n]), at = {};
   let H = 0, W = 1;
@@ -133,7 +136,7 @@ export function codesOf() {
     const { rows, horizon } = VISTA[n];
     for (let y = 0; y < Math.min(horizon, rows.length); y++) for (let x = 0; x < rows[y].length; x++) {
       const ch = rows[y][x];
-      data[(at[n] + y) * W + x] = ch === '.' ? 0 : ch === '1' ? 1 : ch === 'w' ? 2 : 3;
+      data[(at[n] + y) * W + x] = CLEAR.has(ch) ? 0 : ch === '1' ? 1 : ch === 'w' ? 2 : ch === 'f' ? 4 : 3;
     }
   }
   return { width: W, height: Math.max(1, H), data, at };
@@ -191,9 +194,9 @@ export function inksAt(night) {
 // (texelOf: scaled to the hall), standing on the sea round the hall. LAND: the first one's azimuth (behind the hall
 // from the first view, hall3d.js's yaw 0.55: the camera looks at it over the hall), the others spread evenly after it;
 // the radii they alternate between (Rh: past the abyss, 3.2, and the inner ring's towers, inside the field); CODE: a
-// view char's code for the box program (kind 3: 1 s1, 2 and 3 the towers' face rule, 4 s4, 5 a window).
+// view char's code for the box program (kind 3: 1 s1, 2 and 3 the towers' face rule, 4 s4, 5 a window, 6 always lit).
 export const LAND = { start: 0.55 + Math.PI, r: [5.2, 6.6] };
-const CODE = { 1: 1, 2: 2, 3: 3, 4: 4, w: 5 };
+const CODE = { 1: 1, 2: 2, 3: 3, 4: 4, w: 5, f: 6 };
 const hulls = new WeakMap(); // S rows -> { quads (meshOf, voxel units), U, V, H }
 function carved(views) {
   if (hulls.has(views.S)) return hulls.get(views.S);

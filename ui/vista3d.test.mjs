@@ -42,6 +42,20 @@ assert.ok(VISTA.far && VISTA.mid && VISTA.near && VISTA.low, 'the base vista has
   Object.assign(VISTA, keep);
 }
 
+// F/S: the smoke 's' is clear in 3D (a plume floating over a tower, leaning onto another, is never a tower, a tier or
+// a texel); the fire 'f' is a tower's texel, coded 4 (always lit)
+{
+  const L = { horizon: 4, rows: ['ss.......', '.ss.2....', '..s222...', '...2f2...', '111111111'] };
+  assert.deepEqual(towersOf(L), [{ x0: 3, x1: 6, tiers: [{ y0: 1, y1: 2, x0: 4, x1: 5 }, { y0: 2, y1: 4, x0: 3, x1: 6 }] }], 'the plume left out, the tower as drawn');
+  const keep = { ...VISTA };
+  for (const k of Object.keys(VISTA)) delete VISTA[k];
+  VISTA.mid = L;
+  const c = codesOf(), at = (x, y) => c.data[y * c.width + x];
+  assert.deepEqual([at(0, 0), at(2, 2), at(4, 3), at(3, 3), at(4, 1)], [0, 0, 4, 3, 3], 'smoke 0, fire 4, body 3');
+  for (const k of Object.keys(VISTA)) delete VISTA[k];
+  Object.assign(VISTA, keep);
+}
+
 // T2: towersOf on every real layer: tiers inside their tower, ordered, square by construction, and every opaque texel
 // above horizon in exactly one tier
 for (const name of ['far', 'mid', 'near']) {
@@ -337,7 +351,9 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
     assert.equal(Number(inst[0][0].split(' ').at(-1)), all.length / 12, 'one draw: the towers and the landmarks');
     const sum = `[Float32Array ${all.length} ${Array.prototype.reduce.call(all, (q, x) => q + x, 0).toFixed(3)}]`;
     assert.ok(log.some(l => l.startsWith('bufferData') && l.includes(sum)), 'its buffer holds the towers clear of the landmarks, then the faces of the landmarks');
-    assert.ok(log.find(l => l.startsWith('shaderSource') && l.includes('uniform sampler2D codes'))?.includes('if (kind == 3)'), 'the box program draws kind 3');
+    const fs3 = log.find(l => l.startsWith('shaderSource') && l.includes('uniform sampler2D codes'));
+    assert.ok(fs3?.includes('if (kind == 3)'), 'the box program draws kind 3');
+    assert.ok(fs3?.includes('if (code == 4) { c = lit; lift = 0.5; }') && fs3.includes('else if (code == 6) { c = lit; lift = 0.5; }'), "'f' lit in the windows' half fog, a tower's and a landmark's");
   }
   const nf = part.find(l => /^uniform3f \S+:nearFog /.test(l))?.split(' ').slice(2).map(Number), H0 = hallOf(0), Rh0 = Math.hypot(2 * H0.w, 2 * (H0.h - WALL)) / 2;
   assert.ok(nf && nf[0] > 0 && nf[0] < 0.6, 'the fog of the inner ring cut down (its facades read)');

@@ -153,6 +153,13 @@ export function checkSheet(family, own, base) {
 export const VISTA_LAYERS = ['far', 'mid', 'near', 'low'];
 const VISTA_W = 2048, VISTA_H = 512;
 const SLOT = /^[^\s]$/; // an ink's layer slot: one char ('1', '2', ...); sky, haze, deep, lit are not slots
+// The chars every layer (and landmark) may hold besides the slots: 'w' a window (a few lit), 'f' always lit (fires,
+// pours, glows, signs: in the ink's lit colour), 's' smoke and steam (the haze toward slot 2; clear in 3D: never a
+// tower). FIRE_MAX: the restraint on 'f', its share of a layer's (or a landmark view's) ink at most.
+export const VISTA_CHARS = ['w', 'f', 's'];
+export const FIRE_MAX = 0.015;
+const fireBad = (n, f) => { const ink = f.join('').replace(/\./g, '').length, fire = (f.join('').match(/f/g) ?? []).length;
+  return ink && fire / ink > FIRE_MAX ? `'${n}': ${fire} 'f' pixels, ${((100 * fire) / ink).toFixed(1)} % of its ink: at most ${100 * FIRE_MAX} % (restraint: the vista stays dark)` : null; };
 
 // A pack's vista without the layers this version of the app does not know: { sheet, unknown: their names }, as
 // knownFrames. One that is not a sheet comes back as it is, unknown [].
@@ -188,9 +195,11 @@ export function checkVista(own, { day, night } = {}) {
     const solid = x => f.flatMap((row, y) => (y >= h && row[x] !== '.' ? [y] : [])).join(',');
     if (solid(0) !== solid(W - 1)) bad.push(`'${n}': seam: below the horizon, column 0 is solid at rows [${solid(0)}], column ${W - 1} at [${solid(W - 1)}]: the tiled layer shows a cut`);
     if (inks.length) {
-      const odd = [...new Set(f.join(''))].filter(c => c !== '.' && c !== 'w' && !slot(c));
+      const odd = [...new Set(f.join(''))].filter(c => c !== '.' && !VISTA_CHARS.includes(c) && !slot(c));
       if (odd.length) bad.push(`'${n}': ${odd.map(c => `'${c}'`).join(', ')} ${odd.length === 1 ? 'is not a slot' : 'are not slots'} of the theme's vistaDay and vistaNight inks`);
     }
+    const fire = fireBad(n, f);
+    if (fire) bad.push(fire);
   }
   return out();
 }
@@ -230,9 +239,11 @@ export function checkVista39(own, { day, night } = {}) {
     else if (f[0].length > VISTA39_MAX.w) bad.push(`'${n}' is ${f[0].length} px wide, at most ${VISTA39_MAX.w}`);
     if (bad.length > was) { broken.add(m[1]); continue; }
     if (inks.length) {
-      const odd = [...new Set(f.join(''))].filter(c => c !== '.' && c !== 'w' && !slot(c));
+      const odd = [...new Set(f.join(''))].filter(c => c !== '.' && c !== 'w' && c !== 'f' && !slot(c));
       if (odd.length) bad.push(`'${n}': ${odd.map(c => `'${c}'`).join(', ')} ${odd.length === 1 ? 'is not a slot' : 'are not slots'} of the theme's vistaDay and vistaNight inks`);
     }
+    const fire = fireBad(n, f);
+    if (fire) bad.push(fire);
     (marks.get(m[1]) ?? marks.set(m[1], {}).get(m[1]))[m[2]] = f;
   }
   for (const name of broken) if (!marks.has(name)) marks.set(name, {});

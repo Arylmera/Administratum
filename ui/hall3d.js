@@ -163,7 +163,7 @@ void main() {
   float along = xf ? wp.z - b0.z : wp.x - b0.x, down = b0.y + bs.y - wp.y, lift = 1.0;
   if (kind == 3) { // a landmark's face: its view's code (1 trim, 2 and 3 the face rule above, 4 a ledge, 5 a window lit by its 2x2 voxel cell, counted from the landmark's centre: rect yz)
     int code = int(fr.x + 0.5);
-    if (code == 1) c = s1; else if (code == 4) c = s4;
+    if (code == 1) c = s1; else if (code == 4) c = s4; else if (code == 6) { c = lit; lift = 0.5; }
     else if (code == 5) { ivec3 q = ivec3(floor((wp - vec3(fr.y, org.y, fr.z) - 0.25 * texel * nrm) / (2.0 * texel))); if (h3(q + ivec3(seed * 131, 0, 0)) < share) { c = lit; lift = 0.5; } else c = s1; }
   } else if (!roof && kind != 2) {
     // a tower's columns as wide as its box over its texels (widened or narrowed per tower), its rows texel tall; the
@@ -176,6 +176,7 @@ void main() {
       code = int(texelFetch(codes, ivec2(int(fr.x + 0.5) + u, int(fr.y + 0.5) + v % th), 0).r * 255.0 + 0.5); // a stretched tier's rows repeat; its windows are lit by the unwrapped row
     } else if (u % 4 <= 1 && v % 6 >= 2 && v % 6 <= 3 && h3(ivec3(u / 4, v / 6, seed)) < 0.45) code = 2; // the spire's own windows
     if (code == 1) c = s1;
+    if (code == 4) { c = lit; lift = 0.5; } // always lit ('f'): a fire, a pour, a sign, in the windows' half fog
     int cu = kind == 0 ? u : u / 2, cv = kind == 0 ? v : v / 2; // a tower's window is one texel, the spire's 2x2
     if (code == 2) { if (h3(ivec3(cu, cv, seed + 7919)) < share) { c = lit; lift = 0.5; } else c = s1; }
   }

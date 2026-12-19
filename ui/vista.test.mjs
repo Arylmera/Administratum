@@ -12,7 +12,9 @@ await loadAllArt(); // before the fixture: no late art load refills VISTA over i
 setTheme('tier2');
 const { settings } = await import('./settings.js');
 const { WIN_Y, wallArt } = await import('./wallart.js');
-const { vistaOn, layerImage, coverAt, glassMap, glassOver, HAZE, LIT_SHARE, GLASS_DARK } = await import('./vista.js');
+const { vistaOn, layerImage, coverAt, glassMap, glassOver, HAZE, LIT_SHARE, GLASS_DARK, SMOKE, smokeOf } = await import('./vista.js');
+const { checkVista, FIRE_MAX } = await import('./artcheck.js');
+const { THEMES, resolve } = await import('./theme.js');
 
 const fill = (w, h, at) => Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => at(r, c)).join(''));
 const P = 120; // the near column, in plane px
@@ -110,5 +112,42 @@ assert.equal(vistaOn(), true, 'a vista and the Vista setting');
     assert.equal(glassOver(day), o, 'stable');
     assert.deepEqual(o, { ...glass, U: mixHex(glass.u, GLASS_DARK), V: mixHex(glass.v, GLASS_DARK) });
   }
+}
+// F/S: the always-lit char 'f' (fires, pours, glows, signs) and the smoke char 's' (plumes, steam)
+{
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  // a layer of 'f', 's' and a slot: 'f' is the ink's own lit colour at every pixel, day and night, unhazed and never
+  // hashed; 's' the fixed smoke (haze toward slot 2 by SMOKE), unhazed again; both opaque
+  use({ near: { rows: fill(64, 4, (r, c) => (r === 0 ? 'f' : r === 1 ? 's' : r === 2 ? '2' : '.')), horizon: 3 } });
+  for (const isDay of [true, false]) {
+    const ink = isDay ? T.ink.vistaDay : T.ink.vistaNight, img = layerImage('near', isDay, 0, 64).data, px = i => [...img.slice(4 * i, 4 * i + 4)];
+    for (let c = 0; c < 64; c++) assert.deepEqual(px(c), [...hex(ink.lit), 255], `${isDay ? 'day' : 'night'}: f at ${c} lit`);
+    for (let c = 0; c < 64; c++) assert.deepEqual(px(64 + c), [...smokeOf(isDay), 255], `${isDay ? 'day' : 'night'}: s at ${c} the smoke`);
+    const want = hex(ink.haze).map((v, k) => Math.round(v + (hex(ink[2] ?? ink[1])[k] - v) * SMOKE));
+    assert.deepEqual(smokeOf(isDay), want, 'the smoke: haze mixed toward slot 2 by SMOKE');
+  }
+  // smoke is no building behind the glass; a fire is
+  use({ mid: { rows: fill(8, 4, (r, c) => (c < 4 ? 's' : 'f')), horizon: 4 } });
+  const base = 2 * wallArt().winBottom;
+  assert.equal(coverAt(1, base - 2), false, 'smoke: the glass stays glass');
+  assert.equal(coverAt(5, base - 2), true, 'a fire: building');
+  use(LAYERS);
+  // the smoke never lighter than the haze, day and night, in every theme
+  assert.ok(SMOKE > 0 && SMOKE < 1);
+  for (const id of Object.keys(THEMES)) {
+    setTheme(id);
+    for (const isDay of [true, false]) assert.ok(lum(smokeOf(isDay)) <= lum(hex((isDay ? T.ink.vistaDay : T.ink.vistaNight).haze)) + 1e-9, `${id} ${isDay ? 'day' : 'night'}: the smoke no lighter than the haze`);
+  }
+  setTheme('tier2');
+  // checkVista: f and s in any layer (not slots); f at most FIRE_MAX of a layer's ink (the restraint)
+  const inks = { day: { 1: '#000000', 2: '#111111', sky: ['#000000', '#ffffff'], haze: '#222222', deep: '#000000', lit: '#eeeeee' } };
+  inks.night = { ...inks.day };
+  const sheet = rows => ({ frames: { mid: rows }, anchors: { mid: { horizon: rows.length - 1 } }, tiles: {}, meta: {} });
+  const body = (n, f) => [...Array.from({ length: n - 1 }, (_, r) => (r < f ? 'f' : r < f + 3 ? 's' : '2').padEnd(1, '.')), '1'];
+  const at = Math.floor(FIRE_MAX * 200); // 200 px of ink: at most this many f
+  assert.deepEqual(checkVista(sheet(body(200, at)), inks), [], `${at} f in 200 px of ink: within FIRE_MAX`);
+  const over = checkVista(sheet(body(200, at + 1)), inks);
+  assert.equal(over.length, 1, JSON.stringify(over)); assert.match(over[0], /^vista: 'mid': .*'f'.* at most/, over[0]);
+  assert.ok(FIRE_MAX >= 0.01 && FIRE_MAX <= 0.015, 'about 1.5 % at most');
 }
 console.log('vista ok');

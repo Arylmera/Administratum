@@ -152,7 +152,7 @@ for (const [id, fams] of Object.entries(ART.themed)) for (const [fam, sh] of Obj
 const towersOf = (id, { frames, anchors }) => {
   const out = {};
   for (const n of ['far', 'mid', 'near']) {
-    const rows = frames[n], hz = anchors[n].horizon, W = rows[0].length;
+    const rows = frames[n].map(r => r.replace(/s/g, '.')), hz = anchors[n].horizon, W = rows[0].length; // the smoke is clear in 3D (vista3d.js)
     const inked = x => rows.slice(0, hz).some(r => r[x] !== '.');
     assert.ok(!inked(0) && !inked(W - 1), `${id} vista ${n}: columns 0 and ${W - 1} clear above the horizon (no tower cut by the seam)`);
     const runs = [];

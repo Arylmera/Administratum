@@ -337,7 +337,14 @@ layers, back to front:
   `"anchors": { "far": { "horizon": 100 }, "mid": { "horizon": 110 } }`. A layer has no other anchor.
 - **The characters.** Draw with these key palette slots only: `1`, `2`, `3`, `4` (four shades of your buildings,
   coloured by `ink.vistaDay` / `ink.vistaNight`, not by `px`), `w` a window (a few are lit, chosen by their place in
-  the world, the others take slot `1`), and transparency. Any other colour is refused.
+  the world, the others take slot `1`), `f`, `s` and transparency. Any other colour is refused.
+  - `f` **always lit**: a fire, a furnace's pour, a glow, a sign. Painted in the ink's own `lit` colour, by day and by
+    night, never dimmed by the haze; in 3D a lit face of the tower it is on, in half the fog. Restraint: at most 1.5 %
+    of a layer's ink (its pixels that are not transparent) is `f`; more is refused. The vista stays dark.
+  - `s` **smoke and steam**: plumes, a pyre's smoke column. Painted in the `haze` mixed a third of the way toward slot
+    `2` (slot `1` if you have no `2`), by day and by night: never lighter than the haze. In 3D it is clear: a plume is
+    never extruded into a tower, so it may float, lean and touch a tower in the drawing. The window glass does not
+    darken behind it (it is no building).
 - **The seam rule.** A layer repeats, so its two ends must meet: at and below the horizon, the rows that are solid in
   the first column must be the rows solid in the last column. A building cut by the frame's edge is refused
   (`seam: ... the tiled layer shows a cut`). Above the horizon, spires may stop at the edge.
@@ -390,7 +397,8 @@ named `<name> <view>` (a name of `a`-`z`, `0`-`9` and `-`):
 - **The scale.** One pixel of a view is one row of a tower (about a thirty-second of the hall's half diagonal): a view
   140 pixels tall stands about four times the hall's half diagonal above the smog sea. Most of its lower third is lost
   in the fog.
-- **The characters.** The vista's: `1`, `2`, `3`, `4`, `w`. `2` and `3` are shaded by the face they are on, as the
+- **The characters.** The vista's: `1`, `2`, `3`, `4`, `w`, and `f` (a beacon, a lit sign; at most 1.5 % of a view's ink).
+  No `s`: a landmark is solid. `2` and `3` are shaded by the face they are on, as the
   towers are (roofs in `4`, the sides in `3` and `2`); `1` is a dark trim, `4` a light ledge or ornament. Draw windows as
   whole 2x2 cells on the even grid, counted from the bottom-left of the view: a few are lit at night.
 - **Where they stand.** The app places them round the hall, in name order, past the deep under the hall and clear of

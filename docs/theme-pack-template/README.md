@@ -8,7 +8,8 @@ A theme pack for [Administratum](https://github.com/Arylmera/Administratum): two
   vista): Workshop has no vista of its own and keeps the default windows, so it shows the default vista in these
   colours, with the default landmarks in 3D (the cathedral). To draw your own, add a `vista` sheet; it shows with the
   default windows too (the guide's *The vista*). Your own vista drops the default landmarks: add a `vista39` sheet for
-  your own (the guide's *Landmarks*).
+  your own (the guide's *Landmarks*). Besides the slots and `w`, a layer may hold `f` (always lit: fires, glows, signs,
+  at most 1.5 % of its ink) and `s` (smoke and steam, clear in 3D).
 
 ## Install
 
