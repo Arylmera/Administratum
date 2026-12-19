@@ -115,3 +115,28 @@ vista in the flat view's margins (the hall fills the viewport; `scale=0.5` did n
   39° and the window. If the viewer should show `s` as the app does, that is a viewer change (outside this write set).
 - **Q3.** Under `none` the 3D view is sky, sea and smog with three landmarks; the coast itself shows only once
   `vista3d` switches to `"terrain"` (spec D21), after that mechanism lands.
+
+## Terrain (wave 3, spec D21)
+
+Base: `vista-p1` at dbfcdd7 (the terrain mechanism, plan `2026-12-19-vista-terrain.md`). Branch
+`Arylmera/vista7-terr`. Write set: `ui/art/darwin/theme.json` (vista3d, vista inks), `tools/vista_art/darwin.mjs`,
+`tools/vista39_art/darwin.mjs`, `ui/art/darwin/vista.*`, `vista39.*`, this file.
+
+### Tasks
+
+1. `"vista3d": "terrain"` in `ui/art/darwin/theme.json`.
+2. Look in 3D: day and night, default pitch, zoomed out, low pitch, orbiting; each landmark aimed at by `yaw3d`
+   (its azimuth from `landmarksOf`, less pi); beside Arcane Tower and the pilot. Answer Q1 (the tree in 3D).
+3. Fix in the art only: landmarks on plateaus (a ship on a hill top), the volcano's `f` glow and `s` plume in 3D, the
+   relief's roofs and the sea level.
+4. Two passes at least; shots `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\darwin-3d-*`.
+
+### Gates and their perturbations
+
+| Gate | Command | Perturbation (expect red, then revert) |
+|---|---|---|
+| Terrain skips the tower contract | `node ui/art.test.mjs` | `vista3d` back to `"towers"` |
+| checkVista (seam, `f` share, sky body) | `node tools/vista_art.mjs darwin` | a large `f` block on `mid` |
+| checkVista39 (sizes, views) | `node tools/vista39_art.mjs darwin` | a new landmark's `E` view one row taller than `S` |
+| 2 to 6 landmarks | `node ui/art.test.mjs` | the landmarks cut to one |
+| Lit relief faces and roofs (throwaway probe) | `probe/terr.mjs darwin` | the summit glow moved under a clear gap |

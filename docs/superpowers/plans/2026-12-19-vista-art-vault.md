@@ -103,3 +103,26 @@ it, 3D day (the arch, the water tower, the sun at el 11, the pylon at the frame'
 - No stars: optional in the brief; a dust sky hides them.
 - The sun sits in the east of the 2D sky (x 0.78) but az 250 (west-south-west) in 3D: in 39° the west wall hides
   anything placed left, and the two views are independent anchors.
+
+## Terrain (wave 3, spec D21)
+
+Base: `vista-p1` at dbfcdd7 (the terrain mechanism, plan `2026-12-19-vista-terrain.md`). Branch
+`Arylmera/vista7-terr`. Write set: `ui/art/vault/theme.json` (vista3d, vista inks), `tools/vista_art/vault.mjs`,
+`tools/vista39_art/vault.mjs`, `ui/art/vault/vista.*`, `vista39.*`, this file.
+
+### Tasks
+
+1. `"vista3d": "terrain"` in `ui/art/vault/theme.json`.
+2. Look in 3D (`tools/preview.html?theme=vault&view=3d`, `yaw3d` / `pitch3d` to aim at a landmark): day and night,
+   the default pitch, zoomed out, a low pitch, orbiting; beside Arcane Tower and the pilot.
+3. Fix what reads badly in the art only: relief roofs (slot 4), lit texels on relief faces, landmarks on their plateaus.
+4. Two passes at least; shots `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\vault-3d-*`.
+
+### Gates and their perturbations
+
+| Gate | Command | Perturbation (expect red, then revert) |
+|---|---|---|
+| Terrain skips the tower contract | `node ui/art.test.mjs` | `vista3d` back to `"towers"` |
+| checkVista (seam, `f` share, sky body) | `node tools/vista_art.mjs vault` | `low` column 0 cleared at one row |
+| checkVista39, 2 to 6 landmarks | `node tools/vista39_art.mjs vault`, `node ui/art.test.mjs` | `pylon E` one row taller |
+| Lit relief faces (throwaway probe, not committed) | `probe/terr.mjs vault`: relief boxes whose face shows a `w` or `f` slot | the barrel embers put back |
