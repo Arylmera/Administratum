@@ -70,6 +70,23 @@ the wall itself lies below the horizon, where nothing is extruded. The generator
   lattices and crenels are shades inside solid silhouettes (the one-span rule); the curtain wall lies below the horizon
   (above it, a wall would extrude to a cube in 3D); smoke columns extrude to leaning towers in 3D; the pyres are not the
   lit colour yet (above).
-- **Looked at**: `ui/sprites.html` VISTA rows (column E), `tools/preview.html` 39° day and night, 3D day (both slot 4
-  choices) and night, flat day (the glass shows the two-tone silhouette only), the pilot in 39° day. Screenshots:
-  `C:\Users\guill\AppData\Local\Temp\vista-p1\shotsE-*.png|jpg`.
+- **Looked at** (final art, hard reload each): `ui/sprites.html` VISTA rows of column E (`shotsE-sprites-mid-final.jpg`);
+  `tools/preview.html` 39° day (`shotsE-39-day-dim4.png`) and night (`shotsE-39-night-final.png`), 3D day
+  (`shotsE-3d-day-final.jpg`) and night (`shotsE-3d-night-final.jpg`), flat day and night (`shotsE-flat-night-final.png`:
+  the glass shows only the two-tone silhouette, the vista barely reads there); the pilot in 39° day
+  (`shotsE-pilot-39-day.png`) and 3D day (`shotsE-pilot-3d-day.jpg`). Earlier passes: `shotsE-39-day-pass1.png`,
+  `shotsE-39-day-pass2.png`, `shotsE-39-night-pass2.png` (night slot 4 then `#3a200e`), `shotsE-3d-day-ember4.jpg`
+  (option a). All in `C:\Users\guill\AppData\Local\Temp\vista-p1\`. Not seen: the flat view's margins (the window was
+  too narrow to show them).
+- **Tests**: `node ui/art.test.mjs` -> `art ok`; `node ui/theme.test.mjs` -> `theme ok`; `node ui/sprites.test.mjs` ->
+  `sprites ok`; `node ui/artcheck.test.mjs` -> `artcheck ok`; `node ui/themes.test.mjs` exit 0 (its last stderr lines
+  are fixture output). Every `ui/*.test.mjs` and `orca-plugin/*.test.mjs` once at the end: 61 files, 0 failures (61/61
+  at baseline too). Galleries and Orca banners not regenerated (the coordinator's, at integration).
+- **Open questions**
+  - **Q1 — the FIRE switch.** One line only if M's mechanism makes `checkVista` accept `'f'` and keeps `'f'` out of the
+    2x2 even-grid cell gate: the flame tongues, torches and ground glow sit on odd offsets. Run `node ui/art.test.mjs`
+    after the switch; snap the fire shapes if a cell gate applies.
+  - **Q2 — smoke in 3D.** The smoke columns extrude into solid leaning voxel towers. Keep them, or later add a
+    non-extruded char (a mechanism change)? A choice for the coordinator or the user.
+  - **Q3 — fire at night.** Until `'f'` lands, the pyres are invisible at night: slot 4 `#1c140f` is darker than the
+    haze. Accepted under the interim slot 4; not a bug.
