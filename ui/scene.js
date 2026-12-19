@@ -18,6 +18,7 @@ import { tintOf } from './rooms.js';
 import { COL_W } from './column.js';
 import { carY, doorsOf as liftDoors } from './lift.js';
 import { settings } from './settings.js';
+import { vistaOn, glassMap, glassOver } from './vista.js';
 import { shadowOf, contactShadow, castShadow, casterOf, drawAO, FLY_H } from './depth.js';
 
 const BIN = '0100000101110110011001010010000001001111011011010110111001101001';
@@ -36,7 +37,11 @@ export const STANDING = new Set(['SHELF', 'SHELF_B', 'CRATE', 'BRAZIER', 'THRONE
 // A west wing (layout.js hallOf wx): the hall without it, moved east, then the wing (drawWing).
 // rooms: the custom rooms' open cells (layout.js zonesOf, Z.open): their floor right over the tiles, under everything else.
 export function drawStatic(g, daylight, hall = hallOf(0), rooms = []) {
-  if (hall.wx) { g.save(); g.translate(hall.wx, 0); drawStatic(g, daylight, hall.base, rooms); g.restore(); drawWing(g, hall, daylight); return; }
+  if (hall.wx) {
+    g.save(); g.translate(hall.wx, 0); winX = hall.wx;
+    try { drawStatic(g, daylight, hall.base, rooms); } finally { winX = 0; }
+    g.restore(); drawWing(g, hall, daylight); return;
+  }
   if (hall.sanct) return drawMirror(g, daylight, hall, rooms);
   const { w, h, sw, rx, ox, dx, sd, sb, hy, split, baseH } = hall, ex = sw - 200, D = WALL_DY;
   const { props, windows, channels } = propsOf(hall);
@@ -79,8 +84,8 @@ export function drawStatic(g, daylight, hall = hallOf(0), rooms = []) {
   [[60, 104 + D, 14, 1], [73, 104 + D, 1, 6], [120 + dx, 204 + hy, 1, 12]].forEach(([x, y, cw, ch]) => rect(g, x, y, cw, ch, I.scratch)); // cracks
   [[30, 120 + D, 18, 8], [146 + ex, 186 + hy, 8, 6], [270 + ox, 196 + sb, 14, 6]].forEach(([x, y, cw, ch]) => rect(g, x, y, cw, ch, I.grime));
 
-  const glass = daylight ? I.windowDay : I.windowNight, art = wallArt();
-  windows.forEach(x => blit(g, art.win, x + art.winDx, WIN_Y, glass));
+  const art = wallArt();
+  drawWindows(g, windows, art, daylight, winX);
   [210 + ox, 334 + ox].forEach(x => { // the sanctum's pillars
     tile(g, 'pillar', x, split - 2, 10, baseH - split + 2);
     tile(g, 'pipe v', x + 3, split - 2, 3, baseH - split + 2);
@@ -96,6 +101,16 @@ export function drawStatic(g, daylight, hall = hallOf(0), rooms = []) {
     else blit(g, alt && name === 'HANGING' ? art.hangB : MAPS[name], x, y);
   }
   tile(g, 'wall base', 0, h - 3, sw, 3); // scriptorium's bottom wall, the gate sits in it
+}
+
+// The back wall's windows at slots x (art: wallArt()). With a vista (vista.js) their glass shows the city's
+// silhouette, sampled at the window's x in the wall's plane: dx, the hall x of the drawing's origin (a west wing's
+// base hall is drawn translated by hall.wx: winX, set around that call).
+let winX = 0;
+function drawWindows(g, windows, art, daylight, dx) {
+  if (!vistaOn()) { const glass = daylight ? I.windowDay : I.windowNight; windows.forEach(x => blit(g, art.win, x + art.winDx, WIN_Y, glass)); return; }
+  const over = glassOver(daylight);
+  windows.forEach(x => blit(g, glassMap(art.win, RES * (x + art.winDx + dx)), x + art.winDx, WIN_Y, over));
 }
 
 // The mirror hall's background (hallOf sanct): the scriptorium the window's width, its east wall a dark one; the rooms'
@@ -116,8 +131,8 @@ function drawMirror(g, daylight, hall, rooms) {
   g.fillStyle = I.cant;
   for (const [x, y] of [[2, WALL - 8], [74, WALL - 2]]) for (let i = 0; x + i < sw - 2; i++) g.fillRect(x + i, y, 0.5, BIN[(i + x) % BIN.length] === '1' ? 1 : 0.5);
   [[120 + dx, 204 + hy, 1, 12]].forEach(([x, y, cw, ch]) => rect(g, x, y, cw, ch, I.scratch));
-  const glass = daylight ? I.windowDay : I.windowNight, art = wallArt();
-  windows.forEach(x => blit(g, art.win, x + art.winDx, WIN_Y, glass));
+  const art = wallArt();
+  drawWindows(g, windows, art, daylight, winX);
   rect(g, hall.ox + 254, 163 + hall.sd, 44, 3, I.shadowDeep); // under the Lord's desk
   drawAO(g, hall);
   const named = props.map(([name, x, y, alt]) => [alt && name === 'SHELF' ? art.shelfB : name, x, y, alt]);
@@ -172,7 +187,7 @@ function drawWing(g, { wx, h, rooms }, daylight) {
   if (h > end + WING_DIV) tile(g, 'wall', 0, end + WING_DIV, W, h - end - WING_DIV);
   tile(g, 'wall dark', wx - 8, 0, 8, h); tile(g, 'pipe v', wx - 5, 0, 3, h);
   const { props, windows } = wingFurniture({ rooms }), art = wallArt();
-  windows.forEach(x => blit(g, art.win, x + art.winDx, WIN_Y, daylight ? I.windowDay : I.windowNight));
+  drawWindows(g, windows, art, daylight, 0);
   const named = props.map(([name, x, y, alt]) => [alt && name === 'SHELF' ? art.shelfB : name, x, y, alt]);
   for (const [name, x, y] of named) if (STANDING.has(name)) contactShadow(g, shadowOf(MAPS[name], x, y), daylight ? 0.5 : 0.3);
   for (const [name, x, y] of named) {

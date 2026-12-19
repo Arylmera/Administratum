@@ -14,6 +14,7 @@ import { initChronicon } from './chronicon.js';
 import { start as startMailbox, rerender as rerenderMailbox, mailboxDrawn, mailboxHit } from './mailbox.js';
 import { initMailboxPanel, openMailbox } from './mailboxpanel.js';
 import { settings, store, place, perf, quiet, initSettings, renderSettings } from './settings.js';
+import { vistaOn } from './vista.js';
 import { view as viewMode, setView, onView, sceneSize, toScreen, toFloor, hallView, stripKind } from './view.js';
 import { buildHall39, floorMask } from './isohall.js';
 import { drawScene39, actorAt39, spriteOf, feetOf, zoneFloors39, mailboxArt39 } from './scene39.js';
@@ -113,7 +114,7 @@ function background(day) {
   const nameOf = id => { const r = rooms.list.find(q => q.id === id); return id === 'hors' ? t('elsewhere') : r ? r.name || r.pattern : ''; }; // 'hors': the departments in no rule
   const open = layout?.blocks && !strip() ? zonesOf(layout.blocks, hall).filter(Z => Z.open).map(Z => ({ ...Z, name: Z.name ?? nameOf(Z.id) })) : [];
   const cells = open.map(Z => `${Z.id},${Z.x},${Z.y},${Z.w},${Z.h},${Z.color},${+Z.empty},${Z.name}`).join(';');
-  const tag = `:${hall.key ?? `${hall.w}x${hall.h}`}:${+settings.roomTint}:${cells}`, k = `${T.id}:${day ? 'day' : 'night'}${tag}`; // key: the size, bays and west wing (layout.js), the cells
+  const tag = `:${hall.key ?? `${hall.w}x${hall.h}`}:${+settings.roomTint}:${cells}:${+vistaOn()}`, k = `${T.id}:${day ? 'day' : 'night'}${tag}`; // key: the size, bays and west wing (layout.js), the cells, the vista shown (vista.js)
   if (!bg[k]) {
     for (const o in bg) if (!o.endsWith(tag) || !o.startsWith(`${T.id}:`)) delete bg[o]; // only this size and theme's day and night
     const c = document.createElement('canvas'), S = scene();
