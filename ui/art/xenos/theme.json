@@ -2,6 +2,8 @@
   "format": 1,
   "name": "Ordo Xenos",
   "world": "w40k",
+  "plinth": "bastion",
+  "crown": ["ribs"],
   "art": ["breakout", "roomcog", "cimain", "vista", "vista39"],
   "px": {
     "1": "#1f2527",

@@ -2,6 +2,8 @@
   "format": 1,
   "name": "Arcane Tower",
   "world": "arcane",
+  "plinth": "crag",
+  "crown": ["collar", "lanterns"],
   "vista3d": "terrain",
   "art": [
     "scribe",

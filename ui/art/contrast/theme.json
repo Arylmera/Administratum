@@ -2,6 +2,8 @@
   "format": 1,
   "name": "Ordo Hereticus",
   "world": "w40k",
+  "plinth": "bastion",
+  "crown": ["braziers"],
   "art": ["breakout", "roomcog", "cimain", "vista", "vista39"],
   "px": {
     "1": "#3a3a3e",

@@ -2,6 +2,8 @@
   "format": 1,
   "name": "Rain City",
   "base": "cyber",
+  "plinth": "deck",
+  "crown": ["blades", "antenna"],
   "bands": [
     { "hue": [300, 345], "to": 30, "sat": 1, "light": 0.02 },
     { "hue": [260, 300], "to": 18, "sat": 0.8, "light": -0.04 },

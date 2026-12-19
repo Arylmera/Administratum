@@ -2,6 +2,8 @@
   "format": 1,
   "name": "Neon Grid",
   "world": "cyber",
+  "plinth": "deck",
+  "crown": ["blades", "antenna"],
   "art": [
     "walls",
     "sanctum",

@@ -2,6 +2,8 @@
   "format": 1,
   "name": "Green Code",
   "base": "cyber",
+  "plinth": "deck",
+  "crown": ["glyphs"],
   "bands": [
     { "hue": [300, 345], "to": 128, "sat": 1, "light": 0 },
     { "hue": [260, 300], "to": 150, "sat": 0.8, "light": -0.06 },

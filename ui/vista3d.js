@@ -6,10 +6,11 @@
 // the vista scaled about its centre, so zooming out never takes the camera into the field.
 import { VISTA, VISTA39, SKY } from './sprites.js';
 import { hull, meshOf } from './vox3d.js';
-import { T, rgb } from './theme.js';
+import { T, rgb, THEMES } from './theme.js';
 import { layerImage, LIT_SHARE, SKY_DEG, STAR_CELL, bodyImage } from './vista.js';
 import { SKY_HAZE } from './artcheck.js';
 import { rnd } from './liveliness.js';
+import { PLINTHS, CROWNS, DRESS } from './themepack.js';
 
 // The field, in Rh: its sea under the floor, the annulus the towers stand in, the grid cell and how full it is, the
 // radius past which great spires stand and their share, height and needle; the fog (D13): by height between fogY, by
@@ -143,17 +144,6 @@ export function codesOf() {
   return { width: W, height: Math.max(1, H), data, at };
 }
 
-// The hall's spire (D14), world art px, 12-float boxes (kind 1): a cornice just under the floor and wider than the
-// hall, a neck, a shaft down to the sea, four buttresses at its corners. Box: [x0, y0, z0, x1, y1, z1].
-export function spireOf(HU, HV) {
-  const sea = seaOf(HU, HV).y, ins = (k, a) => Math.min(a, k);
-  const parts = [[-24, -40, -24, HU + 24, -1, HV + 24], [ins(HU / 4, 30), -160, ins(HV / 4, 10), HU - ins(HU / 4, 30), -40, HV - ins(HV / 4, 10)],
-    [ins(HU / 3, 90), sea, ins(HV / 3, 50), HU - ins(HU / 3, 90), -160, HV - ins(HV / 3, 50)]];
-  const b = 50, bx = ins(HU / 4, 60), bz = ins(HV / 4, 20);
-  for (const [x, z] of [[bx, bz], [HU - bx - b, bz], [bx, HV - bz - b], [HU - bx - b, HV - bz - b]]) parts.push([x, sea, z, x + b, -90, z + b]);
-  return new Float32Array(parts.flatMap(([x0, y0, z0, x1, y1, z1], k) => [x0, y0, z0, x1 - x0, y1 - y0, z1 - z0, 0, 0, 1, 1, 1, 1000 + k]));
-}
-
 // The eye the vista is seen from: the camera's, brought back toward the centre P when it is further out than INSIDE x
 // rNear (horizontally), by m. Seeing the vista from there with the camera's orientation is seeing it scaled by m about
 // P: the picture keeps its angles and the camera never enters the field. rNear: the field's inner radius, so at the
@@ -178,7 +168,7 @@ export function lowColour(day) {
 }
 
 // The vista's colours at night (0 day .. 1 night, continuous), 0..1 floats: the sky's zenith and horizon, the haze,
-// the depths, low, the four slots (s1..s4), a lit window and the share of windows lit; read from the theme's inks
+// the depths, low, the slots (s1..s4, and s5..s7: the theme's extra slots, else s1), a lit window and the share of windows lit; read from the theme's inks
 // each call.
 export function inksAt(night) {
   const D = T.ink.vistaDay, N = T.ink.vistaNight, f = c => c / 255;
@@ -187,6 +177,7 @@ export function inksAt(night) {
     deep: mix(rgb(D.deep), rgb(N.deep)), low: mix(lowColour(true), lowColour(false)), lit: mix(rgb(D.lit), rgb(N.lit)),
     share: LIT_SHARE.day + (LIT_SHARE.night - LIT_SHARE.day) * night };
   for (const s of [1, 2, 3, 4]) out[`s${s}`] = mix(rgb(D[s]), rgb(N[s]));
+  for (const s of [5, 6, 7]) out[`s${s}`] = D[s] && N[s] ? mix(rgb(D[s]), rgb(N[s])) : out.s1; // a theme's extra slots, else slot 1 (as before)
   return out;
 }
 
@@ -233,7 +224,7 @@ export const LAND = { start: 0.55 + Math.PI, r: [5.2, 6.6] };
 export const LAND_BY = { none: { r: [3.4, 4.4], margin: 0.1 }, terrain: { r: [4.7, 5.9], lift: 1.0 }, wedge: Math.PI / 3 };
 // The azimuth of landmark i of n: evenly from start for n <= 3, else over the arc outside the camera's wedge.
 export const azimuthOf = (i, n) => (n <= 3 ? LAND.start + (2 * Math.PI * i) / n : LAND.start - (Math.PI - LAND_BY.wedge) + (2 * (Math.PI - LAND_BY.wedge) * i) / (n - 1));
-const CODE = { 1: 1, 2: 2, 3: 3, 4: 4, w: 5, f: 6 };
+const CODE = { 1: 1, 2: 2, 3: 3, 4: 4, w: 5, f: 6, 5: 7, 6: 8, 7: 9 }; // 7 to 9: the extra slots 5 to 7
 const hulls = new WeakMap(); // S rows -> { quads (meshOf, voxel units), U, V, H }
 function carved(views) {
   if (hulls.has(views.S)) return hulls.get(views.S);
@@ -394,23 +385,318 @@ export function terrainOf(HU, HV, lands = [], atlas = codesOf()) {
   }
   return new Float32Array(out);
 }
-// The hall's rock pillar (D21, in place of the spire): rough slabs stacked from just under the floor down to the sea,
-// the top one a little inside the hall's floor, the others narrowing toward the foot (foot: its inset there, a share
-// of the hall's side) and wandering (seeded), each slab two boxes offset from each other (the rock is not a stack of
-// plates), kind 5 (no windows, no cornice). 12-float boxes as spireOf's.
-export const PILLAR = { slab: [0.16, 0.34], top: 0.04, foot: 0.3, wander: 0.06 };
-export function pillarOf(HU, HV) {
-  const sea = seaOf(HU, HV).y, Rh = half(HU, HV), out = [];
-  let y = -1, k = 0;
-  while (y > sea) {
-    const r = j => rnd(`pillar ${k} ${j}`), h = Math.min(y - sea, (PILLAR.slab[0] + (PILLAR.slab[1] - PILLAR.slab[0]) * r('h')) * Rh);
-    const f = PILLAR.top + (PILLAR.foot - PILLAR.top) * Math.min(1, (-1 - y) / (-1 - sea)), w = k ? PILLAR.wander * Rh : 0;
-    for (const q of [0, 1]) {
-      const d = j => w * (r(`${q}${j}`) - 0.5), x0 = HU * f + d('a'), x1 = HU * (1 - f) + d('b'), z0 = HV * f + d('c'), z1 = HV * (1 - f) + d('d');
-      const hq = q ? h * (0.5 + 0.4 * r('q')) : h; // the second box lower: a step in the rock
-      out.push(x0, y - hq, z0, x1 - x0, hq, z1 - z0, 0, 0, 1, 1, 5, 1000 + 2 * k + q);
+
+// ---- the base (D23, plan 2026-12-19-vista-r3-base.md) ----------------------------------------------------------------
+// The hall stands on a base of its world: one of four archetypes (theme.json `plinth`), dressed by a crown (`crown`: a
+// name or a list). Without `plinth` the archetype follows vista3d (towers a bastion, terrain a crag, none a station);
+// without `crown` a bastion has pinnacles, a station thruster pods, a deck and a crag none. World art px, the floor at
+// y 0 (x 0..HU, z 0..HV), the sea under it; 12-float boxes as boxesOf's, drawn in the base's own space (the real
+// camera's picture, hall3d.js scales it by 1/m). Kinds: 0 a tier of one of the world's tallest towers with its real
+// facade (P2: the base is made of the world), its texel BASE.facade x the field's (the windows at the hall's scale);
+// 4 the crag's rock (the relief's slots, as terrainOf's); 6 a part, its code in the rect's first float: 0 the body
+// (the towers' face rule), 1 trim (slot 1), 4 a ledge (slot 4), 5 a lancet (lit by its seed's hash under the share,
+// else trim), 6 lit (the lit ink, half fog), 7 a lit rim (the body toward lit), 8 a fixed colour (the rect's last
+// three floats, 0..1: a nav light), 9 a solar panel (slot 2 toward lit). Everything stays within BASE.reach Rh of the
+// hall's centre (a neighbour may stand from 1.5 Rh on) and under the floor; a crown stands outside the floor's
+// footprint (the hall, drawn after the depth clear, would paint over anything of the vista above the floor in front
+// of it). DRESS: what dresses the base's faces (inside the footprint allowed): pipes, ribs (in place of the lancets),
+// struts.
+export { PLINTHS, CROWNS, DRESS }; // their one home: themepack.js (the check)
+const PLINTH_BY = { towers: 'bastion', terrain: 'crag', none: 'station' }, CROWN_BY = { bastion: ['pinnacles'], station: ['thrusters'], deck: [], crag: [] };
+export const BASE = { reach: 1.4, facade: 2, lancet: { w: 24, h: 72, every: 64 }, band: 0.4, pier: { w: 28, out: [62, 90], top: 0.18 },
+  nav: { port: [0.48, 0.2, 0.17], starboard: [0.13, 0.32, 0.2], aviation: [0.5, 0.2, 0.17] } };
+const themeRaw = () => THEMES[T.id] ?? {};
+// The theme's archetype and crown (names this version knows; an unknown one is dropped: themepack.js refuses it in a pack).
+export const plinthOf = () => (PLINTHS.includes(themeRaw().plinth) ? themeRaw().plinth : PLINTH_BY[cityOf()]);
+export function crownsOf() {
+  const c = themeRaw().crown, list = c === undefined ? CROWN_BY[plinthOf()] : Array.isArray(c) ? c : [c];
+  return list.filter(n => CROWNS.includes(n) || DRESS.includes(n));
+}
+
+const put = (out, x0, y0, z0, x1, y1, z1, code = 0, seed = 1000, kind = 6, rest = [0, 0, 0]) =>
+  out.push(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), kind === 6 ? code : rest[0], ...(kind === 6 ? rest : rest.slice(1)), kind, seed);
+// The four sides of the floor: each with its outward normal (nx, nz), its length and a point at t along it (0..1) d
+// px outside the floor's edge.
+const sides = (HU, HV) => [
+  { n: [0, -1], len: HU, at: (t, d) => [t * HU, -d] }, { n: [0, 1], len: HU, at: (t, d) => [t * HU, HV + d] },
+  { n: [-1, 0], len: HV, at: (t, d) => [-d, t * HV] }, { n: [1, 0], len: HV, at: (t, d) => [HU + d, t * HV] }];
+// A square post of half width w centred at (x, z), from y0 to y1.
+const post = (out, x, z, w, y0, y1, code, seed, rest) => put(out, x - w, y0, z - w, x + w, y1, z + w, code, seed, 6, rest);
+// The four corners of the floor, d px out along both axes.
+const corners = (HU, HV, d) => [[-d, -d], [HU + d, -d], [-d, HV + d], [HU + d, HV + d]];
+
+// The world's tallest towers as the base's mass (P2): spots { cx, cz, w (the widest tier's span), k (0 the tallest) },
+// each stacked down from yTop to the sea, its tiers narrower than 0.6 of its widest left out at the top (a needle
+// under a cornice reads as nothing), its facade at BASE.facade x the field's texel.
+function bundle(out, HU, HV, spots, yTop, pool = poolOf(), atlas = codesOf()) {
+  if (!pool.length) { for (const s of spots) put(out, s.cx - s.w / 2, seaOf(HU, HV).y, s.cz - s.w / 2, s.cx + s.w / 2, yTop, s.cz + s.w / 2, 0, 1100 + s.k); return; }
+  const sea = seaOf(HU, HV).y, ty = BASE.facade * texelOf(HU, HV);
+  for (const s of spots) {
+    const t = pool[Math.max(0, pool.length - 1 - s.k)], wide = Math.max(...t.tiers.map(r => r.x1 - r.x0)), tx = s.w / wide;
+    const first = t.tiers.findIndex(r => r.x1 - r.x0 >= 0.6 * wide), base = t.tiers.at(-1), axis = (base.x0 + base.x1) / 2;
+    let y = yTop;
+    for (let i = first; i < t.tiers.length && y > sea; i++) {
+      const r = t.tiers[i], w = (r.x1 - r.x0) * tx, last = i === t.tiers.length - 1, y0 = last ? sea : Math.max(sea, y - (r.y1 - r.y0) * ty);
+      const cx = s.cx + ((r.x0 + r.x1) / 2 - axis) * tx;
+      out.push(cx - w / 2, y0, s.cz - w / 2, w, y - y0, w, r.x0, atlas.at[t.layer] + r.y0, r.x1 - r.x0, r.y1 - r.y0, 0, 1100 + s.k);
+      y = y0;
     }
-    y -= h; k++;
   }
+}
+
+// The gothic bastion (the Ordo worlds): a corbelled cornice under the floor (three courses stepping out as they rise,
+// corbels under the top one), a band of lancets at the hall windows' scale, the world's four tallest towers under it
+// round a core, flying buttresses: piers outside the floor's edge rising to BASE.pier.top Rh under the floor, each
+// flyer stepping up from its pier to the band. ribs: the band and core ribbed, no lancet.
+function bastion(out, HU, HV, crowns, ctx) {
+  const Rh = half(HU, HV), sea = seaOf(HU, HV).y, band = -BASE.band * Rh, L = BASE.lancet, ribs = crowns.includes('ribs');
+  for (const [o, y0, y1, code] of [[14, -18, -1, 4], [8, -30, -18, 1], [2, -44, -30, 0]]) put(out, -o, y0, -o, HU + o, y1, HV + o, code);
+  for (const s of sides(HU, HV)) for (let d = 18; d < s.len - 8; d += 36) { // the corbels under the top course
+    const [x, z] = s.at(d / s.len, 8), [nx, nz] = s.n, w = 4;
+    put(out, x - w * Math.abs(nz), -30, z - w * Math.abs(nx), x + w * Math.abs(nz) + 6 * nx, -18, z + w * Math.abs(nx) + 6 * nz, 1);
+  }
+  put(out, 10, band, 10, HU - 10, -44, HV - 10, 0); // the band
+  put(out, 0.12 * HU, sea, 0.12 * HV, 0.88 * HU, band, 0.88 * HV, 1); // the core, between the towers
+  const w = Math.min(0.44 * HV, 0.3 * HU);
+  bundle(out, HU, HV, [[0.22, 0.28], [0.78, 0.28], [0.22, 0.72], [0.78, 0.72]].map(([u, v], k) => ({ cx: u * HU, cz: v * HV, w, k })), band, ctx.pool, ctx.atlas);
+  for (const s of sides(HU, HV)) { // the lancets on the band (or its ribs), proud of it by 3 px
+    const [nx, nz] = s.n, face = (x, z, a, d) => [x + nx * d + Math.abs(nz) * a, z + nz * d + Math.abs(nx) * a];
+    for (let a = 32; a + L.w <= s.len - 24; a += ribs ? 40 : L.every) {
+      const [x, z] = s.at(0, -10), wd = ribs ? 6 : L.w;
+      const box = (i, y0, y1, d0, d1, code) => { const [xa, za] = face(x, z, a + i, d0), [xb, zb] = face(x, z, a + wd - i, d1); put(out, xa, y0, za, xb, y1, zb, code, 1200 + out.length); };
+      if (ribs) { box(0, band, -44, 0, 5, 1); continue; }
+      const y0 = -56 - L.h - 12;
+      box(0, y0, y0 + L.h, 0, 3, 5); box(4, y0 + L.h, y0 + L.h + 8, 0, 3, 5); box(8, y0 + L.h + 8, y0 + L.h + 14, 0, 3, 5); // its pointed head in two steps
+    }
+  }
+  const P = BASE.pier, top = -P.top * Rh;
+  ctx.piers = [];
+  for (const s of sides(HU, HV)) for (const t of s.len === HU ? [0.2, 0.5, 0.8] : [0.5]) { // the flying buttresses
+    const [nx, nz] = s.n, [cx, cz] = s.at(t, (P.out[0] + P.out[1]) / 2), hw = P.w / 2;
+    post(out, cx, cz, hw + 4, sea, -0.9 * Rh, 0, 1300); post(out, cx, cz, hw, -0.9 * Rh, top, 0, 1301);
+    ctx.piers.push([cx, cz, top]);
+    const span = P.out[0] + 10, steps = 4; // from the pier's inner face to the band (10 px inside the floor's edge)
+    for (let j = 0; j < steps; j++) {
+      const d0 = P.out[0] - (span * j) / steps, d1 = P.out[0] - (span * (j + 1)) / steps, y1 = top + ((-50 - top) * (j + 1)) / steps;
+      const [xa, za] = s.at(t, d0), [xb, zb] = s.at(t, d1);
+      put(out, xa - 6 * Math.abs(nz), y1 - 10, za - 6 * Math.abs(nx), xb + 6 * Math.abs(nz), y1, zb + 6 * Math.abs(nx), 0, 1302);
+    }
+    void nx;
+  }
+}
+
+// The megastructure deck (the neon worlds): a dark deck slab and its lip, a recessed machine layer under it with
+// transverse ribs, four corner piers and a central core, the world's own towers, vertical lit trim strips on the
+// piers' outer faces.
+function deck(out, HU, HV, crowns, ctx) {
+  const Rh = half(HU, HV);
+  put(out, -10, -26, -10, HU + 10, -1, HV + 10, 1); put(out, -6, -34, -6, HU + 6, -26, HV + 6, 0);
+  put(out, 16, -80, 16, HU - 16, -34, HV - 16, 1);
+  for (let x = 24; x + 10 <= HU - 24; x += 56) put(out, x, -70, 6, x + 10, -34, HV - 6, 0);
+  const w = Math.min(0.3 * HV, 0.2 * HU), c = w / 2 + 6;
+  const spots = [[c, c], [HU - c, c], [c, HV - c], [HU - c, HV - c]].map(([cx, cz], k) => ({ cx, cz, w, k: k + 1 }));
+  bundle(out, HU, HV, [{ cx: HU / 2, cz: HV / 2, w: Math.min(0.5 * HV, 0.3 * HU), k: 0 }, ...spots], -80, ctx.pool, ctx.atlas);
+  for (const s of spots) for (const [dx, dz] of [[Math.sign(s.cx - HU / 2), 0], [0, Math.sign(s.cz - HV / 2)]]) { // a strip on each outer face, 1 px proud
+    const x = s.cx + dx * (w / 2 + 1), z = s.cz + dz * (w / 2 + 1);
+    put(out, x - 1.5 * Math.abs(dz) - 0.5 * Math.abs(dx), -0.9 * Rh, z - 1.5 * Math.abs(dx) - 0.5 * Math.abs(dz), x + 1.5 * Math.abs(dz) + 0.5 * Math.abs(dx), -86, z + 1.5 * Math.abs(dx) + 0.5 * Math.abs(dz), 6, 1400);
+  }
+}
+
+// The stepped crag (the terrain worlds): the rock in levels of CRAG.rows relief rows, each a rectangle of relief cells
+// (RELIEF.near's cell) round the hall, the top one CRAG.margin px past the floor's edge, narrowing toward the foot
+// (CRAG.foot of its width at the sea) with a ragged edge; runs along x merged; kind 4, each run an art column of the
+// relief's layers (its rows from a stratum that changes with the level). No relief art: kind 6 bodies.
+export const CRAG = { rows: 4, margin: 40, foot: 0.4, rag: 0.08 };
+function crag(out, HU, HV, crowns, ctx) {
+  const Rh = half(HU, HV), sea = seaOf(HU, HV).y, ty = texelOf(HU, HV), c = RELIEF.near.cell * Rh, row = RELIEF.near.row * ty, L = CRAG.rows * row;
+  const layer = LAYERS.find(n => VISTA[n]), sil = layer && silOf(VISTA[layer]), hz = layer && Math.min(VISTA[layer].horizon, VISTA[layer].rows.length);
+  const cols = sil ? [...sil.keys()].filter(u => sil[u] >= CRAG.rows + 1) : [];
+  const n = Math.ceil((HU / 2 + CRAG.margin) / c) + 1, m = Math.ceil((HV / 2 + CRAG.margin) / c) + 1;
+  for (let k = 0, y = -1; y > sea; k++, y -= L) {
+    const y0 = Math.max(sea, y - L), s = (-1 - y) / (-1 - sea), shrink = 1 - (1 - CRAG.foot) * Math.pow(s, 1.3);
+    const ex = (HU / 2 + CRAG.margin) * shrink, ez = (HV / 2 + CRAG.margin) * shrink;
+    for (let j = -m; j < m; j++) {
+      let run = null;
+      const flush = () => {
+        if (!run) return;
+        const x0 = HU / 2 + run.a * c, x1 = HU / 2 + run.b * c, z0 = HV / 2 + j * c;
+        if (cols.length) {
+          const u = cols[Math.floor(rnd(`crag ${k} ${j} ${run.a}`) * cols.length)], o = (k * CRAG.rows) % Math.max(1, sil[u] - CRAG.rows);
+          out.push(x0, y0, z0, x1 - x0, y - y0, c, u, ctx.atlas.at[layer] + hz - sil[u] + o, row, Math.min(CRAG.rows, sil[u] - o), 4, 1500 + k);
+        } else put(out, x0, y0, z0, x1, y, z0 + c, 0, 1500 + k);
+        run = null;
+      };
+      for (let i = -n; i < n; i++) {
+        const cx = (i + 0.5) * c, cz = (j + 0.5) * c, rag = k ? 1 - CRAG.rag * rnd(`crag rag ${k} ${i} ${j}`) : 1;
+        const inside = Math.abs(cx) <= ex * rag && Math.abs(cz) <= ez * rag;
+        if (!inside) { flush(); continue; }
+        if (run) run.b = i + 1; else run = { a: i, b: i + 1 };
+      }
+      flush();
+    }
+  }
+}
+
+// The station module (Orbital): a hull under the deck and its chamfer, ribs, a keel module with a lit ring and a ventral
+// spine, two truss arms (north and south) with solar panels, a docking arm toward the nearest landmark, a red (port,
+// west) and a green (starboard, east) nav light. 30 to 60 boxes with its crown.
+function station(out, HU, HV, crowns, ctx) {
+  const Rh = half(HU, HV), N = BASE.nav;
+  put(out, 0, -22, 0, HU, -1, HV, 0); put(out, 14, -36, 14, HU - 14, -22, HV - 14, 1);
+  for (let k = 0; k < 6; k++) { const x = HU * (0.1 + 0.16 * k); put(out, x, -46, 30, x + 10, -36, HV - 30, 0); }
+  put(out, 0.3 * HU, -0.42 * Rh, 0.3 * HV, 0.7 * HU, -36, 0.7 * HV, 0);
+  put(out, 0.3 * HU - 2, -0.3 * Rh - 4, 0.3 * HV - 2, 0.7 * HU + 2, -0.3 * Rh, 0.7 * HV + 2, 6);
+  put(out, 0.46 * HU, -0.85 * Rh, 0.44 * HV, 0.54 * HU, -0.42 * Rh, 0.56 * HV, 1); put(out, 0.47 * HU, -0.9 * Rh, 0.45 * HV, 0.53 * HU, -0.85 * Rh, 0.55 * HV, 4);
+  const arm = 0.32 * Rh;
+  for (const [z0, z1, e] of [[-arm, 0, -arm], [HV, HV + arm, HV + arm]]) {
+    put(out, HU / 2 - 4, -64, z0, HU / 2 + 4, -56, z1, 1);
+    for (const t of [0.25, 0.5, 0.75]) { const z = z0 + (z1 - z0) * t; put(out, HU / 2 - 14, -66, z - 2, HU / 2 + 14, -54, z + 2, 0); }
+    for (const sx of [-1, 1]) put(out, HU / 2 + sx * 10, -63, e - 40, HU / 2 + sx * 90, -60, e + 40, 9);
+  }
+  // the docking arm toward the nearest landmark, along its main axis
+  const near = (ctx.lands ?? []).reduce((b, l) => (!b || Math.hypot(l.x, l.z) < Math.hypot(b.x, b.z) ? l : b), null), len = 0.28 * Rh;
+  const [dx, dz] = !near ? [1, 0] : Math.abs(near.x) > Math.abs(near.z) ? [Math.sign(near.x), 0] : [0, Math.sign(near.z)];
+  const ox = dx ? (dx > 0 ? HU : 0) : HU / 2, oz = dz ? (dz > 0 ? HV : 0) : HV / 2, ex = ox + dx * len, ez = oz + dz * len, t = 7;
+  put(out, ox - t * Math.abs(dz), -56, oz - t * Math.abs(dx), ex + t * Math.abs(dz), -42, ez + t * Math.abs(dx), 0);
+  put(out, ex - (t + 6) * Math.abs(dz) - 3 * Math.abs(dx), -62, ez - (t + 6) * Math.abs(dx) - 3 * Math.abs(dz), ex + (t + 6) * Math.abs(dz) + 3 * Math.abs(dx), -36, ez + (t + 6) * Math.abs(dx) + 3 * Math.abs(dz), 4);
+  put(out, ex + dx * 3 - 3, -52, ez + dz * 3 - 3, ex + dx * 3 + 3, -46, ez + dz * 3 + 3, 6);
+  put(out, -6, -16, HV / 2 - 3, 0, -10, HV / 2 + 3, 8, 1600, 6, N.port); put(out, HU, -16, HV / 2 - 3, HU + 6, -10, HV / 2 + 3, 8, 1601, 6, N.starboard);
+}
+
+// The crowns and dressings, each into out: world art px, under the floor; a crown outside the floor's footprint.
+const CROWN = {
+  pinnacles(out, HU, HV, ctx) { // on each buttress pier (else at the corners): a tiered spire, its needle just under the floor
+    const at = ctx.piers?.length ? ctx.piers : corners(HU, HV, 40).map(([x, z]) => [x, z, -0.18 * half(HU, HV)]);
+    for (const [x, z, y] of at) { post(out, x, z, 10, y, -40, 0, 1700); post(out, x, z, 6, -40, -20, 4, 1701); post(out, x, z, 2, -20, -2, 1, 1702); }
+  },
+  chimneys(out, HU, HV) { // four stacks at the corners, a dark collar, their mouths lit
+    for (const [x, z] of corners(HU, HV, 52)) { post(out, x, z, 18, -0.6 * half(HU, HV), -14, 0, 1710); post(out, x, z, 20, -22, -14, 1, 1711); post(out, x, z, 14, -14, -4, 6, 1712); }
+  },
+  turrets(out, HU, HV) { // corner bartizans: a round-ish body of two crossed boxes, slits, a stepped cap
+    for (const [x, z] of corners(HU, HV, 44)) {
+      const y = -0.35 * half(HU, HV);
+      put(out, x - 22, y, z - 14, x + 22, -16, z + 14, 0, 1720); put(out, x - 14, y, z - 22, x + 14, -16, z + 22, 0, 1721);
+      put(out, x - 3, -50, z - 23, x + 3, -30, z - 22, 5, 1722 + x); post(out, x, z, 16, -16, -8, 4, 1723); post(out, x, z, 8, -8, -2, 1, 1724);
+    }
+  },
+  braziers(out, HU, HV) { // braziers on posts out from the long sides: a bowl, a lit rim, the fire
+    for (const s of sides(HU, HV)) for (const t of s.len === HU ? [0.15, 0.85] : [0.5]) {
+      const [x, z] = s.at(t, 30);
+      post(out, x, z, 4, -0.25 * half(HU, HV), -16, 1, 1730); post(out, x, z, 12, -16, -9, 7, 1731); post(out, x, z, 7, -9, -2, 6, 1732);
+    }
+  },
+  ribs(out, HU, HV) { // alien rib horns at the corners, curving in as they rise (the band's own ribs: the bastion)
+    const Rh = half(HU, HV);
+    for (const [sx, sz, x, z] of [[-1, -1, 0, 0], [1, -1, HU, 0], [-1, 1, 0, HV], [1, 1, HU, HV]]) {
+      const at = d => [x + sx * d, z + sz * d];
+      for (const [d, w, y0, y1] of [[48, 7, -0.32 * Rh, -0.14 * Rh], [36, 6, -0.14 * Rh, -30], [24, 4, -30, -4]]) { const [px, pz] = at(d); post(out, px, pz, w, y0, y1, 1, 1740); }
+    }
+  },
+  blades(out, HU, HV) { // neon holo-blades out from the deck's corners and long sides: a dark mount, a thin lit blade
+    for (const [x, z] of [...corners(HU, HV, 26), [HU / 2, -26], [HU / 2, HV + 26]]) {
+      post(out, x, z, 6, -0.32 * half(HU, HV) - 8, -0.32 * half(HU, HV), 1, 1750); put(out, x - 2, -0.32 * half(HU, HV), z - 7, x + 2, -6, z + 7, 6, 1751);
+    }
+  },
+  antenna(out, HU, HV) { // two masts at the back corners, cross bars, a lit tip
+    const Rh = half(HU, HV);
+    for (const [x, z] of corners(HU, HV, 34).slice(0, 2)) {
+      post(out, x, z, 2, -0.6 * Rh, -6, 1, 1760);
+      for (const y of [-0.45 * Rh, -0.3 * Rh, -0.15 * Rh]) put(out, x - 10, y - 2, z - 1, x + 10, y, z + 1, 1, 1761);
+      post(out, x, z, 3, -6, -2, 6, 1762);
+    }
+  },
+  aviation(out, HU, HV) { // red aviation lights on short posts at the corners
+    for (const [x, z] of corners(HU, HV, 24)) { post(out, x, z, 3, -0.2 * half(HU, HV), -10, 1, 1770); post(out, x, z, 3, -10, -4, 8, 1771, BASE.nav.aviation); }
+  },
+  logo(out, HU, HV) { // the company's sign box out from the south side, under the floor: a dark panel, three lit bars
+    const z = HV + 22;
+    put(out, 0.38 * HU, -78, z, 0.62 * HU, -22, z + 8, 1, 1780);
+    for (let i = 0; i < 3; i++) put(out, 0.42 * HU + i * 0.06 * HU, -66, z + 8, 0.46 * HU + i * 0.06 * HU, -34, z + 9, 6, 1781);
+  },
+  glyphs(out, HU, HV) { // strips of glyphs hanging out from the deck's long sides: dashes, a hashed gap here and there
+    for (const s of sides(HU, HV).slice(0, 2)) for (let t = 0.1; t < 0.95; t += 0.11) {
+      const [x, z] = s.at(t, 16);
+      for (let k = 0; k < 7; k++) if (rnd(`glyph ${t.toFixed(2)} ${s.n[1]} ${k}`) < 0.75) put(out, x - 2, -14 - 12 * k - 7, z - 1, x + 2, -14 - 12 * k, z + 1, 6, 1790);
+    }
+  },
+  lanterns(out, HU, HV) { // lanterns on posts round the rim: a post, the lantern, its cap
+    for (const s of sides(HU, HV)) for (const t of s.len === HU ? [0.2, 0.5, 0.8] : [0.5]) {
+      const [x, z] = s.at(t, CRAG.margin + 10);
+      post(out, x, z, 2, -60, -12, 1, 1800); post(out, x, z, 4, -12, -5, 6, 1801); post(out, x, z, 5, -5, -2, 1, 1802);
+    }
+  },
+  collar(out, HU, HV) { // a crenellated stone collar just outside the floor: a ring wall, merlons
+    const o0 = 6, o1 = 22;
+    put(out, -o1, -40, -o1, HU + o1, -12, -o0, 0, 1810); put(out, -o1, -40, HV + o0, HU + o1, -12, HV + o1, 0, 1810);
+    put(out, -o1, -40, -o0, -o0, -12, HV + o0, 0, 1810); put(out, HU + o0, -40, -o0, HU + o1, -12, HV + o0, 0, 1810);
+    for (const s of sides(HU, HV)) for (let a = 8; a < s.len; a += 32) { const [x, z] = s.at(a / s.len, (o0 + o1) / 2); post(out, x, z, 8, -12, -2, 4, 1811); }
+  },
+  bunker(out, HU, HV) { // a poured concrete collar: a thick ring and a wider foot, dark slits
+    for (const [o0, o1, y0, y1, code] of [[4, 40, -64, -4, 4], [4, 52, -90, -64, 0]]) {
+      put(out, -o1, y0, -o1, HU + o1, y1, -o0, code, 1820); put(out, -o1, y0, HV + o0, HU + o1, y1, HV + o1, code, 1820);
+      put(out, -o1, y0, -o0, -o0, y1, HV + o0, code, 1820); put(out, HU + o0, y0, -o0, HU + o1, y1, HV + o0, code, 1820);
+    }
+    for (const s of sides(HU, HV)) for (const t of [0.25, 0.5, 0.75]) { const [x, z] = s.at(t, 41); post(out, x, z, 9, -40, -34, 1, 1821); }
+  },
+  mast(out, HU, HV) { // a rusted lattice mast at the back corner: two legs, cross bars, a dish
+    const Rh = half(HU, HV), [x, z] = corners(HU, HV, 70)[0];
+    post(out, x - 6, z, 2, -0.9 * Rh, -8, 1, 1830); post(out, x + 6, z, 2, -0.9 * Rh, -8, 1, 1830);
+    for (let k = 1; k < 6; k++) { const y = -0.9 * Rh + (k * 0.85 * Rh) / 6; put(out, x - 8, y - 2, z - 1, x + 8, y, z + 1, 1, 1831); }
+    put(out, x - 12, -18, z - 4, x + 12, -6, z + 4, 4, 1832);
+  },
+  roots(out, HU, HV) { // roots and vines hanging down the crag from its rim, stepping out and down
+    const Rh = half(HU, HV);
+    for (const s of sides(HU, HV)) for (const t of s.len === HU ? [0.12, 0.37, 0.63, 0.88] : [0.3, 0.7]) {
+      for (let k = 0; k < 4; k++) { const [x, z] = s.at(t + 0.01 * k, CRAG.margin + 2 + 4 * k), y1 = -6 - k * 0.12 * Rh; post(out, x, z, 3, y1 - 0.14 * Rh, y1, 1, 1840 + k); }
+    }
+  },
+  pylons(out, HU, HV) { // striped pylon lights at the corners: dark and lit segments, every 10 px
+    for (const [x, z] of corners(HU, HV, 30)) for (let y = -0.3 * half(HU, HV), k = 0; y < -2; y += 10, k++) post(out, x, z, 3, y, Math.min(-2, y + 10), k % 2 ? 6 : 1, 1850);
+  },
+  thrusters(out, HU, HV) { // thruster pods at the hull's corners: the pod, its nozzle, the nozzle's glow outward
+    for (const [x, z] of corners(HU, HV, 24)) {
+      const sx = Math.sign(x - HU / 2);
+      put(out, x - 16, -34, z - 10, x + 16, -14, z + 10, 0, 1860); put(out, x + sx * 16, -30, z - 7, x + sx * 22, -18, z + 7, 1, 1861); put(out, x + sx * 22, -28, z - 5, x + sx * 24, -20, z + 5, 6, 1862);
+    }
+  },
+  pipes(out, HU, HV) { // iron pipes down the band and core (south and north faces), a manifold, lit vents
+    const Rh = half(HU, HV), sea = seaOf(HU, HV).y, band = -BASE.band * Rh;
+    for (const [z0, z1] of [[HV - 10, HV - 2], [2, 10]]) {
+      for (let x = 72 + 4; x + 8 < HU - 24; x += 2 * BASE.lancet.every) { put(out, x, sea, z0, x + 8, -48, z1, 1, 1870); }
+      put(out, 10, band - 8, z0, HU - 10, band, z1 + (z0 > 10 ? 1 : -1), 1, 1871);
+      for (let x = 72 + 4 + BASE.lancet.every; x + 8 < HU - 24; x += 2 * BASE.lancet.every) put(out, x, band - 20, z0 > 10 ? z1 : z0 - 1, x + 8, band - 12, z0 > 10 ? z1 + 1 : z0, 6, 1872);
+    }
+  },
+  struts(out, HU, HV) { // timber struts from the crag's side up under its overhang, stepping out as they rise
+    const Rh = half(HU, HV);
+    for (const s of sides(HU, HV)) for (const t of s.len === HU ? [0.25, 0.75] : [0.5]) {
+      for (let k = 0; k < 5; k++) { const [x, z] = s.at(t, -30 + 14 * k), y0 = -0.6 * Rh + k * 0.1 * Rh; post(out, x, z, 4, y0, y0 + 0.1 * Rh, 1, 1880); }
+    }
+  },
+};
+// One crown's (or dressing's) boxes alone, as baseOf lays them on that archetype (its piers first: the pinnacles stand on them).
+export function crownOf(name, HU, HV, plinth = plinthOf(), opts = {}) {
+  const ctx = { pool: [], atlas: { at: {} }, lands: [], ...opts }, out = [];
+  ARCH[plinth]([], HU, HV, [name], ctx);
+  CROWN[name]?.(out, HU, HV, ctx);
   return new Float32Array(out);
 }
+const ARCH = { bastion, deck, crag, station };
+// The base: its archetype, then its crowns and dressings. opts: { plinth, crowns, pool, atlas, lands (landmarksOf: the
+// docking arm) }.
+export function baseOf(HU, HV, { plinth = plinthOf(), crowns = crownsOf(), pool = poolOf(), atlas = codesOf(), lands = [] } = {}) {
+  const out = [], ctx = { pool, atlas, lands };
+  ARCH[plinth](out, HU, HV, crowns, ctx);
+  for (const c of crowns) CROWN[c]?.(out, HU, HV, ctx);
+  return new Float32Array(out);
+}
+
+// The hall's glow on the world (Fable P3, spec D25 "the hall glows on the near smog"): toward the lit ink, on the base
+// (strongest at the floor, fading down over 0.3 Rh) and on the near smog sheet (soft round the hall's centre, over
+// about 1 Rh); stronger at night. glowAt(night 0..1) -> { base, sheet }: the share of lit mixed in at most.
+export const GLOW = { base: [0.06, 0.24], sheet: [0.05, 0.18] };
+export const glowAt = night => ({ base: GLOW.base[0] + (GLOW.base[1] - GLOW.base[0]) * night, sheet: GLOW.sheet[0] + (GLOW.sheet[1] - GLOW.sheet[0]) * night });
+// The ground grid on the sea (theme.json `seaGrid`, Sunset Drive): lines along x and z every `cell` Rh, a texel wide, in
+// the vista's slot 5, from `from` Rh round the centre (the base's edge) outward, in the boxes' distance fog.
+export const SEA_GRID = { cell: 0.25, from: 0.7 };
+export const seaGridOf = () => themeRaw().seaGrid === true;
