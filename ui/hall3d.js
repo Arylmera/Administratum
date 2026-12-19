@@ -388,13 +388,13 @@ class RoomBuf extends VoxBuf {
     } });
   }
 }
-// The floors' top texels (RoomBuf floors, as VoxBuf.box lays a top: i along u, j a row of VS39 v's) -> a canvas of
-// U x V art px (u east, v south), the first surface laid on a texel keeping it (as VoxBuf.put keeps a cell's first top);
-// transparent where no floor lies.
-function paintFloors(floors, U, V, hex) {
-  const c = document.createElement('canvas'); c.width = U; c.height = V;
-  const g = c.getContext('2d'), img = g.createImageData(U, V), d = img.data, rgbOf = new Map();
-  for (const { u0, u1, v0, v1, top } of floors) {
+// The floors' top texels (RoomBuf floors, as VoxBuf.box lays a top: i along u, j a row of VS39 v's) -> RGBA bytes of
+// U x V art px (u east, v south): a strip over a floor (the 39° view lays it a little over: the rooms plan's Sanctum
+// carpet, the open plan's channels and sills), else the first surface laid on a texel keeping it (as VoxBuf.put keeps a
+// cell's first top); transparent where no floor lies. Pure (the tests read it); paintFloors puts it on a canvas.
+export function floorPixels(floors, U, V, hex) {
+  const d = new Uint8ClampedArray(4 * U * V), rgbOf = new Map();
+  for (const { u0, u1, v0, v1, top } of [...floors.filter(f => f.id === ID.strip), ...floors.filter(f => f.id !== ID.strip)]) {
     const W = u1 - u0, J = Math.ceil((v1 - v0) / VS39);
     for (let v = Math.max(0, v0); v < Math.min(V, v1); v++) for (let u = Math.max(0, u0); u < Math.min(U, u1); u++) {
       const i = 4 * (v * U + u); if (d[i + 3]) continue;
@@ -405,8 +405,21 @@ function paintFloors(floors, U, V, hex) {
       d[i] = c3[0]; d[i + 1] = c3[1]; d[i + 2] = c3[2]; d[i + 3] = 255;
     }
   }
+  return d;
+}
+function paintFloors(floors, U, V, hex) {
+  const c = document.createElement('canvas'); c.width = U; c.height = V;
+  const g = c.getContext('2d'), img = g.createImageData(U, V);
+  img.data.set(floorPixels(floors, U, V, hex));
   g.putImageData(img, 0, 0);
   return c;
+}
+// The room's static part as this view builds it: a RoomBuf (its floors apart) and the standing props' feet.
+export function roomOf(hall) {
+  const b = new RoomBuf();
+  // the mirror hall's east wall, a cutaway slab in the 39° view, is floor here: the outer east wall stands behind it
+  const { feet } = buildHallInto(b, hall, s => (hall.sanct && s.kind === 'slab' && s.name === 'east' ? { ...s, kind: 'floor', tex: 'floor', v0: 0, z0: 0, z1: 0 } : s), sealsOnDesk);
+  return { b, feet };
 }
 const SUN = (s => s.map(x => x / Math.hypot(...s)))([0.45, 0.8, 0.35]); // the sun's direction (GL world, normalised)
 const ROT = { S: 0, E: 1, N: 2, W: 3 }; // a figure facing +v (S), turned to face +u (E), -v (N), -u (W)
@@ -550,9 +563,7 @@ export function makeHall3D(canvas) {
     const k = `${T.id}:${hall.key ?? `${hall.w}x${hall.h}`}`;
     if (k === roomKey) return panesOf(room, day);
     drop(room);
-    const b = new RoomBuf();
-    // the mirror hall's east wall, a cutaway slab in the 39° view, is floor here: the outer east wall stands behind it
-    const { feet } = buildHallInto(b, hall, s => (hall.sanct && s.kind === 'slab' && s.name === 'east' ? { ...s, kind: 'floor', tex: 'floor', v0: 0, z0: 0, z1: 0 } : s), sealsOnDesk);
+    const { b, feet } = roomOf(hall);
     const G = gateOf(hall), gate = new VoxBuf();
     if (G.sheet) build39(gate, G.sheet, G.u0, G.v0, 1);
     for (const [key, p] of gate.vox) b.vox.set(key, p);
