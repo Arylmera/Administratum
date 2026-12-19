@@ -153,6 +153,78 @@ for (const k in GRID) assert.equal(got[k], GRID[k], `${k}: the 39° background c
   assert.deepEqual([...D.slice(4 * i, 4 * i + 3)], want, `glass '${buf.ch[i]}' in the night colour`);
   delete globalThis.document;
 }
+// The vista through the 39° glass (spec 2026-12-19-vista-design.md R3): glassIn39 flags a window's u / v pixel where
+// mid or near is opaque at its point in the wall's plane (u, 2 * WALL - 1 - z), the same plane the flat view samples
+// (vista.js glassMap). A hand-built VISTA as in vista.test.mjs: mid's stack covers the windows' lower rows and a spire
+// four columns, near one opaque column at P (in the first window, its 200 px repeat in no other).
+{
+  const { VISTA } = await import('./sprites.js');
+  const { settings } = await import('./settings.js');
+  const { glassMap, glassOver } = await import('./vista.js');
+  const { glassIn39, buildHallInto, ID } = await import('./isohall.js');
+  const { IsoBuf, VS39 } = await import('./iso.js');
+  const { WIN_Y, wallArt } = await import('./wallart.js');
+  const { propsOf } = await import('./scene.js');
+  setTheme('tier2');
+  const was = { ...VISTA }, backdrop = settings.backdrop;
+  const hall = hallOf(0), art = wallArt(), win = art.win, px0 = 2 * (propsOf(hall).windows[0] + art.winDx), P = px0 + 6;
+  const fill = (w, h, at) => Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => at(r, c)).join(''));
+  const LAYERS = {
+    mid: { rows: fill(40, 120, (r, c) => (r >= 70 || (r >= 30 && c >= 10 && c <= 13) ? '3' : '.')), horizon: 100 },
+    near: { rows: fill(200, 120, (r, c) => (r >= 100 ? 'w' : c === P % 200 ? '4' : '.')), horizon: 100 },
+  };
+  const use = layers => { for (const k of Object.keys(VISTA)) delete VISTA[k]; Object.assign(VISTA, layers); };
+  use(LAYERS); settings.backdrop = 'vista';
+  // the oracle: plain arithmetic on the fixture rows, the layers' horizon on the windows' bottom row
+  const horizonPy = 2 * (WIN_Y + win.length / 2);
+  const opaque = (L, px, py) => { const W = L.rows[0].length, c = L.rows[py - horizonPy + L.horizon]?.[((px % W) + W) % W]; return c !== undefined && c !== '.'; };
+  // the 3D view shares buildHallInto: its output is the same with the vista on and off
+  const B = bounds(hall), build3 = () => { const b = new IsoBuf(2 * B.w, 2 * B.h, B.ox, B.oy, P39, { VS: VS39, asym: true }); buildHallInto(b, hall); return createHash('sha1').update(b.ch.join('')).update(b.id).digest('hex'); };
+  const withVista = build3();
+  settings.backdrop = 'plates';
+  assert.equal(build3(), withVista, 'buildHallInto (3D) is the same with the vista on and off');
+  settings.backdrop = 'vista';
+  const { buf, shade } = renderHall39(hall, true), flags = glassIn39(buf), W3 = buf.world;
+  assert.equal(flags.length, buf.ch.length);
+  let on = 0, off = 0;
+  const nearOnly = new Set(), cells = new Map(); // the first window's visible glass cells: 'col,row' -> flagged
+  for (let i = 0; i < buf.ch.length; i++) {
+    const glass = buf.id[i] === ID.window && (buf.ch[i] === 'u' || buf.ch[i] === 'v');
+    if (!glass) { assert.equal(flags[i], 0, `pixel ${i}: not glass, never flagged`); continue; }
+    const u = W3[3 * i], py = 2 * WALL - 1 - W3[3 * i + 2], cover = opaque(LAYERS.mid, u, py) || opaque(LAYERS.near, u, py);
+    assert.equal(flags[i], +cover, `glass at u ${u}, py ${py}`);
+    if (cover) { on++; if (!opaque(LAYERS.mid, u, py)) nearOnly.add(u); } else off++;
+    if (u >= px0 && u < px0 + win[0].length) cells.set(`${u - px0},${py - 2 * WIN_Y}`, flags[i]);
+  }
+  assert.ok(on > 0 && off > 0, `some glass flagged (${on}), some not (${off})`);
+  assert.deepEqual([...nearOnly], [P], 'near flags only its own column');
+  // cross-view: the flat window at the same place is dark exactly where the 39° one is flagged
+  const flat = glassMap(win, px0);
+  assert.ok(cells.size > 100, `the first window's glass is seen (${cells.size} cells)`);
+  for (const [cell, f] of cells) {
+    const [c, r] = cell.split(',').map(Number);
+    assert.equal(flat[r][c] === 'U' || flat[r][c] === 'V', f === 1, `cell ${cell}: flat and 39° agree`);
+  }
+  // the paint: a flagged unshaded pixel in the darker building shade of its glass, by day and night
+  for (const day of [true, false]) {
+    let D = null;
+    globalThis.document = { createElement: () => ({ getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(4 * w * h) }), putImageData: img => { D = img.data; } }) }) };
+    buildHall39(hall, day);
+    delete globalThis.document;
+    const over = glassOver(day), i = flags.findIndex((f, j) => f && !shade[j]);
+    assert.ok(i >= 0, 'an unshaded flagged pixel');
+    const hex = over[buf.ch[i].toUpperCase()], want = [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16));
+    assert.deepEqual([...D.slice(4 * i, 4 * i + 3)], want, `${day ? 'day' : 'night'}: building shade`);
+    const j = buf.id.findIndex((k, n) => k === ID.window && buf.ch[n] === 'u' && !flags[n] && !shade[n]), glass = (day ? T.ink.windowDay : T.ink.windowNight).u;
+    assert.deepEqual([...D.slice(4 * j, 4 * j + 3)], [1, 3, 5].map(k => parseInt(glass.slice(k, k + 2), 16)), `${day ? 'day' : 'night'}: clear glass as today`);
+  }
+  // Plates, or no vista: nothing flagged
+  settings.backdrop = 'plates';
+  assert.equal(glassIn39(buf).some(f => f), false, 'Plates: no glass flagged');
+  settings.backdrop = 'vista'; use({});
+  assert.equal(glassIn39(buf).some(f => f), false, 'no vista: no glass flagged');
+  use(was); settings.backdrop = backdrop;
+}
 // The rooms plan's floor is one floor: bays only lengthen it, no bay sill drawn through the rooms and the Sanctum.
 {
   const { setHallPlan } = await import('./hallplan.js');
