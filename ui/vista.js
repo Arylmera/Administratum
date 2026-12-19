@@ -88,12 +88,23 @@ export function starsImage(day) {
   return { width: n, height: n, data };
 }
 // Where body b is drawn in 2D, art px: its centre x * the scene's width W across, up above the horizon row Y; its top
-// left corner. With a fit (the 39° view, vistaview.js skyFit: { x0, span, top }): x across span from x0, the body inset
-// so it stays inside the span, and its top never above top.
+// left corner. With a fit (the 39° view, vistaview.js skyFit: { x0, span, top, pad, roof }): x across span from x0 (b.x
+// clamped to 0..1), the body inset so it stays inside the span, its top never above top; and its bottom clear of the
+// hall's roofline by pad: a body too low for its place slides away from the peak along its side of the roof until it
+// clears, and to the other side when its own has no room inside the span.
 export const skyAt = (b, W, Y, fit = null) => {
-  const w = b.rows[0].length, y = Math.round(Y - b.up - b.rows.length / 2);
-  if (!fit) return { x: Math.round(b.x * W - w / 2), y };
-  return { x: Math.round(fit.x0 + Math.min(1, Math.max(0, b.x)) * (fit.span - w)), y: Math.max(fit.top, y) };
+  const w = b.rows[0].length, h = b.rows.length, y0 = Math.round(Y - b.up - h / 2);
+  if (!fit) return { x: Math.round(b.x * W - w / 2), y: y0 };
+  const { x0, span, roof } = fit, lo = x0, hi = x0 + span - w, y = Math.max(fit.top, y0);
+  let x = Math.round(x0 + Math.min(1, Math.max(0, b.x)) * (span - w));
+  const need = y + h + fit.pad - roof.y; // how far under the peak the roofline must be at the body's nearest edge
+  if (need > 0) {
+    const east = Math.ceil(roof.x + need / roof.east), west = Math.floor(roof.x - need / roof.west) - w;
+    const onEast = x + w / 2 >= roof.x;
+    x = onEast ? Math.max(x, east) : Math.min(x, west);
+    if (x > hi || x < lo) x = onEast ? west : east; // no room on its side: the other side
+  }
+  return { x: Math.min(hi, Math.max(lo, x)), y };
 };
 // The body (its index in SKY.bodies) opaque at wall-plane art px (px, py), the hall's wall W art px wide, the horizon
 // on the windows' bottom row; -1 none. The later body wins (drawn over).

@@ -5,7 +5,7 @@
 // canvas (index.html, hall.css) carries the same world in the page's margins (syncMargins).
 import { VISTA, SKY, RES } from './sprites.js';
 import { T } from './theme.js';
-import { toScreen, view, sceneSize } from './view.js';
+import { toScreen, view, sceneSize, WALL_DEFAULT as WALL } from './view.js';
 import { wallArt } from './wallart.js';
 import { layerImage, REPEATS, vistaOn, bodyImage, starsImage, skyAt } from './vista.js';
 
@@ -85,13 +85,16 @@ export function drawSky(g, day, { ox = 0, oy = 0, k = 1, W, Y, Sw, fit = null })
 // The 39° sky's fit (vista.js skyAt), art px: the scene is the hall's projected box, wider than the hall and than the
 // view at the READABLE scale (viewport.js), so a body's x runs across the hall's own width centred on the scene (the
 // part the centred view shows), and its top stays SKY_TOP logical px under the scene's top (the header's side). The
-// corners and the margins share it. Flat: null (a body across the scene's width, as the windows sample it). Reads the
-// 39° offset: call after sceneSize(hall).
-export const SKY_TOP = 8;
+// corners lie under the hall, so the body also clears the hall's roofline by SKY_PAD: the NW peak (roof.x, roof.y), the
+// north wall's top falling east at roof.east per px, the west wall's top (the floor's west edge raised by WALL) falling
+// west at roof.west per px. The corners and the margins share it. Flat: null (a body across the scene's width, as the
+// windows sample it). Reads the 39° offset: call after sceneSize(hall).
+export const SKY_TOP = 8, SKY_PAD = 2;
 export function skyFit(hall) {
   if (view.mode !== '39') return null;
-  const S = sceneSize(hall);
-  return { x0: Math.round((S.w - hall.w) / 2 * RES), span: hall.w * RES, top: SKY_TOP * RES };
+  const S = sceneSize(hall), [px, py] = toScreen(0, 0), [ex, ey] = toScreen(hall.w, 0), [wx, wy] = toScreen(0, hall.h, WALL);
+  return { x0: Math.round((S.w - hall.w) / 2 * RES), span: hall.w * RES, top: SKY_TOP * RES, pad: SKY_PAD * RES,
+    roof: { x: px * RES, y: py * RES, east: (ey - py) / (ex - px), west: (wy - py) / (px - wx) } };
 }
 
 // The corners' one horizontal horizon, in logical px: HORIZON_DROP down from the NW wall top to the NE one. Reads the

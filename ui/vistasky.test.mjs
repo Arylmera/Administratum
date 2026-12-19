@@ -216,9 +216,12 @@ setTheme('tier2');
 // (Darwin's moon at x 0.9), and one high above the horizon rose over the scene's top, under the header (Xenos's and
 // Orbital's small moons). The rule (vista.js skyAt with vistaview.js skyFit): x across the hall's own width, centred
 // on the scene, the body inset; its top never above the scene's top plus SKY_TOP. Reference view: the rooms and the open
-// halls at 1280x800, Auto, as measured in tools/preview.html (scale 2, the stage 1256 x 734 CSS px, centred).
+// halls at 1280x800, Auto, as measured in tools/preview.html (scale 2, the stage 1256 x 734 CSS px, centred). The corners
+// lie under the hall, so a body must also clear its roofline: the north wall's top (NW peak to NE corner) and the west
+// wall's top (the peak to the SW end, the floor's west edge raised by WALL), measured here through view.js toScreen.
 {
-  const { view, sceneSize } = await import('./view.js');
+  const { view, sceneSize, toScreen } = await import('./view.js');
+  const { WALL } = await import('./layout.js');
   const { RES } = await import('./sprites.js');
   const { cornerHorizon, skyFit } = await import('./vistaview.js');
   const SCALE = 2, VIEW = { w: 1256 / SCALE, h: 734 / SCALE };
@@ -229,6 +232,10 @@ setTheme('tier2');
     const box = { l: at.x / RES, t: at.y / RES, r: (at.x + b.rows[0].length) / RES, b: (at.y + b.rows.length) / RES };
     assert.ok(box.l >= x0 && box.r <= x0 + vw, `${what}: inside the view across (${box.l.toFixed(1)}..${box.r.toFixed(1)} in ${x0}..${x0 + vw})`);
     assert.ok(box.t >= y0 + 4, `${what}: its top ${box.t.toFixed(1)} at least 4 px under the stage's top ${y0}`);
+    const [px, py] = toScreen(0, 0), [ex, ey] = toScreen(hall.w, 0), [wx, wy] = toScreen(0, hall.h, WALL);
+    const roof = x => (x >= px ? py + (x - px) * (ey - py) / (ex - px) : py + (px - x) * (wy - py) / (px - wx));
+    const low = Math.min(roof(box.l), roof(box.r), box.l <= px && box.r >= px ? py : Infinity); // the roof's highest point over the box
+    assert.ok(box.b <= low, `${what}: above the hall's roofline (bottom ${box.b.toFixed(1)}, roof ${low.toFixed(1)})`);
   };
   view.mode = '39';
   let seen = 0;
