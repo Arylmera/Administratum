@@ -152,10 +152,11 @@ assert.equal(sty.ui['--bg'], '#010203');
 assert.equal(themeOf('s', { format: 1, name: 'S', base: 'tier2', bands: [] }, { ...TIER_II, ui: { '--focus': '#abcdef' } }).ui['--focus'], '#abcdef');
 console.log('themepack ok');
 
-// vista3d (spec D17): "towers" or "none", nothing else; a style keeps its base's unless it sets its own
+// vista3d (spec D17, D21): "towers", "none" or "terrain", nothing else; a style keeps its base's unless it sets its own
 assert.deepEqual(checkTheme({ ...ok, vista3d: 'none' }, { bases }), [], 'vista3d: none');
 assert.deepEqual(checkTheme({ ...ok, vista3d: 'towers' }, { bases }), [], 'vista3d: towers');
-assert.deepEqual(checkTheme({ ...ok, vista3d: 'rings' }, { bases }), ['vista3d: must be "towers" or "none"']);
+assert.deepEqual(checkTheme({ ...ok, vista3d: 'terrain' }, { bases }), [], 'vista3d: terrain');
+assert.deepEqual(checkTheme({ ...ok, vista3d: 'rings' }, { bases }), ['vista3d: must be "towers", "none" or "terrain"']);
 assert.equal(themeOf('x', { format: 1, name: 'X', world: 'w40k', vista3d: 'none' }).vista3d, 'none', 'a world theme keeps its own');
 const flatBase = { ...TIER_II, vista3d: 'none' };
 assert.equal(themeOf('s', { format: 1, name: 'S', base: 'tier2', bands: [] }, flatBase).vista3d, 'none', 'a style inherits its base\'s');

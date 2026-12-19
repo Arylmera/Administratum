@@ -146,7 +146,7 @@ for (const [id, fams] of Object.entries(ART.themed)) for (const [fam, sh] of Obj
   }
 }
 // The 3D tower field's contract (vista3d.js: clear columns above the horizon split a layer into towers, a row's run is
-// one square tier), on every vista a world extrudes (vista3d not 'none', spec D12, D17): far, mid and near keep columns
+// one square tier), on every vista a world extrudes as towers (vista3d neither 'none' nor 'terrain', spec D12, D17, D21): far, mid and near keep columns
 // 0 and W-1 clear above the horizon (no tower cut by the seam), towers at least 2 clear columns apart, each standing on
 // one base, one span per row. Returns each layer's towers for the art direction below.
 const towersOf = (id, { frames, anchors }) => {
@@ -169,7 +169,7 @@ const towersOf = (id, { frames, anchors }) => {
   }
   return out;
 };
-for (const [id, fams] of Object.entries(ART.themed)) if (fams.vista && resolve(THEMES[id]).vista3d !== 'none') towersOf(id, fams.vista);
+for (const [id, fams] of Object.entries(ART.themed)) if (fams.vista && !['none', 'terrain'].includes(resolve(THEMES[id]).vista3d)) towersOf(id, fams.vista);
 // Every vista, extruded or not: each window ('w', any layer) a whole 2x2 cell on the even grid, the lit hash's cell in
 // the flat and 39° glass (vista.js layerImage) as in 3D.
 for (const [id, { frames }] of [['tier2', ART.base.vista], ...Object.entries(ART.themed).filter(([, f]) => f.vista).map(([id, f]) => [id, f.vista])]) {
