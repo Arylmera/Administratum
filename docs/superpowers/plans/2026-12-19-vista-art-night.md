@@ -32,4 +32,33 @@ hour: a bruised violet dusk by day, near black by night; only the lit cells are 
 
 ## As built
 
-(filled at the end)
+- **Layers** (`tools/vista_art/night.mjs`, seeded): `mid` holds bastions (battered foot, banded shaft, machicolated
+  parapet, battlement, then a pointed roof, a watch turret or nothing), half of them with a curtain-wall stub on one
+  side, thin monastery spires, and the landmark: the armoured cathedral (50 px base, 106 rows: stepped buttresses, a nave
+  banded in plate, a rose window of eight window cells round a dark boss, a pitched nave roof, the great tower, a
+  belfry, a plated spire, a hammer crest). `near`: wide bastions with braziers (window cells in the parapet) and purity
+  seals hanging down the face. `far`: distant bastions and spires, two shades. `low`: crags sinking into torn cloud
+  bands. Below the horizon every layer is one curtain wall (battlement, wall-walk, banded wall, then the crag), periodic
+  in W.
+- **Inks** (`ui/art/night/theme.json`): a bruised violet dusk by day (sky `#1a1424` -> `#43304e`, haze `#3a2f44`), near
+  black by night (sky `#040308` -> `#100b18`, haze `#161220`); lit a pale witch-light, `#a898c8` by day, `#7c6e9c` by
+  night (luma about 114, under the flame `#9a8ad0`, about 146). No red.
+- **Gates**: no test file changed; the existing gates walk night now that it has a vista. Perturbations, each red on
+  its own gate, then restored (the regenerated sheet byte-identical, `git status` clean): ink in mid's column 0 (seam
+  columns), a `5` in mid (checkVista slots), a hole in a mid tower's row (one span), a merlon gap as a clear pixel (one
+  span), near towers 1 column apart (2 clear columns), a curtain wall joining two mid bastions (one base), one near
+  window pixel removed (2x2 cell); inks: no `sky` in vistaNight (the loader: `ink.vistaNight.sky: required`), a red
+  day lit, a night lit brighter than the flame, a night haze darker than slot 3, an uppercase hex.
+- **Deltas from the spec / brief**:
+  - Battlements are a darker parting (merlons slot 4, crenels slot 1), never clear gaps: the 3D extruder needs one span
+    per row.
+  - Curtain walls are stubs off one bastion above the horizon, and one continuous wall below it. A wall between two
+    bastions would join them into one tower with two tops.
+  - `far` holds distant bastions, not torn clouds (coordinator, option a). In 3D the storm is only the sky and the haze.
+    A storm cloud can come later as a sky body, with worker M's mechanism.
+  - Windows are fewer than the hive's: 12 to 38 % odds by height, against 18 to 60 %. Some `mid` windows are lancets,
+    two cells tall. The lit hash lights each cell on its own, so a lancet can show half lit.
+  - The D16 aspect (1:3 to 1:8) is gated only on the base. Here mid bastions run 1:2.6 to 1:6.2, and near ones 1:2.6
+    to 1:4.8 (squatter: a fortress).
+- **Seen**: the sprite viewer (column D, VISTA rows), and `tools/preview.html` in the flat, 39° and 3D views, day and
+  night, with the pilot in 3D by day. Screenshots: `%TEMP%ista-p1\shots-night-*.png|jpg`.
