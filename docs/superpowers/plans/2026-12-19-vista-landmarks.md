@@ -86,3 +86,38 @@ Spec: `docs/superpowers/specs/2026-12-19-vista-design.md` D15, D17, D18, D19. Br
    apparent size relative to the hall in 2D and in 3D. Gated.
 3. **Horizon haze**: in 3D fog and smog cover the bodies near the horizon, as they cover the sky: a body with el under
    about 8 degrees sinks into the haze, it does not draw on top of it.
+
+## As built (2026-12-19)
+
+### Part 1: landmarks
+
+- As designed: `vista39` (S, E required; N, W, T optional), carved by `vox3d.js` `hull`, placed by `vista3d.js`
+  `landmarksOf` (`LAND`: behind the hall from the first view, radii 5.2 / 6.6 Rh, S toward the hall), drawn as kind 3
+  in the towers' one instanced draw, the field cleared under them (`clearOf`). Frame cost: towers 8524 -> 8346, plus
+  2970 landmark faces, 11316 instances in one draw (+33 %).
+- Delta: the first "never hides the hall" gate (a sight line test) stayed green at 3x height: vacuous. Replaced by
+  the structural bound (every landmark beyond the farthest attenuated eye, `INSIDE` x the inner radius), proven red.
+- Added by the coordinator: the vista chars `f` (always lit, at most `FIRE_MAX` 1.5 % of a layer's ink) and `s`
+  (smoke: the haze `SMOKE` toward slot 2, clear in 3D and in the tower contract).
+- Delta: the browser shots of part 1 are `.jpg` (the capture tool's format), not `.png`.
+
+### Part 2: the sky
+
+- Sheet: frames `sky <name>` (at most `SKY_MAX` 3, `SKY_PX` 128 square, slots only) with the anchor `{ x, up, az, el }`;
+  the stars `anchors.stars: { density }` (0 < density <= `STARS_MAX` 0.004). Checked by `artcheck.js` `checkVista`
+  (`skyRgb`: a slot halfway to the haze, `SKY_HAZE`; no brighter than the ink's `lit`, never red). Selected with the
+  vista (`sprites.js` `SKY`).
+- Delta from the proposal: the brightness rule is "no brighter than the ink's `lit`" day and night (one rule), not
+  "darker than the flame by night"; a body takes the vista's slots only (no extra slots).
+- 2D: `vistaview.js` `drawSky` (stars tiled from the scene's origin, then the bodies at `vista.js` `skyAt`, clipped
+  above the horizon) in the corners and the margins; the glass `Q` / `R` in flat (`glassMap`, the whole hall's wall
+  width from `scene.js` `winW`) and 39° (`isohall.js` `glassIn39` returns 2).
+- 3D: the sky pass reads `vista3d.js` `skyOf` (directions, an atlas day over night on texture unit 3, made only for a
+  sky with bodies); stars by `h3` on the ray's cell (`STAR_CELL` px of `SKY_DEG`); both faded in by
+  smoothstep(0, 0.14) of sine elevation (about 8 degrees), the haze band laid over them.
+- `SKY_DEG` = 0.05 degrees per art px: measured, the default hall's north wall at the first view (800 x 500) is 34.4
+  degrees over 692 art px = 0.0497. Gated within 15 % in `vista3d.test.mjs` (0.04 and 0.06 both red).
+- Finding (open): with today's inks a body is faint. Each world's slot 4, hazed, is only 18 to 31 luminance above its
+  sky's top colour, less near the horizon where the gradient is lighter. A body placed low in 2D (up under ~150 art
+  px) nearly vanishes into the gradient. A world that wants a readable moon needs a lighter slot in its vista inks.
+- Delta: in 3D a star is a whole cell (about 2 art px of angle); in 2D a star is the cell's first px (1 art px).

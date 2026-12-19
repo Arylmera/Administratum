@@ -9,7 +9,8 @@ A theme pack for [Administratum](https://github.com/Arylmera/Administratum): two
   colours, with the default landmarks in 3D (the cathedral). To draw your own, add a `vista` sheet; it shows with the
   default windows too (the guide's *The vista*). Your own vista drops the default landmarks: add a `vista39` sheet for
   your own (the guide's *Landmarks*). Besides the slots and `w`, a layer may hold `f` (always lit: fires, glows, signs,
-  at most 1.5 % of its ink) and `s` (smoke and steam, clear in 3D).
+  at most 1.5 % of its ink) and `s` (smoke and steam, clear in 3D). A vista may also hold up to 3 sky bodies (`sky
+  <name>` frames: a moon, a planet, a sun) and sparse stars (the guide's *The sky*); the default has none.
 
 ## Install
 

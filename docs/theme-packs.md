@@ -306,7 +306,7 @@ gestures (below): the default art draws them for its own scribe, never for yours
 | `skull39` (2.5D) | `skull` 20x20 |
 | `watch39` (2.5D) | `E 0` 32x36, `E 1` 32x36, `E 2` 32x36, `W 0` 32x36, `W 1` 32x36, `W 2` 32x36, `S 0` 32x36, `S 1` 32x36, `S 2` 32x36, `N 0` 32x36, `N 1` 32x36, `N 2` 32x36, `ring` 32x36 |
 | `mailbox39` (2.5D) | `MAILBOX` 38x44, `SHELF_ARCHIVE.0` 40x78, `SHELF_ARCHIVE.1` 40x78, `SHELF_ARCHIVE.2` 40x78, `SHELF_ARCHIVE.3` 40x78 |
-| `vista` | `far`, `mid`, `near`, `low`: layers of any size, see [The vista](#the-vista) |
+| `vista` | `far`, `mid`, `near`, `low`: layers of any size, see [The vista](#the-vista); optional `sky <name>` bodies, see [The sky](#the-sky) |
 | `vista39` (3D) | landmarks, `<name> S`, `<name> E` (and `N`, `W`, `T`), views of any size, see [Landmarks](#landmarks) |
 
 ### The vista
@@ -369,6 +369,29 @@ Every value is `#rrggbb`. Day and night are two palettes for the same drawing, n
 rules the check does not enforce, but the shipped themes keep: the day sky is a low-saturation overcast, and the
 night `lit` stays dimmer than the theme's flame (`ink.flame`, by default `px.f`) and is never red (red light belongs to the hall's
 beacon and petitions). The template's `workshop/theme.json` has a complete pair.
+
+### The sky
+
+Your vista may hang **bodies** in its sky (a moon, a planet, a sun: up to 3) and scatter **stars**. Both are optional
+and live in the `vista` sheet; the default vista has neither (the hive's sky is smog).
+
+- **A body.** A frame `sky <name>` (a name of `a`-`z`, `0`-`9` and `-`) in `vista.png`, at most 128 x 128 art pixels,
+  drawn in the slots `1` to `4` and transparency only (no `w`, `f` or `s`). Its colours are the vista inks' slots
+  mixed halfway toward the `haze`, day and night, so a body sits in the sky's mist. Each mixed colour must be no
+  brighter than the ink's `lit` and never red; a brighter or red body is refused. The vista stays dark.
+- **Its anchor.** `meta.anchors["sky <name>"]`: `{ "x": 0.3, "up": 80, "az": 120, "el": 25 }`.
+  - `x` and `up` place it in the flat and 2.5D views: its centre at `x` of the scene's width (-1 to 2; 0 the scene's
+    left edge, 1 its right edge: in the flat view, the hall's) and `up` art pixels above the horizon (a whole number, 0 to 512). The window glass
+    in front of a body takes its tint where no building covers it.
+  - `az` and `el` place it in the 3D view, fixed in the sky: `az` the compass bearing in degrees (0 north, the hall's
+    back wall; 90 east; 0 to 360), `el` degrees above the horizon (0 to 90). Under about 8 degrees a body sinks into
+    the haze: keep `el` above 10 for a body that shows whole.
+  - **One size in every view.** A body's pixel is the same angle in 3D in every world (`SKY_DEG`, 0.05 degrees): a
+    body 40 pixels wide covers as much of the hall's width at the 3D first view as it does in the flat view.
+- **Stars.** `meta.anchors.stars`: `{ "density": 0.002 }`, the share of the sky's 2x2 pixel cells that hold a star
+  (above 0, at most 0.004: sparse). A star is one pixel of the ink's `lit` mixed halfway toward the `haze`, by day
+  and by night, fixed in the sky (it pans with the world in 2D; in 3D it keeps its direction). Bodies are drawn over
+  the stars; the buildings over both.
 
 ### Landmarks
 
