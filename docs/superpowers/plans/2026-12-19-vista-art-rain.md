@@ -59,8 +59,10 @@ At the end: every `ui/*.test.mjs` and `orca-plugin/*.test.mjs`, once, with the c
   lighter, `g` (the painted lit windows) a dim amber.
 - **Landmarks** (`vista39`): `megatower` (34 x 156, octagonal plan, the mid landmark in the round, beacon `f`),
   `arcology` (60 x 100, a slab block in three setbacks, a pad on a brace off its east side with a parked flyer and its
-  nose light; the plan keeps pad and flyer 10 deep), `mast` (18 x 136, a lattice signal mast braced in an X, two
-  platforms, a beacon).
+  nose light; the plan keeps pad and flyer 10 deep), `mast` (18 x 136, a lattice signal mast: four legs, the X braces
+  and rings drawn in `S` only, two platforms, a beacon). Checked by slicing the hull (ui/vox3d.js `hull`'s rule): with
+  the X in both views the mast carved a 3x3 grid of posts (rods through the core where the diagonals met); now legs
+  at the corners and braces on the front and back faces only, the platforms floors.
 
 ## Proofs
 
@@ -73,6 +75,8 @@ At the end: every `ui/*.test.mjs` and `orca-plugin/*.test.mjs`, once, with the c
 | P5 | `arcology E` one row taller | `node tools/vista39_art.mjs rain` exit 1: "'arcology E' is 101 rows, not S's height 100" |
 | P6 | night haze `#0a0f10` | `node ui/theme.test.mjs` exit 1: "rain: ink.vistaNight.haze #0a0f10 lighter than slot 3 #0c1214" |
 | P7 | slot `q` in `windowVistaDay` | `theme.test.mjs` exit 1: "rain: ink.windowVistaDay.q is a slot of ink.windowDay" |
+| P8 | night `lit` `#ffd890` | `theme.test.mjs` exit 1: "at night a lit vista window is dimmer than the theme's flame" |
+| P9 | day `lit` `#c02020` | `theme.test.mjs` exit 1: "rain: ink.vistaDay.lit #c02020 is not red" |
 
 Each reverted (`git checkout`), then green. Last run: every `ui/*.test.mjs` and `orca-plugin/*.test.mjs` once, 63
 pass, 0 fail.
@@ -84,7 +88,7 @@ megatower lost among them), no sign hung (the fit test wanted clean facade under
 span, ledges allowed), the flyers too small. Pass 2: mid heights capped under the megatower, four signs, bigger
 flyers; the pad's brace dropped (the one-span rule filled it into a wedge). `tools/preview.html` rain: 39° day and
 night, flat day and night (the window glass zoomed from the scene canvas), 3D day (two orbits, toward the horizon)
-and night; the pilot (Ordo Administratum) 39° day and 3D night beside it. Shots:
+and night; the pilot (Ordo Administratum) 39° day and 3D night beside it (not the pilot flat, nor its 3D day). Shots:
 `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\rain-*`. Not seen for sure: each landmark singled out in 3D (a
 crowned tower and a needle mast show at the horizon, but the zoom limit keeps them small among the towers).
 
