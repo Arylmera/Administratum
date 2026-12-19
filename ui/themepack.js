@@ -31,7 +31,7 @@ const isColour = v => typeof v === 'string' && COLOUR.test(v) && (v[0] === '#' |
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v); // what theme.js rgb() reads: px, rank, sash
 // The keys a theme may set in px, ink and light: Ordo Administratum's, resolved.
 const REF = resolve(TIER_II), KNOWN = Object.fromEntries(['px', 'ink', 'light'].map(p => [p, new Set(Object.keys(REF[p]))]));
-KNOWN.ink.add('windowVistaDay').add('windowVistaNight'); // optional, no base value: the window's glass under the vista (vista.js windowInk)
+KNOWN.ink.add('windowVistaDay').add('windowVistaNight').add('windowVistaGlass'); // optional, no base value: the window's glass under the vista (vista.js windowInk, glassOf)
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const VISTA = ['vistaDay', 'vistaNight']; // the ink keys checkTheme wants whole
 const kind = v => Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v;
@@ -100,7 +100,7 @@ export function checkTheme(json, { bases = new Set(), worlds = new Set(Object.ke
   if (json.ink !== undefined) { // a colour, or a set of them by slot or position (windowDay, lamp)
     const shade = v => isColour(v) || (v && typeof v === 'object' && Object.values(v).every(shade));
     if (!isObj(json.ink)) bad.push('ink: must be an object');
-    else for (const [k, v] of Object.entries(json.ink)) if (!KNOWN.ink.has(k)) bad.push(`ink.${k}: unknown key`); else if (VISTA.includes(k)) vista(`ink.${k}`, v); else if (!shade(v)) bad.push(`ink.${k}: not a colour`);
+    else for (const [k, v] of Object.entries(json.ink)) if (!KNOWN.ink.has(k)) bad.push(`ink.${k}: unknown key`); else if (VISTA.includes(k)) vista(`ink.${k}`, v); else if (k === 'windowVistaGlass') { if (typeof v !== 'string' || !/^[^.uv\s]+$/.test(v)) bad.push('ink.windowVistaGlass: a string of the window scene chars (not . u v)'); } else if (!shade(v)) bad.push(`ink.${k}: not a colour`);
   }
   if (json.light !== undefined) colours('light', json.light, k => KNOWN.light.has(k));
   if (json.sash !== undefined && !(Array.isArray(json.sash) && json.sash.every(isHex))) bad.push('sash: must be an array of #rrggbb colours');
