@@ -208,13 +208,24 @@ function mid(seed) {
 const NEAR = { dark: '2', body: '3', lit: '4', hi: '4' };
 
 function stack(L, cx, base, w, Hh, r, ink) {
-  // a sea stack: a rock pillar a little narrower at the top, strata, its west edge lit; a tuft of scrub on top
-  const top = base - Hh;
+  // a sea stack: an eroded rock pillar, wider at its foot, a wave-cut notch just over the sea, a rounded broken top, its
+  // west edge lit, strata running part way across; a tuft of scrub on top
+  const top = base - Hh, lean = (r() - 0.5) * 4, strata = new Set();
+  for (let y = base - 4; y > top + 4; y -= int(r, 5, 11)) strata.add(y);
+  let edgeL = 0, edgeR = 0;
   for (let y = top; y <= base; y++) {
-    const t = (base - y) / Hh, half = Math.round(w / 2 - t * 2 + (hash(cx, y >> 1, 9973) < 0.3 ? 1 : 0));
-    for (let dx = -half; dx <= half; dx++) L.set(cx + dx, y, dx === -half ? ink.lit : (base - y) % 8 === 3 ? '1' : dx > half / 3 ? ink.dark : ink.body);
+    const t = (base - y) / Hh; // 0 at the sea, 1 at the top
+    if ((y & 1) === 0) { edgeL = int(r, -1, 1); edgeR = int(r, -1, 1); } // rough sides, two rows a step
+    let half = (w / 2) * (1.25 - 0.5 * t);
+    if (t > 0.85) half *= Math.sqrt(Math.max(0.08, (1 - t) / 0.15)); // the rounded top
+    if (base - y >= 2 && base - y <= 4) half -= 1; // the notch the waves cut
+    const c = cx + Math.round(lean * t), l = Math.round(c - half) + edgeL, rr = Math.round(c + half) + edgeR;
+    for (let x = l; x <= rr; x++) {
+      const across = (x - l) / Math.max(1, rr - l);
+      L.set(x, y, x === l ? ink.lit : strata.has(y) && across > 0.15 && across < 0.8 ? '1' : across > 0.62 ? ink.dark : ink.body);
+    }
   }
-  for (let i = 0; i < 3; i++) crown(L, cx - Math.round(w / 3) + i * Math.round(w / 3), top, int(r, 2, 3), { dark: '2', body: '2', lit: ink.body });
+  for (let i = 0; i < 2; i++) crown(L, cx + Math.round(lean) - 2 + i * 4, top + 1, int(r, 2, 3), { dark: '2', body: '2', lit: ink.body });
 }
 
 function near(seed) {
@@ -241,9 +252,14 @@ function near(seed) {
     return (y - top) % 9 === 6 && hash(x, y, W) < 0.7 ? '1' : y > hz ? '1' : hash(x, y >> 1, W) < 0.12 ? NEAR.body : NEAR.dark;
   });
   // the canopy on the headland: crowns of all sizes
-  for (let u = 4; u < 252; u += int(r, 5, 11)) {
-    const x = 566 + u;
-    crown(L, x, hz - h[x % W] + 1, int(r, 3, 8), NEAR);
+  for (let u = 4; u < 252; u += int(r, 4, 9)) {
+    const x = 566 + u, edge = Math.min(u, 256 - u);
+    crown(L, x, hz - h[x % W] + 1, int(r, 3, edge < 20 ? 6 : 10), NEAR);
+    if (r() < 0.12 && edge > 24) { // an emergent tree over the canopy: a bare bole, a crown of its own
+      const bh = int(r, 10, 18), base = hz - h[x % W] - 2;
+      for (let k = 0; k < bh; k++) { L.set(x, base - k, NEAR.dark); L.set(x + 1, base - k, '1'); }
+      crown(L, x, base - bh + 2, int(r, 6, 9), NEAR);
+    }
   }
   // the great tree on the headland: buttressed trunk, an umbrella crown in three tiers
   const tx = 40, tb = hz - h[tx] + 2;
