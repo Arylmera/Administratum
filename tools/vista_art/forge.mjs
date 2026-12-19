@@ -279,16 +279,20 @@ function world(name, seed) {
   return L.rows();
 }
 
+// The pour's glow: slot 4, dark enough for the 3D roofs, until the always-lit layer char 'f' lands (worker M's
+// mechanism); then GLOW = 'f', the one-line switch. Every glow pixel is painted with it.
+const GLOW = '4';
+
 // The pour's glow (near, below the horizon, small): at the foot of a furnace hall a dark mouth, a ladle tipping, the
-// metal's stream and its pool in slot 4 against slot 1.
+// metal's stream and its pool in GLOW against slot 1.
 function pour(L, placed, hz, ink) {
   const p = placed.find(q => q.rows.some(o => o.role === 'wall') && q.bw >= 22);
   if (!p) return;
   const [a, b] = spansOf(p.rows, p.x0, p.bw, hz)[0].shaft, mx = Math.floor((a + b) / 2) - 6, y0 = hz + 2;
   L.fill(mx, y0, 12, 10, ink.fill); // the mouth
   L.fill(mx + 2, y0 + 1, 4, 2, ink.dark); L.set(mx + 6, y0 + 2, ink.dark); // the ladle, tipped
-  for (let y = y0 + 3; y < y0 + 8; y++) L.set(mx + 7, y, ink.cap); // the stream
-  L.fill(mx + 5, y0 + 8, 6, 1, ink.cap); L.fill(mx + 3, y0 + 9, 9, 1, ink.cap); // the pool
+  for (let y = y0 + 3; y < y0 + 8; y++) L.set(mx + 7, y, GLOW); // the stream
+  L.fill(mx + 5, y0 + 8, 6, 1, GLOW); L.fill(mx + 3, y0 + 9, 9, 1, GLOW); // the pool
 }
 
 // low: the smog over the slag fields, heaps sinking into it. Two shades; every pattern periodic in W.

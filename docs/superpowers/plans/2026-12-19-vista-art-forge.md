@@ -54,14 +54,37 @@ forge's own art turns them on. `ui/art.test.mjs` and `ui/theme.test.mjs` are out
   base); P3 a far pixel 1 clear column from a tower (2 clear columns); P4 the top row of a near window moved 2 px, its cell split (2x2 cell);
   P5 a `'5'` in mid (checkVista: not a slot); P6 a hole in near column 0 below the horizon (checkVista: seam);
   P7 `deep` dropped from vistaNight (the theme loader: `ink.vistaNight.deep: required`); P8 a red day lit (not red);
-  P9 a night lit `#ffe0b0` (dimmer than the flame); P10 / P11 a day / night haze darker than slot 3 (the haze rule).
+  P9 a night lit `#ffe0b0` (dimmer than the flame); P10 / P11 a day / night haze darker than slot 3 (the haze rule); P12 a `.` inside the cog's hub row, above the
+  horizon (one span per row: `the tower at x 176..225, row 7: one span`).
 - **Deltas from the spec / brief**:
-  - The pour's glow is a small patch of slot 4 against slot 1 at the foot of a near furnace hall, below the horizon:
+  - The pour's glow is a small patch of `GLOW` (slot 4 for now) against slot 1 at the foot of a near furnace hall, below the horizon:
     2D only (rows below the horizon are not drawn in 3D) and not emissive. No char is lit by force (`w` lights by a
-    hash, 1-2 %), and a warm or bright slot 4 would light every 3D roof. A real glow needs a mechanism (open question).
+    hash, 1-2 %), and a warm or bright slot 4 would light every 3D roof. Seen: a faint rust shape by day, gone at night: not a glow yet.
   - No smoke plumes in far / mid / near: a plume would extrude into a tower in 3D and can join two runs. The smog is
     the procedural part's.
   - Pipe runs only below the horizon (a pipe between halls is the bridge perturbation); above it pipes run down one
     works facade per near works block.
   - No hoist line free under a crane's jib (a second span in its rows).
   - `vista3d` left at the default (towers).
+- **Open follow-up: the glow switch.** Worker M adds `f`, an always-lit layer char painted in the vista ink's `lit`.
+  When it lands, set `GLOW = 'f'` in `tools/vista_art/forge.mjs` (every glow pixel is painted with it), regenerate
+  (`node tools/vista_art.mjs forge`) and look at the pour again.
+- **Judgment call**: the day sky (`#1f1613` -> `#4e3220`) is warmer and more rust than the spec's brown-grey with
+  an ochre glow, as this world's identity; toned down once after comparing with the pilot. One line to revert.
+
+## Proof
+
+- `node tools/vista_art.mjs forge`: writes `ui/art/forge/vista.png` + `.json`; a second run leaves git clean.
+- One file at a time: `node ui/art.test.mjs` -> `art ok`; `node ui/theme.test.mjs` -> `theme ok`;
+  `node ui/sprites.test.mjs` -> `sprites ok`; `node ui/vista.test.mjs` -> `vista ok`; `node ui/vista3d.test.mjs` ->
+  `vista3d: ok`; `node ui/vistaview.test.mjs` -> `vistaview: ok`; `node ui/flathall.test.mjs` -> `flathall ok`.
+- Every `ui/*.test.mjs` and `orca-plugin/*.test.mjs` once, in sequence: 61 passed, 0 failed.
+- Looked at (served on 127.0.0.1:8247): `ui/sprites.html` VISTA rows B245-B248, `tools/preview.html` forge 39° day
+  and night, 3D day and night, flat day and night (the windows' glass), the pilot 39° day and 3D day beside it.
+  Shots in `%LOCALAPPDATA%\Tempista-p1\shots\`: `B-sprites-mid-pass1.png`, `B-sprites-mid-pass2.png`,
+  `B-sprites-low-slag.png`, `B-39-day-pass1-full.png`, `B-39-day-pass1-corner.png`, `B-39-day-pass2-left.png`,
+  `B-39-day-pass2-right.png`, `B-39-night-full.png`, `B-39-night-corner.png`, `B-3d-day.png`, `B-3d-night.png`,
+  `B-flat-day-windows.png`, `B-flat-night-windows.png`, `B-pilot-39-day-corner.png`, `B-pilot-3d-day.png`,
+  `B-pour-near-day-night-x8.png` (rendered from the inks by a throwaway script, not the app).
+- Not looked at: the flat view's `#vista` margins (the browser window filled the stage, so no margin showed); the
+  pilot in the flat view.
