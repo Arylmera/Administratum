@@ -144,7 +144,7 @@ function city(name, seed) {
     make = i => {
       if (i === at) return { bw: 30, rows: spire(106), landmark: true };
       const bw = int(r, 6, 20);
-      return { bw, rows: tower(r, bw, heightOf(r, bw, maxH - 22)) }; // the spire stands clear above the city
+      return { bw, rows: tower(r, bw, heightOf(r, bw, maxH - 22, 2.2, 5)) }; // the spire stands clear above the city
     };
     gap = () => int(r, 2, 8);
     glyph = 0.3;
@@ -202,6 +202,6 @@ function low(seed) {
 }
 
 // The sky: no body, a sparse scatter of stars (far data points in the smog; docs/theme-packs.md "The sky").
-export const sky = { frames: {}, anchors: { stars: { density: 0.0012 } } };
+export const sky = { frames: {}, anchors: { stars: { density: 0.0008 } } };
 
 export default () => ({ far: city('far', 0x6a7c0a), mid: city('mid', 0x6a7c0b), near: city('near', 0x6a7c0c), low: low(0x6a7c0d) });
