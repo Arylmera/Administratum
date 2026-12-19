@@ -397,14 +397,15 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
 // G6b: at the first view (the whole hall in sight at the default angle) the vista is seen from the camera itself (m 1:
 // the base drawn at scale 1), on a square canvas (the farthest first view) and a wide one, for a small and a large hall
 {
-  for (const [w, h] of [[800, 800], [1600, 900]]) for (const hl of [hallOf(0), { ...hallOf(0), w: 700, h: 600 }]) {
-    localStorage.removeItem('adm.cam3d');
+  for (const pitch of [0.75, 0.6]) for (const [w, h] of [[800, 800], [1600, 900]]) for (const hl of [hallOf(0), { ...hallOf(0), w: 700, h: 600 }]) {
+    localStorage.removeItem('adm.cam3d'); globalThis.location.search = `?pitch3d=${pitch}`; // 0.6: the default from round three (D22, set in hall3d.js by worker L)
     const log = [], c = canvas3d(log); c.clientWidth = w; c.clientHeight = h;
     makeHall3D(c).draw({ hall: hl, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] }, new Map(), 1);
     const scl = log.filter(l => /^uniform1f \S+:scl /.test(l)).map(l => +l.split(' ').at(-1));
     assert.equal(scl.length, 2, 'the scale of the towers and of the base set');
-    assert.equal(scl[1], 1, `${w}x${h}, hall ${hl.w}x${hl.h}: the first view sees the vista at m 1`);
+    assert.equal(scl[1], 1, `pitch ${pitch}, ${w}x${h}, hall ${hl.w}x${hl.h}: the first view sees the vista at m 1`);
   }
+  globalThis.location.search = '';
 }
 
 // D17: a theme whose vista3d is "none": the sky and the smog, no tower, "plus its landmarks", and the hall's base (D23:
@@ -603,6 +604,14 @@ const await_fs = await import('node:fs');
       if (best) rs.push(best.r);
     }
     assert.ok(rs.length >= 20 && Math.max(...rs) - Math.min(...rs) >= 0.2 * (g.r[1] - g.r[0]), `TR4: the mid ridge from ${Math.min(...rs).toFixed(2)} to ${Math.max(...rs).toFixed(2)} Rh`);
+    // TR9 (worker S, Synth's sun): the first landmark (behind the hall from the default camera) closer, at
+    // LAND_BY.terrain.first Rh or just past the farthest eye by its footprint; the others on the mid ring
+    {
+      const l = lands[0], r = Math.hypot(l.x, l.z) / R0;
+      assert.ok(Math.abs(r - Math.max(LAND_BY.terrain.first, INSIDE * FIELD.inner + l.R / R0 + 0.1)) < 1e-6, `${l.name}: the first at ${r.toFixed(2)} Rh`);
+      assert.ok(LAND_BY.terrain.first < LAND_BY.terrain.r[0] && LAND_BY.terrain.first >= 2.5, 'closer than the others');
+      for (const q of lands.slice(1)) assert.ok(Math.hypot(q.x, q.z) / R0 >= LAND_BY.terrain.r[0] - 1e-6, `${q.name}: on the mid ring`);
+    }
     // TR5: no relief box over a landmark's footprint above its base; each stands on ground at its base
     for (const l of lands) {
       assert.ok(l.y > 0 && l.y <= LAND_BY.terrain.lift * R0 + 1e-6, `${l.name}: lifted ${(l.y / R0).toFixed(2)} Rh`);
@@ -706,7 +715,7 @@ const await_fs = await import('node:fs');
   // into the top 0.35 Rh (they read at the default camera), each with a flyer reaching back to the band
   {
     const b = boxes(baseOf(HU, HV, { plinth: 'bastion', crowns: [] })), win = { w: MAPS.WINDOW[0].length, h: MAPS.WINDOW.length };
-    const courses = b.filter(x => x[10] === 6 && x[3] > HU && x[5] > HV).sort((p, q) => top(q) - top(p));
+    const courses = b.filter(x => x[10] === 6 && x[3] > HU && x[5] > HV && top(x) > -60).sort((p, q) => top(q) - top(p));
     assert.ok(courses.length >= 3 && Math.abs(top(courses[0]) + 1) < eps, 'the cornice just under the floor');
     for (let i = 1; i < courses.length; i++) assert.ok(courses[i][3] < courses[i - 1][3], 'corbelled: each course narrower than the one above');
     const lancets = b.filter(x => x[10] === 6 && x[6] === 5), bodies = lancets.filter(x => x[4] >= BASE.lancet.h - eps);
@@ -876,16 +885,17 @@ const await_fs = await import('node:fs');
   assert.ok(/float f = max\(fh, fd \* lift\);/.test(fsB), 'lift on the distance fog only');
   assert.ok(/o = vec4\(mix\(c, haze, f\), 1\.0\);/.test(fsB), 'no second lift on the whole');
 }
-// B12 (Antigravity P8, Orbital shot 3): under none no landmark shows under the hall's floor, at the first view and at
+// B12 (Antigravity P8, Orbital shot 3): under none, and under terrain (its first landmark closer), no landmark shows under the hall's floor, at the first view and at
 // the low pitch: each landmark box's corners projected by the real draw's camera (its last mvp, the hall's: at the
 // first view the vista's eye is the camera's), none below the floor's projected outline within its width
 {
-  setTheme('orbital');
+  for (const world of ['orbital', 'tower']) {
+  setTheme(world);
   settings.backdrop = 'vista';
   for (const H0 of [hallOf(0), { ...hallOf(0), w: 700, h: 600 }]) {
   const U0 = 2 * H0.w, V0 = 2 * (H0.h - WALL), lb = landBoxesOf(U0, V0);
   assert.ok(lb.length > 0, 'Orbital has landmarks');
-  for (const pitch of [0.75, 0.2]) {
+  for (const pitch of [0.75, 0.6, 0.2]) { // 0.6: the default from round three (D22, worker L)
     globalThis.location.search = `?yaw3d=0.55&pitch3d=${pitch}`;
     localStorage.removeItem('adm.cam3d');
     const { vals, c } = capture();
@@ -899,7 +909,8 @@ const await_fs = await import('node:fs');
       const q = ndc([lb[k] + dx * lb[k + 3], lb[k + 1] + dy * lb[k + 4], lb[k + 2] + dz * lb[k + 5]]);
       if (q && Math.abs(q[0]) <= 1 && Math.abs(q[1]) <= 1 && q[0] > Math.min(...xs) && q[0] < Math.max(...xs) && q[1] < lower(q[0])) under++;
     }
-    assert.equal(under, 0, `hall ${U0}x${V0}, pitch ${pitch}: ${under} landmark corners under the floor`);
+    assert.equal(under, 0, `${world}, hall ${U0}x${V0}, pitch ${pitch}: ${under} landmark corners under the floor`);
+  }
   }
   }
   globalThis.location.search = '';

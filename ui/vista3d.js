@@ -27,9 +27,9 @@ export const MAXW = 64;
 // A layer row's height on a facade, art px.
 export const texelOf = (HU, HV) => FIELD.texel * half(HU, HV);
 // INSIDE: how far out (of the field's inner radius) the camera sees the vista as it is. The first view stands at most
-// 2.36 Rh out (a square window); normal towers stay under the floor's height and great spires start at 4.5 Rh, so the
+// 2.36 Rh out at pitch 0.75 and 2.62 Rh at 0.60 (a square window, round three's default: so 1.22, not 1.1); normal towers stay under the floor's height and great spires start at 4.5 Rh, so the
 // camera never meets one this far in.
-export const INSIDE = 1.1;
+export const INSIDE = 1.22;
 const LAYERS = ['far', 'mid', 'near'];
 
 const half = (HU, HV) => Math.hypot(HU, HV) / 2;
@@ -220,10 +220,11 @@ export const LAND = { start: 0.55 + Math.PI, r: [5.2, 6.6] };
 // level less 1.2 Rh up (`lift` Rh over the sea: at 0.6 and under they showed under the floor's edge at a low pitch,
 // over 1.4 they left the first view), each pushed out past the
 // farthest eye the vista is seen from by its footprint (INSIDE x the inner radius + R + `margin`); under "terrain" on
-// the relief's mid ring, lifted onto it (reliefTop) but never higher than `lift` Rh over the sea. From 4 landmarks on,
+// the relief's mid ring, lifted onto it (reliefTop) but never higher than `lift` Rh over the sea, the first (behind the
+// hall) at `first` Rh or just past the farthest eye by its footprint, in a clearing of the near ring. From 4 landmarks on,
 // they spread over the arc that leaves `wedge` rad free on each side of the default camera's azimuth (the even spread
 // would put one in front of the hall).
-export const LAND_BY = { none: { r: [3.4, 4.4], margin: 0.1, lift: 1.0 }, terrain: { r: [4.7, 5.9], lift: 1.0 }, wedge: Math.PI / 3 };
+export const LAND_BY = { none: { r: [3.4, 4.4], margin: 0.1, lift: 1.0 }, terrain: { r: [4.7, 5.9], lift: 1.0, first: 3.0 }, wedge: Math.PI / 3 };
 // The azimuth of landmark i of n: evenly from start for n <= 3, else over the arc outside the camera's wedge.
 export const azimuthOf = (i, n) => (n <= 3 ? LAND.start + (2 * Math.PI * i) / n : LAND.start - (Math.PI - LAND_BY.wedge) + (2 * (Math.PI - LAND_BY.wedge) * i) / (n - 1));
 const CODE = { 1: 1, 2: 2, 3: 3, 4: 4, w: 5, f: 6, 5: 7, 6: 8, 7: 9 }; // 7 to 9: the extra slots 5 to 7
@@ -242,7 +243,9 @@ export function landmarksOf(HU, HV, marks = VISTA39, mode = cityOf()) {
   const Rh = half(HU, HV), vox = texelOf(HU, HV), names = Object.keys(marks).sort();
   return names.map((name, i) => {
     const { U, V, H } = carved(marks[name]), R = (vox * Math.hypot(U, V)) / 2;
-    const r = mode === 'none' ? Math.max(LAND_BY.none.r[i % 2] * Rh, INSIDE * FIELD.inner * Rh + R + LAND_BY.none.margin * Rh) : (mode === 'terrain' ? LAND_BY.terrain.r : LAND.r)[i % 2] * Rh;
+    const r = mode === 'none' ? Math.max(LAND_BY.none.r[i % 2] * Rh, INSIDE * FIELD.inner * Rh + R + LAND_BY.none.margin * Rh)
+      : mode === 'terrain' && i === 0 ? Math.max(LAND_BY.terrain.first * Rh, INSIDE * FIELD.inner * Rh + R + 0.1 * Rh) // the first, behind the hall, closer: in the default frame (Synth's sun)
+      : (mode === 'terrain' ? LAND_BY.terrain.r : LAND.r)[i % 2] * Rh;
     const a = azimuthOf(i, names.length), x = r * Math.sin(a), z = r * Math.cos(a);
     // the quarter turn taking S's normal (+z) nearest to the hall's direction (-x, -z)
     const turn = [0, 1, 2, 3].reduce((b, k) => { const [dx, dz] = ROT[k](0, 1); const d = -(dx * x + dz * z); return d > b.d ? { k, d } : b; }, { k: 0, d: -Infinity }).k;
@@ -295,7 +298,7 @@ export const cityOf = () => (T.vista3d === 'none' || T.vista3d === 'terrain' ? T
 // each row `row` texels (texelOf) tall, over the horizon `base` Rh above the sea; a cell of no row is left out (the
 // cloud sea shows). Runs of cells along x of one height merge into one box.
 export const RELIEF = {
-  near: { r: [2.5, 4.3], cell: 0.11, base: 0.45, row: 1, reps: 1 },
+  near: { r: [2.75, 4.3], cell: 0.11, base: 0.45, row: 1, reps: 1 },
   mid: { r: [4.0, 8.0], cell: 0.2, base: 0.6, row: 1.0, reps: 2 },
   far: { r: [7.5, 13.5], cell: 0.38, base: 0.8, row: 1.7, reps: 2 },
   ridge: [0.42, 0.28], copy: 0.75, shape: 0.7,
@@ -449,8 +452,8 @@ function bundle(out, HU, HV, spots, yTop, pool = poolOf(), atlas = codesOf()) {
 
 // The gothic bastion (the Ordo worlds): a corbelled cornice under the floor (three courses stepping out as they rise,
 // corbels under the top one), a band of lancets at the hall windows' scale, the world's four tallest towers under it
-// round a core, flying buttresses: piers outside the floor's edge rising to BASE.pier.top Rh under the floor, each
-// flyer stepping up from its pier to the band. ribs: the band and core ribbed, no lancet.
+// round a core, flying buttresses: piers outside the floor's edge rising from a wide foot (under 0.9 Rh, in the smog)
+// to BASE.pier.top Rh under the floor, each flyer stepping up from its pier to the band. ribs: the band and core ribbed, no lancet.
 function bastion(out, HU, HV, crowns, ctx) {
   const Rh = half(HU, HV), sea = seaOf(HU, HV).y, band = -BASE.band * Rh, L = BASE.lancet, ribs = crowns.includes('ribs');
   for (const [o, y0, y1, code] of [[14, -18, -1, 4], [8, -30, -18, 1], [2, -44, -30, 0]]) put(out, -o, y0, -o, HU + o, y1, HV + o, code);
@@ -472,11 +475,12 @@ function bastion(out, HU, HV, crowns, ctx) {
       box(0, y0, y0 + L.h, 0, 3, 5); box(4, y0 + L.h, y0 + L.h + 8, 0, 3, 5); box(8, y0 + L.h + 8, y0 + L.h + 14, 0, 3, 5); // its pointed head in two steps
     }
   }
-  const P = BASE.pier, top = -P.top * Rh;
+  const P = BASE.pier, top = -P.top * Rh, o = P.out[1] + 4;
+  put(out, -o, sea, -o, HU + o, -0.9 * Rh - 8, HV + o, 0, 1300); put(out, -o - 4, -0.9 * Rh - 8, -o - 4, HU + o + 4, -0.9 * Rh, HV + o + 4, 4, 1300); // the foot the piers stand on, sinking into the smog
   ctx.piers = [];
   for (const s of sides(HU, HV)) for (const t of s.len === HU ? [0.2, 0.5, 0.8] : [0.5]) { // the flying buttresses
     const [nx, nz] = s.n, [cx, cz] = s.at(t, (P.out[0] + P.out[1]) / 2), hw = P.w / 2;
-    post(out, cx, cz, hw + 4, sea, -0.9 * Rh, 0, 1300); post(out, cx, cz, hw, -0.9 * Rh, top, 0, 1301);
+    post(out, cx, cz, hw, -0.9 * Rh, top, 0, 1301); // on the foot
     ctx.piers.push([cx, cz, top]);
     const span = P.out[0] + 10, steps = 4; // from the pier's inner face to the band (10 px inside the floor's edge)
     for (let j = 0; j < steps; j++) {
@@ -700,7 +704,7 @@ export function baseOf(HU, HV, { plinth = plinthOf(), crowns = crownsOf(), pool 
 // The hall's glow on the world (Fable P3, spec D25 "the hall glows on the near smog"): toward the lit ink, on the base
 // (strongest at the floor, fading down over 0.3 Rh) and on the near smog sheet (soft round the hall's centre, over
 // about 1 Rh); stronger at night. glowAt(night 0..1) -> { base, sheet }: the share of lit mixed in at most.
-export const GLOW = { base: [0.06, 0.24], sheet: [0.05, 0.18] };
+export const GLOW = { base: [0.04, 0.13], sheet: [0.04, 0.14] };
 export const glowAt = night => ({ base: GLOW.base[0] + (GLOW.base[1] - GLOW.base[0]) * night, sheet: GLOW.sheet[0] + (GLOW.sheet[1] - GLOW.sheet[0]) * night });
 // The ground grid on the sea (theme.json `seaGrid`, Sunset Drive): lines along x and z every `cell` Rh, a texel wide, in
 // the vista's slot 5, from `from` Rh round the centre (the base's edge) outward, in the boxes' distance fog.
