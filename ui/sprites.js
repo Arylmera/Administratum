@@ -4,7 +4,7 @@
 import { BASE, T, THEMES, onTheme, beforeTheme, resolve } from './theme.js';
 import { artRootOf, dropTheme, packOf, warnTheme } from './themes.js'; // the themes, and the art they bring (ui/art/<theme>/)
 import { loadSheet } from './art.js';
-import { checkSheet, checkVista, knownFrames, knownVista, VISTA_LAYERS } from './artcheck.js';
+import { checkSheet, checkVista, checkVista39, knownFrames, knownVista, knownVista39, VISTA_LAYERS } from './artcheck.js';
 import { outline, outlined } from './outline.js';
 import { GESTURES, GESTURE_FRAMES, SEATED_FRAME } from './gestures.js';
 export { BASE };
@@ -81,9 +81,10 @@ export const FAMILIES39 = ['scribe39', 'adept39', 'magos39', 'skull39', 'watch39
 const missing = e => e.code === 'ENOENT' || /HTTP 404/.test(e.message);
 const EMPTY_SHEET = { frames: {}, anchors: {}, tiles: {}, meta: {} };
 const loadOptional = f => loadSheet(f).catch(e => { if (missing(e)) return EMPTY_SHEET; throw e; });
-const FAMILIES = ['scribe', 'adept', 'magos', 'watch', ...PROP_SHEETS, ...ROOM_SHEETS, ...FAMILIES39, 'vista'];
+const FAMILIES = ['scribe', 'adept', 'magos', 'watch', ...PROP_SHEETS, ...ROOM_SHEETS, ...FAMILIES39, 'vista', 'vista39'];
+const OPTIONAL = [...FAMILIES39, 'vista39']; // a family whose file may be absent (not drawn yet): an empty sheet
 const base = Object.fromEntries(FAMILIES.map((f, i) => [f, i]));
-const loaded = await Promise.all(FAMILIES.map(f => (FAMILIES39.includes(f) ? loadOptional(f) : loadSheet(f))));
+const loaded = await Promise.all(FAMILIES.map(f => (OPTIONAL.includes(f) ? loadOptional(f) : loadSheet(f))));
 Object.keys(base).forEach((f, i) => { base[f] = loaded[i]; });
 // A theme's own art (theme.art: the families it redraws): ui/art/<theme>/<family>.png + .json holding only the frames it
 // changes, same sizes; anchors and fill rules it lists replace the default's. Everything else stays the default art.
@@ -114,16 +115,17 @@ async function readTheme(th) {
       } catch (e) {
         // A 39° family a theme lists before its own file is drawn: falls back to the base 39 family (itself maybe empty).
         // A pack's: only its JSON missing is absence (art.js names a reader's file first).
-        if (FAMILIES39.includes(f) && missing(e) && (!pack || e.message.startsWith(`${f}.json: `))) return;
+        if (OPTIONAL.includes(f) && missing(e) && (!pack || e.message.startsWith(`${f}.json: `))) return;
         throw e;
       }
       if (!pack) return;
-      // the vista: free sizes, its own checks, against the theme's own vista inks (artcheck.js checkVista)
-      const vista = f === 'vista', ink = vista && resolve(THEMES[th.id] ?? th).ink;
-      const { sheet, unknown } = vista ? knownVista(sheets[f]) : knownFrames(f, sheets[f], base[f]);
+      // the vista and its landmarks: free sizes, their own checks, against the theme's own vista inks (artcheck.js
+      // checkVista, checkVista39)
+      const vista = f === 'vista' ? [knownVista, checkVista] : f === 'vista39' ? [knownVista39, checkVista39] : null, ink = vista && resolve(THEMES[th.id] ?? th).ink;
+      const { sheet, unknown } = vista ? vista[0](sheets[f]) : knownFrames(f, sheets[f], base[f]);
       sheets[f] = sheet;
       if (unknown.length) warnTheme(th.id, `${pack.folder}/${f}: ${unknown.map(n => `'${n}'`).join(', ')} ${unknown.length === 1 ? 'is not a frame' : 'are not frames'} this version of the app knows: ignored`);
-      const bad = vista ? checkVista(sheet, { day: ink.vistaDay, night: ink.vistaNight }) : checkSheet(f, sheet, base[f]);
+      const bad = vista ? vista[1](sheet, { day: ink.vistaDay, night: ink.vistaNight }) : checkSheet(f, sheet, base[f]);
       if (bad.length) throw new Error(bad.join('; '));
     }));
   } catch (e) {
@@ -280,6 +282,10 @@ export const MAILBOX39 = {}, MAILBOX39_AT = {};
 // window is the base's, and empty (the plates) where its window is its own. The window glass samples whichever it is.
 export { VISTA_LAYERS }; // artcheck.js holds the list (it checks the names)
 export const VISTA = {};
+// The vista's landmarks (D15, ui/vista3d.js): by name, their drawn views { S, E, N?, W?, T? } (rows), carved in 3D. The
+// theme's own vista39 (its folder's, else the folder it borrows); the base's only where the theme shows the base vista;
+// else none.
+export const VISTA39 = {};
 const walker39 = sheet => Object.fromEntries(DIRS39.map(d => [d, walk39(sheet, d)]));
 // How to build each family's export object from its (complete) sheet, and which [obj, at] pair to refill.
 const BUILD39 = {
@@ -321,6 +327,9 @@ function useArt(id) {
   refill(WATCH, { ...walker(S.watch), ring: S.watch.frames.ring }); refill(WATCH_AT, anchorsOf(S.watch));
   const vista = themed[id]?.vista ?? themed[dir]?.vista ?? (src('walls', 'WINDOW') === 'walls' ? base.vista : undefined);
   refill(VISTA, Object.fromEntries(VISTA_LAYERS.filter(l => vista?.frames[l]).map(l => [l, { rows: vista.frames[l], horizon: vista.anchors[l]?.horizon }])));
+  const marks = themed[id]?.vista39 ?? themed[dir]?.vista39 ?? (vista && vista === base.vista ? base.vista39 : undefined), views = {};
+  for (const [n, rows] of Object.entries(marks?.frames ?? {})) { const [name, v] = n.split(' '); (views[name] ??= {})[v] = rows; }
+  refill(VISTA39, Object.fromEntries(Object.entries(views).filter(([, v]) => v.S && v.E)));
   for (const f of FAMILIES39) {
     const sheet = resolve39(f, themed[dir]?.[f], base[f], `theme '${id}'`), [obj, at] = EXPORT39[f], complete = Object.keys(sheet.frames).length > 0;
     refill(obj, complete ? BUILD39[f](sheet) : {});

@@ -49,5 +49,46 @@ for (const bad of [null, 'x', { frames: [] }, { frames: { 'a S': null }, anchors
   assert.deepEqual(knownVista39(null), { sheet: null, unknown: [] }, 'not a sheet: as it is');
 }
 
-void THEMES; void resolve; void setTheme;
+// ---- which landmarks a theme shows (sprites.js VISTA39, the D18 rule) ------------------------------------------------
+// The theme's own vista39 (its folder's, else the folder it borrows: artOf) always; the base's only where the theme
+// shows the base vista; none otherwise (a world with its own vista and no landmarks of its own keeps no cathedral).
+const { VISTA, VISTA39, ART, loadAllArt } = await import('./sprites.js');
+await loadAllArt();
+const NAMES = ['cathedral', 'habspire', 'manufactorum'];
+const base39 = ART.base.vista39;
+assert.ok(Object.keys(base39.frames).length, 'ui/art/vista39.json: the base landmarks load');
+const viewsOf = (sheet, name) => Object.fromEntries(['S', 'N', 'E', 'W', 'T'].filter(v => sheet.frames[`${name} ${v}`]).map(v => [v, sheet.frames[`${name} ${v}`]]));
+const show = id => { setTheme(id === 'night' ? 'tier2' : 'night'); setTheme(id); }; // the art used again (setTheme to the theme in force does nothing)
+const showsBase = id => {
+  show(id);
+  assert.deepEqual(Object.keys(VISTA39).sort(), NAMES, `${id}: the base landmarks`);
+  for (const n of NAMES) for (const [v, rows] of Object.entries(viewsOf(base39, n))) assert.equal(VISTA39[n][v], rows, `${id} ${n} ${v}: the base sheet's own rows`);
+};
+const ownOf = (id, f) => ART.themed[id]?.[f] ?? ART.themed[THEMES[id].artOf ?? id]?.[f];
+for (const id of Object.keys(THEMES)) {
+  const own39 = ownOf(id, 'vista39');
+  show(id);
+  if (own39) assert.deepEqual(Object.keys(VISTA39).sort(), [...new Set(Object.keys(own39.frames).map(n => n.split(' ')[0]))].sort(), `${id}: its own landmarks`);
+  else if (VISTA.mid && VISTA.mid.rows === ART.base.vista.frames.mid) showsBase(id);
+  else assert.equal(Object.keys(VISTA39).length, 0, `${id}: its own vista (or none) and no landmarks of its own: none`);
+}
+{
+  const one = { frames: { 'tower S': S, 'tower E': E }, anchors: {}, tiles: {}, meta: {} };
+  const vista = { frames: { far: ['11..', '1111'] }, anchors: { far: { horizon: 1 } }, tiles: {}, meta: {} };
+  const swap = (id, f, v) => { const was = ART.themed[id][f]; if (v) ART.themed[id][f] = v; else delete ART.themed[id][f]; return () => { if (was) ART.themed[id][f] = was; else delete ART.themed[id][f]; }; };
+  assert.equal(ART.themed.forge.walls?.frames.WINDOW, undefined, 'forge keeps the base window (the fixtures need it)');
+  const backs = [swap('forge', 'vista'), swap('forge', 'vista39')]; // forge as the base vista's world: the base landmarks
+  try {
+    showsBase('forge');
+    backs.push(swap('forge', 'vista', vista)); // its own vista, no landmarks of its own: none (never the base cathedral)
+    show('forge'); assert.equal(Object.keys(VISTA39).length, 0, 'forge, its own vista: no base landmark');
+    backs.push(swap('forge', 'vista39', one)); // its own landmarks: they win, whole
+    show('forge'); assert.deepEqual(Object.keys(VISTA39), ['tower'], 'forge: its own landmark only');
+    assert.equal(VISTA39.tower.S, S); assert.equal(VISTA39.tower.E, E); assert.equal(VISTA39.tower.T, undefined, 'no view it does not draw');
+    showsBase('tier2');
+  } finally { backs.reverse().forEach(f => f()); }
+  const gone = [swap('cyber', 'vista39'), swap('corpo', 'vista39'), swap('cyber', 'vista39', one)]; // its own windows, its own landmarks (corpo through artOf)
+  try { for (const id of ['cyber', 'corpo']) { show(id); assert.deepEqual(Object.keys(VISTA39), ['tower'], `${id}: its own (or its artOf's) landmark`); } } finally { gone.reverse().forEach(f => f()); }
+}
+setTheme('tier2');
 console.log('vista39: ok');
