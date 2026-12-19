@@ -33,7 +33,9 @@
     "lift",
     "enclave",
     "roomcog",
-    "cimain"
+    "cimain",
+    "vista",
+    "vista39"
   ],
   "px": {
     "0": "#0a0814",
@@ -162,6 +164,10 @@
     "searchlight": "#ff2e88",
     "windowDay": { "u": "#2a4a8a", "v": "#5a2a7a", "g": "#ff2e88", "x": "#3af0ff" },
     "windowNight": { "u": "#0e0820", "v": "#2a0a3a", "g": "#ff2e88", "x": "#0e0820" },
+    "windowVistaDay": { "u": "#2a2136", "v": "#2a2136", "g": "#4e2650", "x": "#352c48" },
+    "windowVistaNight": { "u": "#0b0913", "v": "#0b0913", "g": "#24102a", "x": "#110e1d" },
+    "vistaDay": { "1": "#15121f", "2": "#1d1a2b", "3": "#27233a", "4": "#3a3450", "5": "#46224e", "sky": ["#1b1428", "#46304a"], "haze": "#433a4e", "deep": "#0c0a13", "lit": "#6cc4d2" },
+    "vistaNight": { "1": "#06050b", "2": "#0a0912", "3": "#100e1b", "4": "#1c1830", "5": "#28102e", "sky": ["#030208", "#0e0a18"], "haze": "#1b1828", "deep": "#020104", "lit": "#3496a8" },
     "backdrop": "#0b0a16",
     "backdropLit": "#16142a",
     "backdropEdge": "#121022",
