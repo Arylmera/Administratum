@@ -402,6 +402,15 @@ try {
       assert.match(r.stdout, new RegExp(`^${name.replace('.', '\\.')}: the installer drops this theme: `, 'm'), r.stdout);
       assert.match(r.stdout, /^0 themes ok, 1 with problems$/m, r.stdout);
     }
+    // a vista of its own with the default windows (no walls sheet): shown (D18), so the check passes without a warning
+    fs.writeFileSync(at, JSON.stringify({ ...json, art: [...json.art, 'vista'] }));
+    for (const ext of ['json', 'png']) fs.copyFileSync(path.join(repo, 'ui', 'art', `vista.${ext}`), path.join(copy, 'workshop', `vista.${ext}`));
+    assert.ok(!fs.existsSync(path.join(copy, 'workshop', 'walls.json')), 'the fixture keeps the default windows');
+    fs.rmSync(path.join(copy, 'workshop', 'tool.js'));
+    const own = check(path.join(copy, 'workshop'));
+    assert.equal(own.status, 0, own.stdout + own.stderr);
+    assert.match(own.stdout, /^1 theme ok, 0 with problems$/m, own.stdout);
+    assert.doesNotMatch(own.stdout, /warning:/, own.stdout);
     // a truncated PNG still gives a reason (the theme otherwise sound again)
     fs.writeFileSync(at, JSON.stringify(json));
     const png = path.join(copy, 'workshop', 'breakout.png');
