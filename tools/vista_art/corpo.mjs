@@ -99,7 +99,7 @@ function rival(bw, H) {
   push(w, 'chrome'); w -= 4;
   while (out.length < H * 0.76) push(w, 'body', ribs(w));
   // the crown band: a dark band, the logo on it
-  const sw = 8;
+  const sw = 6;
   push(w + 2, 'chrome'); push(w, 'dark'); push(w, 'dark', signRow(w, sw, false));
   push(w, 'dark', signRow(w, sw, true)); push(w, 'dark', signRow(w, sw, true)); push(w, 'dark', signRow(w, sw, false));
   push(w, 'dark'); push(w + 2, 'chrome');
