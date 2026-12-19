@@ -1,0 +1,79 @@
+{
+  "frames": {
+    "arcology S": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 60,
+        "h": 100
+      }
+    },
+    "arcology E": {
+      "frame": {
+        "x": 61,
+        "y": 0,
+        "w": 28,
+        "h": 100
+      }
+    },
+    "arcology T": {
+      "frame": {
+        "x": 90,
+        "y": 0,
+        "w": 60,
+        "h": 28
+      }
+    },
+    "megatower S": {
+      "frame": {
+        "x": 0,
+        "y": 101,
+        "w": 34,
+        "h": 156
+      }
+    },
+    "megatower E": {
+      "frame": {
+        "x": 35,
+        "y": 101,
+        "w": 34,
+        "h": 156
+      }
+    },
+    "megatower T": {
+      "frame": {
+        "x": 70,
+        "y": 101,
+        "w": 34,
+        "h": 34
+      }
+    },
+    "mast S": {
+      "frame": {
+        "x": 0,
+        "y": 258,
+        "w": 18,
+        "h": 136
+      }
+    },
+    "mast E": {
+      "frame": {
+        "x": 19,
+        "y": 258,
+        "w": 18,
+        "h": 136
+      }
+    }
+  },
+  "meta": {
+    "app": "tools/sheet_writer.mjs",
+    "image": "vista39.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 150,
+      "h": 394
+    },
+    "palette": "key.gpl",
+    "anchors": {}
+  }
+}
