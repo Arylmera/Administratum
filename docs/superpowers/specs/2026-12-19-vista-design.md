@@ -209,6 +209,19 @@ replaces the rings and draws the real art. Decisions:
 | D20 (Q16) | The night share of lit windows is tuned later, by eye. |
 | D21 (Q20) | **3D relief for the worlds without a city** (amends D17): a third mode `vista3d: "terrain"` extrudes far, mid and near as a voxel landscape (mountains, mesas, rocks, a coast) in rings around the hall, which stands on a rock pillar. Arcane Tower, Vault and Darwin use it. Orbital keeps `none` (the void) with 4 to 6 stations as landmarks, closer to the hall. Reason: under `none` the hall floated over a flat grey void (the user's "looks like nothing" again). |
 
+
+**Round three: the hall in its world (review 2026-12-19).** Fable and Antigravity reviewed a uniform pack of the 14
+worlds (6 shots each, rooms layout, `%LOCALAPPDATA%\Tempista-review\`). Both found the vista dark at every hour as
+designed, and the hall the weak part: a generic block under it, about ten times darker than the world at night, no
+edge, and a default camera that never sees the horizon (so landmarks and sky bodies stay hidden). The user's decisions:
+
+| Code | Decision |
+|---|---|
+| D22 (Q21) | The default 3D pitch (0.75) changes only after a mock: 3 worlds at 0.75, 0.60 and 0.55, rooms layout, 12 scribes. |
+| D23 (Q22) | **Four base archetypes** under the hall replace the spire shaft and the rock pillar: a gothic bastion (the Ordo worlds), a megastructure deck (the neon worlds), a stepped crag (the terrain worlds), a station module (Orbital); each world adds its own **crown** on top (pinnacles, chimneys, braziers, signs, aviation lights, a bunker collar, roots...). |
+| D24 (Q23) | **Sunset Drive** switches to `vista3d: "terrain"`, its striped sun placed where the default camera sees it, grid lines on its ground plane. |
+| D25 (Q24) | Every batch runs: the fixes (night scribes lit by screens as well as flames, the 3D Sanctum carpet, the forge's floating plate, the terrain pillar, sky bodies cut in 39°, the 39° rooms framing), light both ways (the world tints the hall, the hall glows on the near smog), a real floor edge (slab, low parapet, corner posts), the bases and crowns, Orbital's station, bridges from the hall's door to the world, and motion (rain, glyphs, plumes, warp flashes) on a low tick that keeps the idle frame rate. |
+
 **Order.** (1) The tower field and the spire in 3D, the own-vista rule, and the Administratum layer art as the
 pilot, in parallel; the user checks the pilot in the three views. (2) The landmarks (`vista39`, Administratum's
 cathedral). (3) The other themes in waves of four, each with its layers, inks and landmarks; the themes whose windows
