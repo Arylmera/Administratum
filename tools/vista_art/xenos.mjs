@@ -46,12 +46,14 @@ function horn(r, bw, H, side) {
   return out;
 }
 
-// One half of a broken arch: a leg rising straight, then curving over toward the other half (side), snapped off. The
-// curve moves at most 1.6 columns a row, so each row overlaps the one under it (no floating step in 3D).
-function archHalf(r, bw, H, side) {
-  const out = [], bend = Math.round(H * 0.5), reach = Math.round((H - bend) * 0.8);
+// One half of a broken arch: a leg rising straight, then curving over toward the other half (side), snapped off at
+// `snap` of its height (the far half breaks low, so the pair never closes into a pointed arch). The curve moves at most
+// 1.6 columns a row, so each row overlaps the one under it (no floating step in 3D).
+function archHalf(r, bw, H0, side, snap = 1) {
+  const H = Math.max(8, Math.round(H0 * snap));
+  const out = [], bend = Math.round(H0 * 0.5), reach = Math.round((H0 - bend) * 0.8);
   for (let i = 0; i < H; i++) {
-    const t = i < bend ? 0 : (i - bend) / (H - bend), w = Math.max(4, Math.round(bw * (1 - 0.3 * t)));
+    const t = i < bend ? 0 : (i - bend) / (H0 - bend), w = Math.max(4, Math.round(bw * (1 - 0.3 * t)));
     const c = (bw - 1) / 2 + side * reach * t * t;
     out.push(span(c, w, i % 6 === 5 ? 'rib' : 'body'));
   }
@@ -204,7 +206,7 @@ function world(name, seed) {
   // an arch: the left half's own gap is the space between the two tips (layout measures from the farthest columns, the
   // tips), 3 to 5 columns
   const archPair = (bw, h) => ({ bw, rows: archHalf(r, bw, h, 1), arch: { bw, h, g: int(r, 3, 5) } });
-  const archRight = p => ({ bw: p.bw, rows: archHalf(r, p.bw, p.h, -1) });
+  const archRight = p => ({ bw: p.bw, rows: archHalf(r, p.bw, p.h, -1, 0.5 + 0.2 * r()) });
   if (name === 'far') {
     make = () => {
       const k = r();
@@ -216,16 +218,16 @@ function world(name, seed) {
     gap = () => int(r, 2, 9);
   } else if (name === 'mid') {
     const at = 5;
-    let pending = null;
+    let pending = null, spire = false;
     make = i => {
       if (pending) { const p = pending; pending = null; return archRight(p); }
-      if (i === at) return { bw: 44, rows: greatSpire(44, maxH) };
+      if (i >= at && !spire) { spire = true; return { bw: 44, rows: greatSpire(44, maxH) }; }
       const k = r();
-      if (k < 0.3) { const bw = int(r, 8, 14); return { bw, rows: ribbed(r, bw, Math.min(maxH, int(r, 56, 100)), (r() - 0.5) * 0.5) }; }
+      if (k < 0.3) { const bw = int(r, 8, 14); return { bw, rows: ribbed(r, bw, Math.min(maxH - 14, int(r, 50, 92)), (r() - 0.5) * 0.5) }; }
       if (k < 0.48) { const bw = int(r, 10, 16); return { bw, rows: horn(r, bw, Math.min(maxH, int(r, 44, 80)), side()) }; }
-      if (k < 0.64) { const bw = int(r, 6, 8), h = Math.min(maxH, int(r, 44, 70)), a = archPair(bw, h); pending = a.arch; return { ...a, gap: a.arch.g }; }
+      if (k < 0.64) { const bw = int(r, 6, 8), h = Math.min(maxH, int(r, 44, 70)), a = archPair(bw, h); pending = a.arch; return { ...a, gap: a.arch.g + Math.round((h - Math.round(h * 0.5)) * 0.3) }; }
       if (k < 0.8) { const bw = int(r, 4, 8); return { bw, rows: shard(r, bw, Math.min(maxH, int(r, 40, 76)), r() - 0.5) }; }
-      const bw = int(r, 12, 18); return { bw, rows: bulb(r, bw, Math.min(maxH, int(r, 50, 84)), r() < 0.5) };
+      const bw = int(r, 12, 18); return { bw, rows: bulb(r, bw, Math.min(maxH - 14, int(r, 46, 80)), r() < 0.5) };
     };
     gap = () => int(r, 3, 9);
   } else {
@@ -252,7 +254,7 @@ function world(name, seed) {
     }
   }
   if (name === 'near') roots(L, r, W, hz, H, ink);
-  if (name !== 'far') apertures(L, r, face, W, H, y => (y >= hz ? 0.06 : y >= hz - 24 ? 0.12 : 0.05));
+  if (name !== 'far') apertures(L, r, face, W, H, y => (y >= hz ? 0.05 : y >= hz - 24 ? 0.09 : 0.04));
   return L.rows();
 }
 
@@ -312,10 +314,10 @@ function moon(R, seed, phase, body, spot) {
 }
 
 export const sky = {
-  frames: { 'sky moon-pale': moon(17, 0x5e1e, 0, '5', '6'), 'sky moon-green': moon(8, 0x5e2e, -0.8, '6', '4') },
+  frames: { 'sky moon-pale': moon(22, 0x5e1e, 0, '5', '6'), 'sky moon-green': moon(10, 0x5e2e, -0.8, '6', '4') },
   anchors: {
-    'sky moon-pale': { x: 0.72, up: 118, az: 35, el: 24 },
-    'sky moon-green': { x: 0.2, up: 150, az: 320, el: 38 },
+    'sky moon-pale': { x: 0.72, up: 118, az: 35, el: 12 },
+    'sky moon-green': { x: 0.2, up: 150, az: 320, el: 15 },
     stars: { density: 0.0016 },
   },
 };

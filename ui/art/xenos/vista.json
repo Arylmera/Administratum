@@ -31,6 +31,22 @@
         "w": 544,
         "h": 72
       }
+    },
+    "sky moon-pale": {
+      "frame": {
+        "x": 0,
+        "y": 496,
+        "w": 45,
+        "h": 45
+      }
+    },
+    "sky moon-green": {
+      "frame": {
+        "x": 46,
+        "y": 496,
+        "w": 21,
+        "h": 21
+      }
     }
   },
   "meta": {
@@ -39,7 +55,7 @@
     "format": "RGBA8888",
     "size": {
       "w": 672,
-      "h": 495
+      "h": 541
     },
     "palette": "key.gpl",
     "anchors": {
@@ -54,6 +70,21 @@
       },
       "low": {
         "horizon": 0
+      },
+      "sky moon-pale": {
+        "x": 0.72,
+        "up": 118,
+        "az": 35,
+        "el": 12
+      },
+      "sky moon-green": {
+        "x": 0.2,
+        "up": 150,
+        "az": 320,
+        "el": 15
+      },
+      "stars": {
+        "density": 0.0016
       }
     }
   }
