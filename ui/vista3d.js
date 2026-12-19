@@ -452,7 +452,8 @@ function bundle(out, HU, HV, spots, yTop, pool = poolOf(), atlas = codesOf()) {
 
 // The gothic bastion (the Ordo worlds): a corbelled cornice under the floor (three courses stepping out as they rise,
 // corbels under the top one), a band of lancets at the hall windows' scale, the world's four tallest towers under it
-// round a core, flying buttresses: piers outside the floor's edge rising from a wide foot (under 0.9 Rh, in the smog)
+// round a core, flying buttresses: piers outside the floor's edge rising from a wide foot (three setbacks from 0.9 Rh
+// down, in the smog)
 // to BASE.pier.top Rh under the floor, each flyer stepping up from its pier to the band. ribs: the band and core ribbed, no lancet.
 function bastion(out, HU, HV, crowns, ctx) {
   const Rh = half(HU, HV), sea = seaOf(HU, HV).y, band = -BASE.band * Rh, L = BASE.lancet, ribs = crowns.includes('ribs');
@@ -476,7 +477,10 @@ function bastion(out, HU, HV, crowns, ctx) {
     }
   }
   const P = BASE.pier, top = -P.top * Rh, o = P.out[1] + 4;
-  put(out, -o, sea, -o, HU + o, -0.9 * Rh - 8, HV + o, 0, 1300); put(out, -o - 4, -0.9 * Rh - 8, -o - 4, HU + o + 4, -0.9 * Rh, HV + o + 4, 4, 1300); // the foot the piers stand on, sinking into the smog
+  for (const [k, d] of [[0, 0], [1, 44], [2, 88]]) { // the foot the piers stand on, in three setbacks sinking into the smog, the world's towers below it
+    const y1 = -(0.9 + 0.22 * k) * Rh, y0 = y1 - 0.22 * Rh;
+    put(out, -o + d, y0, -o + d, HU + o - d, y1 - 8, HV + o - d, 0, 1300); put(out, -o + d - 4, y1 - 8, -o + d - 4, HU + o - d + 4, y1, HV + o - d + 4, 4, 1300);
+  }
   ctx.piers = [];
   for (const s of sides(HU, HV)) for (const t of s.len === HU ? [0.2, 0.5, 0.8] : [0.5]) { // the flying buttresses
     const [nx, nz] = s.n, [cx, cz] = s.at(t, (P.out[0] + P.out[1]) / 2), hw = P.w / 2;

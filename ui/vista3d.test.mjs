@@ -511,7 +511,7 @@ const await_fs = await import('node:fs');
 // cover), and the haze band is laid over them after (a body low down sinks into it, it never draws on top)
 {
   const src = await_fs.readFileSync(new URL('./hall3d.js', import.meta.url), 'utf8'), fs0 = src.slice(src.indexOf('const VISTA_FS'), src.indexOf('const BOX_VS'));
-  const vis = fs0.indexOf('float vis = smoothstep(0.0, 0.14, e);'), body = fs0.indexOf('c = mix(c, mix(cd.rgb, cn.rgb, night), vis)'), star = fs0.indexOf('c = mix(c, starC, vis)'), band = fs0.indexOf('mix(c, haze, 1.0 - smoothstep(0.0, 0.10, e))');
+  const vis = fs0.indexOf('float vis = smoothstep(0.0, 0.14, e);'), body = fs0.indexOf('c = mix(c, (cd.rgb * cd.a * (1.0 - night) + cn.rgb * cn.a * night) / b.a, vis * b.a)'), star = fs0.indexOf('c = mix(c, starC, vis)'), band = fs0.indexOf('mix(c, haze, 1.0 - smoothstep(0.0, 0.10, e))');
   assert.ok(vis > 0 && star > vis && body > star && band > body, `the order: visibility, stars, bodies, then the haze band (${vis} ${star} ${body} ${band})`);
   assert.ok(Math.abs(Math.asin(0.14) * 180 / Math.PI - 8) < 0.1, 'smoothstep 0.14: some 8°');
 }
@@ -916,5 +916,27 @@ const await_fs = await import('node:fs');
   globalThis.location.search = '';
   localStorage.removeItem('adm.cam3d');
   setTheme('tier2');
+}
+// B13 (worker T: a body of one hour, its other half clear in the atlas): the sky shader weighs a body by its texel's
+// alpha mixed by night, so a clear night texel draws nothing at night and the whole body by day, fading through dusk.
+// The blend is read from the real shader's source and evaluated on one channel (rgb as r).
+{
+  const fsV = frame(makeHall3D, 1).find(l => l.startsWith('shaderSource') && l.includes('uniform int space'));
+  const m = fsV.match(/vec4 b = mix\(cd, cn, night\);(?: *\/\/[^\n]*)?\s*if \(b\.a > ([\d.]+)\) c = mix\(c, ([^;]+), ([^;]+)\);/);
+  assert.ok(m, 'the blend weighs the mixed alpha');
+  const js = x => x.replace(/\.rgb/g, '.r').replace(/(\d)\.0\b/g, '$1');
+  const blend = (c, cd, cn, night, vis = 1) => {
+    const b = { a: cd.a + (cn.a - cd.a) * night };
+    if (!(b.a > +m[1])) return c;
+    const X = Function('cd', 'cn', 'night', 'b', `return ${js(m[2])};`)(cd, cn, night, b), w = Function('vis', 'b', `return ${js(m[3])};`)(vis, b);
+    return c + (X - c) * w;
+  };
+  const sun = { r: 0.8, a: 1 }, none = { r: 0, a: 0 }, moon = { r: 0.3, a: 1 };
+  assert.ok(Math.abs(blend(0.1, sun, none, 0) - 0.8) < 1e-9, 'a day-only body whole by day');
+  assert.ok(Math.abs(blend(0.1, sun, none, 1) - 0.1) < 1e-9, 'and nothing at night (no black disc)');
+  const dusk = blend(0.1, sun, none, 0.5);
+  assert.ok(dusk > 0.1 && dusk < 0.8 && Math.abs(dusk - (0.1 + (0.8 - 0.1) * 0.5)) < 1e-9, 'faded through dusk, its own colour');
+  assert.ok(Math.abs(blend(0.1, sun, moon, 0.5) - 0.55) < 1e-9 && Math.abs(blend(0.1, sun, moon, 1) - 0.3) < 1e-9, 'a body of both hours: its day and night colours mixed, whole');
+  assert.ok(Math.abs(blend(0.1, none, moon, 0) - 0.1) < 1e-9, 'a night-only body: nothing by day');
 }
 console.log('vista3d: ok');

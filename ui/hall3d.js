@@ -144,7 +144,8 @@ void main() {
         if (a.x < 0.0 || a.y < 0.0 || a.x >= bR[i].z || a.y >= bR[i].w) continue;
         ivec2 q = ivec2(bR[i].xy + floor(a));
         vec4 cd = texelFetch(skyTex, q, 0), cn = texelFetch(skyTex, q + ivec2(0, nightOff), 0);
-        if (cd.a > 0.5) c = mix(c, mix(cd.rgb, cn.rgb, night), vis);
+        vec4 b = mix(cd, cn, night); // a body of one hour has its other half clear: weighed by its alpha, it fades through dusk (no black disc)
+        if (b.a > 0.01) c = mix(c, (cd.rgb * cd.a * (1.0 - night) + cn.rgb * cn.a * night) / b.a, vis * b.a);
       }
     }
     if (space == 1) { // vista3d "none": the void, space all round: the sky's bottom colour below level, stars on the whole sphere, no haze
