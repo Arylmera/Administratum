@@ -222,7 +222,7 @@ Open Settings with the gear icon in the header. Changes apply immediately. The p
 | Strip size *(strip & column)* | M | S / M / L pixel scale for the desktop strip and column (the column drops a size on a short screen) |
 | Strip backdrop *(strip & column)* | off | Translucent dark band behind the strip or column for readability over bright wallpapers |
 | Keep windows off the strip *(strip & column, Linux only)* | off | Reserves the strip or column's screen edge as an exclusive zone so tiled windows stop short of it |
-| Backdrop *(2.5D only)* | on | Riveted backdrop around the 39° hall. Off: the transparent window shows the desktop around the hall |
+| Backdrop *(flat and 2.5D)* | Vista | What shows around the hall. **Vista:** the theme's world outside the hall, in the margins, through the windows' glass and, in 2.5D, in the corners (a theme without a vista shows the plates). **Plates:** the riveted plates, as before. **Off (show the desktop)** *(2.5D only)*: no backdrop, the transparent window shows the desktop around the hall. The 3D view keeps its own background |
 | Liveliness | Full | Off / Subtle / Full: working scribe animations, desk screens, gestures, floor-channel pulses, window beams, brazier sparks, cloud shadows and hall mood |
 | Auto scale | on | Fits pixel scale automatically to the window |
 | Scale | 2 (1–3) | Manual pixel scale slider (and `−` / `+` quarter-step buttons); adjusting it turns *Auto scale* off, and a hall larger than the window pans |

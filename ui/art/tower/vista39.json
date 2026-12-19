@@ -1,0 +1,63 @@
+{
+  "frames": {
+    "spire S": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 36,
+        "h": 156
+      }
+    },
+    "spire E": {
+      "frame": {
+        "x": 37,
+        "y": 0,
+        "w": 36,
+        "h": 156
+      }
+    },
+    "isle S": {
+      "frame": {
+        "x": 0,
+        "y": 157,
+        "w": 44,
+        "h": 112
+      }
+    },
+    "isle E": {
+      "frame": {
+        "x": 45,
+        "y": 157,
+        "w": 34,
+        "h": 112
+      }
+    },
+    "arch S": {
+      "frame": {
+        "x": 0,
+        "y": 270,
+        "w": 80,
+        "h": 92
+      }
+    },
+    "arch E": {
+      "frame": {
+        "x": 81,
+        "y": 270,
+        "w": 16,
+        "h": 92
+      }
+    }
+  },
+  "meta": {
+    "app": "tools/sheet_writer.mjs",
+    "image": "vista39.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 97,
+      "h": 362
+    },
+    "palette": "key.gpl",
+    "anchors": {}
+  }
+}

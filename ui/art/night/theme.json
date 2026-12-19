@@ -2,7 +2,9 @@
   "format": 1,
   "name": "Ordo Malleus",
   "world": "w40k",
-  "art": ["breakout", "roomcog", "cimain"],
+  "plinth": "bastion",
+  "crown": ["turrets"],
+  "art": ["breakout", "roomcog", "cimain", "vista", "vista39"],
   "px": {
     "1": "#1e2028",
     "2": "#0c0e12",
@@ -50,7 +52,9 @@
     "screenMark": "#3a4a8a",
     "screenFlicker": "rgba(22,32,58,.55)",
     "screenOff": "#2e3e6a",
-    "cant": "rgba(143,180,232,.2)"
+    "cant": "rgba(143,180,232,.2)",
+    "vistaDay": { "1": "#17141c", "2": "#1f1a26", "3": "#2a2333", "4": "#352c40", "sky": ["#1a1424", "#43304e"], "haze": "#3a2f44", "deep": "#0e0b12", "lit": "#a898c8" },
+    "vistaNight": { "1": "#060509", "2": "#0a080e", "3": "#100c16", "4": "#16121e", "sky": ["#040308", "#100b18"], "haze": "#161220", "deep": "#020103", "lit": "#7c6e9c" }
   },
   "light": {
     "amber": "rgba(160,140,220,.16)",

@@ -279,3 +279,18 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="shelf_archive-2"></a>`SHELF_ARCHIVE.2` | 16×32 | Archive shelf, 5 to 14 archived files. Source: `ui/art/mailbox.png` | <img src="orbital/SHELF_ARCHIVE.2.png" height="160"> |
 | <a id="shelf_archive-3"></a>`SHELF_ARCHIVE.3` | 16×32 | Archive shelf, 15 archived files or more: full, a sealed scroll laid on top. Source: `ui/art/mailbox.png` | <img src="orbital/SHELF_ARCHIVE.3.png" height="160"> |
 | <a id="mailbox-sealed"></a>`MAILBOX.sealed` | 10×16 | Mailbox with its red seal: conversations wait on you (the count rides above it as a tag). Source: `ui/art/mailbox.png` | <img src="orbital/MAILBOX.sealed.png" height="128"> |
+
+## Vista (outside the hall)
+
+| Sprite | Logical size | Notes | Image |
+|---|---|---|---|
+| <a id="vista-far"></a>`VISTA.far` | 208×60 | Vista, far layer: by day, then by night (windows shown lit); its row 100 sits on the horizon. Source: `ui/art/orbital/vista.png` | <img src="orbital/VISTA.far.png" height="160"> |
+| <a id="vista-mid"></a>`VISTA.mid` | 272×70 | Vista, mid layer: by day, then by night (windows shown lit); its row 110 sits on the horizon. Source: `ui/art/orbital/vista.png` | <img src="orbital/VISTA.mid.png" height="160"> |
+| <a id="vista-near"></a>`VISTA.near` | 336×80 | Vista, near layer: by day, then by night (windows shown lit); its row 124 sits on the horizon. Source: `ui/art/orbital/vista.png` | <img src="orbital/VISTA.near.png" height="160"> |
+| <a id="vista-low"></a>`VISTA.low` | 272×36 | Vista, low layer: by day, then by night (windows shown lit); its row 0 sits on the horizon. Source: `ui/art/orbital/vista.png` | <img src="orbital/VISTA.low.png" height="160"> |
+| <a id="vista39-cruiser"></a>`VISTA39.cruiser` | 12×55 | Landmark cruiser (3D only): its views S, N, E, T, carved as a visual hull (T: the plan). Source: `ui/art/orbital/vista39.png` | <img src="orbital/VISTA39.cruiser.png" height="160"> |
+| <a id="vista39-ring"></a>`VISTA39.ring` | 40×60 | Landmark ring (3D only): its views S, E, T, carved as a visual hull (T: the plan). Source: `ui/art/orbital/vista39.png` | <img src="orbital/VISTA39.ring.png" height="160"> |
+| <a id="vista39-spar"></a>`VISTA39.spar` | 32×80 | Landmark spar (3D only): its views S, E, carved as a visual hull (T: the plan). Source: `ui/art/orbital/vista39.png` | <img src="orbital/VISTA39.spar.png" height="160"> |
+| <a id="vista39-freighter"></a>`VISTA39.freighter` | 10×50 | Landmark freighter (3D only): its views S, N, E, T, carved as a visual hull (T: the plan). Source: `ui/art/orbital/vista39.png` | <img src="orbital/VISTA39.freighter.png" height="160"> |
+| <a id="vista39-solar"></a>`VISTA39.solar` | 38×40 | Landmark solar (3D only): its views S, E, T, carved as a visual hull (T: the plan). Source: `ui/art/orbital/vista39.png` | <img src="orbital/VISTA39.solar.png" height="160"> |
+| <a id="vista39-relay"></a>`VISTA39.relay` | 20×65 | Landmark relay (3D only): its views S, E, T, carved as a visual hull (T: the plan). Source: `ui/art/orbital/vista39.png` | <img src="orbital/VISTA39.relay.png" height="160"> |

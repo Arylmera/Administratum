@@ -1,6 +1,6 @@
 // The 3D view's voxels (vox3d.js): a buffer's cells and their greedy mesh.
 import assert from 'node:assert/strict';
-import { VoxBuf, meshOf, vkey, halfOf, standOff, benchUnder, reliefOf, cableInto, ink, seated, seatOf, carve, DEPTH } from './vox3d.js';
+import { VoxBuf, meshOf, vkey, halfOf, standOff, benchUnder, reliefOf, cableInto, ink, seated, seatOf, carve, DEPTH, hull } from './vox3d.js';
 import { magosVox } from './hall3d.js';
 import { hallOf } from './layout.js';
 import { setTheme } from './theme.js';
@@ -221,5 +221,27 @@ const ends = (b, z, u = 0) => { const vs = [...b.vox.values()].filter(p => p.z =
     n++;
   });
   assert.ok(n >= 21, `the frames carved: ${n}`);
+}
+// hull (the vista's landmarks, vista39): the visual hull of the drawn views, square-cornered. A voxel only where every
+// given view inks its line of sight; each surface coloured from the view facing it, the top from the plan.
+{
+  // a 3 x 3 plan, 2 rows high: S all '2', E all '3', the plan without its north-east cell
+  const F = { S: ['222', '222'], E: ['333', '333'], T: ['44.', '444', '444'] };
+  const b = hull(F), at = new Map([...b.vox.values()].map(p => [`${p.u},${p.v},${p.z}`, p.c]));
+  assert.equal(b.vox.size, 8 * 2, 'the plan twice: 16 voxels');
+  for (const z of [0, 1]) for (const [u, v] of [[1, -1]]) assert.ok(!at.has(`${u},${v},${z}`), `no voxel at ${u},${v},${z}: the plan clears it`);
+  assert.equal(at.get('0,1,0'), '2', 'a south face (+v) from S');
+  assert.equal(at.get('1,1,0'), '2', 'the south-east corner: S first');
+  assert.equal(at.get('0,0,1'), '4', 'a top cell with no side face: the plan');
+  assert.equal([...hull({ S: ['2'], E: ['353'] }).vox.values()].find(p => p.v === 0)?.c, '5', 'a wall one voxel thick: its middle (east and west faces only) from E');
+  // N and W absent: the mirrors of S and E; a column S leaves clear has no voxel
+  const G = hull({ S: ['2.2', '222'], E: ['33', '33'] });
+  assert.ok([...G.vox.values()].every(p => !(p.u === 0 && p.z === 1)), 'S clear at the top middle: no voxel there');
+  assert.equal(G.vox.size, 2 * 2 + 3 * 2, 'S ink x E depth');
+  // N given: it limits too (seen from -v: its right column is the -u side)
+  const H = hull({ S: ['22', '22'], N: ['4.', '44'], E: ['33', '33'] });
+  assert.ok(![...H.vox.values()].some(p => p.u === -1 && p.z === 1), 'N clear at its right (u -1) on top: no voxel there');
+  assert.ok([...H.vox.values()].some(p => p.u === 0 && p.z === 1), 'its left (u 0) stands');
+  assert.equal([...H.vox.values()].find(p => p.u === 0 && p.v === -1 && p.z === 0)?.c, '4', 'a north face (-v) from N');
 }
 console.log('vox3d ok');

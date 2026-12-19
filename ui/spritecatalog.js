@@ -6,7 +6,7 @@
 //    cells: frames, each with its palette overrides; anim: the cells are animation frames (else variants side by side).
 import {
   MAPS, PROP_AT, SCRIBE, ADEPT, ADEPT_AT, marked, MAGOS, MAGOS_AT, WATCH, RES, RANKS, rankOf, SHEET_OF, ROOM, ROOM_SHEET_OF, ART,
-  SCRIBE39, ADEPT39, ADEPT39_AT, MAGOS39, SKULL39, WATCH39, MAILBOX39, REQ39, OPT39,
+  SCRIBE39, ADEPT39, ADEPT39_AT, MAGOS39, SKULL39, WATCH39, MAILBOX39, REQ39, OPT39, VISTA, VISTA39,
 } from './sprites.js';
 import { T } from './theme.js';
 import { cellFrame, halfOf } from './room.js';
@@ -215,5 +215,13 @@ export function catalog() {
   const pair = (body, r, pose, dir) => ['claude', 'antigravity'].map(src => { const b = body(actor(r, src, pose, dir)); return { rows: b.map, over: b.over }; });
   for (const r of RANKS) add(`SCRIBE.agy.${r}`, 'Scribe (one per session)', srcOf('scribe'), [['queue', 'up'], ['walk', 'down'], ['walk', 'right']].flatMap(([p, d]) => pair(bodyOf, r, p, d)), false, `Antigravity scribe, ${theme.text.rank[r]}: Claude, then Antigravity, from behind, from the front, from the side`);
   if (SCRIBE39.N) for (const r of RANKS) add(`SCRIBE39.agy.${r}`, '39° characters', srcOf('scribe39'), [['queue', 'up'], ['walk', 'down'], ['walk', 'right']].flatMap(([p, d]) => pair(bodyOf39, r, p, d)), false, `Antigravity scribe, 39° view, ${theme.text.rank[r]}: Claude, then Antigravity, facing N, S, E`);
+  // The vista (ui/vista.js), the world outside the hall, last so every earlier cell ref keeps its row: one row a layer,
+  // back to front, by day then by night in the theme's vista inks (a window `w` shown lit); none in a world whose own
+  // windows have no vista (sprites.js VISTA: the theme's own vista, else the base one where its windows are the base's).
+  const vistaOver = k => ({ 1: k[1], 2: k[2], 3: k[3], 4: k[4], w: k.lit });
+  for (const [l, { rows, horizon }] of Object.entries(VISTA)) add(`VISTA.${l}`, 'Vista (outside the hall)', srcOf('vista'), [theme.ink.vistaDay, theme.ink.vistaNight].map(k => ({ rows, over: vistaOver(k) })), false, `Vista, ${l} layer: by day, then by night (windows shown lit); its row ${horizon} sits on the horizon`);
+  // The landmarks (sprites.js VISTA39, carved in 3D by vista3d.js), after the vista's layers: one row a landmark, its
+  // drawn views side by side (S, N, E, W, T: the plan) in the day inks.
+  for (const [name, views] of Object.entries(VISTA39)) add(`VISTA39.${name}`, 'Vista (outside the hall)', srcOf('vista39'), ['S', 'N', 'E', 'W', 'T'].filter(v => views[v]).map(v => ({ rows: views[v], over: vistaOver(theme.ink.vistaDay) })), false, `Landmark ${name} (3D only): its views ${['S', 'N', 'E', 'W', 'T'].filter(v => views[v]).join(', ')}, carved as a visual hull (T: the plan)`);
   return out;
 }

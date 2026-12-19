@@ -24,14 +24,20 @@ export const recolour = (v, bands) => typeof v === 'string'
   : v && typeof v === 'object' ? (Array.isArray(v) ? v.map(x => recolour(x, bands)) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, recolour(x, bands)])))
   : v;
 
-const KEYS = ['format', 'name', 'world', 'worldName', 'base', 'bands', 'art', 'px', 'sash', 'rank', 'ink', 'light', 'ui', 'text', 'notes'];
+const KEYS = ['format', 'name', 'world', 'worldName', 'base', 'bands', 'art', 'px', 'sash', 'rank', 'ink', 'light', 'ui', 'text', 'notes', 'vista3d', 'plinth', 'crown', 'seaGrid'];
+// The hall's base in 3D (spec D23, vista3d.js baseOf): its archetype, and the crowns and dressings a theme may name.
+export const PLINTHS = ['bastion', 'deck', 'crag', 'station'];
+export const CROWNS = ['pinnacles', 'chimneys', 'turrets', 'braziers', 'ribs', 'blades', 'antenna', 'aviation', 'logo', 'glyphs', 'lanterns', 'collar', 'bunker', 'mast', 'roots', 'pylons', 'thrusters'];
+export const DRESS = ['pipes', 'ribs', 'struts'];
 const COLOUR = /^(#[0-9a-f]{6}|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(,\s*[\d.]+\s*)?\)|\d{1,3},\s*\d{1,3},\s*\d{1,3})$/i;
 // A colour with its components in range: r, g, b 0 to 255, alpha 0 to 1.
 const isColour = v => typeof v === 'string' && COLOUR.test(v) && (v[0] === '#' || v.match(/[\d.]+/g).every((n, i) => +n <= (i < 3 ? 255 : 1)));
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v); // what theme.js rgb() reads: px, rank, sash
 // The keys a theme may set in px, ink and light: Ordo Administratum's, resolved.
 const REF = resolve(TIER_II), KNOWN = Object.fromEntries(['px', 'ink', 'light'].map(p => [p, new Set(Object.keys(REF[p]))]));
+KNOWN.ink.add('windowVistaDay').add('windowVistaNight').add('windowVistaGlass'); // optional, no base value: the window's glass under the vista (vista.js windowInk, glassOf)
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+const VISTA = ['vistaDay', 'vistaNight']; // the ink keys checkTheme wants whole
 const kind = v => Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v;
 
 // A pack's theme `id` with its json, given the pack's scope: the ids a pack names in itself take the scope
@@ -83,14 +89,34 @@ export function checkTheme(json, { bases = new Set(), worlds = new Set(Object.ke
   const one = k => k.length === 1;
   if (json.notes !== undefined && typeof json.notes !== 'string' && !(Array.isArray(json.notes) && json.notes.every(n => typeof n === 'string')))
     bad.push('notes: must be a text or an array of texts');
+  // A vista ink is whole (resolve merges ink one key deep: a partial one would lose the rest): slot '1' and any of
+  // the one-character slots, a sky of two colours, haze, deep and lit, every value #rrggbb.
+  const vista = (where, v) => {
+    if (!isObj(v)) return bad.push(`${where}: must be an object`);
+    for (const k of ['1', 'sky', 'haze', 'deep', 'lit']) if (!Object.hasOwn(v, k)) bad.push(`${where}.${k}: required`);
+    for (const [k, c] of Object.entries(v)) {
+      if (k === 'sky') { if (!(Array.isArray(c) && c.length === 2 && c.every(isHex))) bad.push(`${where}.sky: must be two #rrggbb colours`); }
+      else if (k.length !== 1 && !['haze', 'deep', 'lit'].includes(k)) bad.push(`${where}.${k}: unknown key (a slot is one character)`);
+      else if (!isHex(c)) bad.push(`${where}.${k}: not a #rrggbb colour`);
+    }
+  };
   if (json.px !== undefined) colours('px', json.px, k => KNOWN.px.has(k), isHex);
   if (json.ink !== undefined) { // a colour, or a set of them by slot or position (windowDay, lamp)
     const shade = v => isColour(v) || (v && typeof v === 'object' && Object.values(v).every(shade));
     if (!isObj(json.ink)) bad.push('ink: must be an object');
-    else for (const [k, v] of Object.entries(json.ink)) if (!KNOWN.ink.has(k)) bad.push(`ink.${k}: unknown key`); else if (!shade(v)) bad.push(`ink.${k}: not a colour`);
+    else for (const [k, v] of Object.entries(json.ink)) if (!KNOWN.ink.has(k)) bad.push(`ink.${k}: unknown key`); else if (VISTA.includes(k)) vista(`ink.${k}`, v); else if (k === 'windowVistaGlass') { if (typeof v !== 'string' || !/^[^.uv\s]+$/.test(v)) bad.push('ink.windowVistaGlass: a string of the window scene chars (not . u v)'); } else if (!shade(v)) bad.push(`ink.${k}: not a colour`);
   }
   if (json.light !== undefined) colours('light', json.light, k => KNOWN.light.has(k));
   if (json.sash !== undefined && !(Array.isArray(json.sash) && json.sash.every(isHex))) bad.push('sash: must be an array of #rrggbb colours');
+  if (json.vista3d !== undefined && !['towers', 'none', 'terrain'].includes(json.vista3d)) bad.push('vista3d: must be "towers", "none" or "terrain"'); // spec D17, D21: a world with no city, or a relief
+  if (json.plinth !== undefined && !PLINTHS.includes(json.plinth)) bad.push('plinth: must be "bastion", "deck", "crag" or "station"'); // spec D23
+  if (json.crown !== undefined) {
+    const known = c => CROWNS.includes(c) || DRESS.includes(c);
+    if (typeof json.crown === 'string') { if (!known(json.crown)) bad.push(`crown: unknown crown ${JSON.stringify(json.crown)}`); }
+    else if (!Array.isArray(json.crown)) bad.push('crown: must be a crown name or a list of them');
+    else for (const c of json.crown) if (!known(c)) bad.push(`crown: unknown crown ${JSON.stringify(c)}`);
+  }
+  if (json.seaGrid !== undefined && typeof json.seaGrid !== 'boolean') bad.push('seaGrid: must be true or false');
   if (json.art !== undefined && !(Array.isArray(json.art) && json.art.every(a => typeof a === 'string'))) bad.push('art: must be an array of names');
   else if (families && json.art) for (const a of json.art) if (![...families].includes(a)) bad.push(`art: unknown family ${JSON.stringify(a)}`);
   if (json.ui !== undefined) {
@@ -133,7 +159,8 @@ export function themeOf(id, json, base) {
   const over = (a, b) => ({ ...a, ...b });
   const rank = {};
   for (const k of Object.keys(c.rank)) rank[k] = { robe: over(c.rank[k].robe, json.rank?.[k]?.robe), adept: over(c.rank[k].adept, json.rank?.[k]?.adept) };
-  return { id, name: json.name, world: base.world, artOf: base.artOf ?? base.id, sash: json.sash ?? base.sash, art: json.art,
+  return { id, name: json.name, world: base.world, artOf: base.artOf ?? base.id, sash: json.sash ?? base.sash, art: json.art, ...((json.vista3d ?? base.vista3d) && { vista3d: json.vista3d ?? base.vista3d }),
+    ...Object.fromEntries(['plinth', 'crown', 'seaGrid'].filter(k => (json[k] ?? base[k]) !== undefined).map(k => [k, json[k] ?? base[k]])),
     px: { ...c.px, ':': skin, ';': shade, ...json.px }, rank, ink: over(c.ink, json.ink), light: over(c.light, json.light),
     ui: over(c.ui, json.ui), text: { ...base.text, ...json.text } };
 }

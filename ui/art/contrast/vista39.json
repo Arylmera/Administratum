@@ -1,0 +1,79 @@
+{
+  "frames": {
+    "tribunal S": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 132
+      }
+    },
+    "tribunal E": {
+      "frame": {
+        "x": 49,
+        "y": 0,
+        "w": 32,
+        "h": 132
+      }
+    },
+    "tribunal T": {
+      "frame": {
+        "x": 82,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      }
+    },
+    "watchtower S": {
+      "frame": {
+        "x": 0,
+        "y": 133,
+        "w": 22,
+        "h": 104
+      }
+    },
+    "watchtower E": {
+      "frame": {
+        "x": 23,
+        "y": 133,
+        "w": 22,
+        "h": 104
+      }
+    },
+    "watchtower T": {
+      "frame": {
+        "x": 46,
+        "y": 133,
+        "w": 22,
+        "h": 22
+      }
+    },
+    "witchpyre S": {
+      "frame": {
+        "x": 0,
+        "y": 238,
+        "w": 40,
+        "h": 84
+      }
+    },
+    "witchpyre E": {
+      "frame": {
+        "x": 41,
+        "y": 238,
+        "w": 40,
+        "h": 84
+      }
+    }
+  },
+  "meta": {
+    "app": "tools/sheet_writer.mjs",
+    "image": "vista39.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 130,
+      "h": 322
+    },
+    "palette": "key.gpl",
+    "anchors": {}
+  }
+}

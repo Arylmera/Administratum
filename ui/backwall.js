@@ -1,9 +1,10 @@
 // The back wall's slow life (Settings > Appearance > Liveliness; spec 2026-11-23-liveliness, round two): a cloud's light
-// drifts over the window glass, over the cached background. Flat coords (39°: scene39.js sets the wall's plane first).
+// drifts over the window glass, over the cached background; with a vista, in its haze (spec 2026-12-19-vista-design.md). Flat coords (39°: scene39.js sets the wall's plane first).
 import { RES, SHEET_OF } from './sprites.js';
 import { T, hexA } from './theme.js';
 import { WIN_Y, wallArt } from './wallart.js';
 import { rnd } from './liveliness.js';
+import { vistaOn } from './vista.js';
 
 // The worlds whose windows look on a sky, by what drew them ('' the default art): no cloud in orbit or under a vault. A
 // pack's own window stays still.
@@ -32,10 +33,13 @@ export function drawClouds(g, windows, t, day, k) {
   if (!mask) return;
   const w = mask.width, h = mask.height;
   if (pane?.width !== w || pane?.height !== h) { pane = document.createElement('canvas'); pane.width = w; pane.height = h; }
-  const p = pane.getContext('2d'), ink = /^#[0-9a-f]{6}$/i.test(T.ink.windowDay?.u) ? T.ink.windowDay.u : '#ffffff'; // a pack may write rgb(...): a white cloud
+  // with a vista the cloud is its haze (vista.js; checked #rrggbb, themepack.js), else white by day, the glass by night
+  const haze = vistaOn() && (day ? T.ink.vistaDay : T.ink.vistaNight).haze;
+  const p = pane.getContext('2d'), ink = haze || (/^#[0-9a-f]{6}$/i.test(T.ink.windowDay?.u) ? T.ink.windowDay.u : '#ffffff'); // a pack may write rgb(...): a white cloud
+  const mid = haze ? hexA(haze, (day ? 0.4 : 0.55) * k) : day ? `rgba(255,255,255,${0.4 * k})` : hexA(ink, 0.55 * k);
   for (const x of windows) {
     const c = cloudAt(x, t) * w, r = 0.7 * w, grad = p.createLinearGradient(c - r, 0, c + r, h * 0.35);
-    grad.addColorStop(0, hexA(ink, 0)); grad.addColorStop(0.5, day ? `rgba(255,255,255,${0.4 * k})` : hexA(ink, 0.55 * k)); grad.addColorStop(1, hexA(ink, 0));
+    grad.addColorStop(0, hexA(ink, 0)); grad.addColorStop(0.5, mid); grad.addColorStop(1, hexA(ink, 0));
     p.globalCompositeOperation = 'source-over';
     p.clearRect(0, 0, w, h);
     p.fillStyle = grad; p.fillRect(0, 0, w, h);

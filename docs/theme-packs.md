@@ -109,10 +109,14 @@ Every key but `format`, `name` and one of `world` / `base` is optional: a theme 
 | `px` | The art's colours, one per palette slot: `{ "c": "#5aff7a" }`. `#rrggbb` |
 | `sash` | The department colours, a list of `#rrggbb` |
 | `rank` | Per model rank (`high`, `standard`, `novice`): `robe` and `adept` colours by slot |
-| `ink` | Colours drawn by the app rather than the art (screens, coolant, lamps), by name |
+| `ink` | Colours drawn by the app rather than the art (screens, coolant, lamps), by name; `vistaDay` and `vistaNight` colour the vista (see [The vista](#the-vista)) |
 | `light` | The light pools and glows, by name |
 | `ui` | The colours of the panels around the hall, by CSS name (`"--green": "#ffb347"`); `--display` picks one of the bundled fonts, `"'VT323', monospace"` or `"'Pirata One', serif"` |
 | `text` | The wording: `subtitle`, `motto`, the names of rooms and characters, the notifications... |
+| `vista3d` | The 3D view's city: `"towers"` (the default: towers extruded from the vista's layers), `"terrain"` (a world with no city but with land: `far`, `mid` and `near` raised as a voxel relief in three rings round the hall; see *Landmarks*) or `"none"` (a world with no ground: sky and smog only, space below the horizon, its stars all round). A style keeps its base's unless it sets its own |
+| `plinth` | What the hall stands on in 3D (see [The hall's base](#the-halls-base)): `"bastion"`, `"deck"`, `"crag"` or `"station"`. Without it, the base follows `vista3d` (towers a bastion, terrain a crag, none a station). A style keeps its base's unless it sets its own |
+| `crown` | What dresses the base: one name or a list (see [The hall's base](#the-halls-base)). Without it a bastion has `pinnacles`, a station `thrusters`, a deck and a crag nothing. A style keeps its base's unless it sets its own |
+| `seaGrid` | `true`: lines of a ground grid on the 3D sea, in your vista's slot `5` (see [The hall's base](#the-halls-base)). Default `false` |
 | `notes` | Free text for you and other authors. The app never reads it |
 
 A colour is `#rrggbb`, `rgb(r, g, b)`, `rgba(r, g, b, a)` or `r,g,b`; `px`, `sash` and `rank` take `#rrggbb` only. In a
@@ -305,6 +309,177 @@ gestures (below): the default art draws them for its own scribe, never for yours
 | `skull39` (2.5D) | `skull` 20x20 |
 | `watch39` (2.5D) | `E 0` 32x36, `E 1` 32x36, `E 2` 32x36, `W 0` 32x36, `W 1` 32x36, `W 2` 32x36, `S 0` 32x36, `S 1` 32x36, `S 2` 32x36, `N 0` 32x36, `N 1` 32x36, `N 2` 32x36, `ring` 32x36 |
 | `mailbox39` (2.5D) | `MAILBOX` 38x44, `SHELF_ARCHIVE.0` 40x78, `SHELF_ARCHIVE.1` 40x78, `SHELF_ARCHIVE.2` 40x78, `SHELF_ARCHIVE.3` 40x78 |
+| `vista` | `far`, `mid`, `near`, `low`: layers of any size, see [The vista](#the-vista); optional `sky <name>` bodies, see [The sky](#the-sky) |
+| `vista39` (3D) | landmarks, `<name> S`, `<name> E` (and `N`, `W`, `T`), views of any size, see [Landmarks](#landmarks) |
+
+### The vista
+
+The vista is the world outside the hall: a city, a landscape, whatever your world looks out on. The app shows it
+through the windows' glass (a dark silhouette of the buildings behind each window), in the corners of the 2.5D view,
+and in the page margins around the hall, and in the 3D view around the hall. It is optional: a theme without one shows
+the default vista or the riveted plates (see *Which vista shows* below). The player can always turn it off (Settings > Appearance > *Backdrop*: *Plates*).
+
+**The sheet.** `vista.png` + `vista.json` in your theme's folder, with `vista` in its `art`. It holds up to four
+layers, back to front:
+
+| Layer | What it is for |
+|---|---|
+| `far` | The farthest skyline, faded the most toward the haze |
+| `mid` | The main skyline; put your landmarks here |
+| `near` | Close structures, faded the least |
+| `low` | The top of the ground or the smog below the skyline. In 2.5D it also fills the corners under the hall as a smog sea, repeated downward and fading into the depths; its less common pixels (ripples, crests) show there in the `haze` colour, so give it some variation |
+
+- **Free sizes.** Unlike the other families, a layer has no fixed size: any width and height up to 2048 x 512 art
+  pixels. Each layer repeats along x. Give the layers different widths, each wider than the space between two
+  windows (160 art pixels), so neighbouring windows never show the same crop and the repeats do not line up. The
+  default uses 416, 544, 672 and 544.
+- **The sheet is whole.** Your vista replaces the default one entirely: a layer you leave out is not drawn (no
+  default layer is lent to you).
+- **The horizon.** Each layer needs a `horizon` anchor in `meta.anchors`: the row of the frame that the view puts on
+  its horizon (the windows' bottom row, the line across the 2.5D corners). Spires may rise above it. Example:
+  `"anchors": { "far": { "horizon": 100 }, "mid": { "horizon": 110 } }`. A layer has no other anchor.
+- **The characters.** Draw with these key palette slots only: `1`, `2`, `3`, `4` (four shades of your buildings,
+  coloured by `ink.vistaDay` / `ink.vistaNight`, not by `px`), `w` a window (a few are lit, chosen by their place in
+  the world, the others take slot `1`), `f`, `s` and transparency. Any other colour is refused.
+  - `f` **always lit**: a fire, a furnace's pour, a glow, a sign. Painted in the ink's own `lit` colour, by day and by
+    night, never dimmed by the haze; in 3D a lit face of the tower it is on, in half the fog. Restraint: at most 1.5 %
+    of a layer's ink (its pixels that are not transparent) is `f`; more is refused. The vista stays dark.
+  - `s` **smoke and steam**: plumes, a pyre's smoke column. Painted in the `haze` mixed a third of the way toward slot
+    `2` (slot `1` if you have no `2`), by day and by night: never lighter than the haze. In 3D it is clear: a plume is
+    never extruded into a tower, so it may float, lean and touch a tower in the drawing. The window glass does not
+    darken behind it (it is no building).
+- **The seam rule.** A layer repeats, so its two ends must meet: at and below the horizon, the rows that are solid in
+  the first column must be the rows solid in the last column. A building cut by the frame's edge is refused
+  (`seam: ... the tiled layer shows a cut`). Above the horizon, spires may stop at the edge.
+- **Which vista shows.** Your theme's own vista always shows, whatever windows the theme has (its own or the
+  default's). Without a vista of its own, a theme whose windows are the default's (a style of Warhammer 40k, or a
+  world of its own without a `WINDOW`) shows the default vista, in its own `vistaDay` / `vistaNight` colours, and a
+  theme whose windows are its own shows the plates. A theme of a shipped world uses that world's vista when it has
+  one. The window glass always shows the silhouette of the vista that shows.
+- **A window that paints its own scene.** If your `WINDOW` paints a picture (a blue sky, hills, a sun), it fights
+  the dark vista behind it. Set `ink.windowVistaDay` / `ink.windowVistaNight` (the same slots as your window's day and
+  night inks, any of them): they are laid over your window's own colours while the vista shows, so the glass can turn
+  to dusk and let the vista through. Under *Plates* the window keeps its own colours. If the scene is painted in
+  chars other than the glass's `u` and `v` (a city drawn in the pane), list them in `ink.windowVistaGlass`
+  (`"Wncoa"`): under the vista they become glass, coloured and covered by the vista's buildings as `u` is.
+
+**The colours.** `ink.vistaDay` and `ink.vistaNight` in `theme.json`, each a whole object (a partial one is refused:
+the app does not merge it with the default's):
+
+| Key | What |
+|---|---|
+| `1`, `2`, `3`, `4` | The colours of the layer slots (`1` is required; give every slot your layers use) |
+| `sky` | Two colours, `[top, horizon]`: the sky's gradient above the layers |
+| `haze` | The colour the layers fade toward with distance |
+| `deep` | The depths below the lowest layer |
+| `lit` | A lit window |
+
+Every value is `#rrggbb`. Day and night are two palettes for the same drawing, never two drawings. Two art direction
+rules the check does not enforce, but the shipped themes keep: the day sky is a low-saturation overcast, and the
+night `lit` stays dimmer than the theme's flame (`ink.flame`, by default `px.f`) and is never red (red light belongs to the hall's
+beacon and petitions). The template's `workshop/theme.json` has a complete pair.
+
+### The sky
+
+Your vista may hang **bodies** in its sky (a moon, a planet, a sun: up to 3) and scatter **stars**. Both are optional
+and live in the `vista` sheet; the default vista has neither (the hive's sky is smog).
+
+- **A body.** A frame `sky <name>` (a name of `a`-`z`, `0`-`9` and `-`) in `vista.png`, at most 128 x 128 art pixels,
+  drawn in slots and transparency only (no `w`, `f` or `s`). Its colours are the vista inks' slots mixed halfway
+  toward the `haze`, day and night, so a body sits in the sky's mist. The building slots `1` to `4` are dark, so a
+  body in them is faint; for a moon that reads, give your vista inks an extra slot (`5`, `6`: any one character, in
+  both `vistaDay` and `vistaNight`) in a lighter colour and draw the body in it. Each mixed colour must be no
+  brighter than the ink's `lit` and never red; a brighter or red body is refused. The vista stays dark.
+- **Its anchor.** `meta.anchors["sky <name>"]`: `{ "x": 0.3, "up": 80, "az": 120, "el": 25 }`.
+  - `x` and `up` place it in the flat and 2.5D views, `up` art pixels above the horizon (a whole number, 0 to 512).
+    In the flat view its centre stands at `x` of the hall's width (-1 to 2; 0 the left edge, 1 the right). In 2.5D
+    `x` runs across the hall's width (clamped to 0 to 1), and the body is kept inside the view, under the header and
+    clear of the hall's roof: one too low for its place slides along the roof until it shows. The window glass in
+    front of a body takes its tint where no building covers it.
+  - `hours`, optional: `"day"` or `"night"`, the only hour the body shows (absent: both). A sun is `"day"`: at night it
+    is not drawn in any view, and the glass in front of it keeps its plain colour.
+  - `az` and `el` place it in the 3D view, fixed in the sky: `az` the compass bearing in degrees (0 north, the hall's
+    back wall; 90 east; 0 to 360), `el` degrees above the horizon (0 to 90). Under about 8 degrees a body sinks into
+    the haze: keep `el` above 10 for a body that shows whole.
+  - **One size in every view.** A body's pixel is the same angle in 3D in every world (`SKY_DEG`, 0.05 degrees): a
+    body 40 pixels wide covers as much of the hall's width at the 3D first view as it does in the flat view.
+- **Stars.** `meta.anchors.stars`: `{ "density": 0.002 }`, the share of the sky's 2x2 pixel cells that hold a star
+  (above 0, at most 0.004: sparse). A star is one pixel of the ink's `lit` mixed halfway toward the `haze`, by day
+  and by night, fixed in the sky (it pans with the world in 2D; in 3D it keeps its direction). Bodies are drawn over
+  the stars; the buildings over both.
+
+### Landmarks
+
+The 3D view extrudes your vista's layers into a field of towers. **Landmarks** are what stands out among them: 2 to 6
+buildings of your world (a cathedral, a reactor, a lighthouse), true 3D models carved from small views you draw. They
+are 3D only (the flat and 2.5D views already show your landmarks in the `mid` layer). Optional: a theme without them
+has none.
+
+**The sheet.** `vista39.png` + `vista39.json` in your theme's folder, with `vista39` in its `art`. Per landmark, frames
+named `<name> <view>` (a name of `a`-`z`, `0`-`9` and `-`):
+
+| View | Seen from | Required |
+|---|---|---|
+| `S` | the front (the side that faces the hall) | yes |
+| `E` | the right side (its left column is the front) | yes |
+| `N` | the back | no: `S` seen from behind |
+| `W` | the left side | no: `E` seen from behind |
+| `T` | above: the plan, the front at the bottom | no: no limit |
+
+- **The shape.** A cell of the model is solid where every view you drew has ink on its line of sight: the views are
+  cut out of a block, square-cornered (a visual hull). So a part stands only where all views agree: two towers in `S`
+  and one tower in `E` give two towers; a `T` plan cuts what the side views cannot (a cross plan, an octagon). Where
+  runs in `S` and in `E` cross at the same height, a block appears there: place parts so they do not cross.
+- **The sizes.** `S`, `N`, `E` and `W` share one height. `N` is as wide as `S`, `W` as wide as `E`, and `T` is as wide
+  as `S` and as tall as `E` is wide. At most 96 art pixels wide and 160 tall; at most 4 landmarks.
+- **The scale.** One pixel of a view is one row of a tower (about a thirty-second of the hall's half diagonal): a view
+  140 pixels tall stands about four times the hall's half diagonal above the smog sea. Most of its lower third is lost
+  in the fog.
+- **The characters.** The vista's: `1`, `2`, `3`, `4`, `w`, and `f` (a beacon, a lit sign; at most 1.5 % of a view's ink).
+  No `s`: a landmark is solid. `2` and `3` are shaded by the face they are on, as the
+  towers are (roofs in `4`, the sides in `3` and `2`); `1` is a dark trim, `4` a light ledge or ornament. Draw windows as
+  whole 2x2 cells on the even grid, counted from the bottom-left of the view: a few are lit at night.
+- **Where they stand.** The app places them round the hall, in name order, past the deep under the hall and clear of
+  the nearest towers, each turned so its `S` view faces the hall. You do not place them.
+- **Which landmarks show.** Your theme's own `vista39` always. Without one, a theme that shows the default vista shows
+  the default landmarks, and a theme with its own vista shows none (never another world's cathedral).
+- **With `"vista3d": "none"`** (a world with no ground) the landmarks stand in the void, closer to the hall (about 3.4
+  to 4.4 Rh, a wide one pushed out so it never stands between the eye and the hall). Up to 6 a world: from 4 on they
+  spread over the arc behind the hall, never in front of it.
+- **With `"vista3d": "terrain"`** the layers become a relief: each column of a layer's art a column of rock as tall as
+  its silhouette above `horizon`, on a ridge line that wanders round the hall (near, mid and far, each its own ring, the
+  further the coarser), a copy of the layer half a turn on standing lower behind it. The rock takes the art's slots row
+  by row from its top (the roofs lighter, the faces shaded by direction), `w` and `f` lit as the towers' windows, `s`
+  and holes under a column's top filled by the slot below. The landmarks stand on plateaus cut into the relief. The
+  tower contract (one span a row, gaps between towers) does not apply: draw the ridges joined. The first landmark (the
+  one behind the hall from the first view, the first by name) stands closer, about 3 Rh, so it shows in the default
+  frame.
+- **Extra slots.** A vista ink may have slots `5`, `6` and `7` (both `vistaDay` and `vistaNight`): the relief and the
+  landmarks draw them in their own colours; without them they show as slot `1`.
+
+### The hall's base
+
+In 3D the hall stands on a base made of your world, chosen by `plinth` in `theme.json`, and dressed by `crown`. The
+base is code, not art: it takes your vista's colours and your vista's own towers and relief.
+
+| `plinth` | The base |
+|---|---|
+| `bastion` | A gothic bastion: a corbelled cornice right under the floor, a band of tall lancets at the scale of the hall's windows, your vista's four tallest towers as its mass, flying buttresses on a foot that sinks into the smog |
+| `deck` | A megastructure deck: a dark deck and machine layer with ribs, your vista's towers as its corner piers and core, vertical trim strips in your vista's `lit` colour |
+| `crag` | A stepped crag: a voxel rock at the scale of the relief, narrowing toward the foot, in your relief's slots |
+| `station` | A station module: a hull, ribs, a keel and its spine, two truss arms with solar panels, a docking arm toward the nearest landmark, a red and a green nav light |
+
+`crown` names, any of them on any base: `pinnacles` (on the bastion's buttresses), `chimneys` (lit mouths),
+`turrets`, `braziers`, `ribs` (rib horns at the corners, and the bastion's band ribbed instead of its lancets),
+`blades` (thin lit blades), `antenna`, `aviation` (red aviation lights), `logo` (a sign box in a lit frame), `glyphs`,
+`lanterns`, `collar` (a crenellated ring), `bunker` (a poured concrete collar), `mast`, `roots`, `pylons` (striped
+lights), `thrusters`; and two that dress the base's faces: `pipes` and `struts`. A crown stands outside the floor and
+never rises above it (the hall is drawn over the world: anything higher in front of it would be painted over).
+
+The hall glows on its base and on the smog sheet under it, a little by day and more by night, in your vista's `lit`
+colour. `"seaGrid": true` draws a ground grid on the sea, lines every quarter of the hall's half diagonal, in slot `5`
+(slot `1` without it), from the base's edge outward in the fog.
+
 
 ### Gestures
 
@@ -387,7 +562,8 @@ It ends with exit code 0 only when there is none. Lines starting `warning:` name
 out (a `.js`, a file two folders deep, a file over 2 MiB), a missing `pack.json` or licence, and a frame this version
 of the app does not know (`is not a frame this version of the app knows: ignored`: a frame of a newer version, or a
 typo). They do not fail the check, but those files will not reach anyone who installs the pack, and those frames are
-not drawn by this version. The app says the same under Settings > Themes, on the pack's line.
+not drawn by this version. A vista adds one warning: a layer name this version does not know (ignored). The app says
+the same under Settings > Themes, on the pack's line.
 
 ---
 

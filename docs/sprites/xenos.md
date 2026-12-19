@@ -310,3 +310,15 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="shelf_archive-2"></a>`SHELF_ARCHIVE.2` | 16×32 | Archive shelf, 5 to 14 archived files. Source: `ui/art/mailbox.png` | <img src="xenos/SHELF_ARCHIVE.2.png" height="160"> |
 | <a id="shelf_archive-3"></a>`SHELF_ARCHIVE.3` | 16×32 | Archive shelf, 15 archived files or more: full, a sealed scroll laid on top. Source: `ui/art/mailbox.png` | <img src="xenos/SHELF_ARCHIVE.3.png" height="160"> |
 | <a id="mailbox-sealed"></a>`MAILBOX.sealed` | 10×16 | Mailbox with its red seal: conversations wait on you (the count rides above it as a tag). Source: `ui/art/mailbox.png` | <img src="xenos/MAILBOX.sealed.png" height="128"> |
+
+## Vista (outside the hall)
+
+| Sprite | Logical size | Notes | Image |
+|---|---|---|---|
+| <a id="vista-far"></a>`VISTA.far` | 208×60 | Vista, far layer: by day, then by night (windows shown lit); its row 100 sits on the horizon. Source: `ui/art/xenos/vista.png` | <img src="xenos/VISTA.far.png" height="160"> |
+| <a id="vista-mid"></a>`VISTA.mid` | 272×70 | Vista, mid layer: by day, then by night (windows shown lit); its row 110 sits on the horizon. Source: `ui/art/xenos/vista.png` | <img src="xenos/VISTA.mid.png" height="160"> |
+| <a id="vista-near"></a>`VISTA.near` | 336×80 | Vista, near layer: by day, then by night (windows shown lit); its row 124 sits on the horizon. Source: `ui/art/xenos/vista.png` | <img src="xenos/VISTA.near.png" height="160"> |
+| <a id="vista-low"></a>`VISTA.low` | 272×36 | Vista, low layer: by day, then by night (windows shown lit); its row 0 sits on the horizon. Source: `ui/art/xenos/vista.png` | <img src="xenos/VISTA.low.png" height="160"> |
+| <a id="vista39-monolith"></a>`VISTA39.monolith` | 11×59 | Landmark monolith (3D only): its views S, E, carved as a visual hull (T: the plan). Source: `ui/art/xenos/vista39.png` | <img src="xenos/VISTA39.monolith.png" height="160"> |
+| <a id="vista39-ringgate"></a>`VISTA39.ringgate` | 36×42 | Landmark ringgate (3D only): its views S, E, carved as a visual hull (T: the plan). Source: `ui/art/xenos/vista39.png` | <img src="xenos/VISTA39.ringgate.png" height="160"> |
+| <a id="vista39-spire"></a>`VISTA39.spire` | 15×76 | Landmark spire (3D only): its views S, E, T, carved as a visual hull (T: the plan). Source: `ui/art/xenos/vista39.png` | <img src="xenos/VISTA39.spire.png" height="160"> |

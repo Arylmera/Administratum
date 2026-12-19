@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import {
   BASE, MAPS, SCRIBE, ADEPT, MAGOS, WATCH, RES, ART,
-  FAMILIES39, OPT39, SCRIBE39, SCRIBE39_AT, ADEPT39, ADEPT39_AT, MAGOS39, MAGOS39_AT, SKULL39, SKULL39_AT, WATCH39, WATCH39_AT, MAILBOX39, MAILBOX39_AT, REQ39, checkComplete39, resolve39,
+  FAMILIES39, OPT39, VISTA, VISTA_LAYERS, loadAllArt, SCRIBE39, SCRIBE39_AT, ADEPT39, ADEPT39_AT, MAGOS39, MAGOS39_AT, SKULL39, SKULL39_AT, WATCH39, WATCH39_AT, MAILBOX39, MAILBOX39_AT, REQ39, checkComplete39, resolve39,
 } from './sprites.js';
-import { TIER_II } from './theme.js';
+import { TIER_II, THEMES, T, setTheme } from './theme.js';
+import { SIZES as VISTA_SIZES } from '../tools/vista_art/kit.mjs';
 
 // [width, height] in logical px of every sprite (the art is RES times that). The drawing code places them by these
 // sizes, so a redraw in ui/art/ keeps them unless the code moves too (design note: depth C).
@@ -120,4 +121,57 @@ assert.throws(() => checkComplete39('mailbox39', { frames: { MAILBOX: ['k'] }, a
     assert.equal(logged.length, 1, 'the themed attempt should log, the empty base attempt should not');
   } finally { console.error = realError; }
 }
+// The vista (spec 2026-12-19-vista-design.md): one whole sheet of layers, back to front. The base sheet carries all four
+// at the kit's sizes, each with a whole-number horizon row inside the frame, only layer chars (slots 1-4, w, clear).
+assert.deepEqual(VISTA_LAYERS, ['far', 'mid', 'near', 'low']);
+assert.deepEqual(Object.keys(ART.base.vista.frames).sort(), [...VISTA_LAYERS].sort(), 'ui/art/vista.json: the four layers');
+for (const l of VISTA_LAYERS) {
+  const rows = ART.base.vista.frames[l], [w, h] = VISTA_SIZES[l], hz = ART.base.vista.anchors[l]?.horizon;
+  assert.equal(rows.length, h, `vista ${l}: height`);
+  rows.forEach((r, j) => assert.equal(r.length, w, `vista ${l}: row ${j} width`));
+  assert.ok(Number.isInteger(hz) && hz >= 0 && hz < h, `vista ${l}: horizon ${hz} a whole row inside the frame`);
+  rows.forEach((r, j) => { const bad = r.replace(/[1234w.]/g, ''); assert.equal(bad, '', `vista ${l}: row ${j} has '${bad[0]}', not a layer char`); });
+}
+assert.ok(!FAMILIES39.includes('vista'), 'the vista is not a 39° family');
+// Which vista a theme shows (D18): its own (its folder's, else the folder it borrows) always; without one, the base's
+// where its windows are the base's (B-E today), none where its windows are its own (the plates). The sheet is whole:
+// one sheet's own rows, never a merge.
+await loadAllArt();
+const was = T.id, baseVista = ids => ids.forEach(id => {
+  setTheme(id);
+  assert.deepEqual(Object.keys(VISTA).sort(), [...VISTA_LAYERS].sort(), `${id}: the base vista`);
+  for (const l of VISTA_LAYERS) {
+    assert.equal(VISTA[l].rows, ART.base.vista.frames[l], `${id} ${l}: the base sheet's own rows`);
+    assert.equal(VISTA[l].horizon, ART.base.vista.anchors[l].horizon, `${id} ${l}: horizon`);
+  }
+});
+// by their windows: the base window's worlds fall back on the base vista, the others on none; a world's own vista
+// (its folder's, else the folder it borrows: artOf) always wins, whole (spec D18)
+const WITH = ['tier2', 'forge', 'xenos', 'night', 'contrast'], WITHOUT = ['cyber', 'orbital', 'corpo', 'rain', 'matrix', 'synth', 'tower', 'vault', 'darwin'];
+assert.deepEqual([...WITH, ...WITHOUT].sort(), Object.keys(THEMES).sort(), 'every theme is listed');
+const mineOf = id => ART.themed[id]?.vista ?? ART.themed[THEMES[id].artOf ?? id]?.vista;
+baseVista(WITH.filter(id => !mineOf(id)));
+for (const id of [...WITH, ...WITHOUT].filter(mineOf)) {
+  setTheme(id);
+  const v = mineOf(id);
+  assert.deepEqual(Object.keys(VISTA).sort(), Object.keys(v.frames).filter(l => VISTA_LAYERS.includes(l)).sort(), `${id}: its own vista's layers`);
+  for (const l of Object.keys(VISTA)) assert.equal(VISTA[l].rows, v.frames[l], `${id} ${l}: its own rows, never the base's`);
+}
+for (const id of WITHOUT.filter(id => !mineOf(id))) { setTheme(id); assert.equal(Object.keys(VISTA).length, 0, `${id}: own windows, no vista yet`); }
+{
+  const one = { frames: { far: ['11..', '1111'] }, anchors: { far: { horizon: 1 } }, tiles: {}, meta: {} };
+  const ownVista = id => {
+    setTheme(id);
+    assert.deepEqual(Object.keys(VISTA), ['far'], `${id}: its own vista, whole: only the frame it draws`);
+    assert.equal(VISTA.far.rows, one.frames.far, `${id}: its own rows`); assert.equal(VISTA.far.horizon, 1, `${id}: its own horizon`);
+  };
+  assert.equal(ART.themed.forge.walls?.frames.WINDOW, undefined, 'forge keeps the base window (the fixture needs it)');
+  // fixtures over the real art, each restored: a vista a world draws itself is put back as it was
+  const swap = (id, v) => { const was = ART.themed[id].vista; if (v) ART.themed[id].vista = v; else delete ART.themed[id].vista; return () => { if (was) ART.themed[id].vista = was; else delete ART.themed[id].vista; }; };
+  let back = swap('forge', one); // the base window and a vista of its own: its own wins, unmerged
+  try { ownVista('forge'); baseVista(['tier2']); } finally { back(); }
+  const gone = ['corpo', 'cyber'].map(id => swap(id)); back = swap('cyber', one); // its own window and its own vista: its own (cyber, and corpo through artOf)
+  try { for (const id of ['cyber', 'corpo']) ownVista(id); } finally { back(); gone.reverse().forEach(f => f()); }
+}
+setTheme(was);
 console.log('sprites ok');

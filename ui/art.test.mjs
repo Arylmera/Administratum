@@ -5,11 +5,11 @@ import { decodePng } from './png.js';
 import { loadSheet } from './art.js';
 import { BASE } from './theme.js';
 import { SCRIBE, SCRIBE_AT, ADEPT, ADEPT_AT, ADEPT39, ADEPT39_AT, marked, MAGOS, MAGOS_AT, MAGOS39, SCRIBE39, WATCH, WATCH_AT, PROP_AT, MAPS, SHEET_OF, ROOM, RES, ART, FAMILIES39 } from './sprites.js';
-import { THEMES, setTheme, t } from './theme.js';
+import { THEMES, setTheme, t, resolve } from './theme.js';
 import { BREAKOUT_SIZES, ENCLAVE_SIZES } from './layout.js';
 import { markOf, bodyOf, bodyOf39, liftOf } from './actors.js';
 import { catalog } from './spritecatalog.js';
-import { checkSheet } from './artcheck.js';
+import { checkSheet, checkVista, checkVista39, VISTA39_MAX } from './artcheck.js';
 import { loadAllArt } from './sprites.js';
 await loadAllArt(); // sprites.js loads the active theme's art only: these tests visit every world
 
@@ -73,11 +73,13 @@ const sheets = Object.fromEntries(await Promise.all(fs.readdirSync(new URL('./ar
   .map(async f => [f.slice(0, -5), await loadSheet(f.slice(0, -5))])));
 const owner = {};
 for (const [fam, sh] of Object.entries(sheets)) for (const n of Object.keys(sh.frames)) {
-  if (['scribe', 'adept', 'magos', 'watch', ...FAMILIES39].includes(fam) || fam.startsWith('room-')) continue; // characters (flat and 39°) and room tiles: named per family
+  if (['scribe', 'adept', 'magos', 'watch', 'vista', 'vista39', ...FAMILIES39].includes(fam) || fam.startsWith('room-')) continue; // characters (flat and 39°), the vista's layers and landmarks and room tiles: named per family
   assert.ok(!owner[n], `frame ${n} in both ${owner[n]} and ${fam}`); owner[n] = fam;
 }
 for (const n of Object.keys(MAPS)) assert.ok(SHEET_OF[n] && sheets[SHEET_OF[n]], `MAPS.${n} has no sheet`);
 assert.deepEqual(Object.keys(owner).sort(), Object.keys(MAPS).filter(n => SHEET_OF[n] !== 'scribe').sort(), 'every prop frame is a MAPS sprite');
+assert.ok(sheets.vista && Object.keys(sheets.vista.frames).length, 'ui/art/vista.json: the base vista loads');
+for (const n of Object.keys(sheets.vista.frames)) assert.ok(!(n in MAPS), `vista layer ${n} is not a MAPS sprite`);
 for (const fam of ['scribe', 'adept', 'watch']) for (const dir of ['down', 'up', 'right']) for (const i of [0, 1, 2]) assert.ok(sheets[fam].frames[`${dir} ${i}`], `${fam} ${dir} ${i}`);
 assert.deepEqual(SCRIBE_AT, { feet: { x: 8, y: 17 }, arm: { x: 14, y: 9 }, armL: { x: 0, y: 9 }, scroll: { x: 14, y: 8 }, 'glyph up': { x: 3, y: 4 }, 'glyph down': { x: 12.5, y: 3 }, rank: {} }); // the mechadendrites hang from under the hood; the agy mark on the back and the hood (agy.test.mjs)
 assert.deepEqual(ADEPT_AT, { feet: { x: 6, y: 14 }, 'glyph down': { x: 3, y: 7 }, 'glyph up': { x: 3.5, y: 7 }, rank: {} });
@@ -119,7 +121,124 @@ const dirs = fs.readdirSync(new URL('./art/', import.meta.url), { withFileTypes:
 for (const id of dirs) assert.ok(THEMES[id]?.art?.length, `ui/art/${id}/ is no theme's art (theme.art)`);
 for (const [id, fams] of Object.entries(ART.themed)) for (const [fam, sh] of Object.entries(fams)) {
   assert.ok(fs.existsSync(new URL(`./art/${id}/${fam}.png`, import.meta.url)), `${id}/${fam}.png`);
+  if (fam === 'vista' || fam === 'vista39') continue; // free sizes: checkVista, checkVista39, below
   assert.deepEqual(checkSheet(`${id}/${fam}`, sh, ART.base[fam]), [], `${id}/${fam}: frames of the default's at its size, anchors and fill rules of its shape (artcheck.js)`);
+}
+// The vista, strict (a shipped sheet's unknown layer is a problem): the base's with Ordo Administratum's inks, each
+// theme's own with its inks. The seam clause is vacuous on sound art: artcheck.test.mjs's cut fixtures prove it.
+{
+  const inks = id => { const k = resolve(THEMES[id]).ink; return { day: k.vistaDay, night: k.vistaNight }; };
+  assert.deepEqual(checkVista(ART.base.vista, inks('tier2')), [], 'the base vista (artcheck.js checkVista)');
+  for (const [id, fams] of Object.entries(ART.themed)) if (fams.vista) assert.deepEqual(checkVista(fams.vista, inks(id)), [], `${id}/vista (artcheck.js checkVista)`);
+  // the landmarks (vista39, spec D15, D21): strict, each world's with its inks; 2 to 6 a world (at most VISTA39_MAX.count is
+  // the pack's limit); every window a whole 2x2 cell on the even grid of its view (the 3D lit hash's cell, bottom up)
+  const sheets39 = [['tier2', ART.base.vista39], ...Object.entries(ART.themed).filter(([, f]) => f.vista39).map(([id, f]) => [id, f.vista39])];
+  assert.ok(Object.keys(ART.base.vista39.frames).length, 'ui/art/vista39.*: the base landmarks');
+  for (const [id, sh] of sheets39) {
+    assert.deepEqual(checkVista39(sh, inks(id)), [], `${id}/vista39 (artcheck.js checkVista39)`);
+    const n = new Set(Object.keys(sh.frames).map(f => f.split(' ')[0])).size;
+    assert.ok(n >= 2 && n <= VISTA39_MAX.count, `${id}/vista39: ${n} landmarks, 2 to ${VISTA39_MAX.count}`);
+    for (const [f, rows] of Object.entries(sh.frames)) for (let r = 0; r < rows.length; r++) for (let x = 0; x < rows[r].length; x++) {
+      if (rows[r][x] !== 'w') continue;
+      const z = rows.length - 1 - r, x0 = x & ~1, z0 = z & ~1, at = (a, b) => rows[rows.length - 1 - b]?.[a];
+      assert.ok(at(x0, z0) === 'w' && at(x0 + 1, z0) === 'w' && at(x0, z0 + 1) === 'w' && at(x0 + 1, z0 + 1) === 'w', `${id}/vista39 ${f}: the window at ${x}, row ${r} is a whole 2x2 cell on the even grid`);
+    }
+  }
+}
+// The 3D tower field's contract (vista3d.js: clear columns above the horizon split a layer into towers, a row's run is
+// one square tier), on every vista a world extrudes as towers (vista3d neither 'none' nor 'terrain', spec D12, D17, D21): far, mid and near keep columns
+// 0 and W-1 clear above the horizon (no tower cut by the seam), towers at least 2 clear columns apart, each standing on
+// one base, one span per row. Returns each layer's towers for the art direction below.
+const towersOf = (id, { frames, anchors }) => {
+  const out = {};
+  for (const n of ['far', 'mid', 'near']) {
+    const rows = frames[n].map(r => r.replace(/s/g, '.')), hz = anchors[n].horizon, W = rows[0].length; // the smoke is clear in 3D (vista3d.js)
+    const inked = x => rows.slice(0, hz).some(r => r[x] !== '.');
+    assert.ok(!inked(0) && !inked(W - 1), `${id} vista ${n}: columns 0 and ${W - 1} clear above the horizon (no tower cut by the seam)`);
+    const runs = [];
+    for (let x = 0; x < W; x++) if (inked(x)) { if (runs.length && runs.at(-1)[1] === x - 1) runs.at(-1)[1] = x; else runs.push([x, x]); }
+    runs.forEach(([a, b], i) => {
+      if (i) assert.ok(a - runs[i - 1][1] - 1 >= 2, `${id} vista ${n}: towers at x ${runs[i - 1][0]} and ${a} at least 2 clear columns apart`);
+      const solid = rows[hz - 1].slice(a, b + 1).replace(/^\.+|\.+$/g, '');
+      assert.ok(solid.length && !solid.includes('.'), `${id} vista ${n}: the tower at x ${a}..${b} stands on one base`);
+      const top = rows.findIndex(r => r.slice(a, b + 1) !== '.'.repeat(b - a + 1));
+      // one span per row: a row's tier in 3D is one square, so two spans side by side would fill to a slab
+      for (let y = top; y < hz; y++) assert.ok(!rows[y].slice(a, b + 1).replace(/^\.+|\.+$/g, '').includes('.'), `${id} vista ${n}: the tower at x ${a}..${b}, row ${y}: one span (join it by a ledge, or split it off by 2 clear columns)`);
+    });
+    out[n] = { rows, hz, runs };
+  }
+  return out;
+};
+for (const [id, fams] of Object.entries(ART.themed)) if (fams.vista && !['none', 'terrain'].includes(resolve(THEMES[id]).vista3d)) towersOf(id, fams.vista);
+// The relief's contract (vista3d.js terrainOf, spec D21, D24), on every vista a world extrudes as terrain: far, mid and
+// near each a ring of columns, a column as tall as its first inked row above the horizon. So: every inked texel
+// 4-connected to the horizon row (0 floating pixels: a stray texel stands as a whole column), the two seam columns
+// within 3 rows (the ring meets itself). A world whose relief is one continuous ring (UNBROKEN: Sunset Drive's range,
+// mesas and dunes, D24) also has no column clear above the horizon; the others leave gaps on purpose (Arcane Tower's
+// near rocks over the cloud sea, Darwin's coast). The smoke 's' is clear in 3D.
+const UNBROKEN = new Set(['synth']);
+const reliefOf = (id, { frames, anchors }) => {
+  for (const n of ['far', 'mid', 'near']) {
+    const rows = frames[n].map(r => r.replace(/s/g, '.')), hz = anchors[n].horizon, W = rows[0].length;
+    const ink = (x, y) => y >= 0 && y < hz && x >= 0 && x < W && rows[y][x] !== '.';
+    const height = x => { let y = 0; while (y < hz && rows[y][x] === '.') y++; return hz - y; };
+    if (UNBROKEN.has(id)) for (let x = 0; x < W; x++) assert.ok(height(x) > 0, `${id} vista ${n}: column ${x} clear above the horizon (a hole in the relief)`);
+    assert.ok(Math.abs(height(0) - height(W - 1)) <= 3, `${id} vista ${n}: the seam columns ${height(0)} and ${height(W - 1)} rows high`);
+    const seen = new Set(), todo = [];
+    for (let x = 0; x < W; x++) if (ink(x, hz - 1)) { seen.add((hz - 1) * W + x); todo.push([x, hz - 1]); }
+    while (todo.length) {
+      const [x, y] = todo.pop();
+      for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (ink(a, b) && !seen.has(b * W + a)) { seen.add(b * W + a); todo.push([a, b]); }
+    }
+    const loose = [];
+    for (let y = 0; y < hz; y++) for (let x = 0; x < W; x++) if (ink(x, y) && !seen.has(y * W + x)) loose.push(`${x},${y}`);
+    assert.equal(loose.length, 0, `${id} vista ${n}: ${loose.length} floating texels (not 4-connected to the horizon row), first ${loose.slice(0, 4).join(' ')}`);
+  }
+};
+const TERRAIN = Object.entries(ART.themed).filter(([id, fams]) => fams.vista && resolve(THEMES[id]).vista3d === 'terrain');
+assert.ok(TERRAIN.length >= 4 && [...UNBROKEN].every(id => TERRAIN.some(([t]) => t === id)), `the terrain worlds: ${TERRAIN.map(([id]) => id).join(', ')}`); // tower, vault, darwin, synth: never an empty set
+for (const [id, fams] of TERRAIN) reliefOf(id, fams.vista);
+// Every vista, extruded or not: each window ('w', any layer) a whole 2x2 cell on the even grid, the lit hash's cell in
+// the flat and 39° glass (vista.js layerImage) as in 3D.
+for (const [id, { frames }] of [['tier2', ART.base.vista], ...Object.entries(ART.themed).filter(([, f]) => f.vista).map(([id, f]) => [id, f.vista])]) {
+  for (const [n, rows] of Object.entries(frames)) rows.forEach((r, y) => [...r].forEach((k, x) => {
+    if (k !== 'w') return;
+    const x0 = x & ~1, y0 = y & ~1;
+    assert.ok(rows[y0][x0] === 'w' && rows[y0][x0 + 1] === 'w' && rows[y0 + 1]?.[x0] === 'w' && rows[y0 + 1]?.[x0 + 1] === 'w', `${id} vista ${n}: the window at ${x},${y} is a whole 2x2 cell on the even grid`);
+  }));
+}
+
+// The base vista's art direction (Ordo Administratum's hive city, spec 2026-12-19-vista-design.md D16): thin separate
+// spires, so the 3D view's tower field gets towers, not walls. Base only: other worlds' scenes need not be spires.
+{
+  const { frames, anchors } = ART.base.vista;
+  const MIN_RUNS = { far: 10, mid: 8, near: 5 }, spires = towersOf('tier2', ART.base.vista);
+  for (const [n, min] of Object.entries(MIN_RUNS)) {
+    const { rows, hz, runs } = spires[n];
+    assert.ok(runs.length >= min, `vista ${n}: ${runs.length} spires above the horizon, at least ${min}`);
+    for (const [a, b] of runs) {
+      const solid = rows[hz - 1].slice(a, b + 1).replace(/^\.+|\.+$/g, '');
+      const top = rows.findIndex(r => r.slice(a, b + 1) !== '.'.repeat(b - a + 1)), aspect = (hz - top) / solid.length;
+      assert.ok(aspect >= 3 && aspect <= 8, `vista ${n}: the spire at x ${a}..${b} is ${hz - top} rows over a ${solid.length} px base (aspect 1:${aspect.toFixed(1)}, want 1:3 to 1:8)`);
+    }
+  }
+  const chars = n => new Set(frames[n].join('').replace(/\./g, ''));
+  for (const n of ['far', 'low']) assert.deepEqual([...chars(n)].sort(), ['1', '2'], `vista ${n}: two shades, no window`);
+  for (const n of ['mid', 'near']) {
+    const c = chars(n), slots = [...c].filter(k => k !== 'w').length, rows = frames[n], hz = anchors[n].horizon;
+    assert.ok(c.has('w') && slots >= 3 && slots <= 4, `vista ${n}: 3-4 shades and windows`);
+    // the windows where the glass and the 3D towers show them (above the horizon), denser in each spire's lower third
+    const count = parts => { const s = parts.join(''); return [(s.match(/w/g) ?? []).length, s.replace(/\./g, '').length]; };
+    const [wAll, inkAll] = count(rows.slice(0, hz));
+    assert.ok(wAll / inkAll >= 0.04, `vista ${n}: ${(100 * wAll / inkAll).toFixed(1)} % of the ink above the horizon is windows, at least 4 %`);
+    let low = [0, 0], high = [0, 0];
+    for (const [a, b] of spires[n].runs) {
+      const top = rows.findIndex(r => r.slice(a, b + 1) !== '.'.repeat(b - a + 1)), cut = hz - Math.round((hz - top) / 3);
+      const l = count(rows.slice(cut, hz).map(r => r.slice(a, b + 1))), h = count(rows.slice(top, cut).map(r => r.slice(a, b + 1)));
+      low = [low[0] + l[0], low[1] + l[1]]; high = [high[0] + h[0], high[1] + h[1]];
+    }
+    assert.ok(low[0] / low[1] > high[0] / Math.max(1, high[1]), `vista ${n}: windows denser in the spires' lower third (${low[0]}/${low[1]}) than above (${high[0]}/${high[1]})`);
+  }
 }
 // The shell cog's turn (scene.js spinCog) is one set: a world that redraws one SHELL_COG frame redraws them all, so its
 // turn never mixes in the 40k cog's frames.
@@ -236,6 +355,29 @@ const LENT = ['HANGING_B', 'SHELF_B', 'ROOM.door_sanctum_half', 'ROOM.door_refec
 const listed = id => { setTheme(id); return new Set(catalog().map(e => e.id)); };
 for (const n of LENT) assert.ok(listed('tier2').has(n), `tier2 lists ${n}`);
 for (const id of ['cyber', 'corpo', 'orbital', 'tower', 'vault']) { const s = listed(id); for (const n of LENT) assert.ok(!s.has(n), `${id} omits ${n}`); }
+setTheme('tier2');
+
+// The vista rows come last in the catalogue (every earlier cell ref such as C12 keeps its row): one per layer, a day
+// and a night cell in the theme's vista inks; none for a world whose own windows have no vista.
+{
+  const ids = catalog().map(e => e.id), VL = ['far', 'mid', 'near', 'low'], LM = ['cathedral', 'habspire', 'manufactorum'];
+  assert.deepEqual(ids.slice(-7), [...VL.map(l => `VISTA.${l}`), ...LM.map(n => `VISTA39.${n}`)], 'tier2: the catalogue ends with the four vista rows, then the three landmarks');
+  assert.equal(ids.filter(i => i.startsWith('VISTA')).length, 7, 'tier2: no vista row before the end');
+  assert.deepEqual(ids.slice(0, 5), ['SCRIBE.high.down', 'SCRIBE.high.up', 'SCRIBE.high.right', 'SCRIBE.high.left', 'SCRIBE.standard.down'], 'tier2: the first rows are unchanged');
+  assert.equal(ids.at(-8), 'SCRIBE39.agy.novice', 'tier2: the last row before the vista is the Antigravity 39° scribe');
+  for (const e of catalog().filter(e => e.id.startsWith('VISTA39.'))) {
+    const n = e.id.slice(8), views = ['S', 'N', 'E', 'W', 'T'].map(v => ART.base.vista39.frames[`${n} ${v}`]).filter(Boolean);
+    assert.deepEqual(e.cells.map(c => c.rows), views, `${e.id}: the base landmark's drawn views, in order`);
+  }
+  const ink = resolve(THEMES.tier2).ink;
+  for (const e of catalog().filter(e => e.id.startsWith('VISTA.'))) {
+    assert.equal(e.cells.length, 2, `${e.id}: a day and a night cell`);
+    assert.equal(e.cells[0].rows, ART.base.vista.frames[e.id.slice(6)], `${e.id}: the base layer's rows`);
+    for (const [c, k] of [[e.cells[0], ink.vistaDay], [e.cells[1], ink.vistaNight]]) for (const s of ['1', '2', '3', '4']) assert.equal(c.over[s], k[s], `${e.id}: slot ${s}`);
+  }
+  const keep = ART.themed.vault.vista; delete ART.themed.vault.vista; // a fixture, restored: own windows, no vista
+  try { assert.ok(![...listed('vault')].some(i => i.startsWith('VISTA.')), 'vault: no vista rows'); } finally { if (keep) ART.themed.vault.vista = keep; }
+}
 setTheme('tier2');
 
 // The Hall of Honours plaque (tools/honours_art.mjs): one design per world, each drawn from scratch: its silhouette

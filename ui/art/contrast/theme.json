@@ -2,7 +2,9 @@
   "format": 1,
   "name": "Ordo Hereticus",
   "world": "w40k",
-  "art": ["breakout", "roomcog", "cimain"],
+  "plinth": "bastion",
+  "crown": ["braziers"],
+  "art": ["breakout", "roomcog", "cimain", "vista", "vista39"],
   "px": {
     "1": "#3a3a3e",
     "2": "#0a0a0c",
@@ -43,7 +45,9 @@
     "screenDim": "#e08a20",
     "screenMark": "#a04a10",
     "screenFlicker": "rgba(58,26,0,.55)",
-    "screenOff": "#7a3a10"
+    "screenOff": "#7a3a10",
+    "vistaDay": { "1": "#191617", "2": "#252022", "3": "#352e2c", "4": "#433a37", "sky": ["#1c1718", "#4a3226"], "haze": "#3e3330", "deep": "#0e0b0b", "lit": "#c8863a" },
+    "vistaNight": { "1": "#060505", "2": "#0b0909", "3": "#120f0e", "4": "#181413", "sky": ["#030303", "#120c09"], "haze": "#171312", "deep": "#020202", "lit": "#a8682a" }
   },
   "light": {
     "amber": "rgba(255,150,40,.36)",

@@ -11,6 +11,8 @@ import { MAPS, PROP_AT, ROOM, RES } from './sprites.js';
 import { sheetOf, build39 } from './faces.js';
 import { aoBands } from './depth.js';
 import { T, rgb, blendInto } from './theme.js';
+import { vistaOn, coverAt, glassOver, skyBodyAt, windowInk, glassOf } from './vista.js';
+import { SKY } from './sprites.js';
 
 export const SLAB_Z = 8; // a cutaway inner wall: 4 logical px, walls down (the rooms behind stay in view)
 export const JAMB_UP = (SLAB_Z + 4) / 2; // a doorway jamb's top, logical px over the floor (wingPlan): a room's sign stands on it (overlay.js)
@@ -254,7 +256,8 @@ export function outerWalls(hall) {
 
 // The hall's static part built into buf (an IsoBuf, or anything with its box, decal, bill and put: the 3D view's
 // voxels, hall3d.js): the room's surfaces, the windows on the north wall, every prop where placeProps puts it.
-// -> { plan, ids: the props' ids (outlined), feet: the standing props' footprints and tops z1 (contact shadows) }
+// -> { plan, ids: the props' ids (outlined), feet: the standing props' footprints and tops z1 (contact shadows), placed: each
+// window ({ name: 'window', foot }) and prop as placed, with its ids (hall3d.js wallsOf) }
 export function buildHallInto(buf, hall, adapt = s => s, adaptProps = ps => ps) { // adapt, adaptProps: a surface, the props, as this view builds them (hall3d.js)
   const plan = roomPlan(hall), Z = plan.Z;
   for (const s of plan.surfaces.map(adapt)) {
@@ -270,17 +273,22 @@ export function buildHallInto(buf, hall, adapt = s => s, adaptProps = ps => ps) 
   // what hangs on the north wall: the windows (glass recoloured by day/night when painted); then every prop where
   // placeProps puts it: decals or face sheets on a wall plane, face sheets built in 3D or upright frames on the floor
   const art = wallArt();
-  for (const x of propsOf(hall).windows) buf.decal(art.win, 'v', 0, fx(x + art.winDx), 2 * (WALL - WIN_Y) - 1, ID.window);
+  const placed = []; // what was put where, for the 3D view (hall3d.js wallsOf): each window's columns, each prop with its ids
+  for (const x of propsOf(hall).windows) {
+    const u0 = fx(x + art.winDx);
+    buf.decal(art.win, 'v', 0, u0, 2 * (WALL - WIN_Y) - 1, ID.window);
+    placed.push({ name: 'window', on: 'wall', foot: { u0, u1: u0 + art.win[0].length, v0: 0, v1: 1 }, ids: [ID.window] });
+  }
   let id = ID.prop;
   const ids = new Set(), feet = [];
   for (const p of adaptProps(placeProps(hall))) {
-    if (p.on === 'wall' && !p.sheet) { buf.decal(p.map, 'v', p.v0, p.u0, p.z1 - 1, ID.decal); continue; }
+    if (p.on === 'wall' && !p.sheet) { buf.decal(p.map, 'v', p.v0, p.u0, p.z1 - 1, ID.decal); placed.push({ ...p, ids: [ID.decal] }); continue; }
     const b = p.z0 ? lift(buf, p.z0) : buf;
-    if (p.sheet) { build39(b, p.sheet, p.u0, p.v0, id); ids.add(id).add(id + 1); id += 2; }
-    else { b.bill(p.map, p.u0 + (p.map[0].length >> 1), p.v0, 0, id); ids.add(id++); }
+    if (p.sheet) { build39(b, p.sheet, p.u0, p.v0, id); ids.add(id).add(id + 1); placed.push({ ...p, ids: [id, id + 1] }); id += 2; }
+    else { b.bill(p.map, p.u0 + (p.map[0].length >> 1), p.v0, 0, id); ids.add(id); placed.push({ ...p, ids: [id] }); id++; }
     if (p.on === 'floor' && !p.z0 && STANDING.has(p.name)) feet.push({ ...p.foot, z1: p.z1, name: p.name }); // z1, name: its top, what it is (hall3d.js: a nap on a bench)
   }
-  return { plan, ids, feet };
+  return { plan, ids, feet, placed };
 }
 
 // The z-buffer of the hall (pure: no DOM) and its shading per pixel (0..0.8, the shadow colour's alpha).
@@ -326,14 +334,38 @@ export function renderHall39(hall, day = true) {
   return { buf, shade, w, h, ox: bx, oy: by, anchors };
 }
 
+// The vista behind the 39° glass (vista.js): 1 on a window's 'u' / 'v' pixel where mid or near is opaque at its point
+// in the wall's plane (px u, py down from the wall top), the plane the flat view samples; all 0 with no vista shown.
+// 2 where no building is and a sky body is (vista.js skyBodyAt, the whole hall's wall W art px wide).
+// glassPasses counts the calls (each allocates the buffer's size): buildHall39 makes none with no vista (the tests).
+export const glassPasses = { n: 0 };
+export function glassIn39(buf, W = 0) {
+  glassPasses.n++;
+  const out = new Uint8Array(buf.ch.length);
+  if (!vistaOn()) return out;
+  const W3 = buf.world, sky = SKY.bodies.length > 0;
+  for (let i = 0; i < out.length; i++) {
+    const c = buf.ch[i];
+    if (buf.id[i] !== ID.window || !glassOf(c)) continue;
+    const px = W3[3 * i], py = 2 * WALL - 1 - W3[3 * i + 2];
+    if (coverAt(px, py)) out[i] = 1;
+    else if (sky && skyBodyAt(px, py, W) >= 0) out[i] = 2;
+  }
+  return out;
+}
+
 // The 39° hall as a canvas (art px, RES per logical px), the art-px offset of the world origin on it, and the anchors
 // of what the dynamic layer draws into it (world coords): doors [{ name, tex, u0, u1, v0, v1, z0, z1 }] (each
 // doorway's leaves). Painted in
-// the theme's px colours, the shading blended in; the windows' glass in the day or night colours (T.ink.window*).
+// the theme's px colours, the shading blended in; the windows' glass in the day or night colours (T.ink.window*), its
+// pixels with a building of the vista behind them (glassIn39) in the darker shade, before a sky body toward its colour
+// (vista.js glassOver).
 export function buildHall39(hall, day = true) {
   const { buf, shade, ox, oy, anchors } = renderHall39(hall, day);
-  const pal = { ...T.px }, win = { ...T.px, ...(day ? T.ink.windowDay : T.ink.windowNight) }, RGB = new Map(), GLASS = new Map();
+  const pal = { ...T.px }, win = { ...T.px, ...windowInk(day) }, RGB = new Map(), GLASS = new Map(), DARK = new Map();
   const colour = (c, glass) => { const m = glass ? GLASS : RGB; let v = m.get(c); if (!v) m.set(c, v = rgb((glass ? win : pal)[c] ?? '#000000')); return v; };
+  const behind = vistaOn() ? glassIn39(buf, RES * hall.w) : null, over = behind?.some(f => f) ? glassOver(day) : null; // no vista: no pass
+  const dark = (c, k) => { const o = k === 2 ? (c === 'u' ? 'Q' : 'R') : c.toUpperCase(); let v = DARK.get(o); if (!v) DARK.set(o, v = rgb(over[o])); return v; };
   const shadow = T.light.shadow.split(',').map(Number);
   const cv = document.createElement('canvas');
   cv.width = buf.w; cv.height = buf.h;
@@ -341,7 +373,7 @@ export function buildHall39(hall, day = true) {
   for (let i = 0; i < buf.ch.length; i++) {
     const c = buf.ch[i];
     if (c === '.' || !pal[c]) continue;
-    blendInto(D, i, colour(c, buf.id[i] === ID.window), shade[i], shadow);
+    blendInto(D, i, over && behind[i] ? dark(glassOf(c), behind[i]) : colour(c, buf.id[i] === ID.window), shade[i], shadow);
   }
   g.putImageData(img, 0, 0);
   return { canvas: cv, ox, oy, anchors, ids: buf.id };

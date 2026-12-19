@@ -2,6 +2,8 @@
   "format": 1,
   "name": "Darwin",
   "world": "darwin",
+  "plinth": "crag",
+  "crown": ["struts", "roots"],
   "art": [
     "scribe",
     "adept",
@@ -33,8 +35,11 @@
     "lift",
     "enclave",
     "roomcog",
-    "cimain"
+    "cimain",
+    "vista",
+    "vista39"
   ],
+  "vista3d": "terrain",
   "px": {
     "0": "#6c7a52",
     "1": "#6a4428",
@@ -180,6 +185,10 @@
       "c": "#1a2c1e",
       "C": "#0c160e"
     },
+    "windowVistaDay": { "u": "#3c312c", "h": "#4a3c31", "g": "#5c4936", "x": "#26241e", "v": "#1c2018", "c": "#20261c", "C": "#151912" },
+    "windowVistaNight": { "u": "#0e0c0c", "h": "#14110f", "g": "#1c1815", "x": "#0a0a09", "v": "#0b0d0a", "c": "#0d100c", "C": "#070807" },
+    "vistaDay": { "1": "#151711", "2": "#1d2118", "3": "#282d21", "4": "#3a3a2c", "5": "#8a7a5c", "6": "#4e4636", "sky": ["#1f1b1d", "#4a3a2e"], "haze": "#3c3530", "deep": "#0e0f0c", "lit": "#c07c3a" },
+    "vistaNight": { "1": "#070807", "2": "#0b0d0a", "3": "#10130e", "4": "#171a13", "5": "#3c3a30", "6": "#22211b", "sky": ["#030304", "#0e0c0c"], "haze": "#191714", "deep": "#020202", "lit": "#7e5228" },
     "backdrop": "#1a120c",
     "backdropLit": "#2a1e14",
     "backdropEdge": "#241810",

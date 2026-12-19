@@ -42,12 +42,57 @@ const flat = (o, pre = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof
 for (const id of Object.keys(THEMES)) {
   const t = resolve(THEMES[id]);
   for (const c of chars) assert.match(t.px[c], COLOR, `${id}: px '${c}'`);
-  assert.deepEqual(Object.keys(t.ink).sort(), Object.keys(tier.ink).sort(), `${id}: ink keys`);
+  // the base's ink keys, plus the optional ones with no base value (vista.js windowInk: a scene-painting window's glass
+  // under the vista), whose slots are the window's own
+  const OPTIONAL_INK = { windowVistaDay: 'windowDay', windowVistaNight: 'windowNight' };
+  assert.deepEqual(Object.keys(t.ink).filter(k => !(k in OPTIONAL_INK) && k !== 'windowVistaGlass').sort(), Object.keys(tier.ink).sort(), `${id}: ink keys`);
+  for (const [k, of] of Object.entries(OPTIONAL_INK)) for (const s of Object.keys(t.ink[k] ?? {})) assert.ok(s in t.ink[of], `${id}: ink.${k}.${s} is a slot of ink.${of}`);
   assert.deepEqual(Object.keys(t.light).sort(), Object.keys(tier.light).sort(), `${id}: light keys`);
-  for (const [k, v] of flat(t.ink)) assert.match(v, COLOR, `${id}: ink.${k}`);
+  for (const [k, v] of flat({ ...t.ink, windowVistaGlass: undefined })) if (v !== undefined) assert.match(v, COLOR, `${id}: ink.${k}`);
+  if (t.ink.windowVistaGlass !== undefined) assert.match(t.ink.windowVistaGlass, /^[^.uv\s]+$/, `${id}: ink.windowVistaGlass, the window's scene chars`);
   for (const [k, v] of Object.entries(t.light)) assert.match(v, k === 'night' || k === 'beam' || k === 'shadow' ? RGB : COLOR, `${id}: light.${k}`);
   assert.ok(t.sash.length >= 1 && t.sash.every(c => COLOR.test(c)), `${id}: sash`);
   for (const r of ['high', 'standard', 'novice']) for (const [k, v] of [...flat(t.rank[r].robe), ...flat(t.rank[r].adept)]) assert.match(v, COLOR, `${id}: rank ${r} ${k}`);
+}
+
+// The vista inks: four slots, a two-colour sky, haze, deep and lit, all #rrggbb, in every theme. The spec's
+// restraint rule: no red light (day and night), and at night lit windows dimmer than the hall's flame.
+const VISTA_KEYS = ['1', '2', '3', '4', 'deep', 'haze', 'lit', 'sky'];
+const HEX = /^#[0-9a-f]{6}$/;
+const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const luma = h => { const [r, g, b] = rgbOf(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+assert.equal(tier.ink.vistaDay.lit, '#c4974f');
+assert.deepEqual(tier.ink.vistaNight.sky, ['#030407', '#0b0d13']);
+// No theme's flame is outshone since the darker inks (2026-12-19; Night was the exception before). Kept exact, so
+// a theme that newly breaks the rule turns this red.
+const OUTSHINE = new Set(), outshine = new Set();
+for (const id of Object.keys(THEMES)) {
+  const t = resolve(THEMES[id]);
+  for (const v of ['vistaDay', 'vistaNight']) {
+    const ink = t.ink[v];
+    // the eight keys, plus the extra slots a sky body may use (5-9, docs/theme-packs.md "The sky"), the same by day and night
+    const keys = Object.keys(ink), extra = keys.filter(k => !VISTA_KEYS.includes(k)).sort();
+    for (const k of VISTA_KEYS) assert.ok(keys.includes(k), `${id}: ink.${v}.${k}`);
+    for (const k of extra) assert.match(k, /^[5-9]$/, `${id}: ink.${v}.${k}: an extra key is a slot 5-9`);
+    assert.deepEqual(extra, Object.keys(t.ink.vistaDay).filter(k => !VISTA_KEYS.includes(k)).sort(), `${id}: ink.${v} has the same extra slots as vistaDay`);
+    assert.ok(Array.isArray(ink.sky) && ink.sky.length === 2, `${id}: ink.${v}.sky is a pair`);
+    for (const [k, c] of flat(ink)) assert.match(c, HEX, `${id}: ink.${v}.${k}`);
+    const [r, g] = rgbOf(ink.lit);
+    assert.ok(g >= 0.55 * r, `${id}: ink.${v}.lit ${ink.lit} is not red`);
+    if (v === 'vistaNight' && luma(ink.lit) >= luma(t.ink.flame)) outshine.add(id);
+  }
+}
+assert.deepEqual([...outshine].sort(), [...OUTSHINE].sort(), 'at night a lit vista window is dimmer than the theme\'s flame (but the known phase 2 themes)');
+assert.ok(luma(tier.ink.vistaNight.lit) < luma(tier.ink.flame), 'Ordo Administratum: lit dimmer than its flame');
+// The smog a step lighter than the towers (spec D13): the 3D fog goes toward the haze, so a haze darker than the towers'
+// lit faces (slot 3) sinks the far towers into black at night. Resolved inks: a style's bands could push it back under.
+{
+  const ids = Object.keys(THEMES);
+  assert.ok(ids.length >= 5, 'the haze rule walks the shipped themes');
+  for (const id of ids) for (const v of ['vistaDay', 'vistaNight']) {
+    const ink = resolve(THEMES[id]).ink[v];
+    assert.ok(luma(ink.haze) > luma(ink[3]), `${id}: ink.${v}.haze ${ink.haze} lighter than slot 3 ${ink[3]}`);
+  }
 }
 
 // Switching: the T objects stay, their colours change, listeners and themed() follow; unknown ids fall back.
@@ -293,4 +338,17 @@ setTheme('tier2');
     assert.notEqual(own.prefs.cat.status, TEXT.prefs.cat.status, `${id}: its own Status tab`);
   }
 }
+// vista3d (spec D17) rides from the theme to T: "none" for a world with no city, unset elsewhere (the reader's default)
+defineTheme({ id: 'test-void', name: 'Void', vista3d: 'none' });
+assert.equal(resolve(THEMES['test-void']).vista3d, 'none');
+setTheme('test-void');
+assert.equal(T.vista3d, 'none', 'T carries the vista3d of the theme');
+setTheme('tier2');
+assert.equal(T.vista3d, undefined, 'and drops it on a theme without one');
+// an optional ink with no base value (ink.windowVistaDay) leaves with the theme that set it: the next theme never
+// inherits another world's glass
+THEMES['test-glass'] = { ...THEMES.forge, id: 'test-glass', art: [], ink: { ...THEMES.forge.ink, windowVistaDay: { u: '#101010' } } };
+setTheme('test-glass'); assert.equal(T.ink.windowVistaDay?.u, '#101010', 'the theme sets its glass');
+setTheme('tier2'); assert.equal(T.ink.windowVistaDay, undefined, 'and the next theme drops it');
+delete THEMES['test-glass'];
 console.log('theme ok');

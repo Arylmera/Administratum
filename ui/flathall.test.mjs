@@ -27,6 +27,8 @@ await import('./themes.js');
 await (await import('./sprites.js')).loadAllArt(); // sprites.js loads the active theme's art only: this test visits every world
 const { drawStatic } = await import('./scene.js');
 const { hallOf } = await import('./layout.js');
+const { settings } = await import('./settings.js');
+settings.backdrop = 'plates'; // Plates is today's art: every hash below was recorded before the vista (R2), never re-recorded
 
 const FLAT = {
   'tier2 0 day': '747cfb794d78', 'tier2 0 night': 'c71f37b4d0dd', 'tier2 2 day': '9f0cf5476c55', 'tier2 2 night': '524da56e2c87',
@@ -86,6 +88,36 @@ for (const k in FLAT) assert.equal(got[k], FLAT[k], `${k}: the flat background c
 for (const k in FLAT_WING) assert.equal(got[k], FLAT_WING[k], `${k}: the west wing's background changed`);
 for (const k in FLAT_ROOMS) assert.equal(got[k], FLAT_ROOMS[k], `${k}: the rooms plan's background changed`);
 assert.equal(new Set(Object.values(got)).size, 14, 'each hall, theme and light draws differently');
+
+// The vista through the windows (vista.js glassMap, spec R3): under Vista, tier2's glass shows the city's silhouette,
+// in the base hall, the translated one beside a west wing, and the mirror hall; the vault (its own windows, no vista)
+// draws exactly its Plates art. Recorded 2026-12-19 on the Administratum art (phase 2), seen by the worker in the flat
+// view, day and night; the user's check is still pending.
+const FLAT_VISTA = {
+  'tier2 0 day': 'e26e47b5417e', 'tier2 0 night': 'a409f29d8e38', 'tier2 2 day': 'f19a5f9d5784', 'tier2 2 night': '2cde900574c2',
+  'tier2 wing': 'a65bee7587ee', 'tier2 rooms day': 'c097af24644a',
+};
+{
+  const vgot = {}, draw = (k, ...a) => { const cv = fakeCanvas(); drawStatic(cv.getContext('2d'), ...a); vgot[k] = sha(cv.log.join('\n')); };
+  settings.backdrop = 'vista';
+  // the vault with its own vista taken off (a fixture, restored): own windows and no vista draw the Plates art
+  const { ART } = await import('./sprites.js'), keep = ART.themed.vault.vista;
+  delete ART.themed.vault.vista;
+  try { for (const id of ['tier2', 'vault']) {
+    setTheme(id);
+    for (const bays of [0, 2]) for (const day of [true, false]) draw(`${id} ${bays} ${day ? 'day' : 'night'}`, day, hallOf(bays));
+    draw(`${id} wing`, true, hallOf(4, undefined, WING));
+    setHallPlan('rooms'); draw(`${id} rooms day`, true, hallOf(0), CELLS); setHallPlan('open');
+  } } finally { if (keep) ART.themed.vault.vista = keep; }
+  settings.backdrop = 'plates';
+  if (process.env.RECORD) console.log(vgot);
+  for (const k in FLAT_VISTA) assert.equal(vgot[k], FLAT_VISTA[k], `${k}: the vista's flat background changed`);
+  for (const k in vgot) {
+    if (k.startsWith('tier2')) assert.notEqual(vgot[k], got[k], `${k}: the vista shows in tier2's glass`);
+    else assert.equal(vgot[k], got[k], `${k}: no vista, the Plates art`);
+  }
+  assert.equal(Object.keys(vgot).length, 12, 'every case drawn');
+}
 
 // The wing reflows (Cast.resized): whoever stands in a room moves by the rows its room moved; its room gone (or the
 // whole wing), at that room's door, hall side; the scriptorium's actors move with the wing's width.

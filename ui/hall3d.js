@@ -10,14 +10,18 @@
 //               rooms' fences (scene39.js fenceItems) as low walls of that height too, their rail frame stretched up,
 //               in their room's colour, a gap at each gate; the rooms plan's open cells unwalled, as in the plan
 //               (their walks cross them anywhere), unless Settings > Hall plan, Low walls: then a doorway mid-side
-//   cutaway     four walls: the 39° view's north and west ones (with their windows and what hangs on them) and a south
-//               and an east one (isohall.js outerWalls, the gate's opening cut in the south one); each hidden while
-//               the camera is on its outer side, so the hall is never seen through a wall
+//   cutaway     four walls: the 39° view's north and west ones and a south and an east one (isohall.js outerWalls, the
+//               gate's opening cut in the south one), all four dressed with the north wall's windows and hangings
+//               (wallsOf); each hidden with what it carries while the camera is on its outer side, so the hall is never
+//               seen through a wall
 //   light       a sun and the sky by day; by night the moon and every flame (the art's 'bill' parts) as a point light
 //   the floor  its art (no voxels: RoomBuf), the rooms' floors, names and rugs (scene.js) on one texture, lit as the voxels;
 //               the Suzerains' daises on it too; their links cables of voxels (cableInto), a glowing bead running on them
+//   backdrop   Settings > Backdrop: Plates clears to the theme's backdrop colour; Vista draws the world outside under
+//               the hall (makeBackdrop3D, vista3d.js): the sky, a smog sea far under the floor, a field of towers
+//               extruded from the layer art in fog, smog sheets, and the base the hall stands on
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again; a click picks an actor (actorAt).
-import { VoxBuf, carve, seated, seatOf, meshOf, halfOf, standOff, benchUnder, reliefOf, cableInto, FIG, DEPTH, TILT } from './vox3d.js';
+import { VoxBuf, vkey, carve, seated, seatOf, meshOf, halfOf, standOff, benchUnder, reliefOf, cableInto, FIG, DEPTH, TILT } from './vox3d.js';
 import { buildHallInto, placeProps, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z } from './isohall.js';
 import { placeOf, FRONT_GAP } from './scene39.js';
 import { build39 } from './faces.js';
@@ -25,13 +29,15 @@ import { WALL, zonesOf, wingZones } from './layout.js';
 import { RES } from './sprites.js';
 import { VS39 } from './iso.js';
 import { T, rgb } from './theme.js';
-import { SCRIBE39, ADEPT39, WATCH39, MAPS, MAGOS, MAGOS_AT, MAGOS39, MAGOS39_AT } from './sprites.js';
+import { SCRIBE39, ADEPT39, WATCH39, MAPS, MAGOS, MAGOS_AT, MAGOS39, MAGOS39_AT, VISTA, VISTA39, SKY } from './sprites.js';
 import { rankOf } from './ranks.js';
 import { bodyOf39 } from './actors.js';
 import * as S from './scene.js';
 import { settings } from './settings.js';
+import { vistaOn, windowInk } from './vista.js';
+import { FIELD, texelOf, centreOf, seaOf, vistaEye, innerOf, inksAt, codesOf, slotsOf, boxesOf, baseOf, plinthOf, crownsOf, BASE, glowAt, SEA_GRID, seaGridOf, terrainOf, cityOf, fieldOf, landmarksOf, landBoxesOf, clearOf, skyOf, starAt, SKY_N } from './vista3d.js';
 
-const MAXL = 64;
+const MAXL = 96; // the lights a frame sends (lp, lc: 2 x 96 vec3, under WebGL2's 224 fragment uniform vectors): a desk has two (its flame, its slate)
 const WALL_Z = () => 2 * WALL; // isohall.js roomPlan Z: the walls' height (art px)
 const FOV = 0.7; // the camera's vertical field of view (rad)
 const ADEPT_FIG = 1.1; // an adept's scale (vox3d.js FIG the scribes'): at FIG it stood a barrel over its console
@@ -39,20 +45,25 @@ const ADEPT_FIG = 1.1; // an adept's scale (vox3d.js FIG the scribes'): at FIG i
 // art's last LAP rows are its legs (the 39° view lifts the art 4 px over the floor: the row over them on a seat 12
 // high); SEAT: a throne with no seat under him (seatOf null), as the base art's
 const SEAT_V = 14, LAP = 8, SEAT = { seat: 12, front: SEAT_V };
-// The light on a surface (its colour vc, normal vn, world point wp) for the voxels and the floor alike: the sun and the
-// sky by day, the moon and every flame (lp, nl of them) by night. kind: 0 plain, 1 glows, 2 a window pane.
-const LIGHT = `uniform vec3 sun; uniform float night; uniform int nl; uniform vec3 lp[${MAXL}];
+// The light on a surface (its colour vc, normal vn, world point wp) for the voxels and the floor alike (hallLight: the
+// uniforms' values): by day the sun and the sky, the sky's part tinted by the world (skyT); by night the ambient (amb,
+// the world's night haze) and every light (lp, nl of them: a flame, a screen) in its own colour (lc), a figure's (fig
+// 1) light never under its ambient and fill (a floor, not an addition: a lamp-lit scribe as before, an unlit one
+// never black). kind: 0 plain, 1 glows, 2 a window pane.
+const LIGHT = `uniform vec3 sun; uniform vec3 skyT; uniform float night; uniform vec3 amb; uniform vec3 fill; uniform float fig;
+uniform int nl; uniform vec3 lp[${MAXL}]; uniform vec3 lc[${MAXL}];
 vec3 lit(vec3 vc, vec3 vn, vec3 wp, float kind) {
   float d = max(dot(vn, sun), 0.0), sky = 0.5 + 0.5 * vn.y;
-  vec3 day = vc * (0.42 * sky + 0.30 + 0.55 * d);
+  vec3 day = vc * (skyT * (0.42 * sky + 0.30) + 0.55 * d);
   if (kind > 1.5) day = vc * 1.3; // a window pane, lit from outside
   if (night <= 0.0) return day;
-  vec3 L = vec3(0.05, 0.06, 0.10) * (0.6 + 0.4 * sky); // moonlight
+  vec3 a = amb * (0.6 + 0.4 * sky), L = a;
   for (int i = 0; i < ${MAXL}; i++) {
     if (i >= nl) break;
     vec3 r = lp[i] - wp; float dist = length(r);
-    L += vec3(1.0, 0.62, 0.30) * (0.25 + 0.75 * max(dot(vn, r / dist), 0.0)) * 0.9 / (1.0 + dist * dist / 500.0);
+    L += lc[i] * (0.25 + 0.75 * max(dot(vn, r / dist), 0.0)) * 0.9 / (1.0 + dist * dist / 500.0);
   }
+  if (fig > 0.5) L = max(L, a + fill); // a figure: never darker than its fill, no brighter where a lamp lights it
   vec3 dark = kind > 1.5 ? vc * 0.22 + vc * L : kind > 0.5 ? vc * 1.25 : vc * L;
   return mix(day, dark, night);
 }`;
@@ -96,6 +107,138 @@ void main() {
   vec4 c = texture(tex, uv); if (c.a < 0.5) discard; // outside the hall's floor
   o = vec4(lit(c.rgb, vec3(0.0, 1.0, 0.0), wp, 0.0), 1.0);
 }`;
+// The vista (vista3d.js): two small unlit programs. VISTA: 0 the sky, a full-screen triangle, the view ray rebuilt from
+// the camera's basis (any pitch): over level sky[1] up to sky[0], the haze on its lowest 0.10 of sine elevation, under
+// level the haze; in the sky the stars and the bodies (vista3d.js skyOf: each on the plane tangent at its direction,
+// SKY_DEG a px), both fading into the sky under smoothstep(0, 0.14) of sine elevation (some 8°), then the haze band
+// over them; 1 the smog sea, a quad in vista space (y = 0), the haze darkened toward deep in the abyss under the
+// hall; 3 a smog sheet, the same quad lifted, its alpha stepped from block noise, faded out round the hall. BOXES: the
+// towers and the hall's base, one instanced box draw each, their facades from the layer art's codes (vista3d.js codesOf), in
+// fog; the landmarks (kind 3, vista3d.js landBoxesOf) in the towers' draw, each face its view's code. Colours are the
+// inks mixed by the continuous night (inksAt), never lit by the hall's flames.
+const HASH = `float h3(ivec3 p) {
+  uvec3 q = uvec3(p) * uvec3(1664525u, 1013904223u, 2654435761u); uint h = q.x ^ q.y ^ q.z;
+  h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+  return float(h) / 4294967295.0;
+}`;
+const VISTA_VS = `#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec2 t; uniform mat4 mvp; uniform int mode; uniform float ly; out vec3 vp;
+void main() { vp = p + vec3(0.0, ly, 0.0); gl_Position = mode == 0 ? vec4(p.xy, 0.0, 1.0) : mvp * vec4(vp, 1.0); }`;
+const VISTA_FS = `#version 300 es
+precision highp float; precision highp int; in vec3 vp; out vec4 o;
+uniform int mode; uniform vec3 sky0; uniform vec3 sky1; uniform vec3 haze; uniform vec3 deep;
+uniform vec3 right; uniform vec3 up; uniform vec3 fwd; uniform vec2 span; uniform vec3 sea; uniform vec3 eyeV; uniform vec3 fog;
+uniform int nb; uniform vec3 bD[${SKY_N}]; uniform vec4 bR[${SKY_N}]; uniform float tanD; uniform int nightOff; uniform float night;
+uniform sampler2D skyTex; uniform float stars; uniform float starK; uniform vec3 starC; uniform int space;
+uniform vec3 lit; uniform float glow; uniform float rh; uniform int grid; uniform vec3 gridC; uniform vec3 gridK;
+${HASH}
+void main() {
+  if (mode == 0) {
+    vec3 d = normalize(fwd + vp.x * span.x * right + vp.y * span.y * up);
+    float e = d.y;
+    vec3 c = mix(sky1, sky0, smoothstep(0.0, 0.6, e));
+    if (e > 0.0) {
+      float vis = smoothstep(0.0, 0.14, e);
+      if (stars > 0.0 && h3(ivec3(floor(d * starK))) < stars) c = mix(c, starC, vis);
+      for (int i = 0; i < ${SKY_N}; i++) {
+        if (i >= nb) break;
+        vec3 D = bD[i]; float k = dot(d, D);
+        if (k <= 0.0) continue;
+        vec3 t1 = cross(D, vec3(0.0, 1.0, 0.0)); t1 = length(t1) < 1e-4 ? vec3(1.0, 0.0, 0.0) : normalize(t1);
+        vec3 t2 = cross(t1, D), p = d / k - D;
+        vec2 a = vec2(dot(p, t1), -dot(p, t2)) / tanD + 0.5 * bR[i].zw;
+        if (a.x < 0.0 || a.y < 0.0 || a.x >= bR[i].z || a.y >= bR[i].w) continue;
+        ivec2 q = ivec2(bR[i].xy + floor(a));
+        vec4 cd = texelFetch(skyTex, q, 0), cn = texelFetch(skyTex, q + ivec2(0, nightOff), 0);
+        vec4 b = mix(cd, cn, night); // a body of one hour has its other half clear: weighed by its alpha, it fades through dusk (no black disc)
+        if (b.a > 0.01) c = mix(c, (cd.rgb * cd.a * (1.0 - night) + cn.rgb * cn.a * night) / b.a, vis * b.a);
+      }
+    }
+    if (space == 1) { // vista3d "none": the void, space all round: the sky's bottom colour below level, stars on the whole sphere, no haze
+      if (e < 0.0) { c = sky1; if (stars > 0.0 && h3(ivec3(floor(d * starK))) < stars) c = starC; }
+      o = vec4(c, 1.0); return;
+    }
+    o = vec4(e >= 0.0 ? mix(c, haze, 1.0 - smoothstep(0.0, 0.10, e)) : haze, 1.0); return;
+  }
+  float r = length(vp.xz); if (r > sea.z) discard;
+  if (mode == 1) {
+    vec3 c = mix(haze, deep, 0.65 * (1.0 - smoothstep(sea.x, sea.y, r)));
+    if (grid == 1 && r > gridK.z) { // the ground grid (seaGrid): lines along x and z every gridK.x, gridK.y wide, in fog as the boxes
+      vec2 g = mod(vp.xz, gridK.x);
+      if (min(g.x, g.y) < gridK.y) c = mix(c, gridC, 0.6 * exp(-length(vp - eyeV) / fog.z));
+    }
+    o = vec4(c, 1.0); return;
+  }
+  float q = 48.0, nz = 0.6 * h3(ivec3(floor(vp.x / (4.0 * q)), floor(vp.z / (2.0 * q)), int(vp.y))) + 0.4 * h3(ivec3(floor(vp.x / q), floor(vp.z / (0.5 * q)), 5));
+  float a = (nz > 0.62 ? 0.30 : nz > 0.45 ? 0.20 : 0.12) * smoothstep(fog.x, fog.y, r);
+  vec3 c = mix(mix(haze, sky1, 0.35), haze, 1.0 - exp(-length(vp - eyeV) / (2.0 * fog.z)));
+  float g = glow * exp(-r * r / (rh * rh)); // the hall's glow, soft round its centre: no edge
+  o = vec4(mix(c, lit, g), max(a, 0.5 * g));
+}`;
+const BOX_VS = `#version 300 es
+layout(location=0) in vec3 at; layout(location=1) in vec3 ext; layout(location=2) in vec4 rect; layout(location=3) in vec2 ks;
+uniform mat4 mvp; uniform vec3 org; uniform float scl;
+out vec3 wp; out vec3 vp; flat out vec3 nrm; flat out vec3 b0; flat out vec3 bs; flat out vec4 fr; flat out vec2 fk;
+const vec3 N[6] = vec3[6](vec3(1,0,0), vec3(-1,0,0), vec3(0,1,0), vec3(0,-1,0), vec3(0,0,1), vec3(0,0,-1));
+const vec3 C[24] = vec3[24](
+  vec3(1,0,0), vec3(1,1,0), vec3(1,1,1), vec3(1,0,1),   vec3(0,0,1), vec3(0,1,1), vec3(0,1,0), vec3(0,0,0),
+  vec3(0,1,1), vec3(1,1,1), vec3(1,1,0), vec3(0,1,0),   vec3(0,0,0), vec3(1,0,0), vec3(1,0,1), vec3(0,0,1),
+  vec3(1,0,1), vec3(1,1,1), vec3(0,1,1), vec3(0,0,1),   vec3(0,0,0), vec3(0,1,0), vec3(1,1,0), vec3(1,0,0));
+const int I[6] = int[6](0, 1, 2, 0, 2, 3);
+void main() {
+  int f = gl_VertexID / 6; nrm = N[f]; b0 = at; bs = ext; fr = rect; fk = ks;
+  wp = at + C[f * 4 + I[gl_VertexID % 6]] * ext;
+  vp = (wp - org) * scl; // vista space: the towers as they are (scl 1), the base scaled by 1/m (the real camera's picture)
+  gl_Position = mvp * vec4(vp, 1.0);
+}`;
+const BOX_FS = `#version 300 es
+precision highp float; precision highp int;
+in vec3 wp; in vec3 vp; flat in vec3 nrm; flat in vec3 b0; flat in vec3 bs; flat in vec4 fr; flat in vec2 fk; out vec4 o;
+uniform sampler2D codes; uniform vec3 s1; uniform vec3 s2; uniform vec3 s3; uniform vec3 s4; uniform vec3 s5; uniform vec3 s6; uniform vec3 s7; uniform vec3 lit; uniform vec3 haze;
+uniform int base; uniform float glow; uniform float rh;
+uniform float share; uniform vec2 fogY; uniform float fogD; uniform vec3 eyeV; uniform float texel; uniform vec3 nearFog; uniform vec3 org;
+${HASH}
+void main() {
+  int kind = int(fk.x + 0.5), seed = int(fk.y + 0.5);
+  bool xf = abs(nrm.x) > 0.5, roof = nrm.y > 0.5;
+  vec3 c = roof ? s4 : nrm.y < -0.5 ? s1 : xf ? s3 : s2; // the base's faces as the towers', so its dark windows read on them
+  float along = xf ? wp.z - b0.z : wp.x - b0.x, down = b0.y + bs.y - wp.y, lift = 1.0;
+  if (kind == 4) { // a relief column (D21): its art column's slots from its top row down, each row fr.z px, the last repeated to the sea; the roof its top row's
+    int v = roof ? 0 : min(int(floor(down / fr.z)), int(fr.w + 0.5) - 1), sl = int(texelFetch(codes, ivec2(int(fr.x + 0.5), int(fr.y + 0.5) + v), 0).g * 255.0 + 0.5);
+    c = sl == 2 ? s2 : sl == 3 ? s3 : sl == 4 ? s4 : sl == 5 ? s5 : sl == 6 ? s6 : sl == 7 ? s7 : s1; // 5 to 7: the theme's extra slots (s1 without them)
+    if (sl == 11) { c = lit; lift = 0.5; }
+    else if (sl == 10 && h3(ivec3(int(fr.x + 0.5), int(fr.y + 0.5) + v, seed)) < share) { c = lit; lift = 0.5; }
+    else c = roof ? mix(c, s4, 0.4) : c * (xf ? 0.86 : 0.7); // the roofs toward the light slot, the faces by direction: the slopes read
+  } else if (kind == 3) { // a landmark's face: its view's code (1 trim, 2 and 3 the face rule above, 4 a ledge, 5 a window lit by its 2x2 voxel cell, counted from the landmark's centre: rect yz)
+    int code = int(fr.x + 0.5);
+    if (code == 1) c = s1; else if (code == 4) c = s4; else if (code == 6) { c = lit; lift = 0.5; } else if (code == 7) c = s5; else if (code == 8) c = s6; else if (code == 9) c = s7;
+    else if (code == 5) { ivec3 q = ivec3(floor((wp - vec3(fr.y, org.y, fr.z) - 0.25 * texel * nrm) / (2.0 * texel))); if (h3(q + ivec3(seed * 131, 0, 0)) < share) { c = lit; lift = 0.5; } else c = s1; }
+  } else if (kind == 6) { // a part of the base (vista3d.js baseOf): its code
+    int code = int(fr.x + 0.5);
+    if (code == 1) c = s1; else if (code == 4) c = s4;
+    else if (code == 5) { if (h3(ivec3(seed, 5, 11)) < share) { c = lit; lift = 0.5; } else c = s1; } // a lancet
+    else if (code == 6) { c = lit; lift = 0.5; }
+    else if (code == 7) c = mix(c, lit, 0.4); // a lit rim
+    else if (code == 8) { c = fr.yzw; lift = 0.5; } // a nav light
+    else if (code == 9) c = mix(s2, lit, 0.15); // a solar panel
+  } else if (!roof && kind == 0) { // a tower's tier: its columns as wide as its box over its texels (widened or narrowed per tower), its rows texel tall
+    int u = clamp(int(floor(along / (bs.x / fr.z))), 0, int(fr.z + 0.5) - 1), v = int(floor(down / texel)), th = int(fr.w + 0.5);
+    int code = int(texelFetch(codes, ivec2(int(fr.x + 0.5) + u, int(fr.y + 0.5) + v % th), 0).r * 255.0 + 0.5); // a stretched tier's rows repeat; its windows are lit by the unwrapped row
+    if (code == 1) c = s1;
+    if (code == 4) { c = lit; lift = 0.5; } // always lit ('f'): a fire, a pour, a sign, in the windows' half fog
+    if (code == 2) { if (h3(ivec3(u, v, seed + 7919)) < share) { c = lit; lift = 0.5; } else c = s1; }
+  }
+  // the hall's glow on its base (Fable P3): toward the lit ink, strongest at the floor and fading down over 0.3 Rh,
+  // softer on the faces turned down; glow is stronger at night (hall3d.js); never a spot: no edge, no direction
+  if (base == 1 && lift == 1.0) c = mix(c, lit, glow * exp(min(wp.y, 0.0) / (0.3 * rh)) * (nrm.y < -0.5 ? 0.5 : 1.0));
+  // the smog by height (edges in order: GLSL is undefined otherwise) and the fog by distance; a lit texel (lift 0.5) takes
+  // half the distance fog only: under the smog it drowns with its building (a lit face left at half fog floated alone,
+  // the forge's plate)
+  float fh = 1.0 - smoothstep(fogY.y, fogY.x, wp.y), fd = 1.0 - exp(-length(vp - eyeV) / fogD);
+  float f = max(fh, fd * lift);
+  if (base == 0) f *= mix(nearFog.x, 1.0, smoothstep(nearFog.y, nearFog.z, length(wp.xz - org.xz))); // the inner ring clearer: facades, tiers and windows read
+  o = vec4(mix(c, haze, f), 1.0);
+}`;
 const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; };
 const persp = (f, a, n, z) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (z + n) / (n - z), -1, 0, 0, 2 * z * n / (n - z), 0]); };
 function look(e, c) {
@@ -104,6 +247,168 @@ function look(e, c) {
   const f = nor(sub(c, e)), s = nor(cross(f, [0, 1, 0])), u = cross(s, f);
   return new Float32Array([s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot(s, e), -dot(u, e), dot(f, e), 1]);
 }
+// What lies behind the hall, drawn first each frame (Settings > Backdrop): Plates, or a theme with no vista (or its art not
+// in yet), clears to the theme's backdrop as it always did and makes nothing. Vista (vista3d.js), from the attenuated
+// eye: the sky and the sea (no depth), then with depth test and writes on the towers (unless the theme's vista3d is
+// "none") and the hall's base (scaled by 1/m about the vista's centre: the real camera's picture, in the same depth),
+// the two smog sheets blended over them, and the depth cleared: the hall, drawn after, is never cut by the vista. Its
+// programs and buffers are made on its first frame and kept: the codes texture and the towers a layer art and hall size,
+// the base a hall size, mode, theme, art and landmarks.
+// state: { W, H, eye, target (world art px), HU, HV (the hall's floor, art px), night (0..1) }
+export function makeBackdrop3D(gl) {
+  let v; // the vista's GL objects: undefined not made yet, false a program failed
+  const program = (vs, fs, names) => {
+    const prog = gl.createProgram();
+    for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(`hall3d vista: ${gl.getShaderInfoLog(sh)}`);
+      gl.attachShader(prog, sh);
+    }
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`hall3d vista: ${gl.getProgramInfoLog(prog)}`);
+    return { prog, u: Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, n)])) };
+  };
+  const make = () => {
+    const sky = program(VISTA_VS, VISTA_FS, ['mvp', 'mode', 'ly', 'sky0', 'sky1', 'haze', 'deep', 'right', 'up', 'fwd', 'span', 'sea', 'eyeV', 'fog',
+      'nb', 'bD', 'bR', 'tanD', 'nightOff', 'night', 'skyTex', 'stars', 'starK', 'starC', 'space', 'lit', 'glow', 'rh', 'grid', 'gridC', 'gridK']);
+    gl.useProgram(sky.prog); gl.uniform1i(sky.u.skyTex, 3); // unit 3: the sky's atlas
+    const box = program(BOX_VS, BOX_FS, ['mvp', 'org', 'scl', 'codes', 's1', 's2', 's3', 's4', 's5', 's6', 's7', 'lit', 'haze', 'base', 'glow', 'rh', 'share', 'fogY', 'fogD', 'eyeV', 'texel', 'nearFog']);
+    gl.useProgram(box.prog); gl.uniform1i(box.u.codes, 2); // unit 2: the floor keeps 0 and 1
+    return { sky, box, tri: mesh(new Float32Array([-1, -1, 0, 0, 0, 3, -1, 0, 0, 0, -1, 3, 0, 0, 0])), sea: null, seaKey: '',
+      codes: gl.createTexture(), art: [], marks: [], towers: null, towersKey: '', base: null, baseKey: '', baseArt: null, baseMarks: null, skyTex: null, skyKey: null, bodies: null };
+  };
+  // a mesh of (x, y, z, u, v) vertices -> its vertex array
+  function mesh(data) {
+    const vao = gl.createVertexArray(), buf = gl.createBuffer();
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+    gl.bindVertexArray(null);
+    return { vao, buf, n: data.length / 5 };
+  }
+  // boxes (vista3d.js boxesOf, baseOf: 12 floats each) -> an instanced vertex array
+  function boxes(data) {
+    const vao = gl.createVertexArray(), buf = gl.createBuffer();
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    for (const [loc, n, o] of [[0, 3, 0], [1, 3, 12], [2, 4, 24], [3, 2, 40]]) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 48, o); gl.vertexAttribDivisor(loc, 1); }
+    gl.bindVertexArray(null);
+    return { vao, buf, n: data.length / 12 };
+  }
+  const drop = m => { if (m) { gl.deleteBuffer(m.buf); gl.deleteVertexArray(m.vao); } };
+  // the layers' codes (vista3d.js codesOf) as a texture, read texel by texel (texelFetch: no filtering)
+  function codes(c, sl = slotsOf()) {
+    const data = new Uint8Array(4 * c.width * c.height);
+    for (let i = 0; i < c.data.length; i++) { data[4 * i] = c.data[i]; data[4 * i + 1] = sl.data[i]; } // r the towers' codes, g the relief's slots
+    gl.bindTexture(gl.TEXTURE_2D, v.codes);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, c.width, c.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
+  }
+  return function backdrop(st) {
+    if (v === undefined && vistaOn()) try { v = make(); } catch (e) { console.warn('hall3d vista', e); v = false; } // a program failed: the plain clear for good
+    if (!vistaOn() || !v) {
+      const bg = rgb(T.ink?.backdrop ?? '#15171c'); gl.clearColor(bg[0] / 255, bg[1] / 255, bg[2] / 255, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      return;
+    }
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const sea = seaOf(st.HU, st.HV), P = centreOf(st.HU, st.HV), Rh = Math.hypot(st.HU, st.HV) / 2, mode = cityOf(), city = mode === 'towers';
+    if (v.seaKey !== `${sea.R}`) {
+      drop(v.sea);
+      const R = sea.R;
+      v.sea = mesh(new Float32Array([-R, 0, -R, 0, 0, R, 0, -R, 0, 0, R, 0, R, 0, 0, -R, 0, -R, 0, 0, R, 0, R, 0, 0, -R, 0, R, 0, 0]));
+      v.seaKey = `${sea.R}`;
+    }
+    // the towers (or the relief under "terrain"; nothing under "none") and the landmarks, one buffer: again when the layer
+    // art, the landmarks, the mode or the hall's size changes
+    const art = ['far', 'mid', 'near'].map(n => VISTA[n]), hk = `${st.HU}x${st.HV}`, marks = Object.values(VISTA39).map(m => m.S), fk = `${hk} ${mode}`;
+    if (art.some((L, i) => L !== v.art[i]) || marks.length !== v.marks.length || marks.some((m, i) => m !== v.marks[i]) || v.towersKey !== fk) {
+      const c = codesOf(), lands = landmarksOf(st.HU, st.HV);
+      if (art.some((L, i) => L !== v.art[i])) codes(c);
+      const towers = city ? boxesOf(st.HU, st.HV, clearOf(fieldOf(st.HU, st.HV), lands, st.HU, st.HV), undefined, c) : mode === 'terrain' ? terrainOf(st.HU, st.HV, lands, c) : new Float32Array(0), land = landBoxesOf(st.HU, st.HV, lands);
+      const all = new Float32Array(towers.length + land.length); all.set(towers); all.set(land, towers.length);
+      drop(v.towers); v.towers = boxes(all);
+      v.art = art; v.marks = marks; v.towersKey = fk;
+    }
+    // the hall's base (vista3d.js baseOf, D23): again when the hall's size, the mode, the theme (its plinth and crown),
+    // the layer art (its towers are the base's mass) or the landmarks (the station's docking arm) change
+    const plinth = plinthOf(), crowns = crownsOf(), pk = `${hk} ${mode} ${plinth} ${crowns.join()} ${T.id}`;
+    if (v.baseKey !== pk || v.baseArt !== v.art || v.baseMarks !== v.marks) {
+      drop(v.base); v.base = boxes(baseOf(st.HU, st.HV, { plinth, crowns, lands: mode === 'none' ? landmarksOf(st.HU, st.HV) : [] }));
+      v.baseKey = pk; v.baseArt = v.art; v.baseMarks = v.marks;
+    }
+    // the camera's basis, and the vista's own projection from the attenuated eye (vista space: P at the origin)
+    const { eye, m } = vistaEye(st.eye, P, innerOf(st.HU, st.HV)), f = st.target.map((x, k) => x - st.eye[k]), fl = Math.hypot(...f), fwd = f.map(x => x / fl);
+    const rl = Math.hypot(fwd[2], fwd[0]), right = [-fwd[2] / rl, 0, fwd[0] / rl], up = [right[1] * fwd[2] - right[2] * fwd[1], right[2] * fwd[0] - right[0] * fwd[2], right[0] * fwd[1] - right[1] * fwd[0]];
+    const e = eye.map((x, k) => x - P[k]), far = 2 * (FIELD.outer * Rh + Math.hypot(...e)) + FIELD.greatH[1] * Rh, a = st.W / st.H;
+    const mvp = mul(persp(FOV, a, Math.max(0.5, far / 20000), far), look(e, e.map((x, k) => x + fwd[k])));
+    const ink = inksAt(st.night), S = v.sky, u = S.u;
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    gl.useProgram(S.prog);
+    gl.uniformMatrix4fv(u.mvp, false, mvp);
+    for (const k of ['sky0', 'sky1', 'haze', 'deep']) gl.uniform3fv(u[k], ink[k]);
+    gl.uniform3fv(u.right, right); gl.uniform3fv(u.up, up); gl.uniform3fv(u.fwd, fwd); gl.uniform3fv(u.eyeV, e);
+    gl.uniform2f(u.span, Math.tan(FOV / 2) * a, Math.tan(FOV / 2)); gl.uniform3f(u.sea, sea.abyss[0], sea.abyss[1], sea.R);
+    gl.uniform3f(u.fog, 0.9 * Rh, 2.4 * Rh, FIELD.fogD * Rh); gl.uniform1f(u.ly, 0);
+    // the sky's bodies and stars (vista3d.js skyOf): the atlas again when the sky or the theme changes
+    if (v.skyKey?.bodies !== SKY.bodies || v.skyKey.gen !== T.gen || v.skyKey.stars !== SKY.stars) {
+      v.bodies = skyOf(); v.skyKey = { bodies: SKY.bodies, gen: T.gen, stars: SKY.stars };
+      if (v.bodies.n) {
+        v.skyTex ??= gl.createTexture(); // made only for a sky with bodies
+        gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, v.skyTex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, v.bodies.atlas.width, v.bodies.atlas.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, v.bodies.atlas.data);
+        for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
+        gl.activeTexture(gl.TEXTURE0);
+      }
+    }
+    const sk = v.bodies;
+    gl.uniform1i(u.nb, sk.n); gl.uniform1f(u.stars, sk.stars);
+    if (sk.n) {
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, v.skyTex); gl.activeTexture(gl.TEXTURE0);
+      gl.uniform3fv(u.bD, sk.dirs); gl.uniform4fv(u.bR, sk.rects); gl.uniform1f(u.tanD, sk.tanD); gl.uniform1i(u.nightOff, sk.nightOff); gl.uniform1f(u.night, st.night);
+    }
+    if (sk.stars) { gl.uniform1f(u.starK, sk.starK); gl.uniform3fv(u.starC, starAt(ink)); }
+    gl.uniform1i(u.space, +(mode === 'none'));
+    gl.uniform1i(u.mode, 0); gl.bindVertexArray(v.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, v.tri.n);
+    if (mode !== 'none') { // no sea in the void: space below. Its ground grid where the theme asks (seaGrid)
+      const g = seaGridOf();
+      gl.uniform1i(u.grid, +g); if (g) { gl.uniform3fv(u.gridC, new Float32Array(ink.s5)); gl.uniform3f(u.gridK, SEA_GRID.cell * Rh, texelOf(st.HU, st.HV), SEA_GRID.from * Rh); }
+      gl.uniform1i(u.mode, 1); gl.bindVertexArray(v.sea.vao); gl.drawArrays(gl.TRIANGLES, 0, v.sea.n);
+    }
+    // the towers and the base, in depth
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    if (v.base.n || v.towers.n) {
+      const B = v.box, b = B.u;
+      gl.useProgram(B.prog);
+      gl.uniformMatrix4fv(b.mvp, false, mvp); gl.uniform3fv(b.org, P); gl.uniform3fv(b.eyeV, e);
+      for (const k of ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 'lit', 'haze']) gl.uniform3fv(b[k], ink[k]);
+      gl.uniform1f(b.share, ink.share); gl.uniform2f(b.fogY, FIELD.fogY[0] * Rh, FIELD.fogY[1] * Rh); gl.uniform1f(b.fogD, FIELD.fogD * Rh); gl.uniform1f(b.texel, texelOf(st.HU, st.HV));
+      gl.uniform3f(b.nearFog, FIELD.nearFog[0], FIELD.nearFog[1] * Rh, FIELD.nearFog[2] * Rh);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, v.codes);
+      gl.enable(gl.CULL_FACE); // closed boxes: their back faces never show
+      gl.uniform1f(b.rh, Rh); gl.uniform1i(b.base, 0);
+      if (v.towers.n) { gl.uniform1f(b.scl, 1); gl.bindVertexArray(v.towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.towers.n); }
+      if (v.base.n) { // its towers' facades at BASE.facade x the texel, the hall's glow on it, no smog in the void
+        gl.uniform1f(b.scl, 1 / m); gl.uniform1i(b.base, 1); gl.uniform1f(b.texel, BASE.facade * texelOf(st.HU, st.HV)); gl.uniform1f(b.glow, glowAt(st.night).base);
+        if (mode === 'none') gl.uniform2f(b.fogY, -1e6, -2e6);
+        gl.bindVertexArray(v.base.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.base.n);
+      }
+      gl.activeTexture(gl.TEXTURE0); gl.disable(gl.CULL_FACE);
+    }
+    // the smog sheets, lower first, blended over what they cover, writing no depth
+    gl.useProgram(S.prog); gl.uniform1i(u.mode, 3); gl.bindVertexArray(v.sea.vao);
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); // the canvas stays opaque: the page never shows through
+    gl.uniform3fv(u.lit, ink.lit); gl.uniform1f(u.rh, Rh);
+    for (const y of FIELD.sheets) { // the hall's glow on the near sheet only (Fable P3)
+      gl.uniform1f(u.ly, (y + FIELD.sea) * Rh); gl.uniform1f(u.glow, y === Math.max(...FIELD.sheets) ? glowAt(st.night).sheet : 0);
+      gl.drawArrays(gl.TRIANGLES, 0, v.sea.n);
+    }
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null);
+    gl.clear(gl.DEPTH_BUFFER_BIT); // the hall over all of it
+  };
+}
+
 // The room's voxels, its rooms' low walls (the 39° view's cutaway slabs, SLAB_Z) raised to a third of the wall: in 3D
 // nothing needs to see over them from one fixed angle. The sanctum's rails (lower) stay. The floor and its strips
 // (channels, sills) are no voxels: kept in floors, painted on the floor's texture (paintFloors), a fraction of the room's
@@ -125,13 +430,13 @@ class RoomBuf extends VoxBuf {
     } });
   }
 }
-// The floors' top texels (RoomBuf floors, as VoxBuf.box lays a top: i along u, j a row of VS39 v's) -> a canvas of
-// U x V art px (u east, v south), the first surface laid on a texel keeping it (as VoxBuf.put keeps a cell's first top);
-// transparent where no floor lies.
-function paintFloors(floors, U, V, hex) {
-  const c = document.createElement('canvas'); c.width = U; c.height = V;
-  const g = c.getContext('2d'), img = g.createImageData(U, V), d = img.data, rgbOf = new Map();
-  for (const { u0, u1, v0, v1, top } of floors) {
+// The floors' top texels (RoomBuf floors, as VoxBuf.box lays a top: i along u, j a row of VS39 v's) -> RGBA bytes of
+// U x V art px (u east, v south): a strip over a floor (the 39° view lays it a little over: the rooms plan's Sanctum
+// carpet, the open plan's channels and sills), else the first surface laid on a texel keeping it (as VoxBuf.put keeps a
+// cell's first top); transparent where no floor lies. Pure (the tests read it); paintFloors puts it on a canvas.
+export function floorPixels(floors, U, V, hex) {
+  const d = new Uint8ClampedArray(4 * U * V), rgbOf = new Map();
+  for (const { u0, u1, v0, v1, top } of [...floors.filter(f => f.id === ID.strip), ...floors.filter(f => f.id !== ID.strip)]) {
     const W = u1 - u0, J = Math.ceil((v1 - v0) / VS39);
     for (let v = Math.max(0, v0); v < Math.min(V, v1); v++) for (let u = Math.max(0, u0); u < Math.min(U, u1); u++) {
       const i = 4 * (v * U + u); if (d[i + 3]) continue;
@@ -142,10 +447,211 @@ function paintFloors(floors, U, V, hex) {
       d[i] = c3[0]; d[i + 1] = c3[1]; d[i + 2] = c3[2]; d[i + 3] = 255;
     }
   }
+  return d;
+}
+function paintFloors(floors, U, V, hex) {
+  const c = document.createElement('canvas'); c.width = U; c.height = V;
+  const g = c.getContext('2d'), img = g.createImageData(U, V);
+  img.data.set(floorPixels(floors, U, V, hex));
   g.putImageData(img, 0, 0);
   return c;
 }
+// The room's static part as this view builds it: a RoomBuf (its floors apart) and the standing props' feet.
+export function roomOf(hall) {
+  const b = new RoomBuf();
+  // the mirror hall's east wall, a cutaway slab in the 39° view, is floor here: the outer east wall stands behind it
+  const { feet, placed, plan } = buildHallInto(b, hall, s => (hall.sanct && s.kind === 'slab' && s.name === 'east' ? { ...s, kind: 'floor', tex: 'floor', v0: 0, z0: 0, z1: 0 } : s), sealsOnDesk);
+  return { b, feet, placed, plan };
+}
+// The floor's edge (round three, D25: "a real floor edge"), in the wall's art: a slab SLAB px deep under the floor, a
+// ring 1 px outside the floor's quad (never under it: no z-fight), the wall's lowest rows on its faces; on the cutaway
+// sides (south, east: drawn while that wall is hidden) a parapet PARAPET px high, the wall's top rows, on the wall's
+// line, open over the gate's columns; a post POST px high at each cutaway corner (SW, SE, NE). The gate's voxels and
+// columns come with it (roomMesh cuts them out of the south wall). -> { U, V, slab, south, east, gateBuf, gate: [g0, g1], gz }
+// (the art's columns counted from u + v, offset to stay positive: the north-west ring starts at -1)
+export const SLAB = 10, PARAPET = 6, POST = 10;
+export function edgeOf(hall) {
+  const O = outerWalls(hall), U = O.U, V = O.V, Z = WALL_Z(), G = gateOf(hall), gateBuf = new VoxBuf();
+  if (G.sheet) build39(gateBuf, G.sheet, G.u0, G.v0, 1);
+  let g0 = Infinity, g1 = -Infinity, gz = 0;
+  for (const p of gateBuf.vox.values()) { g0 = Math.min(g0, p.u); g1 = Math.max(g1, p.u); gz = Math.max(gz, p.z); }
+  const tex = O.south.front, top = O.south.top, slab = new VoxBuf(), south = new VoxBuf(), east = new VoxBuf();
+  const ring = (u0, u1, v0, v1) => { const art = (i, r) => tex(i + u0 + v0 + 4096, Z - SLAB + r); slab.box({ u0, u1, v0, v1, z0: -SLAB, z1: 0, id: ID.wall, front: art, side: art }); };
+  ring(-1, U + 1, V, V + 1); ring(-1, U + 1, -1, 0); ring(-1, 0, 0, V); ring(U, U + 1, 0, V);
+  const low = (b, u0, u1, v0, v1, z1) => { if (u1 <= u0 || v1 <= v0) return; const art = (i, r) => tex(i + u0 + v0 + 4096, r); b.box({ u0, u1, v0, v1, z0: 0, z1, id: ID.wall, top, front: art, side: art }); };
+  low(south, 0, g0, V, V + 1, PARAPET); low(south, g1 + 1, U + 1, V, V + 1, PARAPET); low(east, U, U + 1, 0, V, PARAPET);
+  for (const [b, u, v] of [[south, -1, V], [south, U, V], [east, U, -1], [east, U, V]]) low(b, u, u + 2, v, v + 2, POST);
+  return { U, V, slab, south, east, gateBuf, gate: [g0, g1], gz };
+}
+// The room's walls apart (the cutaway) and dressed (task W, plan docs/superpowers/plans/2026-12-19-hall3d-walls.md): the
+// north wall's dressing as before (its windows, hangings, pipe run; the panes on their own, by the hour), and the same
+// dressing on the west, south and east walls, turned to face into the hall (west and east a quarter turn, south a half
+// turn: the art the right way round, the positions mirrored), each piece at its offset along the wall from the wall's
+// left end as seen from inside (the north wall's rhythm), left out where it does not fit the wall or would hang over the
+// gate. A piece is a window, a hung prop (placeProps 'wall') or a prop standing against the north wall with what rests
+// on it, pieces whose columns overlap one group; the pipe run copied column by column. A group's standing part only on
+// free floor (busyOf), else it hangs only. Everything a wall carries is in its own buffer (cut away with it); its
+// lights turned with it. R (roomOf) is consumed: the gate is merged into its buffer.
+// -> { U, V, rest, north, west, south, east, panes: { north, west, south, east }, feet (with the new standing props'),
+//      added: [{ wall, foot }] the standing groups placed }
+export const WALLS = ['north', 'west', 'south', 'east'];
+const NEAR = 4, END = 5, GATE_PAD = 4; // isohall.js WALL_V0 (a prop against the north wall stands there); a wall's end margin; the gate's
+const turnsOf = (U, V) => ({ west: (u, v) => [v, V - u], east: (u, v) => [U - v, u], south: (u, v) => [U - u, V - v] });
+const rectOf = (f, t) => { const [a, b] = t(f.u0, f.v0), [c, d] = t(f.u1 - 1, f.v1 - 1); return { u0: Math.min(a, c), u1: Math.max(a, c) + 1, v0: Math.min(b, d), v1: Math.max(b, d) + 1 }; };
+const meets = (a, b) => a.u0 < b.u1 && b.u0 < a.u1 && a.v0 < b.v1 && b.v0 < a.v1;
+// The floor a standing prop must stay off (art px rects): every foot and floor strip (the Sanctum carpet, the channels),
+// the gate and the floor before it, the walk lanes; the rooms plan's room cells (its sides, y0 to the aisle), corridors
+// and Sanctum column; the open plan's desk rows, east column and petition line; a west wing's rooms.
+export function busyOf(hall, R, E) {
+  const X = x => Math.round(2 * x), Y = y => Math.round(2 * (y - WALL)), rect = (x0, x1, y0, y1) => ({ u0: X(x0), u1: X(x1), v0: Y(y0), v1: Y(y1) });
+  const out = [...R.feet, ...R.b.floors.filter(f => f.id === ID.strip)];
+  out.push({ u0: E.gate[0] - 8, u1: E.gate[1] + 9, v0: gateOf(hall).v0 - 40, v1: E.V + 1 });
+  for (const l of hall.lanes ?? []) out.push(rect(0, hall.w, l - 6, l + 6));
+  if (hall.sanct) {
+    for (const s of Object.values(hall.sides)) out.push(rect(s.x0, s.x1, hall.y0, hall.aisleY));
+    for (const c of hall.corridors) out.push(rect(c - 6, c + 6, WALL, hall.h));
+    out.push(rect(hall.sanct.x0, hall.sanct.x1, WALL, hall.h));
+  } else {
+    const wx = hall.wx ?? 0;
+    out.push(rect(hall.x0 + wx, hall.x1 + wx, hall.y0, hall.aisleY), rect(hall.sw + wx, hall.w, WALL, hall.h));
+    for (const q of hall.queue ?? []) out.push(rect(q.x - 8, q.x + 8, q.y - 8, q.y + 8));
+    if (wx) out.push(rect(0, wx, WALL, hall.h));
+  }
+  return out;
+}
+export function wallsOf(hall, R = roomOf(hall), E = edgeOf(hall)) {
+  const { b, feet, placed, plan } = R, O = outerWalls(hall), U = O.U, V = O.V, [g0, g1] = E.gate;
+  for (const [key, p] of E.gateBuf.vox) b.vox.set(key, p);
+  b.lights.push(...E.gateBuf.lights);
+  // the south and east walls, the gate's opening (its width, its height) cut in the south one
+  const south = new VoxBuf(), east = new VoxBuf();
+  south.box(O.south); east.box(O.east);
+  for (const [key, p] of south.vox) if (p.u >= g0 && p.u <= g1 && p.z <= E.gz) south.vox.delete(key);
+  // the north and west walls as built: a wall's own voxels, its windows and decals; not the standing props (a shelf
+  // against the wall keeps its back), but the boxes along it (the pipe, its brackets) and what hangs high on it
+  const north = new VoxBuf(), west = new VoxBuf(), rest = new VoxBuf(), panes = Object.fromEntries(WALLS.map(w => [w, new VoxBuf()]));
+  const hung = p => p.id === ID.wall || p.id === ID.window || p.id === ID.decal || p.id === ID.box || p.z >= 0.75 * WALL_Z();
+  for (const [key, p] of b.vox) (p.kind === 'pane' ? panes.north : hung(p) && p.v <= 4 && p.u > 4 ? north : hung(p) && p.u <= 4 ? west : rest).vox.set(key, p);
+  rest.lights = b.lights;
+  // the north wall's pieces, grouped where their columns overlap
+  const pieces = placed.filter(p => p.on === 'wall' || p.v0 <= NEAR).map(p => ({ p, u0: p.foot.u0, u1: p.foot.u1, stands: p.on !== 'wall' })).sort((a, c) => a.u0 - c.u0);
+  const groups = [];
+  for (const q of pieces) {
+    const g = groups.at(-1);
+    if (g && q.u0 < g.a1) { g.a1 = Math.max(g.a1, q.u1); g.pieces.push(q); }
+    else groups.push({ a0: q.u0, a1: q.u1, pieces: [q], hung: [], stand: [], lights: [], standLights: [] });
+    q.g = groups.at(-1);
+  }
+  const byId = new Map();
+  for (const q of pieces) if (q.p.ids[0] >= ID.prop) for (const i of q.p.ids) byId.set(i, q);
+  const runs = plan.surfaces.filter(s => s.kind === 'box' && (s.tex === 'pipe h' || s.tex === 'fitting h') && s.v0 <= 1), run = [];
+  const inRun = p => p.id === ID.box && runs.some(s => p.u >= s.u0 && p.u < s.u1 && p.v >= s.v0 && p.v < s.v1 && p.z >= s.z0 && p.z < s.z1);
+  for (const p of b.vox.values()) {
+    if (p.id === ID.wall) continue;
+    if (inRun(p)) { run.push(p); continue; }
+    const q = p.id >= ID.prop ? byId.get(p.id) : p.id === ID.window || p.id === ID.decal ? pieces.find(q => q.p.ids[0] === p.id && p.u >= q.u0 && p.u < q.u1) : null;
+    if (q) (q.stands ? q.g.stand : q.g.hung).push(p);
+  }
+  // a light goes with the piece it lies on (its foot; a hanging's relief 3 px off it), not with a prop on the floor before it
+  const on = (q, l) => l[0] >= q.u0 && l[0] < q.u1 && l[2] >= q.p.foot.v0 - 1 && l[2] < q.p.foot.v1 + (q.stands ? 0 : 3);
+  for (const l of b.lights) {
+    const q = pieces.find(q => on(q, l));
+    if (q) (q.stands ? q.g.standLights : q.g.lights).push(l);
+  }
+  // onto the other walls
+  const T4 = turnsOf(U, V), bufs = { west, south, east }, busy = busyOf(hall, R, E), added = [], allFeet = [...feet];
+  const overGate = (wall, a0, a1) => wall === 'south' && U - a0 >= g0 - GATE_PAD && U - a1 + 1 <= g1 + GATE_PAD;
+  for (const wall of ['west', 'south', 'east']) {
+    const t = T4[wall], buf = bufs[wall], L = wall === 'south' ? U : V;
+    const lay = p => {
+      const [u, v] = t(p.u, p.v), k = vkey(u, v, p.z), q = { ...p, u, v };
+      if (p.kind === 'pane') { panes[wall].vox.set(k, q); buf.vox.delete(k); } else buf.vox.set(k, q);
+    };
+    const light = l => { const [u, v] = t(l[0], l[2]); buf.lights.push([u, l[1], v, ...l.slice(3)]); };
+    for (const p of run) if (p.u >= END && p.u < L - END && !overGate(wall, p.u, p.u + 1)) lay(p);
+    for (const g of groups) {
+      if (g.a0 < END || g.a1 > L - END || overGate(wall, g.a0, g.a1)) continue;
+      g.hung.forEach(lay); g.lights.forEach(light);
+      if (!g.stand.length) continue;
+      // its foot: what it covers on the floor, turned (its voxels', a shelf's books and all)
+      const S = g.pieces.filter(q => q.stands), foot = rectOf({ u0: Math.min(...g.stand.map(p => p.u)), u1: Math.max(...g.stand.map(p => p.u)) + 1, v0: Math.min(...g.stand.map(p => p.v)), v1: Math.max(...g.stand.map(p => p.v)) + 1 }, t);
+      const wide = { u0: foot.u0 - 2, u1: foot.u1 + 2, v0: foot.v0 - 2, v1: foot.v1 + 2 };
+      if (wide.u0 < 0 || wide.v0 < 0 || wide.u1 > U || wide.v1 > V || busy.some(x => meets(wide, x))) continue; // not free: hangings only
+      g.stand.forEach(lay); g.standLights.forEach(light);
+      const f = { ...foot, z1: Math.max(...S.map(q => q.p.z1)), name: S[0].p.name };
+      added.push({ wall, foot: f }); allFeet.push(f); busy.push(f);
+    }
+  }
+  return { U, V, rest, north, west, south, east, panes, feet: allFeet, added };
+}
 const SUN = (s => s.map(x => x / Math.hypot(...s)))([0.45, 0.8, 0.35]); // the sun's direction (GL world, normalised)
+// The lights a frame sends: at most MAXL, the full ones (flames, the room's lamps) first, then the dim ones (screens),
+// so past the cap (about 36 scribes) a slate goes dark, never a candle. -> { n, lp, lc } (lc: Float32Arrays, n = 0: none)
+export function sendLights(lights, tints, dims) {
+  const ix = [...dims.keys()].sort((a, b) => dims[a] - dims[b] || a - b).slice(0, MAXL), n = ix.length;
+  const pick = src => n && new Float32Array(ix.flatMap(i => src.slice(3 * i, 3 * i + 3)));
+  return { n, lp: pick(lights), lc: pick(tints) };
+}
+
+// The hall's light (LIGHT's uniforms), from its world (round three, D25: "the world tints the hall"):
+//   amb    the night's ambient: AMB luminance (was a moon of 0.06), its hue the moon's blue toward the world's night
+//          haze by NIGHT_TINT; under Plates (no world drawn) the moon's
+//   fill   a figure's own night light (neutral): what its ambient leaves short of FIG_LUM on its art (the world's scribe,
+//          front frame: mean luminance 0..255), within FILL: a scribe with no lamp near is never black, and no
+//          brighter in a pale world than Ordo Administratum's by its candles
+//   skyT   the day sky's part tinted toward the day haze by DAY_TINT (less where its channels would part by more than
+//          CAST), its luminance kept: a tint, not a cast
+//   sun    turned toward the world's largest sky body by TURN degrees at most (the faces the first view sees keep 0.9
+//          of their light), as high as today's; under Plates, or with no body, today's
+export const AMB = 0.07, NIGHT_TINT = 0.5, FIG_LUM = 10.5, FILL = [0.04, 0.25], DAY_TINT = 0.25, CAST = 1.12, TURN = 25, SCREEN = 0.25;
+const lumOf = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const hueOf = c => { const l = lumOf(c); return c.map(x => x / l); }; // luminance 1
+const MOON = hueOf([0.05, 0.06, 0.10]);
+let lightKey = '', lightBodies = null, light0 = null;
+export function hallLight() {
+  const world = vistaOn() && T.ink?.vistaDay && T.ink?.vistaNight, k = `${T.id}:${T.gen}:${!!world}`;
+  if (k === lightKey && lightBodies === SKY.bodies) return light0;
+  lightBodies = SKY.bodies;
+  const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t), haze = h => hueOf(rgb(h).map(x => x / 255));
+  const amb = (world ? hueOf(mix(MOON, haze(T.ink.vistaNight.haze), NIGHT_TINT)) : MOON).map(x => x * AMB);
+  let sl = 0, sn = 0;
+  for (const row of SCRIBE39.S?.[0] ?? []) for (const c of row) if (c !== '.' && T.px[c]) { sl += lumOf(rgb(T.px[c])); sn++; }
+  const f = Math.max(FILL[0], Math.min(FILL[1], FIG_LUM / (sn ? sl / sn : 40) - 0.8 * lumOf(amb))); // 0.8: a face's ambient (LIGHT: sky 0.5)
+  let skyT = [1, 1, 1];
+  if (world) for (let t = DAY_TINT; t > 0.01; t *= 0.8) { // a strong haze (Orbital's blue) tints less: CAST at most
+    skyT = hueOf(mix([1, 1, 1], haze(T.ink.vistaDay.haze), t));
+    if (Math.max(...skyT) / Math.min(...skyT) <= CAST) break;
+  }
+  let sun = SUN;
+  const b = world && [...SKY.bodies].sort((p, q) => q.rows.length * q.rows[0].length - p.rows.length * p.rows[0].length)[0];
+  if (b) {
+    const a0 = Math.atan2(SUN[0], -SUN[2]), d = (((b.az * Math.PI / 180 - a0) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+    const a = a0 + Math.max(-TURN, Math.min(TURN, d * 180 / Math.PI)) * Math.PI / 180, h = Math.hypot(SUN[0], SUN[2]);
+    sun = [Math.sin(a) * h, SUN[1], -Math.cos(a) * h];
+  }
+  lightKey = k;
+  return light0 = { amb, fill: [f, f, f], skyT, sun };
+}
+// A face sheet's screens (faces.js sheetOf: a recess or a box detail named screen or monitor), each a dim light (SCREEN)
+// 2 px before its glass's middle in its glass's colours: [u, z, v, map, k] as VoxBuf.lights (vox3d.js meshOf).
+export function screensOf(s) {
+  const out = [], is = n => /screen|monitor/.test(n ?? ''), crop = (m, x, y, w, h) => m.slice(y, y + h).map(r => r.slice(x, x + w));
+  const recesses = (list, map, [x, y, , h], U, Z, front) => { for (const r of list ?? []) if (is(r.name)) {
+    const [rx, ry, rw, rh] = r.rect;
+    out.push([U + rx - x + rw / 2, Z + h - (ry - y) - rh / 2, front + 2, crop(map, rx - x, ry - y, rw, rh), SCREEN]);
+  } };
+  if (s.front) recesses(s.recess, s.front, s.rect, s.x0, 0, s.d);
+  const walk = p => {
+    if (p.kind === 'box') {
+      const w = p.map[0].length, h = p.map.length;
+      if (is(p.name)) out.push([p.u + w / 2, p.z + h / 2, p.v + p.d + 2, p.map, SCREEN]);
+      else recesses(p.recess, p.map, p.rect, p.u, p.z, p.v + p.d);
+    }
+    for (const q of p.parts ?? []) walk(q);
+  };
+  for (const p of s.details ?? []) walk(p);
+  return out;
+}
 const ROT = { S: 0, E: 1, N: 2, W: 3 }; // a figure facing +v (S), turned to face +u (E), -v (N), -u (W)
 const colourOf = (pal, over) => p => { const hex = over?.[p.c] ?? pal[p.c]; if (!hex) return null; const c = rgb(hex); return [c[0] / 255, c[1] / 255, c[2] / 255]; };
 
@@ -168,6 +674,36 @@ export function magosVox(hall) {
   return { b: seated(f, { seat: seat.seat, lap: LAP, front: seat.front, span, back: robe, tilt: TILT }), u, v, seat };
 }
 
+// The first view (round three, task 5: the user's choice from the camera mock): yaw YAW0, pitch PITCH0, aimed at the
+// middle of fitBox at the nearest distance (40..4000) at which its eight corners (floor to wall top) all project inside
+// 0.92 of the view. fitBox: in the rooms plan, the rooms in use (layout.js zonesOf: a room with a desk in use, not
+// empty), else (none in use, or the open hall) the whole hall. Art px: [u0, u1, v0, v1]. The view fits again only when
+// the set of rooms in use changes (roomsInUse; a freed room stays in use for planLayout's own grace, DEPT_GRACE_MS),
+// easing there over EASE_MS.
+export const YAW0 = 0.55, PITCH0 = 0.60, ZOOM = [40, 4000], EASE_MS = 800;
+const clip = (m, x, y, z) => { const v = [0, 1, 2, 3].map(i => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i]); return [v[0] / v[3], v[1] / v[3], v[3]]; };
+const eyeAt = (t, dist, yaw, pitch) => { const cp = Math.cos(pitch); return [t[0] + dist * cp * Math.sin(yaw), t[1] + dist * Math.sin(pitch), t[2] + dist * cp * Math.cos(yaw)]; };
+const viewAt = (t, dist, yaw, pitch, a) => mul(persp(FOV, a, Math.max(0.5, dist / 60), dist * 4 + 4000), look(eyeAt(t, dist, yaw, pitch), t)); // near and far by the distance: a fixed near of 4 left the far floor some 0.02 art px of depth precision
+const roomZones = view => (view.hall.sanct ? zonesOf(view.blocks ?? [], view.hall).filter(Z => Z.kind === 'room' && !Z.empty) : []);
+// the ids of the rooms in use, sorted ([] in the open hall): what the first view's refit is keyed on, not their sizes
+export const roomsInUse = view => roomZones(view).map(Z => Z.id).sort();
+export function fitBox(view) {
+  const hall = view.hall, all = [0, 2 * hall.w, 0, 2 * (hall.h - WALL)];
+  const Zs = roomZones(view);
+  if (!Zs.length) return all;
+  return [2 * Math.min(...Zs.map(Z => Z.x)), 2 * Math.max(...Zs.map(Z => Z.x + Z.w)), 2 * (Math.min(...Zs.map(Z => Z.y)) - WALL), 2 * (Math.max(...Zs.map(Z => Z.y + Z.h)) - WALL)];
+}
+export function firstView(view, a, yaw = YAW0, pitch = PITCH0) {
+  const [u0, u1, v0, v1] = fitBox(view), target = [(u0 + u1) / 2, 16, (v0 + v1) / 2];
+  const box = [u0, u1].flatMap(x => [0, WALL_Z()].flatMap(y => [v0, v1].map(z => [x, y, z])));
+  let [lo, hi] = ZOOM;
+  for (let k = 0; k < 24; k++) {
+    const d = (lo + hi) / 2, m = viewAt(target, d, yaw, pitch, a);
+    if (box.every(([x, y, z]) => { const [cx, cy, w] = clip(m, x, y, z); return w > 0 && Math.abs(cx) <= 0.92 && Math.abs(cy) <= 0.92; })) hi = d; else lo = d;
+  }
+  return { target, dist: hi };
+}
+
 export function makeHall3D(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: true }); // no preserveDrawingBuffer: nothing reads the canvas back, and keeping it costs a copy a frame
   if (!gl) return null;
@@ -187,7 +723,8 @@ export function makeHall3D(canvas) {
   }
   gl.linkProgram(fprog);
   if (!gl.getProgramParameter(fprog, gl.LINK_STATUS)) throw new Error(`hall3d floor: ${gl.getProgramInfoLog(fprog)}`);
-  const fu = Object.fromEntries(['lift', 'plates', 'mvp', 'size', 'night', 'sun', 'nl', 'lp'].map(n => [n, gl.getUniformLocation(fprog, n)]));
+  const LU = ['sun', 'skyT', 'night', 'amb', 'fill', 'fig', 'nl', 'lp', 'lc']; // LIGHT's uniforms, in both programs
+  const fu = Object.fromEntries(['lift', 'plates', 'mvp', 'size', ...LU].map(n => [n, gl.getUniformLocation(fprog, n)]));
   const fvao = gl.createVertexArray(), fbuf = gl.createBuffer(), ftex = gl.createTexture(), ptex = gl.createTexture();
   gl.bindVertexArray(fvao); gl.bindBuffer(gl.ARRAY_BUFFER, fbuf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0]), gl.STATIC_DRAW);
@@ -267,7 +804,8 @@ export function makeHall3D(canvas) {
     floorSize = [2 * hall.w, 2 * (hall.h - WALL)]; // art px: u = 2x, v = 2(y - WALL)
   }
 
-  const U = n => gl.getUniformLocation(prog, n), u = { mvp: U('mvp'), off: U('off'), rot: U('rot'), scl: U('scl'), sun: U('sun'), night: U('night'), nl: U('nl'), lp: U('lp') };
+  const backdrop = makeBackdrop3D(gl);
+  const U = n => gl.getUniformLocation(prog, n), u = Object.fromEntries(['mvp', 'off', 'rot', 'scl', ...LU].map(n => [n, U(n)]));
 
   // a mesh on the GPU: its own buffer and vertex array (11 floats an instance, vox3d.js meshOf)
   function upload(m) {
@@ -275,7 +813,7 @@ export function makeHall3D(canvas) {
     gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, m.data, gl.STATIC_DRAW);
     for (const [loc, n, o] of [[0, 3, 0], [1, 3, 12], [2, 1, 24], [3, 4, 28]]) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 44, o); gl.vertexAttribDivisor(loc, 1); }
     gl.bindVertexArray(null);
-    return { vao, buf, n: m.n, lights: m.lights };
+    return { vao, buf, n: m.n, lights: m.lights, tints: m.tints, dims: m.dims };
   }
   const drop = m => { if (m) { gl.deleteBuffer(m.buf); gl.deleteVertexArray(m.vao); } };
 
@@ -286,47 +824,32 @@ export function makeHall3D(canvas) {
     const k = `${T.id}:${hall.key ?? `${hall.w}x${hall.h}`}`;
     if (k === roomKey) return panesOf(room, day);
     drop(room);
-    const b = new RoomBuf();
-    // the mirror hall's east wall, a cutaway slab in the 39° view, is floor here: the outer east wall stands behind it
-    const { feet } = buildHallInto(b, hall, s => (hall.sanct && s.kind === 'slab' && s.name === 'east' ? { ...s, kind: 'floor', tex: 'floor', v0: 0, z0: 0, z1: 0 } : s), sealsOnDesk);
-    const G = gateOf(hall), gate = new VoxBuf();
-    if (G.sheet) build39(gate, G.sheet, G.u0, G.v0, 1);
-    for (const [key, p] of gate.vox) b.vox.set(key, p);
-    b.lights.push(...gate.lights);
-    // the south and east walls, the gate's opening (its width, its height) cut in the south one
-    const O = outerWalls(hall), south = new VoxBuf(), east = new VoxBuf();
-    south.box(O.south); east.box(O.east);
-    let g0 = Infinity, g1 = -Infinity, gz = 0;
-    for (const p of gate.vox.values()) { g0 = Math.min(g0, p.u); g1 = Math.max(g1, p.u); gz = Math.max(gz, p.z); }
-    for (const [key, p] of south.vox) if (p.u >= g0 && p.u <= g1 && p.z <= gz) south.vox.delete(key);
-    const plain = colourOf(T.px);
-    // the walls apart (the cutaway): a wall's own voxels, its windows and decals; the panes on their own (by the hour)
-    const north = new VoxBuf(), west = new VoxBuf(), rest = new VoxBuf(), panes = new VoxBuf();
-    // not the standing props (a shelf against the wall keeps its back), but the boxes along it (the pipe, its brackets)
-    // and what hangs high on it
-    const hung = p => p.id === ID.wall || p.id === ID.window || p.id === ID.decal || p.id === ID.box || p.z >= 0.75 * WALL_Z();
-    for (const [key, p] of b.vox) (p.kind === 'pane' ? panes : hung(p) && p.v <= 4 && p.u > 4 ? north : hung(p) && p.u <= 4 ? west : rest).vox.set(key, p);
-    rest.lights = b.lights;
-    for (const m of room ? [room.north, room.west, room.south, room.east, room.panes] : []) drop(m);
-    room = { ...upload(meshOf([{ b: rest }], plain)), north: upload(meshOf([{ b: north }], plain)), west: upload(meshOf([{ b: west }], plain)),
-      south: upload(meshOf([{ b: south }], plain)), east: upload(meshOf([{ b: east }], plain)), U: O.U, V: O.V,
-      paneBuf: panes, panes: null, day: null, feet, floor: paintFloors(b.floors, 2 * hall.w, 2 * (hall.h - WALL), T.px) };
+    for (const m of room ? [...WALLS.map(w => room[w]), ...WALLS.map(w => room.panes[w]), room.slab, room.southLow, room.eastLow] : []) drop(m);
+    const R = roomOf(hall), E = edgeOf(hall), W = wallsOf(hall, R, E), plain = colourOf(T.px), up = b => upload(meshOf([{ b }], plain));
+    // the walls apart (the cutaway), each with what it carries; the panes on their own (by the hour, panesOf)
+    room = { ...up(W.rest), ...Object.fromEntries(WALLS.map(w => [w, up(W[w])])), U: W.U, V: W.V,
+      slab: up(E.slab), southLow: up(E.south), eastLow: up(E.east),
+      paneBufs: W.panes, panes: {}, day: null, feet: W.feet, floor: paintFloors(R.b.floors, 2 * hall.w, 2 * (hall.h - WALL), T.px) };
     roomKey = k;
     return panesOf(room, day);
   }
-  // the windows' glass in the hour's colours (the theme's windowDay or windowNight), on the north wall
+  // the windows' glass in the hour's colours (vista.js windowInk: the theme's windowDay or windowNight, under the vista
+  // its windowVistaDay or windowVistaNight over them), on every wall
   function panesOf(r, day) {
-    if (r.day === day) return r;
-    drop(r.panes);
-    r.panes = upload(meshOf([{ b: r.paneBuf }], colourOf({ ...T.px, ...(day ? T.ink.windowDay : T.ink.windowNight) })));
-    r.day = day;
+    const k = `${day} ${vistaOn()}`;
+    if (r.day === k) return r;
+    const glass = colourOf({ ...T.px, ...windowInk(day) });
+    for (const w of WALLS) { drop(r.panes[w]); r.panes[w] = upload(meshOf([{ b: r.paneBufs[w] }], glass)); }
+    r.day = k;
     return r;
   }
   function furniture(kind) {
     let m = furn.get(kind);
     if (!m) {
       const b = new VoxBuf();
-      build39(b, placeOf(kind, { x: 0, y: 0 }).k.s, 0, 0, 1);
+      const s = placeOf(kind, { x: 0, y: 0 }).k.s;
+      build39(b, s, 0, 0, 1);
+      b.lights.push(...screensOf(s)); // its screens: dim lights (its flames are lights already: vox3d.js bill)
       furn.set(kind, m = upload(meshOf([{ b }], colourOf(T.px))));
     }
     return m;
@@ -421,7 +944,9 @@ export function makeHall3D(canvas) {
   // the camera kept between runs (adm.cam3d), a hall of another size starting from the default view
   let kept = null;
   try { kept = JSON.parse(localStorage.getItem('adm.cam3d') ?? 'null'); } catch {}
-  const cam = { yaw: num('yaw3d', kept?.yaw ?? 0.55), pitch: num('pitch3d', kept?.pitch ?? 0.75), dist: 0, target: [0, 0, 0], hall: '' };
+  // auto: the first view, fitted again when the set of rooms in use changes (firstView), until a turn, a pan or a zoom;
+  // ease: a refit under way ({ t0, from, to }: target and distance), EASE_MS long
+  const cam = { yaw: num('yaw3d', kept?.yaw ?? YAW0), pitch: num('pitch3d', kept?.pitch ?? PITCH0), dist: 0, target: [0, 0, 0], hall: '', auto: false, fit: '', ease: null };
   let saveAt = 0;
   const keep = () => { clearTimeout(saveAt); saveAt = setTimeout(() => localStorage.setItem('adm.cam3d', JSON.stringify({ yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist, target: cam.target, hall: cam.hall })), 400); };
   let drag = null;
@@ -430,7 +955,7 @@ export function makeHall3D(canvas) {
   canvas.addEventListener('pointerup', () => { drag = null; keep(); });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   // a double click: back to the first view (the default angle, the whole hall in sight)
-  canvas.addEventListener('dblclick', () => { cam.yaw = 0.55; cam.pitch = 0.75; cam.dist = 0; kept = null; localStorage.removeItem('adm.cam3d'); stir(); });
+  canvas.addEventListener('dblclick', () => { cam.yaw = YAW0; cam.pitch = PITCH0; cam.dist = 0; kept = null; localStorage.removeItem('adm.cam3d'); stir(); });
   // the last time the camera was moved: app.js draws every display frame meanwhile (moving), not the scene's 30 or idle fps
   let stirred = -Infinity;
   const stir = () => { stirred = performance.now(); };
@@ -438,23 +963,20 @@ export function makeHall3D(canvas) {
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4) moved = true;
-    stir();
+    stir(); cam.auto = false; cam.ease = null;
     if (drag.pan) { const k = cam.dist / 900, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); cam.target = [cam.target[0] - dx * c * k, cam.target[1], cam.target[2] + dx * s * k - dy * k]; }
     else { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.05, Math.min(1.5, cam.pitch + dy * 0.006)); }
   });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(40, Math.min(4000, cam.dist * Math.exp(e.deltaY * 0.001))); keep(); stir(); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(ZOOM[0], Math.min(ZOOM[1], cam.dist * Math.exp(e.deltaY * 0.001))); cam.auto = false; cam.ease = null; keep(); stir(); }, { passive: false });
 
   const draws = [];
   const ONE = [1, 1, 1]; // a draw's scale: the meshes as built (a carved figure's: figure)
-  function put(m, x, y, z, rot = 0, scl = ONE) { if (m?.n) draws.push({ m, x, y, z, rot, scl }); }
+  function put(m, x, y, z, rot = 0, scl = ONE, fig = 0) { if (m?.n) draws.push({ m, x, y, z, rot, scl, fig }); } // fig: a figure (LIGHT's fill)
 
   // the camera's projection x view at distance dist (aspect a), round cam.target at cam.yaw and cam.pitch; near and far
   // by the distance: a fixed near of 4 left the far floor some 0.02 art px of depth precision
-  function viewOf(dist, a) {
-    const t = cam.target, cp = Math.cos(cam.pitch);
-    const eye = [t[0] + dist * cp * Math.sin(cam.yaw), t[1] + dist * Math.sin(cam.pitch), t[2] + dist * cp * Math.cos(cam.yaw)];
-    return mul(persp(FOV, a, Math.max(0.5, dist / 60), dist * 4 + 4000), look(eye, t));
-  }
+  const eyeOf = dist => eyeAt(cam.target, dist, cam.yaw, cam.pitch);
+  const viewOf = (dist, a) => viewAt(cam.target, dist, cam.yaw, cam.pitch, a);
   // view: the 39° layout of the frame (app.js glide), hall and level in it; actors: the cast's
   let last = null; // the frame's projection and the actors' drawn spots (actorAt)
   function draw(view, actors, now = performance.now()) {
@@ -462,43 +984,53 @@ export function makeHall3D(canvas) {
     const hall = view.hall, day = !!view.level?.beams, night = Math.min(1, Math.max(0, ((view.level?.dark ?? 0.18) - 0.18) / 0.6));
     const hk = `${hall.w}x${hall.h}`, HU = 2 * hall.w, HV = 2 * (hall.h - WALL);
     const dpr = devicePixelRatio || 1, W = Math.max(1, canvas.clientWidth * dpr | 0), H = Math.max(1, canvas.clientHeight * dpr | 0);
-    if (!cam.dist) { // the first view: the last run's of this hall, else the whole hall in sight
-      if (kept?.hall === hk && !q.has('yaw3d')) { cam.target = kept.target; cam.dist = kept.dist; }
-      else {
-        cam.target = [HU / 2, 16, HV / 2];
-        // the nearest distance at which the hall's eight corners (floor to wall top) all project inside the view
-        const box = [0, HU].flatMap(x => [0, WALL_Z()].flatMap(y => [0, HV].map(z => [x, y, z])));
-        let lo = 40, hi = 4000;
-        for (let k = 0; k < 24; k++) {
-          const d = (lo + hi) / 2, m = viewOf(d, W / H);
-          if (box.every(([x, y, z]) => { const [cx, cy, w] = clip(m, x, y, z); return w > 0 && Math.abs(cx) <= 0.92 && Math.abs(cy) <= 0.92; })) hi = d; else lo = d;
-        }
-        cam.dist = hi;
-      }
+    const fit = `${roomsInUse(view)} ${hk} ${W}x${H}`;
+    if (!cam.dist) { // the first view: the last run's of this hall, else the rooms in use (firstView)
+      if (kept?.hall === hk && !q.has('yaw3d')) { cam.target = kept.target; cam.dist = kept.dist; cam.auto = false; }
+      else cam.auto = true, cam.fit = '', cam.ease = null;
       kept = null;
-    } else if (cam.hall !== hk) { // the hall grew or shrank (a window's size, a bay): the camera stays, its target kept on the floor
+    }
+    if (cam.auto && cam.fit !== fit) { // the first fit at once, a refit eased from where the camera is
+      const to = firstView(view, W / H, cam.yaw, cam.pitch);
+      if (cam.fit) cam.ease = { t0: now, from: { target: cam.target, dist: cam.dist }, to };
+      else ({ target: cam.target, dist: cam.dist } = to);
+      cam.fit = fit;
+    }
+    if (cam.ease) { // smoothstep in time; the distance eased on its log (a zoom's even pace)
+      const { t0, from, to } = cam.ease, t = Math.max(0, Math.min(1, (now - t0) / EASE_MS)), k = t * t * (3 - 2 * t);
+      cam.target = from.target.map((x, i) => x + (to.target[i] - x) * k);
+      cam.dist = Math.exp(Math.log(from.dist) + (Math.log(to.dist) - Math.log(from.dist)) * k);
+      if (t >= 1) cam.ease = null, cam.target = to.target, cam.dist = to.dist;
+      else stir();
+    }
+    else if (cam.hall !== hk) { // the hall grew or shrank (a window's size, a bay): the camera stays, its target kept on the floor
       cam.target = [Math.max(0, Math.min(HU, cam.target[0])), cam.target[1], Math.max(0, Math.min(HV, cam.target[2]))];
     }
     cam.hall = hk;
     draws.length = 0;
-    const lights = [];
+    const lights = [], tints = [], dims = []; // the lights' positions and colours (3 floats each), dim or not
+    const lit = (m, u0, v0) => { for (let i = 0; i < m.lights.length; i += 3) lights.push(m.lights[i] + u0, m.lights[i + 1], m.lights[i + 2] + v0); tints.push(...m.tints); dims.push(...m.dims); };
     const r = roomMesh(hall, day);
     floorDecal(view, actors, now, r);
-    put(r, 0, 0, 0); lights.push(...r.lights);
+    put(r, 0, 0, 0); lit(r, 0, 0);
     const t0 = cam.target, cp0 = Math.cos(cam.pitch), ex = t0[0] + cam.dist * cp0 * Math.sin(cam.yaw), ez = t0[2] + cam.dist * cp0 * Math.cos(cam.yaw);
-    if (ez > 0) { put(r.north, 0, 0, 0); put(r.panes, 0, 0, 0); } // the camera south of the north wall: inside the hall's side of it
-    if (ex > 0) put(r.west, 0, 0, 0);
-    if (ez < r.V) put(r.south, 0, 0, 0);
-    if (ex < r.U) put(r.east, 0, 0, 0);
+    // a wall in sight (the camera on the hall's side of it) with its dressing, glass and lights; a wall cut away: its
+    // parapet and posts (edgeOf)
+    const wall = w => { put(r[w], 0, 0, 0); put(r.panes[w], 0, 0, 0); lit(r[w], 0, 0); };
+    if (ez > 0) wall('north');
+    if (ex > 0) wall('west');
+    if (ez < r.V) wall('south'); else put(r.southLow, 0, 0, 0);
+    if (ex < r.U) wall('east'); else put(r.eastLow, 0, 0, 0);
+    put(r.slab, 0, 0, 0);
     for (const m of fencesOf(view)) put(m, 0, 0, 0);
     const desks = new Map(), feet = [...r.feet]; // feet: what a figure must not stand in (standOff)
     for (const d of view.desks ?? []) {
       const kind = S.kindOf(d), p = placeOf(kind, d), m = furniture(kind);
       put(m, p.u0, 0, p.v0); desks.set(d.id, p); feet.push(p.foot);
-      if (d.id) for (let i = 0; i < m.lights.length; i += 3) lights.push(m.lights[i] + p.u0, m.lights[i + 1], m.lights[i + 2] + p.v0);
+      if (d.id) lit(m, p.u0, p.v0); // a manned desk's candle and slate
     }
-    for (const c of view.consoles ?? []) { const p = placeOf('console', c); put(furniture('console'), p.u0, 0, p.v0); desks.set(c.id, p); feet.push(p.foot); }
-    for (const spots of view.computers?.values() ?? []) { const p = placeOf('roomcog', S.computerAt(spots[0])); put(furniture('roomcog'), p.u0, 0, p.v0); feet.push(p.foot); }
+    for (const c of view.consoles ?? []) { const p = placeOf('console', c), m = furniture('console'); put(m, p.u0, 0, p.v0); desks.set(c.id, p); feet.push(p.foot); if (c.id) lit(m, p.u0, p.v0); }
+    for (const spots of view.computers?.values() ?? []) { const p = placeOf('roomcog', S.computerAt(spots[0])), m = furniture('roomcog'); put(m, p.u0, 0, p.v0); feet.push(p.foot); lit(m, p.u0, p.v0); }
     // the links, and a working Suzerain's pulse down each (scene.js pulseAt), a glowing bead on the cable's top
     const runs = S.linkRuns(view.desks ?? [], actors);
     if (runs.length) put(linksMesh(runs), 0, 0, 0);
@@ -507,7 +1039,7 @@ export function makeHall3D(canvas) {
       if (hit) put(pulseMesh(), Math.round(2 * hit[0]), 2, Math.round(2 * (hit[1] - WALL)));
     }
     const mg = magosMesh(hall);
-    if (mg) put(mg, mg.u, 0, mg.v, 0);
+    if (mg) put(mg, mg.u, 0, mg.v, 0, ONE, 1);
     const spots = [];
     for (const a of actors.values()) {
       if (a.leaving) continue;
@@ -524,24 +1056,28 @@ export function makeHall3D(canvas) {
       const hu = turned ? m.hv : m.hu, hv = turned ? m.hu : m.hv;
       const bed = a.pose === 'nap' && benchUnder(x, z, hv, r.feet); // a nap: on the bench, not a table beside it
       if (!p && !bed && a.pose !== 'walk') [x, z] = standOff(x, z, hu, hv, feet);
-      put(m, Math.round(x), bed ? bed.z1 : 0, Math.round(z), ROT[face], m.scl);
+      put(m, Math.round(x), bed ? bed.z1 : 0, Math.round(z), ROT[face], m.scl, 1);
       spots.push({ a, x: Math.round(x), z: Math.round(z) });
     }
 
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     gl.viewport(0, 0, W, H);
-    const bg = rgb(T.ink?.backdrop ?? '#15171c'); gl.clearColor(bg[0] / 255, bg[1] / 255, bg[2] / 255, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    backdrop({ W, H, eye: eyeOf(cam.dist), target: cam.target, HU, HV, night }); // the clear, or the vista under the hall
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
 
     gl.useProgram(prog);
     const mvp = viewOf(cam.dist, W / H);
     last = { mvp, W, H, spots };
     gl.uniformMatrix4fv(u.mvp, false, mvp);
-    const n = Math.min(MAXL, lights.length / 3), lp = n && new Float32Array(lights.slice(0, 3 * n));
-    const light = U => { gl.uniform3f(U.sun, SUN[0], SUN[1], SUN[2]); gl.uniform1f(U.night, night); gl.uniform1i(U.nl, n); if (n) gl.uniform3fv(U.lp, lp); };
+    const { n, lp, lc } = sendLights(lights, tints, dims), L = hallLight();
+    const light = U => {
+      gl.uniform3fv(U.sun, L.sun); gl.uniform3fv(U.skyT, L.skyT); gl.uniform3fv(U.amb, L.amb); gl.uniform3fv(U.fill, L.fill);
+      gl.uniform1f(U.night, night); gl.uniform1f(U.fig, 0); gl.uniform1i(U.nl, n); if (n) { gl.uniform3fv(U.lp, lp); gl.uniform3fv(U.lc, lc); }
+    };
     light(u);
+    let fig = 0;
     for (const d of draws) {
+      if (d.fig !== fig) gl.uniform1f(u.fig, fig = d.fig);
       gl.uniform3f(u.off, d.x, d.y, d.z); gl.uniform1i(u.rot, d.rot); gl.uniform3f(u.scl, d.scl[0], d.scl[1], d.scl[2]);
       gl.bindVertexArray(d.m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, d.m.n);
     }
@@ -563,7 +1099,6 @@ export function makeHall3D(canvas) {
   }
   // A screen point (CSS px in the canvas) on an actor: each actor a column from its feet to its head (FIG x its frame),
   // tested on screen, the nearest to the camera winning.
-  const clip = (m, x, y, z) => { const v = [0, 1, 2, 3].map(i => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i]); return [v[0] / v[3], v[1] / v[3], v[3]]; };
   function actorAt(px, py) {
     if (!last) return null;
     const { mvp, W, H, spots } = last, dpr = W / Math.max(1, canvas.clientWidth), X = px * dpr, Y = py * dpr;

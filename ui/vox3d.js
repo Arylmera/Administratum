@@ -53,7 +53,7 @@ export class VoxBuf {
   bill(map, u, v, z, id = 0, dz, name) {
     const glows = name === undefined || LIT.test(name);
     puff(this, map, u - (map[0].length >> 1), v, z, 2, id, glows);
-    if (glows) this.lights.push([u, z + map.length * 0.7, v]);
+    if (glows) this.lights.push([u, z + map.length * 0.7, v, map]); // the light in its own pixels' colour (meshOf)
   }
   outline() {}
 }
@@ -331,14 +331,40 @@ function carveSeen(F, f, k, depth, tilt) {
   return b;
 }
 
+// The visual hull of a building's drawn views (the vista's landmarks, vista39): square-cornered, where carve rounds a
+// body. F: { S, E (required), N, W, T (optional) }, rows of chars ('.' clear). S is seen from +v (its columns +u), N from
+// -v (columns -u), E from +u (columns -v), W from -u (columns +v), T from above (rows +v, columns +u: the plan). S, N, E,
+// W share one height; S and N are U wide, E and W V wide, T U x V. A missing N is S seen from behind, a missing W E's,
+// a missing T no limit. A voxel stands where every view inks its line of sight; a surface voxel takes the char of the
+// view facing it (S, N, E, W, then the plan on a top), an inner one S's. Centred on the plan, z 0 the bottom row.
+// -> VoxBuf
+export function hull(F) {
+  const { S, E } = F, h = S.length, U = S[0].length, V = E[0].length;
+  const N = F.N ?? S.map(r => [...r].reverse().join('')), W = F.W ?? E.map(r => [...r].reverse().join('')), T = F.T;
+  const u0 = fl(U / 2), v0 = fl(V / 2), on = (m, r, c) => { const ch = m[r]?.[c]; return ch && ch !== '.' ? ch : null; };
+  const solid = (c, j, z) => c >= 0 && c < U && j >= 0 && j < V && z >= 0 && z < h && (() => { const r = h - 1 - z;
+    return !!(on(S, r, c) && on(N, r, U - 1 - c) && on(E, r, V - 1 - j) && on(W, r, j) && (!T || on(T, j, c))); })();
+  const b = new VoxBuf();
+  for (let z = 0; z < h; z++) for (let j = 0; j < V; j++) for (let c = 0; c < U; c++) {
+    if (!solid(c, j, z)) continue;
+    const r = h - 1 - z;
+    const ch = (!solid(c, j + 1, z) && on(S, r, c)) || (!solid(c, j - 1, z) && on(N, r, U - 1 - c)) || (!solid(c + 1, j, z) && on(E, r, V - 1 - j))
+      || (!solid(c - 1, j, z) && on(W, r, j)) || (!solid(c, j, z + 1) && T && on(T, j, c)) || on(S, r, c);
+    b.put(c - u0, j - v0, z, ch, 0, 1);
+  }
+  return b;
+}
+
 const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]; // GL: x = u, y = z (up), z = v
 const AXES = [[0, 1, 2], [0, 1, 2], [1, 0, 2], [1, 0, 2], [2, 0, 1], [2, 0, 1]]; // per face: its normal's axis, the plane's two
 const STEP = [2048 * 16384, -2048 * 16384, 16384, -16384, 1, -1]; // vkey's change one cell along each of DIRS
 // The voxels of bufs ([{ b, ox, oy, oz }]: u + ox, v + oy, z + oz) meshed: colourOf(voxel) -> [r, g, b] (0..1) or null
 // (left out), asked once a colour character (a voxel's c: the colour must follow from it alone). No bottom faces at
-// z = -1 (a floor's underside). -> { data: Float32Array, n: quads, faces, voxels, lights }
+// z = -1 (a floor's underside). -> { data: Float32Array, n: quads, faces, voxels, lights, tints }
+// A buffer's light [u, z, v, map?, k?]: lights its glowing pixels' colour (tintOf), k times; tints: its colour (3 floats a
+// light, as lights' positions); dims: a dim light (k < 1, a screen), dropped first past the cap (hall3d.js sendLights).
 export function meshOf(bufs, colourOf) {
-  const cols = [], colIx = new Map(), byChar = new Map(), grid = new Map(), lights = [];
+  const cols = [], colIx = new Map(), byChar = new Map(), grid = new Map(), lights = [], tints = [], dims = [];
   for (const { b, ox = 0, oy = 0, oz = 0 } of bufs) {
     for (const p of b.vox.values()) {
       const kind = p.kind === 'pane' ? 2 : p.kind ? 1 : 0, chk = `${kind}${p.c}`;
@@ -351,7 +377,7 @@ export function meshOf(bufs, colourOf) {
       }
       if (i >= 0) grid.set(vkey(p.u + ox, p.v + oy, p.z + oz), i);
     }
-    for (const [u, z, v] of b.lights) lights.push(u + ox + 0.5, z + oz, v + oy + 0.5);
+    for (const [u, z, v, map, k = 1] of b.lights) { lights.push(u + ox + 0.5, z + oz, v + oy + 0.5); tints.push(...tintOf(map, colourOf).map(x => x * k)); dims.push(k < 1); }
   }
   // the cells as flat arrays: key, GL x (u), y (z), z (v), colour
   const N = grid.size, K = new Float64Array(N), P = new Int32Array(3 * N), C = new Int32Array(N);
@@ -384,5 +410,21 @@ export function meshOf(bufs, colourOf) {
       }
     }
   });
-  return { data: new Float32Array(out), n: out.length / 11, faces, voxels: grid.size, lights };
+  return { data: new Float32Array(out), n: out.length / 11, faces, voxels: grid.size, lights, tints, dims };
+}
+// A light's colour (0..1): the mean of its art's pixels (map: rows; the outline 'k' and transparent '.' left out) as
+// colourOf gives them, as bright as FLAME (the candles' orange the 3D view always lit with: luminance kept, the hue
+// the light's own, no channel over 1); FLAME itself when it has no map or no coloured pixel.
+export const FLAME = [1, 0.62, 0.30];
+const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+export function tintOf(map, colourOf) {
+  const m = [0, 0, 0]; let n = 0;
+  for (const row of map ?? []) for (const c of row) {
+    if (c === '.' || c === 'k') continue;
+    const rgb = colourOf({ c, kind: true }); if (!rgb) continue;
+    m[0] += rgb[0]; m[1] += rgb[1]; m[2] += rgb[2]; n++;
+  }
+  if (!n || lum(m) <= 0) return FLAME;
+  const t = m.map(x => x * lum(FLAME) / lum(m)), top = Math.max(...t);
+  return top > 1 ? t.map(x => x / top) : t;
 }
