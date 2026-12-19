@@ -42,7 +42,11 @@ const flat = (o, pre = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof
 for (const id of Object.keys(THEMES)) {
   const t = resolve(THEMES[id]);
   for (const c of chars) assert.match(t.px[c], COLOR, `${id}: px '${c}'`);
-  assert.deepEqual(Object.keys(t.ink).sort(), Object.keys(tier.ink).sort(), `${id}: ink keys`);
+  // the base's ink keys, plus the optional ones with no base value (vista.js windowInk: a scene-painting window's glass
+  // under the vista), whose slots are the window's own
+  const OPTIONAL_INK = { windowVistaDay: 'windowDay', windowVistaNight: 'windowNight' };
+  assert.deepEqual(Object.keys(t.ink).filter(k => !(k in OPTIONAL_INK)).sort(), Object.keys(tier.ink).sort(), `${id}: ink keys`);
+  for (const [k, of] of Object.entries(OPTIONAL_INK)) for (const s of Object.keys(t.ink[k] ?? {})) assert.ok(s in t.ink[of], `${id}: ink.${k}.${s} is a slot of ink.${of}`);
   assert.deepEqual(Object.keys(t.light).sort(), Object.keys(tier.light).sort(), `${id}: light keys`);
   for (const [k, v] of flat(t.ink)) assert.match(v, COLOR, `${id}: ink.${k}`);
   for (const [k, v] of Object.entries(t.light)) assert.match(v, k === 'night' || k === 'beam' || k === 'shadow' ? RGB : COLOR, `${id}: light.${k}`);
@@ -340,4 +344,10 @@ setTheme('test-void');
 assert.equal(T.vista3d, 'none', 'T carries the vista3d of the theme');
 setTheme('tier2');
 assert.equal(T.vista3d, undefined, 'and drops it on a theme without one');
+// an optional ink with no base value (ink.windowVistaDay) leaves with the theme that set it: the next theme never
+// inherits another world's glass
+THEMES['test-glass'] = { ...THEMES.forge, id: 'test-glass', art: [], ink: { ...THEMES.forge.ink, windowVistaDay: { u: '#101010' } } };
+setTheme('test-glass'); assert.equal(T.ink.windowVistaDay?.u, '#101010', 'the theme sets its glass');
+setTheme('tier2'); assert.equal(T.ink.windowVistaDay, undefined, 'and the next theme drops it');
+delete THEMES['test-glass'];
 console.log('theme ok');
