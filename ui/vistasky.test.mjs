@@ -209,4 +209,41 @@ try {
   }
 } finally { useLayers(layers); Object.assign(SKY, keepSky); }
 setTheme('tier2');
+
+// ---- the 39° sky inside the view (round three, Fable B8, Antigravity B8) ------------------------------------------------
+// In 39° the scene is the hall's projected box, wider than the hall (802 px for the 554 px rooms hall) and wider than the
+// view at the READABLE scale, so the stage pans. A body placed across the box's width fell past the view's edge
+// (Darwin's moon at x 0.9), and one high above the horizon rose over the scene's top, under the header (Xenos's and
+// Orbital's small moons). The rule (vista.js skyAt with vistaview.js skyFit): x across the hall's own width, centred
+// on the scene, the body inset; its top never above the scene's top plus SKY_TOP. Reference view: the rooms and the open
+// halls at 1280x800, Auto, as measured in tools/preview.html (scale 2, the stage 1256 x 734 CSS px, centred).
+{
+  const { view, sceneSize } = await import('./view.js');
+  const { RES } = await import('./sprites.js');
+  const { cornerHorizon, skyFit } = await import('./vistaview.js');
+  const SCALE = 2, VIEW = { w: 1256 / SCALE, h: 734 / SCALE };
+  const HALLS = { rooms: { w: 554, h: 366 }, open: { w: 554, h: 323 } }; // hallOf at that window, each plan
+  const inView = (b, hall, what) => {
+    const S = sceneSize(hall), Y = Math.round(cornerHorizon(hall) * RES), at = skyAt(b, S.w * RES, Y, skyFit(hall));
+    const vw = Math.min(S.w, VIEW.w), vh = Math.min(S.h, VIEW.h), x0 = (S.w - vw) / 2, y0 = (S.h - vh) / 2;
+    const box = { l: at.x / RES, t: at.y / RES, r: (at.x + b.rows[0].length) / RES, b: (at.y + b.rows.length) / RES };
+    assert.ok(box.l >= x0 && box.r <= x0 + vw, `${what}: inside the view across (${box.l.toFixed(1)}..${box.r.toFixed(1)} in ${x0}..${x0 + vw})`);
+    assert.ok(box.t >= y0 + 4, `${what}: its top ${box.t.toFixed(1)} at least 4 px under the stage's top ${y0}`);
+  };
+  view.mode = '39';
+  let seen = 0;
+  for (const id of Object.keys(THEMES).sort()) {
+    setTheme(id);
+    for (const b of SKY.bodies) for (const [plan, hall] of Object.entries(HALLS)) { inView(b, hall, `${id} ${b.name} ${plan}`); seen++; }
+  }
+  assert.ok(seen >= 2 * 8, `the shipped bodies walked (${seen})`);
+  // any anchor a pack may give (artcheck.js: x -1..2, up 0..512) and the biggest body
+  const big = { name: 'big', rows: fill(SKY_PX, SKY_PX, () => '4'), up: 0, az: 0, el: 0 };
+  for (const x of [-1, 0, 0.5, 1, 2]) for (const up of [0, 150, 512]) for (const [plan, hall] of Object.entries(HALLS)) inView({ ...big, x, up }, hall, `x ${x} up ${up} ${plan}`);
+  // the flat view keeps its rule: no fit, the body across the scene's width, up above the horizon
+  view.mode = 'flat';
+  assert.equal(skyFit(HALLS.rooms), null, 'flat: no fit');
+  assert.deepEqual(skyAt({ ...big, x: 0.5, up: 50 }, 1000, 500, null), skyAt({ ...big, x: 0.5, up: 50 }, 1000, 500));
+  setTheme('tier2');
+}
 console.log('vistasky: ok');

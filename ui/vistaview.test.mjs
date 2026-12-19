@@ -122,6 +122,22 @@ for (const day of [true, false]) {
   assert.ok(sh.a[1] + c.width <= 0, 'the silhouette itself is off the canvas');
 }
 
+// The 39° sky's fit (round three, B8): the corners and the margins both place the bodies through skyFit (the hall's width
+// centred on the scene, the top under SKY_TOP), on the same art px rows. Xenos: two moons, one high (up 150).
+{
+  const { skyCanvases, skyFit } = await import('./vistaview.js'), { skyAt } = await import('./vista.js'), { SKY } = await import('./sprites.js');
+  setTheme('xenos'); view.mode = '39';
+  const hall = { w: 554, h: 366 }, S = sceneSize(hall), Y = Math.round(cornerHorizon(hall) * RES), fit = skyFit(hall);
+  assert.ok(SKY.bodies.length >= 2 && fit, 'xenos has bodies; 39° has a fit');
+  const c = bakeCorners(S, hall, { canvas: { width: S.w * RES, height: S.h * RES } }, true), cvs = skyCanvases(true).bodyCv;
+  SKY.bodies.forEach((b, i) => {
+    const at = skyAt(b, S.w * RES, Y, fit), d = c.log.find(e => e.op === 'drawImage' && e.a[0] === cvs[i]);
+    assert.deepEqual(d.a.slice(1, 3), [at.x, at.y], `corners: ${b.name} at the fitted place`);
+    assert.notDeepEqual(at, skyAt(b, S.w * RES, Y), `${b.name}: the fit moves it (the gate can tell)`);
+  });
+  setTheme('tier2');
+}
+
 // cutToHall: the hall's shape kept (today's destination-in), then the corners laid under it, then back to source-over.
 {
   const S = { w: 100, h: 50 }, ops = cv => cv.log.map(e => (e.op === 'drawImage' ? `draw:${e.a[0].id}:${e.a.slice(1).join(',')}` : e.op === 'globalCompositeOperation=' ? e.v : e.op));
@@ -226,6 +242,20 @@ for (const [mode, dpr, hall] of [['flat', 1, hallOf(0)], ['39', 1, hallOf(0)], [
   }
 }
 globalThis.devicePixelRatio = 1;
+// the margins place the 39° bodies through the same fit as the corners (B8): xenos, from the scene's origin
+{
+  const { skyCanvases, skyFit } = await import('./vistaview.js'), { skyAt } = await import('./vista.js'), { SKY } = await import('./sprites.js');
+  reset(); setTheme('xenos'); view.mode = '39'; backdropChanged({}, () => {});
+  const hall = { w: 554, h: 366 }, pan = { x: -40, y: -3 };
+  vcv.log.length = 0;
+  margins({ pan, hall });
+  const S = sceneSize(hall), Y = Math.round(cornerHorizon(hall) * RES), fit = skyFit(hall), k = 2 / RES, ox = 140 - 40, oy = 90 - 42 - 3, cvs = skyCanvases(true).bodyCv;
+  SKY.bodies.forEach((b, i) => {
+    const at = skyAt(b, S.w * RES, Y, fit), d = vcv.log.find(e => e.op === 'drawImage' && e.a[0] === cvs[i]);
+    assert.deepEqual(d.a.slice(1, 3), [ox + Math.round(at.x * k), oy + Math.round(at.y * k)], `margins: ${b.name} at the fitted place`);
+  });
+  reset();
+}
 // the key: the same call draws nothing; a pan blits the cached strips (no new canvas, no putImageData); night redraws
 {
   reset(); view.mode = '39';

@@ -56,14 +56,26 @@ export function skyCanvases(day) {
 // The sky's stars and bodies above the horizon row Y on g, in art px scaled by k (device px per art px) from origin
 // (ox, oy), over [0, W) x [0, H): the stars tiled from the origin, under the bodies (vista.js skyAt: x of the scene's
 // width Sw art px, up above Y). Drawn after the sky's gradient, before the layers.
-export function drawSky(g, day, { ox = 0, oy = 0, k = 1, W, Y, Sw }) {
+export function drawSky(g, day, { ox = 0, oy = 0, k = 1, W, Y, Sw, fit = null }) {
   const sc = skyCanvases(day), top = oy + Math.round(Y * k);
   if (top <= 0) return;
   g.save();
   g.beginPath(); g.rect(0, 0, W, top); g.clip();
   if (sc.starCv) for (const t of tiles(ox, k, sc.starCv.width, 0, W)) for (const u of tiles(oy, k, sc.starCv.height, 0, top)) g.drawImage(sc.starCv, 0, 0, sc.starCv.width, sc.starCv.height, t.x, u.x, t.w, u.w);
-  sc.bodies.forEach((b, i) => { const at = skyAt(b, Sw, Y), cv = sc.bodyCv[i]; g.drawImage(cv, ox + Math.round(at.x * k), oy + Math.round(at.y * k), Math.round(cv.width * k), Math.round(cv.height * k)); });
+  sc.bodies.forEach((b, i) => { const at = skyAt(b, Sw, Y, fit), cv = sc.bodyCv[i]; g.drawImage(cv, ox + Math.round(at.x * k), oy + Math.round(at.y * k), Math.round(cv.width * k), Math.round(cv.height * k)); });
   g.restore();
+}
+
+// The 39° sky's fit (vista.js skyAt), art px: the scene is the hall's projected box, wider than the hall and than the
+// view at the READABLE scale (viewport.js), so a body's x runs across the hall's own width centred on the scene (the
+// part the centred view shows), and its top stays SKY_TOP logical px under the scene's top (the header's side). The
+// corners and the margins share it. Flat: null (a body across the scene's width, as the windows sample it). Reads the
+// 39° offset: call after sceneSize(hall).
+export const SKY_TOP = 8;
+export function skyFit(hall) {
+  if (view.mode !== '39') return null;
+  const S = sceneSize(hall);
+  return { x0: Math.round((S.w - hall.w) / 2 * RES), span: hall.w * RES, top: SKY_TOP * RES };
 }
 
 // The corners' one horizontal horizon, in logical px: HORIZON_DROP down from the NW wall top to the NE one. Reads the
@@ -84,7 +96,7 @@ export function bakeCorners(S, hall, h39, day) {
   sky.addColorStop(0, ink.sky[0]); sky.addColorStop(1, ink.sky[1]);
   g.fillStyle = sky;
   g.fillRect(0, 0, c.width, Y);
-  drawSky(g, day, { W: c.width, Y, Sw: c.width });
+  drawSky(g, day, { W: c.width, Y, Sw: c.width, fit: skyFit(hall) });
   const deep = g.createLinearGradient(0, Y, 0, Y + DEPTH_AT * RES);
   deep.addColorStop(0, ink.haze); deep.addColorStop(1, ink.deep);
   g.fillStyle = deep;
@@ -157,7 +169,7 @@ export function syncMargins({ stage, pan, scale, day, hall }) {
   sky.addColorStop(0, ink.sky[0]); sky.addColorStop(1, ink.sky[1]);
   g.fillStyle = sky;
   g.fillRect(0, 0, W, dev(Y));
-  drawSky(g, day, { ox, oy, k, W, Y, Sw: sceneSize(hall).w * RES });
+  drawSky(g, day, { ox, oy, k, W, Y, Sw: sceneSize(hall).w * RES, fit: skyFit(hall) });
   const deep = g.createLinearGradient(0, dev(Y), 0, dev(Y + DEPTH_AT * RES));
   deep.addColorStop(0, ink.haze); deep.addColorStop(1, ink.deep);
   g.fillStyle = deep;
