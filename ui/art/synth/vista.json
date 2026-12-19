@@ -1,0 +1,77 @@
+{
+  "frames": {
+    "far": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 416,
+        "h": 120
+      }
+    },
+    "mid": {
+      "frame": {
+        "x": 0,
+        "y": 121,
+        "w": 544,
+        "h": 140
+      }
+    },
+    "near": {
+      "frame": {
+        "x": 0,
+        "y": 262,
+        "w": 672,
+        "h": 160
+      }
+    },
+    "low": {
+      "frame": {
+        "x": 0,
+        "y": 423,
+        "w": 544,
+        "h": 72
+      }
+    },
+    "sky sun": {
+      "frame": {
+        "x": 0,
+        "y": 496,
+        "w": 57,
+        "h": 57
+      }
+    }
+  },
+  "meta": {
+    "app": "tools/sheet_writer.mjs",
+    "image": "vista.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 672,
+      "h": 553
+    },
+    "palette": "key.gpl",
+    "anchors": {
+      "far": {
+        "horizon": 100
+      },
+      "mid": {
+        "horizon": 110
+      },
+      "near": {
+        "horizon": 124
+      },
+      "low": {
+        "horizon": 0
+      },
+      "sky sun": {
+        "x": 0.58,
+        "up": 30,
+        "az": 330,
+        "el": 12
+      },
+      "stars": {
+        "density": 0.0012
+      }
+    }
+  }
+}

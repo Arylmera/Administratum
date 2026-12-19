@@ -1,0 +1,119 @@
+# Vista art: Sunset Drive (wave 2, column K)
+
+Spec: `docs/superpowers/specs/2026-12-19-vista-design.md` (D12, D15, D18, D19 row K: a striped setting sun, wireframe
+mountains, palms; all dark). Base: `vista-p1` at dbfcdd7 (contains 6f8d75f). Write set: `tools/vista_art/synth.mjs`,
+`tools/vista39_art/synth.mjs`, `ui/art/synth/vista.*`, `ui/art/synth/vista39.*`, `ui/art/synth/theme.json` (art list,
+vista inks, windowVista inks), this file.
+
+## Tasks
+
+1. **Layers** (`tools/vista_art/synth.mjs`, `node tools/vista_art.mjs synth`).
+   - `far`: wireframe mountains: separate peaks, each quasi-concave (one span per row, so in 3D a stepped spire), 2
+     clear columns apart; body slot `1`, the wire (ridge edges, contour rows, a few spurs) in the dim magenta slot `5`.
+   - `mid`: low city blocks (2x2 windows), palm silhouettes (a leaning trunk under a crown whose every row is one span),
+     the landmark: a tall hotel with a rooftop sign (`f` letters inside a dark board, not on the tower's bottom rows).
+   - `near`: big palms, low motel and diner blocks, street lamps whose lamp `f` sits inside the arm's row.
+   - `low`: the road toward the horizon: one per tile, widening downward, a centre line of dashes, its edges and a
+     perspective grid in slot `5`; no line reaches the seam.
+   - Sky: the striped sun (`sky sun`, slots `6` top, `7` bottom, the stripes in its lower half clear), low: `el` 8-12,
+     `up` so its lower half sinks behind the mountains; sparse stars.
+2. **Inks** (`ui/art/synth/theme.json`, whole `vistaDay` / `vistaNight`, slots 1-7): a violet-rose smog dusk by day,
+   near black by night; `lit` a neon pink (not red: g at least 0.55 r), the night one under the flame; haze lighter
+   than slot 3. `vista`, `vista39` added to `art`. `vista3d` stays the default (towers).
+3. **The window.** `ink.windowVistaDay` / `windowVistaNight` (`u v g x`) to the vista's dusk; `windowVistaGlass`
+   inherited from cyber (set only if a char still paints the city in the shots).
+4. **Landmarks** (`tools/vista39_art/synth.mjs`, `node tools/vista39_art.mjs synth`): 3 — `hotel` (the mid landmark in
+   the round, rooftop sign), `pylon` (a roadside sign tower: a shaft and a lit sign box), `deco` (a stepped tower with a
+   needle).
+5. **Look**: `ui/sprites.html` column K (VISTA, VISTA39 rows), `tools/preview.html` flat, 39° and 3D, day and night,
+   beside the pilot. Two passes. Shots `C:\Users\guill\AppData\Local\Temp\vista-p1\shots\synth-*.png`.
+6. Every `ui/*.test.mjs` and `orca-plugin/*.test.mjs` once, with the count.
+
+## Gates and their perturbations
+
+| Gate | Command | Perturbation (expect red, then revert) |
+|---|---|---|
+| Seam rule (checkVista) | `node ui/art.test.mjs` | `low` column 0 cleared at one row |
+| `f` restraint (checkVista) | `node ui/art.test.mjs` | `mid` flooded with `f` past 1.5 % |
+| Sky body dark and not red (checkVista) | `node ui/art.test.mjs` | day slot 6 `#ffffff` |
+| Tower contract (3D) | `node ui/art.test.mjs` | a `.` inside a mid shape's row (as run, it landed in the hotel); ink in `far` column 0 above the horizon |
+| 2x2 windows on the even grid | `node ui/art.test.mjs` | one stray `w` |
+| checkVista39 | `node ui/art.test.mjs` | the sheet cut to 1 landmark |
+| Vista inks (lit not red, night lit < flame, haze > slot 3, same extra slots) | `node ui/theme.test.mjs` | night lit `#ffe0f0`; day lit `#e02080`; night haze under slot 3; slot 7 dropped at night |
+| windowVista slots are the window's own | `node ui/theme.test.mjs` | a slot `q` in `windowVistaDay` |
+
+The generators run checkVista / checkVista39 before writing: a perturbation of the art is written past them (a
+throwaway script outside the repo edits the sheet), so the art test's own red is seen; each restored from git.
+
+## As built
+
+- **Layers** (`tools/vista_art/synth.mjs`, seeded). Each shape is drawn in a small `Shape` grid that checks the 3D
+  contract itself (one span per row) before it is laid on the horizon. `far`: wireframe mountains, each one peak whose
+  column heights rise by random steps to the summit and fall after it (so every row is one span: in 3D a stepped
+  spire), 2 to 6 clear columns apart; body `1`, the wire in `5` (the ridge, dotted contours every 7 rows, 2 to 4 spurs
+  from the summit). `mid`: low blocks (lit left edge, dark right edge, a cap, a rooftop box), palms (a 2 px trunk
+  leaning on a curve, a crown of alternating long and short rows, midribs in `2`), the landmark hotel (a podium, a
+  banded shaft, a setback crown, a rooftop sign board with a row of lit dots, a mast with a tip light, a vertical sign
+  on the shaft inset on a dark frame, rows 40-62, far above the podium). `near`: big palms (3-4 px trunks, crowns 28-38
+  wide), street lamps (the lamp `f` inside the arm's row, never under it), diners with a pole sign, motel blocks;
+  window odds lower than mid. `low`: the road once a tile, widening toward the viewer, its edges and a perspective grid
+  (rows spaced wider toward the viewer, rays from the vanishing point that stop 8 px short of the seam) in `5`, the
+  centre dashes in `4`. `f` share: mid and near well under 1.5 % (the generator's checkVista passes).
+- **The sky.** `sky sun` (57 x 57): slot `6` above, slot `7` below, cut by clear bands thickening toward its foot;
+  anchor `x 0.58, up 30` (its foot behind the mountains), `az 330, el 12` (seen in the 3D frame near level). Stars
+  `density 0.0012`.
+- **Inks** (`ui/art/synth/theme.json`). Day: a violet-rose smog dusk (sky `#1a1030` -> `#4a2c48`, haze `#45304a`), lit
+  a neon orchid `#d27fc4` (g/r 0.66: not red). Night: near black (sky `#030206` -> `#110a16`, haze `#1a1220`, a step
+  over slot 3), lit `#8a5482` (luma about 99; the flame `#f0a83c` about 176). Slot `5` the wire and grid magenta, `6`
+  `7` the sun's amber and rose (day `#d08c5c` / `#b85478`, night an ember `#6a4232` / `#5a2840`). `vista3d` stays the
+  default (towers).
+- **The window.** `windowVistaDay` u, v `#2e1f38`, g `#5a2a52`, x `#3a2a48`; `windowVistaNight` u, v `#0c0812`,
+  g `#2a1028`, x `#120c1a`. `windowVistaGlass` is inherited from cyber (`WnoFaxg`), not set here.
+- **Landmarks** (`tools/vista39_art/synth.mjs`, 3): `hotel` (40 x 112 front, 28 deep: podium, banded shaft, crown,
+  rooftop board as a 4-deep slab with lit dots, mast), `pylon` (26 x 100: a slim shaft carrying a sign box with an
+  arrow of 12 lit blocks pointing down to the road, a smaller box, a mast), `deco` (30 x 132: five setbacks under
+  ledges, corner fins, a needle). The hotel's vertical sign is drawn before its windows (drawn after, it split a window
+  cell: the art test's landmark window gate caught it, as it did for cyber).
+
+## Proofs
+
+| Code | Perturbation | Result |
+|---|---|---|
+| P1 | `low` column 0 cleared at row 40 | `node ui/art.test.mjs` exit 1: "'low': seam: below the horizon, column 0 is solid at rows ..." |
+| P2 | `mid` below row 115 flooded with `f` | exit 1: "'mid': 11251 'f' pixels, 45.4 % of its ink: at most 1.5 %" |
+| P3 | ink in `far` column 0 above the horizon | exit 1: "synth vista far: columns 0 and 415 clear above the horizon" |
+| P4 | a `.` inside a mid shape's row (the hotel, x 153..192) | exit 1: "synth vista mid: the tower at x 153..192, row 18: one span" |
+| P5 | a stray `w` beside a near window | exit 1: "synth vista near: the window at 177,108 is a whole 2x2 cell on the even grid" |
+| P6 | the landmarks cut to `hotel` alone | exit 1: "synth/vista39: 1 landmarks, 2 to 6" |
+| P7 | day slot `6` `#ffffff` | art exit 1: "'sky sun': slot '6', hazed, is brighter than the ink's lit or red" |
+| P8 | night `lit` `#ffe0f0` | `node ui/theme.test.mjs` exit 1: "at night a lit vista window is dimmer than the theme's flame" |
+| P9 | day `lit` `#e02080` | theme exit 1: "synth: ink.vistaDay.lit #e02080 is not red" (art red too: checkVista) |
+| P10 | night `haze` `#080510` | theme exit 1: "synth: ink.vistaNight.haze #080510 lighter than slot 3 #0f0a17" |
+| P11 | slot `7` dropped from night | theme exit 1: "synth: ink.vistaNight has the same extra slots as vistaDay" |
+| P12 | `windowVistaDay.q` | theme exit 1: "synth: ink.windowVistaDay.q is a slot of ink.windowDay" |
+
+The sheet perturbations were written past the generators by a throwaway mutator outside the repo; each restored from
+git, the tree clean after. A second run of both generators leaves git clean. One file at a time: `art ok`, `theme ok`,
+`sprites ok`, `vista ok`, `vista39: ok`, `vista3d: ok`, `vistaview: ok`. Every `ui/*.test.mjs` and
+`orca-plugin/*.test.mjs` once, in sequence: 63 passed, 0 failed.
+
+## Seen
+
+Served on 127.0.0.1:8341. Pass 1 (39° day): mountains small and faint, palm crowns read as umbrellas. Pass 2: taller,
+wider mountains with a brighter wire slot, crowns of alternating long and short rows. Sprite viewer K246-K248, K273-
+K275: near had too many tall thin palms and dense windows (pass 3: fewer, fuller palms, diners and lamps, fewer
+windows). 3D near level: the hotel's rooftop sign read as big bright glyphs and the sun was out of frame (pass 4: the
+signs a row of lit dots, the sun moved to az 330, el 12: now low and striped over the field). Seen: 39° day and night,
+the window glass day and night (39° and flat), flat day full and at `scale=1` (the margins), 3D day (default camera
+and near level) and night (default camera), the pilot 39° day and 3D day. Shots:
+`C:\Users\guill\AppData\Local\Temp\vista-p1\shots\synth-*` (12 `.png` zooms, 9 `.jpg` full screenshots). Not seen: 3D night near level; each landmark singled out
+by orbiting (hotel and deco show behind the hall near level; the pylon not found for sure).
+
+## Deltas and open points
+
+- Palms in the tower contract: no frond droops below the crown (a tip beside the trunk is a second span); the crown is
+  a ragged fan, a lollipop in 3D.
+- `low` is not seen in 3D (rows below the horizon are the sea); the road shows in the 2D corners only.
+- The tall window still paints the Neon Grid city's lit dots (`c`, also its sill row), as in Neon Grid's own plan;
+  not reachable from this write set without turning the sill to glass.
+- The sprite viewer paints `f` and slots 5-7 from the theme's `px`, not the vista inks (viewer gap noted by Neon Grid).

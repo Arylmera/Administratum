@@ -1,0 +1,63 @@
+{
+  "frames": {
+    "hotel S": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 40,
+        "h": 112
+      }
+    },
+    "hotel E": {
+      "frame": {
+        "x": 41,
+        "y": 0,
+        "w": 28,
+        "h": 112
+      }
+    },
+    "pylon S": {
+      "frame": {
+        "x": 0,
+        "y": 113,
+        "w": 26,
+        "h": 100
+      }
+    },
+    "pylon E": {
+      "frame": {
+        "x": 27,
+        "y": 113,
+        "w": 8,
+        "h": 100
+      }
+    },
+    "deco S": {
+      "frame": {
+        "x": 0,
+        "y": 214,
+        "w": 30,
+        "h": 132
+      }
+    },
+    "deco E": {
+      "frame": {
+        "x": 31,
+        "y": 214,
+        "w": 30,
+        "h": 132
+      }
+    }
+  },
+  "meta": {
+    "app": "tools/sheet_writer.mjs",
+    "image": "vista39.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 69,
+      "h": 346
+    },
+    "palette": "key.gpl",
+    "anchors": {}
+  }
+}
