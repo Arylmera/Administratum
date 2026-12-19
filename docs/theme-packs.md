@@ -113,6 +113,7 @@ Every key but `format`, `name` and one of `world` / `base` is optional: a theme 
 | `light` | The light pools and glows, by name |
 | `ui` | The colours of the panels around the hall, by CSS name (`"--green": "#ffb347"`); `--display` picks one of the bundled fonts, `"'VT323', monospace"` or `"'Pirata One', serif"` |
 | `text` | The wording: `subtitle`, `motto`, the names of rooms and characters, the notifications... |
+| `vista3d` | The 3D view's city: `"towers"` (the default: towers extruded from the vista's layers) or `"none"` (a world with no city: sky, sea and smog only). A style keeps its base's unless it sets its own |
 | `notes` | Free text for you and other authors. The app never reads it |
 
 A colour is `#rrggbb`, `rgb(r, g, b)`, `rgba(r, g, b, a)` or `r,g,b`; `px`, `sash` and `rank` take `#rrggbb` only. In a
