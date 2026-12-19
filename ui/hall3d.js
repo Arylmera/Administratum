@@ -28,13 +28,13 @@ import { WALL, zonesOf, wingZones } from './layout.js';
 import { RES } from './sprites.js';
 import { VS39 } from './iso.js';
 import { T, rgb } from './theme.js';
-import { SCRIBE39, ADEPT39, WATCH39, MAPS, MAGOS, MAGOS_AT, MAGOS39, MAGOS39_AT, VISTA, VISTA39 } from './sprites.js';
+import { SCRIBE39, ADEPT39, WATCH39, MAPS, MAGOS, MAGOS_AT, MAGOS39, MAGOS39_AT, VISTA, VISTA39, SKY } from './sprites.js';
 import { rankOf } from './ranks.js';
 import { bodyOf39 } from './actors.js';
 import * as S from './scene.js';
 import { settings } from './settings.js';
 import { vistaOn } from './vista.js';
-import { FIELD, texelOf, centreOf, seaOf, vistaEye, innerOf, inksAt, codesOf, boxesOf, spireOf, cityOf, fieldOf, landmarksOf, landBoxesOf, clearOf } from './vista3d.js';
+import { FIELD, texelOf, centreOf, seaOf, vistaEye, innerOf, inksAt, codesOf, boxesOf, spireOf, cityOf, fieldOf, landmarksOf, landBoxesOf, clearOf, skyOf, starAt, SKY_N } from './vista3d.js';
 
 const MAXL = 64;
 const WALL_Z = () => 2 * WALL; // isohall.js roomPlan Z: the walls' height (art px)
@@ -103,7 +103,9 @@ void main() {
 }`;
 // The vista (vista3d.js): two small unlit programs. VISTA: 0 the sky, a full-screen triangle, the view ray rebuilt from
 // the camera's basis (any pitch): over level sky[1] up to sky[0], the haze on its lowest 0.10 of sine elevation, under
-// level the haze; 1 the smog sea, a quad in vista space (y = 0), the haze darkened toward deep in the abyss under the
+// level the haze; in the sky the stars and the bodies (vista3d.js skyOf: each on the plane tangent at its direction,
+// SKY_DEG a px), both fading into the sky under smoothstep(0, 0.14) of sine elevation (some 8°), then the haze band
+// over them; 1 the smog sea, a quad in vista space (y = 0), the haze darkened toward deep in the abyss under the
 // hall; 3 a smog sheet, the same quad lifted, its alpha stepped from block noise, faded out round the hall. BOXES: the
 // towers and the spire, one instanced box draw each, their facades from the layer art's codes (vista3d.js codesOf), in
 // fog; the landmarks (kind 3, vista3d.js landBoxesOf) in the towers' draw, each face its view's code. Colours are the
@@ -120,11 +122,30 @@ const VISTA_FS = `#version 300 es
 precision highp float; precision highp int; in vec3 vp; out vec4 o;
 uniform int mode; uniform vec3 sky0; uniform vec3 sky1; uniform vec3 haze; uniform vec3 deep;
 uniform vec3 right; uniform vec3 up; uniform vec3 fwd; uniform vec2 span; uniform vec3 sea; uniform vec3 eyeV; uniform vec3 fog;
+uniform int nb; uniform vec3 bD[${SKY_N}]; uniform vec4 bR[${SKY_N}]; uniform float tanD; uniform int nightOff; uniform float night;
+uniform sampler2D skyTex; uniform float stars; uniform float starK; uniform vec3 starC;
 ${HASH}
 void main() {
   if (mode == 0) {
-    float e = normalize(fwd + vp.x * span.x * right + vp.y * span.y * up).y;
+    vec3 d = normalize(fwd + vp.x * span.x * right + vp.y * span.y * up);
+    float e = d.y;
     vec3 c = mix(sky1, sky0, smoothstep(0.0, 0.6, e));
+    if (e > 0.0) {
+      float vis = smoothstep(0.0, 0.14, e);
+      if (stars > 0.0 && h3(ivec3(floor(d * starK))) < stars) c = mix(c, starC, vis);
+      for (int i = 0; i < ${SKY_N}; i++) {
+        if (i >= nb) break;
+        vec3 D = bD[i]; float k = dot(d, D);
+        if (k <= 0.0) continue;
+        vec3 t1 = cross(D, vec3(0.0, 1.0, 0.0)); t1 = length(t1) < 1e-4 ? vec3(1.0, 0.0, 0.0) : normalize(t1);
+        vec3 t2 = cross(t1, D), p = d / k - D;
+        vec2 a = vec2(dot(p, t1), -dot(p, t2)) / tanD + 0.5 * bR[i].zw;
+        if (a.x < 0.0 || a.y < 0.0 || a.x >= bR[i].z || a.y >= bR[i].w) continue;
+        ivec2 q = ivec2(bR[i].xy + floor(a));
+        vec4 cd = texelFetch(skyTex, q, 0), cn = texelFetch(skyTex, q + ivec2(0, nightOff), 0);
+        if (cd.a > 0.5) c = mix(c, mix(cd.rgb, cn.rgb, night), vis);
+      }
+    }
     o = vec4(e >= 0.0 ? mix(c, haze, 1.0 - smoothstep(0.0, 0.10, e)) : haze, 1.0); return;
   }
   float r = length(vp.xz); if (r > sea.z) discard;
@@ -214,11 +235,13 @@ export function makeBackdrop3D(gl) {
     return { prog, u: Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, n)])) };
   };
   const make = () => {
-    const sky = program(VISTA_VS, VISTA_FS, ['mvp', 'mode', 'ly', 'sky0', 'sky1', 'haze', 'deep', 'right', 'up', 'fwd', 'span', 'sea', 'eyeV', 'fog']);
+    const sky = program(VISTA_VS, VISTA_FS, ['mvp', 'mode', 'ly', 'sky0', 'sky1', 'haze', 'deep', 'right', 'up', 'fwd', 'span', 'sea', 'eyeV', 'fog',
+      'nb', 'bD', 'bR', 'tanD', 'nightOff', 'night', 'skyTex', 'stars', 'starK', 'starC']);
+    gl.useProgram(sky.prog); gl.uniform1i(sky.u.skyTex, 3); // unit 3: the sky's atlas
     const box = program(BOX_VS, BOX_FS, ['mvp', 'org', 'scl', 'codes', 's1', 's2', 's3', 's4', 'lit', 'haze', 'share', 'fogY', 'fogD', 'eyeV', 'texel', 'nearFog']);
     gl.useProgram(box.prog); gl.uniform1i(box.u.codes, 2); // unit 2: the floor keeps 0 and 1
     return { sky, box, tri: mesh(new Float32Array([-1, -1, 0, 0, 0, 3, -1, 0, 0, 0, -1, 3, 0, 0, 0])), sea: null, seaKey: '',
-      codes: gl.createTexture(), art: [], marks: [], towers: null, towersKey: '', spire: null, spireKey: '' };
+      codes: gl.createTexture(), art: [], marks: [], towers: null, towersKey: '', spire: null, spireKey: '', skyTex: null, skyKey: null, bodies: null };
   };
   // a mesh of (x, y, z, u, v) vertices -> its vertex array
   function mesh(data) {
@@ -287,6 +310,25 @@ export function makeBackdrop3D(gl) {
     gl.uniform3fv(u.right, right); gl.uniform3fv(u.up, up); gl.uniform3fv(u.fwd, fwd); gl.uniform3fv(u.eyeV, e);
     gl.uniform2f(u.span, Math.tan(FOV / 2) * a, Math.tan(FOV / 2)); gl.uniform3f(u.sea, sea.abyss[0], sea.abyss[1], sea.R);
     gl.uniform3f(u.fog, 0.9 * Rh, 2.4 * Rh, FIELD.fogD * Rh); gl.uniform1f(u.ly, 0);
+    // the sky's bodies and stars (vista3d.js skyOf): the atlas again when the sky or the theme changes
+    if (v.skyKey?.bodies !== SKY.bodies || v.skyKey.gen !== T.gen || v.skyKey.stars !== SKY.stars) {
+      v.bodies = skyOf(); v.skyKey = { bodies: SKY.bodies, gen: T.gen, stars: SKY.stars };
+      if (v.bodies.n) {
+        v.skyTex ??= gl.createTexture(); // made only for a sky with bodies
+        gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, v.skyTex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, v.bodies.atlas.width, v.bodies.atlas.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, v.bodies.atlas.data);
+        for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
+        gl.activeTexture(gl.TEXTURE0);
+      }
+    }
+    const sk = v.bodies;
+    gl.uniform1i(u.nb, sk.n); gl.uniform1f(u.stars, sk.stars);
+    if (sk.n) {
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, v.skyTex); gl.activeTexture(gl.TEXTURE0);
+      gl.uniform3fv(u.bD, sk.dirs); gl.uniform4fv(u.bR, sk.rects); gl.uniform1f(u.tanD, sk.tanD); gl.uniform1i(u.nightOff, sk.nightOff); gl.uniform1f(u.night, st.night);
+    }
+    if (sk.stars) { gl.uniform1f(u.starK, sk.starK); gl.uniform3fv(u.starC, starAt(ink)); }
     gl.uniform1i(u.mode, 0); gl.bindVertexArray(v.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, v.tri.n);
     gl.uniform1i(u.mode, 1); gl.bindVertexArray(v.sea.vao); gl.drawArrays(gl.TRIANGLES, 0, v.sea.n);
     // the towers and the spire, in depth

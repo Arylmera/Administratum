@@ -4,10 +4,11 @@
 // towers are extruded from the layer art (towersOf), placed by fieldOf, cut into boxes by boxesOf (one instanced draw).
 // The hall stands on its own spire (spireOf). The vista is seen from an attenuated eye (vistaEye): the same picture as
 // the vista scaled about its centre, so zooming out never takes the camera into the field.
-import { VISTA, VISTA39 } from './sprites.js';
+import { VISTA, VISTA39, SKY } from './sprites.js';
 import { hull, meshOf } from './vox3d.js';
 import { T, rgb } from './theme.js';
-import { layerImage, LIT_SHARE } from './vista.js';
+import { layerImage, LIT_SHARE, SKY_DEG, STAR_CELL, bodyImage } from './vista.js';
+import { SKY_HAZE } from './artcheck.js';
 import { rnd } from './liveliness.js';
 
 // The field, in Rh: its sea under the floor, the annulus the towers stand in, the grid cell and how full it is, the
@@ -188,6 +189,34 @@ export function inksAt(night) {
   for (const s of [1, 2, 3, 4]) out[`s${s}`] = mix(rgb(D[s]), rgb(N[s]));
   return out;
 }
+
+// ---- the sky (plan 2026-12-19-vista-landmarks.md part 2) -------------------------------------------------------------
+// The sky pass's bodies (sprites.js SKY): each body's fixed direction (az from north, clockwise; el above the
+// horizon: x east, y up, z south), its rect in one atlas (day rows on top, night rows nightOff below), every body drawn
+// at SKY_DEG degrees per art px (tanD, on the plane tangent at its direction); the stars' cells (STAR_CELL px of
+// SKY_DEG each: starK cells a radian) and density. SKY_MAX bodies at most (artcheck.js).
+export const SKY_N = 3;
+export const dirOf = (az, el) => { const a = (az * Math.PI) / 180, e = (el * Math.PI) / 180; return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)]; };
+export function skyOf() {
+  const bodies = SKY.bodies.slice(0, SKY_N), dirs = new Float32Array(3 * SKY_N), rects = new Float32Array(4 * SKY_N);
+  const imgs = bodies.map(b => [bodyImage(b, true), bodyImage(b, false)]), W = Math.max(1, imgs.reduce((s, [d]) => s + d.width, 0)), H = Math.max(1, ...imgs.map(([d]) => d.height));
+  const data = new Uint8Array(4 * W * 2 * H);
+  let x = 0;
+  bodies.forEach((b, i) => {
+    dirs.set(dirOf(b.az, b.el), 3 * i);
+    const [d, n] = imgs[i];
+    rects.set([x, 0, d.width, d.height], 4 * i);
+    for (let y = 0; y < d.height; y++) {
+      data.set(d.data.subarray(4 * y * d.width, 4 * (y + 1) * d.width), 4 * (y * W + x));
+      data.set(n.data.subarray(4 * y * d.width, 4 * (y + 1) * d.width), 4 * ((H + y) * W + x));
+    }
+    x += d.width;
+  });
+  return { n: bodies.length, dirs, rects, atlas: { width: W, height: 2 * H, data }, nightOff: H, tanD: Math.tan((SKY_DEG * Math.PI) / 180),
+    starK: 1 / ((STAR_CELL * SKY_DEG * Math.PI) / 180), stars: SKY.stars };
+}
+// The stars' colour at the night (inksAt): the lit mixed toward the haze by SKY_HAZE, as vista.js starRgb (0..1).
+export const starAt = ink => ink.lit.map((v, k) => v + (ink.haze[k] - v) * SKY_HAZE);
 
 // ---- the landmarks (D15, plan 2026-12-19-vista-landmarks.md) --------------------------------------------------------
 // A world's landmarks (sprites.js VISTA39: drawn views) carved as visual hulls (vox3d.js hull), one voxel a tower's row

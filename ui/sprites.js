@@ -282,6 +282,10 @@ export const MAILBOX39 = {}, MAILBOX39_AT = {};
 // window is the base's, and empty (the plates) where its window is its own. The window glass samples whichever it is.
 export { VISTA_LAYERS }; // artcheck.js holds the list (it checks the names)
 export const VISTA = {};
+// The sky of the vista that shows (plan 2026-12-19-vista-landmarks.md part 2): its bodies, in name order, each { name,
+// rows, x, up, az, el } (artcheck.js checkVista: the anchor's meaning), and its stars' density (0: none). Empty with no
+// vista, or a vista with no sky.
+export const SKY = { bodies: [], stars: 0 };
 // The vista's landmarks (D15, ui/vista3d.js): by name, their drawn views { S, E, N?, W?, T? } (rows), carved in 3D. The
 // theme's own vista39 (its folder's, else the folder it borrows); the base's only where the theme shows the base vista;
 // else none.
@@ -327,6 +331,8 @@ function useArt(id) {
   refill(WATCH, { ...walker(S.watch), ring: S.watch.frames.ring }); refill(WATCH_AT, anchorsOf(S.watch));
   const vista = themed[id]?.vista ?? themed[dir]?.vista ?? (src('walls', 'WINDOW') === 'walls' ? base.vista : undefined);
   refill(VISTA, Object.fromEntries(VISTA_LAYERS.filter(l => vista?.frames[l]).map(l => [l, { rows: vista.frames[l], horizon: vista.anchors[l]?.horizon }])));
+  const bodies = Object.keys(vista?.frames ?? {}).filter(n => n.startsWith('sky ')).sort().map(n => ({ name: n.slice(4), rows: vista.frames[n], ...vista.anchors[n] }));
+  Object.assign(SKY, { bodies, stars: vista?.anchors.stars?.density ?? 0 });
   const marks = themed[id]?.vista39 ?? themed[dir]?.vista39 ?? (vista && vista === base.vista ? base.vista39 : undefined), views = {};
   for (const [n, rows] of Object.entries(marks?.frames ?? {})) { const [name, v] = n.split(' '); (views[name] ??= {})[v] = rows; }
   refill(VISTA39, Object.fromEntries(Object.entries(views).filter(([, v]) => v.S && v.E)));

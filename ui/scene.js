@@ -37,6 +37,7 @@ export const STANDING = new Set(['SHELF', 'SHELF_B', 'CRATE', 'BRAZIER', 'THRONE
 // A west wing (layout.js hallOf wx): the hall without it, moved east, then the wing (drawWing).
 // rooms: the custom rooms' open cells (layout.js zonesOf, Z.open): their floor right over the tiles, under everything else.
 export function drawStatic(g, daylight, hall = hallOf(0), rooms = []) {
+  if (!winX) winW = RES * hall.w; // the whole hall's wall (a west wing's base hall keeps it): the sky's width (vista.js)
   if (hall.wx) {
     g.save(); g.translate(hall.wx, 0); winX = hall.wx;
     try { drawStatic(g, daylight, hall.base, rooms); } finally { winX = 0; }
@@ -105,12 +106,13 @@ export function drawStatic(g, daylight, hall = hallOf(0), rooms = []) {
 
 // The back wall's windows at slots x (art: wallArt()). With a vista (vista.js) their glass shows the city's
 // silhouette, sampled at the window's x in the wall's plane: dx, the hall x of the drawing's origin (a west wing's
-// base hall is drawn translated by hall.wx: winX, set around that call).
-let winX = 0;
+// base hall is drawn translated by hall.wx: winX, set around that call); a sky body behind them where the whole hall's
+// wall (winW art px) places it.
+let winX = 0, winW = 0;
 function drawWindows(g, windows, art, daylight, dx) {
   if (!vistaOn()) { const glass = daylight ? I.windowDay : I.windowNight; windows.forEach(x => blit(g, art.win, x + art.winDx, WIN_Y, glass)); return; }
   const over = glassOver(daylight);
-  windows.forEach(x => blit(g, glassMap(art.win, RES * (x + art.winDx + dx)), x + art.winDx, WIN_Y, over));
+  windows.forEach(x => blit(g, glassMap(art.win, RES * (x + art.winDx + dx), winW), x + art.winDx, WIN_Y, over));
 }
 
 // The mirror hall's background (hallOf sanct): the scriptorium the window's width, its east wall a dark one; the rooms'
