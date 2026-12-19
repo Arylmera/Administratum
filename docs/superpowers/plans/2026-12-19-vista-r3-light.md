@@ -41,6 +41,35 @@ Antigravity P1, P3, P4. Worker L (Orca task `task_ee8dabba673e`), base `6387f97`
    inside the floor rect. Perturbations: parapet 12 -> red; no gap -> red.
 4. Visual check, rooms plan first (day, night, low, far), then open; shots `r3-L-*.png`; instance count, frame time.
 
+5. **The first view** (added by the coordinator, the user's choice from the camera mock): pitch 0.60, the distance
+   fitted to the rooms plan's rooms in use (layout.js `zonesOf`, kind room, not empty), the whole hall when none is in
+   use and in the open hall; a saved camera untouched; the zoom range still reaches the whole hall. Gates C0-C5 in
+   `hall3d.test.mjs`. Perturbations: whole hall always, empty rooms counted, pitch 0.75, a zoom keeping the fit live,
+   the saved camera ignored, no live refit: each red.
+
+## As built (spec deltas)
+
+- **Light numbers.** `AMB` 0.07 (the moon was 0.06), `NIGHT_TINT` 0.5, `FIG_LUM` 8 with `FILL` 0.04..0.25 (the fill
+  is per world: what the ambient leaves short of 8 on the world's scribe art), `DAY_TINT` 0.25 capped by `CAST` 1.12
+  (Orbital's blue haze tints less), `TURN` 25° (the plan said 45: at 45 the faces the first view sees kept 0.8 of
+  their daylight; 25 keeps 0.9), `SCREEN` 0.25. Lights keep the old candle's luminance in their own hue.
+- **Screens.** A desk's slate is a recessed screen in every world, so a manned desk has two lights (candle, slate):
+  `MAXL` 64 -> 96 (2 x 96 vec3 uniforms, under WebGL2's guaranteed 224).
+- **Strips.** The fix also shows the open plan's channels and sills in 3D (the same rule hid them).
+- **The edge.** `SLAB` 10, `PARAPET` 6, `POST` 10; slab ring 1 px outside the floor's quad (no z-fight); the
+  parapets and posts replace the south and east walls while those are cut away.
+- **The first view** is fitted again while the rooms in use change, until the user turns, pans or zooms (the roster
+  arrives after the first frame: a one-shot fit would see no room in use).
+- **G6b** (`vista3d.test.mjs`, worker B's): at pitch 0.60 the first view on a square canvas sees the vista from an
+  eye attenuated by m 1.06 to 1.08; the coordinator chose that worker B raises the inner radius. Red until B lands.
+
+## Measured (rooms, n = 12, default camera at 0.75 for the light pass, canvas pixels only)
+
+Night, the scribe bay's mean luminance (box 700..960 x 360..590 of a 1280-wide frame), before -> after the tuning:
+tier2 12.7 -> 16.6, tower 16.9 -> 17.9, corpo 6.0 -> 9.9, darwin 6.5 -> 7.8 (first pass, before the tuning: cyber
+5.4 -> 13.6, forge 12.4 -> 22.2, orbital 10.4 -> 28.2, rain 5.6 -> 15.1, matrix 5.7 -> 15.4, synth 5.5 -> 13.3,
+vault 10.0 -> 25.6, xenos 12.4 -> 25.0, night 12.2 -> 21.7, contrast 12.4 -> 21.3; the tuning lowered every world).
+
 ## Worklog
 
-Done: causes. Current: 1. Next: 2, 3, 4. Blockers: none. Irreversible: none.
+Done: 1-5, docs. Blockers: G6b red until worker B lands. Irreversible: none.
