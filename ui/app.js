@@ -15,6 +15,7 @@ import { start as startMailbox, rerender as rerenderMailbox, mailboxDrawn, mailb
 import { initMailboxPanel, openMailbox } from './mailboxpanel.js';
 import { settings, store, place, perf, quiet, initSettings, renderSettings } from './settings.js';
 import { vistaOn } from './vista.js';
+import { bakeCorners, cutToHall } from './vistaview.js';
 import { view as viewMode, setView, onView, sceneSize, toScreen, toFloor, hallView, stripKind } from './view.js';
 import { buildHall39, floorMask } from './isohall.js';
 import { drawScene39, actorAt39, spriteOf, feetOf, zoneFloors39, mailboxArt39 } from './scene39.js';
@@ -120,7 +121,7 @@ function background(day) {
     const c = document.createElement('canvas'), S = scene();
     c.width = S.w * RES; c.height = S.h * RES;
     const cg = c.getContext('2d');
-    if (iso()) { // the 39° hall (isohall.js), transparent outside it: the page's backdrop shows in its corners (the
+    if (iso()) { // the 39° hall (isohall.js), transparent outside it: the page's backdrop, or the vista's corners (c.vista), shows in its corners (the
       // frame's lighting is cut to the hall's shape too, see frame())
       const h39 = buildHall39(hall, day);
       cg.drawImage(h39.canvas, 0, 0);
@@ -134,6 +135,7 @@ function background(day) {
         cg.drawImage(zc, 0, 0);
       }
       c.anchors = h39.anchors; // where the dynamic layer slides the gate's leaves and the doors
+      c.vista = vistaOn() ? bakeCorners(S, hall, h39, day) : null; // the corners (vistaview.js): laid under the cut hall, see frame()
     } else {
       cg.setTransform(RES, 0, 0, RES, 0, 0);
       cg.imageSmoothingEnabled = false;
@@ -335,7 +337,7 @@ const draw = guarded(now => {
     drawLighting(g, lights.concat(flowLights(hall, mood.flow, k)), moodLevel(level, mood, k), now / 1000, S.w, S.h, windows, k);
     drawAmbience(g, { lights, t: now / 1000, k });
   }
-  if (back && iso()) { g.globalCompositeOperation = 'destination-in'; g.drawImage(back, 0, 0, S.w, S.h); g.globalCompositeOperation = 'source-over'; } // keep only the hall's shape
+  if (back && iso()) cutToHall(g, back, S); // keep only the hall's shape, the vista's corners under it (vistaview.js)
   renderPlaques(view.blocks);
   syncLabels();
   syncScribeKeys(); // after the labels: a petitioner's label has its own button
