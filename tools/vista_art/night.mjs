@@ -84,11 +84,12 @@ function cathedral(bw, H) {
   for (let i = 0; i < foot; i++) push(bw - 2 * Math.floor((i * 4) / foot), i % 4 === 3 ? 'ledge' : 'body'); // stepped buttresses
   const nave = bw - 8;
   for (let k = 0; out.length < H * 0.44; k++) push(nave, k % 5 === 4 ? 'ledge' : k % 5 === 2 ? 'plate' : 'body');
-  push(nave + 2, 'ledge'); push(nave + 2, 'body'); push(nave + 2, 'crest', merlons(nave + 2)); // the nave's parapet
-  const tw = nave - 8;
-  for (let k = 0; out.length < H * 0.62; k++) push(tw, k % 6 === 5 ? 'plate' : 'body'); // the great tower
+  push(nave + 2, 'ledge'); push(nave + 2, 'crest', merlons(nave + 2)); // the nave's parapet
+  const tw = nave - 14;
+  for (let w = nave - 2; w > tw; w -= 2) push(w, 'cap'); // the nave's pitched roof, up to the great tower
+  for (let k = 0; out.length < H * 0.68; k++) push(tw, k % 6 === 5 ? 'plate' : 'body'); // the great tower
   push(tw + 2, 'ledge'); push(tw + 2, 'body'); push(tw + 2, 'crest', merlons(tw + 2, 3));
-  for (let k = 0; out.length < H * 0.7; k++) push(tw - 6, 'body'); // the belfry
+  for (let k = 0; out.length < H * 0.75; k++) push(tw - 6, 'body'); // the belfry
   push(tw - 4, 'cap');
   let w = tw - 8, k = 0;
   while (out.length < H - hammer.length - 2) { push(w + (k % 4 === 0 ? 2 : 0), k % 4 === 0 ? 'ledge' : 'plate'); k++; if (k % 5 === 0 && w > 2) w -= 2; }
@@ -178,7 +179,7 @@ function fortress(name, seed) {
   } else if (name === 'mid') {
     const at = 7; // the cathedral's place in the row
     make = i => {
-      if (i === at) { const c = cathedral(40, 104); rose = c.rose; return { rows: c.rows, landmark: true }; }
+      if (i === at) { const c = cathedral(50, 106); rose = c.rose; return { rows: c.rows, landmark: true }; }
       const bw = int(r, 6, 16), h = Math.min(maxH, Math.round(bw * (2.6 + 3.6 * r())));
       if (bw <= 7) return { rows: spire(r, bw, Math.min(maxH, Math.round(bw * (5 + 3 * r())))) };
       const rows = bastion(r, bw, h, pick(r, ['roof', 'turret', 'flat', 'roof']));
@@ -225,7 +226,7 @@ function fortress(name, seed) {
   if (name !== 'far') {
     const cells = [];
     for (let y = 0; y < hz - 1; y++) for (let x = 0; x < W - 1; x++) cells.push([x, y]);
-    windows(L, r, face, cells, y => (y >= hz - 30 ? 0.3 : y >= hz - 60 ? 0.2 : 0.1), name === 'mid');
+    windows(L, r, face, cells, y => (y >= hz - 30 ? 0.38 : y >= hz - 60 ? 0.24 : 0.12), name === 'mid');
     // a few lit embrasures in the curtain wall below the horizon (on the even grid)
     for (let x = 6; x < W - 6; x += int(r, 18, 40)) {
       const cx = x & ~1, y = (hz + 6) & ~1;
