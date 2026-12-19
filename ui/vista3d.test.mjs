@@ -330,6 +330,15 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
   assert.equal(inst.length, 2, 'the towers and the spire: one instanced box draw each');
   assert.ok(inst.every(([l]) => l.startsWith('drawArraysInstanced TRIANGLES 0 36 ')), 'boxes of 36 vertices');
   assert.ok(Number(inst[0][0].split(' ').at(-1)) >= 500, 'the whole field in one draw');
+  { // the landmarks in that same draw: the towers clear of them plus their faces, no third draw
+    const H0 = hallOf(0), U0 = 2 * H0.w, V0 = 2 * (H0.h - WALL), L0 = landmarksOf(U0, V0);
+    const tw = boxesOf(U0, V0, clearOf(fieldOf(U0, V0), L0, U0, V0)), ld = landBoxesOf(U0, V0, L0), all = new Float32Array(tw.length + ld.length);
+    all.set(tw); all.set(ld, tw.length);
+    assert.equal(Number(inst[0][0].split(' ').at(-1)), all.length / 12, 'one draw: the towers and the landmarks');
+    const sum = `[Float32Array ${all.length} ${Array.prototype.reduce.call(all, (q, x) => q + x, 0).toFixed(3)}]`;
+    assert.ok(log.some(l => l.startsWith('bufferData') && l.includes(sum)), 'its buffer holds the towers clear of the landmarks, then the faces of the landmarks');
+    assert.ok(log.find(l => l.startsWith('shaderSource') && l.includes('uniform sampler2D codes'))?.includes('if (kind == 3)'), 'the box program draws kind 3');
+  }
   const nf = part.find(l => /^uniform3f \S+:nearFog /.test(l))?.split(' ').slice(2).map(Number), H0 = hallOf(0), Rh0 = Math.hypot(2 * H0.w, 2 * (H0.h - WALL)) / 2;
   assert.ok(nf && nf[0] > 0 && nf[0] < 0.6, 'the fog of the inner ring cut down (its facades read)');
   assert.ok(nf && Math.abs(nf[1] - FIELD.nearFog[1] * Rh0) < 1e-6 && nf[2] > nf[1] && nf[2] < FIELD.outer * Rh0, 'from the inner ring back to the whole fog well inside the field');
@@ -396,13 +405,20 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
   }
 }
 
-// D17: a theme whose vista3d is "none": the sky, the sea and the smog, no tower and no spire
+// D17: a theme whose vista3d is "none": the sky, the sea and the smog, no tower and no spire, "plus its landmarks";
+// with no landmarks either, no box at all
 {
   T.vista3d = 'none';
   const { part } = vistaOf(frame(makeHall3D, 1));
+  const keep = { ...VISTA39 };
+  for (const k of Object.keys(VISTA39)) delete VISTA39[k];
+  const bare = vistaOf(frame(makeHall3D, 1)).part;
+  Object.assign(VISTA39, keep);
   delete T.vista3d;
-  assert.equal(part.filter(l => l.startsWith('drawArraysInstanced')).length, 0, 'no box drawn');
-  assert.equal(part.filter(l => l.startsWith('drawArrays ')).length, 4, 'the sky, the sea and two sheets');
+  const H0 = hallOf(0), inst = part.filter(l => l.startsWith('drawArraysInstanced'));
+  assert.deepEqual(inst, [`drawArraysInstanced TRIANGLES 0 36 ${landBoxesOf(2 * H0.w, 2 * (H0.h - WALL)).length / 12}`], 'one box draw: the landmarks alone (no tower, no spire)');
+  assert.equal(bare.filter(l => l.startsWith('drawArraysInstanced')).length, 0, 'no landmarks either: no box drawn');
+  for (const p of [part, bare]) assert.equal(p.filter(l => l.startsWith('drawArrays ')).length, 4, 'the sky, the sea and two sheets');
 }
 
 // G9: a vista program that fails to link (a driver's own rule) falls back to the plain clear for good, the 3D view kept

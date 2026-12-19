@@ -28,13 +28,13 @@ import { WALL, zonesOf, wingZones } from './layout.js';
 import { RES } from './sprites.js';
 import { VS39 } from './iso.js';
 import { T, rgb } from './theme.js';
-import { SCRIBE39, ADEPT39, WATCH39, MAPS, MAGOS, MAGOS_AT, MAGOS39, MAGOS39_AT, VISTA } from './sprites.js';
+import { SCRIBE39, ADEPT39, WATCH39, MAPS, MAGOS, MAGOS_AT, MAGOS39, MAGOS39_AT, VISTA, VISTA39 } from './sprites.js';
 import { rankOf } from './ranks.js';
 import { bodyOf39 } from './actors.js';
 import * as S from './scene.js';
 import { settings } from './settings.js';
 import { vistaOn } from './vista.js';
-import { FIELD, texelOf, centreOf, seaOf, vistaEye, innerOf, inksAt, codesOf, boxesOf, spireOf, cityOf } from './vista3d.js';
+import { FIELD, texelOf, centreOf, seaOf, vistaEye, innerOf, inksAt, codesOf, boxesOf, spireOf, cityOf, fieldOf, landmarksOf, landBoxesOf, clearOf } from './vista3d.js';
 
 const MAXL = 64;
 const WALL_Z = () => 2 * WALL; // isohall.js roomPlan Z: the walls' height (art px)
@@ -106,7 +106,8 @@ void main() {
 // level the haze; 1 the smog sea, a quad in vista space (y = 0), the haze darkened toward deep in the abyss under the
 // hall; 3 a smog sheet, the same quad lifted, its alpha stepped from block noise, faded out round the hall. BOXES: the
 // towers and the spire, one instanced box draw each, their facades from the layer art's codes (vista3d.js codesOf), in
-// fog. Colours are the inks mixed by the continuous night (inksAt), never lit by the hall's flames.
+// fog; the landmarks (kind 3, vista3d.js landBoxesOf) in the towers' draw, each face its view's code. Colours are the
+// inks mixed by the continuous night (inksAt), never lit by the hall's flames.
 const HASH = `float h3(ivec3 p) {
   uvec3 q = uvec3(p) * uvec3(1664525u, 1013904223u, 2654435761u); uint h = q.x ^ q.y ^ q.z;
   h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
@@ -160,7 +161,11 @@ void main() {
   bool xf = abs(nrm.x) > 0.5, roof = nrm.y > 0.5;
   vec3 c = roof ? s4 : nrm.y < -0.5 ? s1 : xf ? s3 : s2; // the spire's faces as the towers', so its dark windows read on them
   float along = xf ? wp.z - b0.z : wp.x - b0.x, down = b0.y + bs.y - wp.y, lift = 1.0;
-  if (!roof && kind != 2) {
+  if (kind == 3) { // a landmark's face: its view's code (1 trim, 2 and 3 the face rule above, 4 a ledge, 5 a window lit by its 2x2 voxel cell, counted from the landmark's centre: rect yz)
+    int code = int(fr.x + 0.5);
+    if (code == 1) c = s1; else if (code == 4) c = s4;
+    else if (code == 5) { ivec3 q = ivec3(floor((wp - vec3(fr.y, org.y, fr.z) - 0.25 * texel * nrm) / (2.0 * texel))); if (h3(q + ivec3(seed * 131, 0, 0)) < share) { c = lit; lift = 0.5; } else c = s1; }
+  } else if (!roof && kind != 2) {
     // a tower's columns as wide as its box over its texels (widened or narrowed per tower), its rows texel tall; the
     // spire's own window grid in half-texel cells (a window two cells square: one tower window)
     float cw = kind == 0 ? bs.x / fr.z : 0.5 * texel, rh = kind == 0 ? texel : 0.5 * texel;
@@ -212,7 +217,7 @@ export function makeBackdrop3D(gl) {
     const box = program(BOX_VS, BOX_FS, ['mvp', 'org', 'scl', 'codes', 's1', 's2', 's3', 's4', 'lit', 'haze', 'share', 'fogY', 'fogD', 'eyeV', 'texel', 'nearFog']);
     gl.useProgram(box.prog); gl.uniform1i(box.u.codes, 2); // unit 2: the floor keeps 0 and 1
     return { sky, box, tri: mesh(new Float32Array([-1, -1, 0, 0, 0, 3, -1, 0, 0, 0, -1, 3, 0, 0, 0])), sea: null, seaKey: '',
-      codes: gl.createTexture(), art: [], towers: null, towersKey: '', spire: null, spireKey: '' };
+      codes: gl.createTexture(), art: [], marks: [], towers: null, towersKey: '', spire: null, spireKey: '' };
   };
   // a mesh of (x, y, z, u, v) vertices -> its vertex array
   function mesh(data) {
@@ -256,13 +261,16 @@ export function makeBackdrop3D(gl) {
       v.sea = mesh(new Float32Array([-R, 0, -R, 0, 0, R, 0, -R, 0, 0, R, 0, R, 0, 0, -R, 0, -R, 0, 0, R, 0, R, 0, 0, -R, 0, R, 0, 0]));
       v.seaKey = `${sea.R}`;
     }
-    // the towers: again when the layer art or the hall's size changes
-    const art = ['far', 'mid', 'near'].map(n => VISTA[n]), hk = `${st.HU}x${st.HV}`;
-    if (city && (art.some((L, i) => L !== v.art[i]) || v.towersKey !== hk)) {
-      const c = codesOf();
+    // the towers (unless vista3d is "none") and the landmarks, one buffer: again when the layer art, the landmarks, the
+    // city or the hall's size changes
+    const art = ['far', 'mid', 'near'].map(n => VISTA[n]), hk = `${st.HU}x${st.HV}`, marks = Object.values(VISTA39).map(m => m.S), fk = `${hk} ${city}`;
+    if (art.some((L, i) => L !== v.art[i]) || marks.length !== v.marks.length || marks.some((m, i) => m !== v.marks[i]) || v.towersKey !== fk) {
+      const c = codesOf(), lands = landmarksOf(st.HU, st.HV);
       if (art.some((L, i) => L !== v.art[i])) codes(c);
-      drop(v.towers); v.towers = boxes(boxesOf(st.HU, st.HV, undefined, undefined, c));
-      v.art = art; v.towersKey = hk;
+      const towers = city ? boxesOf(st.HU, st.HV, clearOf(fieldOf(st.HU, st.HV), lands, st.HU, st.HV), undefined, c) : new Float32Array(0), land = landBoxesOf(st.HU, st.HV, lands);
+      const all = new Float32Array(towers.length + land.length); all.set(towers); all.set(land, towers.length);
+      drop(v.towers); v.towers = boxes(all);
+      v.art = art; v.marks = marks; v.towersKey = fk;
     }
     if (v.spireKey !== hk) { drop(v.spire); v.spire = boxes(spireOf(st.HU, st.HV)); v.spireKey = hk; }
     // the camera's basis, and the vista's own projection from the attenuated eye (vista space: P at the origin)
@@ -282,7 +290,7 @@ export function makeBackdrop3D(gl) {
     gl.uniform1i(u.mode, 1); gl.bindVertexArray(v.sea.vao); gl.drawArrays(gl.TRIANGLES, 0, v.sea.n);
     // the towers and the spire, in depth
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
-    if (city) {
+    if (city || v.towers.n) {
       const B = v.box, b = B.u;
       gl.useProgram(B.prog);
       gl.uniformMatrix4fv(b.mvp, false, mvp); gl.uniform3fv(b.org, P); gl.uniform3fv(b.eyeV, e);
@@ -291,8 +299,8 @@ export function makeBackdrop3D(gl) {
       gl.uniform3f(b.nearFog, FIELD.nearFog[0], FIELD.nearFog[1] * Rh, FIELD.nearFog[2] * Rh);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, v.codes);
       gl.enable(gl.CULL_FACE); // closed boxes: their back faces never show
-      gl.uniform1f(b.scl, 1); gl.bindVertexArray(v.towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.towers.n);
-      gl.uniform1f(b.scl, 1 / m); gl.bindVertexArray(v.spire.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.spire.n);
+      if (v.towers.n) { gl.uniform1f(b.scl, 1); gl.bindVertexArray(v.towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.towers.n); }
+      if (city) { gl.uniform1f(b.scl, 1 / m); gl.bindVertexArray(v.spire.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.spire.n); }
       gl.activeTexture(gl.TEXTURE0); gl.disable(gl.CULL_FACE);
     }
     // the smog sheets, lower first, blended over what they cover, writing no depth

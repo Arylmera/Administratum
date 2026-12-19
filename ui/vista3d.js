@@ -219,21 +219,22 @@ const ROT = [(x, z) => [x, z], (x, z) => [z, -x], (x, z) => [-x, -z], (x, z) => 
 // The field's spots clear of the landmarks: none within a landmark's footprint plus a wide tower's half width.
 export const clearOf = (field, lands, HU, HV) => field.filter(s => lands.every(l => Math.hypot(s.x - l.x, s.z - l.z) > l.R + (FIELD.width[1] * half(HU, HV)) / 2));
 // The landmarks' boxes, 12 floats each as boxesOf's: each merged face (meshOf's quad) a box of no thickness on its
-// face's plane (its one face that looks out drawn, its twin culled), kind 3, the code in u0, a seed per landmark. No
+// face's plane (its one face that looks out drawn, its twin culled), kind 3, the rect: the code, the landmark's centre
+// (world x, z: its windows' 2x2 cells counted from there, the drawn even grid kept even), a seed per landmark. No
 // underside (on the sea).
 export function landBoxesOf(HU, HV, lands = landmarksOf(HU, HV), marks = VISTA39) {
   const P = centreOf(HU, HV), vox = texelOf(HU, HV), out = [];
   lands.forEach((l, i) => {
-    const { q } = carved(marks[l.name]), d = q.data, rot = ROT[l.turn];
+    const { q, U, V } = carved(marks[l.name]), d = q.data, rot = ROT[l.turn], du = Math.floor(U / 2) & 1, dv = Math.floor(V / 2) & 1; // hull centres on floor(U / 2)
     for (let k = 0; k < q.n; k++) {
       const o = 11 * k, f = d[o + 6];
       if (f === 3) continue; // the underside
-      const at = [d[o], d[o + 1], d[o + 2]], ext = [d[o + 3], d[o + 4], d[o + 5]], ax = f >> 1;
+      const at = [d[o] + du, d[o + 1], d[o + 2] + dv], ext = [d[o + 3], d[o + 4], d[o + 5]], ax = f >> 1;
       if (f % 2 === 0) at[ax] += 1; // a face looking toward + lies on its voxel's far plane
       ext[ax] = 0;
       const [ax0, az0] = rot(at[0], at[2]), [ax1, az1] = rot(at[0] + ext[0], at[2] + ext[2]);
       const x0 = Math.min(ax0, ax1), z0 = Math.min(az0, az1);
-      out.push(P[0] + l.x + x0 * vox, P[1] + at[1] * vox, P[2] + l.z + z0 * vox, Math.abs(ax1 - ax0) * vox, ext[1] * vox, Math.abs(az1 - az0) * vox, d[o + 7], 0, 0, 0, 3, 2000 + i);
+      out.push(P[0] + l.x + x0 * vox, P[1] + at[1] * vox, P[2] + l.z + z0 * vox, Math.abs(ax1 - ax0) * vox, ext[1] * vox, Math.abs(az1 - az0) * vox, d[o + 7], P[0] + l.x, P[2] + l.z, 0, 3, 2000 + i);
     }
   });
   return new Float32Array(out);
