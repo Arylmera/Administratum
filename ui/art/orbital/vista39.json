@@ -1,0 +1,87 @@
+{
+  "frames": {
+    "cruiser S": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 110
+      }
+    },
+    "cruiser N": {
+      "frame": {
+        "x": 25,
+        "y": 0,
+        "w": 24,
+        "h": 110
+      }
+    },
+    "cruiser E": {
+      "frame": {
+        "x": 50,
+        "y": 0,
+        "w": 92,
+        "h": 110
+      }
+    },
+    "cruiser T": {
+      "frame": {
+        "x": 143,
+        "y": 0,
+        "w": 24,
+        "h": 92
+      }
+    },
+    "ring S": {
+      "frame": {
+        "x": 0,
+        "y": 111,
+        "w": 80,
+        "h": 120
+      }
+    },
+    "ring E": {
+      "frame": {
+        "x": 81,
+        "y": 111,
+        "w": 80,
+        "h": 120
+      }
+    },
+    "ring T": {
+      "frame": {
+        "x": 162,
+        "y": 111,
+        "w": 80,
+        "h": 80
+      }
+    },
+    "spar S": {
+      "frame": {
+        "x": 0,
+        "y": 232,
+        "w": 64,
+        "h": 160
+      }
+    },
+    "spar E": {
+      "frame": {
+        "x": 65,
+        "y": 232,
+        "w": 64,
+        "h": 160
+      }
+    }
+  },
+  "meta": {
+    "app": "tools/sheet_writer.mjs",
+    "image": "vista39.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 242,
+      "h": 392
+    },
+    "palette": "key.gpl",
+    "anchors": {}
+  }
+}
