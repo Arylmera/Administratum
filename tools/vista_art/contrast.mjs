@@ -6,20 +6,18 @@
 // stake on a pile, flames, a column of smoke, their glow on the ground), gibbets with a cage, execution scaffolds.
 // The 3D tower field extrudes far, mid and near (vista3d.js), so above the horizon every shape is one span per row on
 // one base, 2 clear columns from the next: a cage hangs tight under its arm, a dark brace between it and the post; a
-// lattice is drawn in shades inside a solid silhouette; crenels are shades. A shape with a gap throws. Fire is FIRE
-// (below). Seeded, so every run writes the same bytes.
+// lattice is drawn in shades inside a solid silhouette; crenels are shades. A shape with a gap throws. The fire is 'f'
+// (always lit, ink.lit; at most 1.5 % of a layer's ink, artcheck.js FIRE_MAX), the smoke 's' (the haze toward slot 2,
+// clear in 3D: a plume is never a tower). Seeded, so every run writes the same bytes.
 import { SIZES, HORIZON, lcg, int, pick, Layer } from './kit.mjs';
 
-// The fire's layer char (the pyres, the torches, the witch-light, the fires under the smoke). Slot 4, a dim brown, for
-// now: every 3D roof takes slot 4 (vista3d.js), so it cannot be a bright ember. Once the always-lit char 'f' lands
-// (painted in ink.lit, untouched by the lit hash, a lit texel in 3D), this becomes 'f'.
-const FIRE = '4';
 // Shape chars -> layer chars. b body (a facade: windows may go there), B body (plain), e lit edge, d dark, l ledge,
-// f fire, k smoke, K smoke's shade. far: two shades and the fire, no window; low: two shades.
+// f fire, k smoke, K thin smoke (dithered with clear, paint). far: two shades, the fire and the smoke, no window; low:
+// two shades. Slot 4 is no layer's: it is the 3D roofs' only (vista3d.js).
 const INK = {
-  far: { b: '1', B: '1', e: '2', d: '1', l: '2', f: FIRE, k: '2', K: '1' },
-  mid: { b: '2', B: '2', e: '3', d: '1', l: '3', f: FIRE, k: '3', K: '2' },
-  near: { b: '2', B: '2', e: '3', d: '1', l: '3', f: FIRE, k: '3', K: '2' },
+  far: { b: '1', B: '1', e: '2', d: '1', l: '2', f: 'f', k: 's' },
+  mid: { b: '2', B: '2', e: '3', d: '1', l: '3', f: 'f', k: 's' },
+  near: { b: '2', B: '2', e: '3', d: '1', l: '3', f: 'f', k: 's' },
 };
 
 // ---- shapes: chars set at (x, i), i the row up from the base (0 sits on the horizon's row above it) ------------------
@@ -88,15 +86,20 @@ function chapel(r, bw, H) {
 }
 
 // A column of smoke from a fire at its foot: the fire (fireH rows, fireW wide at the base), then the smoke widening as
-// it rises and leans, lit on its left, its shade on the right, darker bands where it rolls; it thins at the top.
+// it rises and leans, its right edge, the waists where it rolls and its head thin (dithered with clear).
 // All smoke leans with one wind (WIND), billowing out and in as it rises.
 const WIND = 1;
 function smoke(r, H, fireW, fireH) {
   const S = new Shape('smoke'), cx = fireW / 2, ph = r() * 6.28, ph2 = r() * 6.28, lean = WIND * int(r, 3, 9), top = int(r, 9, 16);
+  // the fire stands on a dark pile (2 rows): in 3D a tower's lowest tier is stretched down to the sea, so it must be
+  // dark, never the fire (a lit column)
+  const pile = fireH ? 2 : 0;
+  if (pile) { S.row(0, Math.round(cx - fireW / 2) - 1, 'l'.repeat(fireW + 2)); S.row(1, Math.round(cx - fireW / 2), 'd'.repeat(fireW)); }
   for (let i = 0; i < fireH; i++) {
     const w = Math.max(2, fireW - 2 * Math.floor((i * fireW) / (2 * fireH)) + (i && r() < 0.3 ? -2 : 0));
-    S.row(i, Math.round(cx - w / 2), 'f'.repeat(w));
+    S.row(pile + i, Math.round(cx - w / 2), 'f'.repeat(w));
   }
+  fireH += pile; H += pile;
   let prev = null;
   for (let i = fireH; i < H; i++) {
     const t = (i - fireH) / (H - fireH);
@@ -106,8 +109,8 @@ function smoke(r, H, fireW, fireH) {
     let c = Math.round(cx + lean * t ** 1.6 + Math.sin(i * 0.09 + ph) - w / 2) + (r() < 0.25 ? int(r, -1, 1) : 0);
     // keep each row touching the one below (the plume never parts)
     if (prev) c = Math.min(Math.max(c, prev[0] - w + 1), prev[1]);
-    const roll = Math.sin(i * 0.33 + ph2) < -0.85; // the waist between two billows, in shade
-    S.row(i, c, Array.from({ length: w }, (_, x) => (roll ? (x === 0 ? 'k' : 'K') : x < Math.ceil(w * 0.45) ? 'k' : 'K')).join(''));
+    const thin = Math.sin(i * 0.33 + ph2) < -0.85 || i >= H - 4; // the waist between two billows, the head: thin smoke
+    S.row(i, c, Array.from({ length: w }, (_, x) => (thin || x >= w - 2 ? 'K' : 'k')).join(''));
     prev = [c, c + w - 1];
   }
   return S.done();
@@ -204,9 +207,13 @@ function pyre(r, H) {
   const S = new Shape('pyre'), pw = 16, sm = smoke(r, H - 4, 10, 0), cx = pw / 2;
   for (let i = 0; i < 4; i++) { const w = pw - [0, 0, 2, 4][i]; S.row(i, (pw - w) / 2, Array.from({ length: w }, (_, x) => (i === 3 ? 'e' : (x + i) % 3 === 0 ? 'd' : 'B')).join('')); }
   // the flames: tongues licking up the stake, off centre, the stake dark in them and standing above them
-  const fl = [[12, 0], [14, 0], [12, -1], [11, 1], [9, -1], [10, 1], [7, -1], [6, 2], [5, -2], [4, 2], [3, -2], [2, 1]];
+  // narrower than the pile: in 3D each row is a tier, so a flame as wide as the pile would light whole bands of it
+  const fl = [[10, 0], [9, 0], [8, -1], [7, 1], [6, -1], [5, 1], [4, -1], [3, 1], [2, 0]];
   for (let k = 0; k < fl.length; k++) {
-    const [w0, sh] = fl[k], w = Math.max(2, w0 + (k > 1 && r() < 0.3 ? -1 : 0)), x0 = Math.round(cx - w / 2) + sh, s = [...'f'.repeat(w)];
+    const [w0, sh] = fl[k], w = Math.max(2, w0 + (k > 1 && r() < 0.3 ? -1 : 0)), x0 = Math.round(cx - w / 2) + sh;
+    // embers (dark) at the foot's and the tongues' edges, the stake dark through the flames' body: the fire's restraint
+    // (1.5 % of ink), and in 3D each tier's faces lit only in their middle
+    const s = Array.from({ length: w }, (_, j) => ((k < 2 && (j < 2 || j >= w - 2)) || (w >= 4 && (j === 0 || j === w - 1)) || (k >= 2 && k <= 5 && (x0 + j === cx - 1 || x0 + j === cx)) ? 'd' : 'f'));
     S.row(4 + k, Math.min(x0, cx - 1), (x0 > cx - 1 ? 'd'.repeat(x0 - cx + 1) : '') + s.join('') + 'd'.repeat(Math.max(0, cx + 1 - (x0 + w))));
   }
   for (let k = 0; k < 4; k++) S.row(4 + fl.length + k, cx - 1, k === 1 ? 'ee' : 'dd'); // the stake's top
@@ -235,7 +242,7 @@ function layout(W, make, gap) {
 function paint(L, p, ink, face, hz) {
   p.rows.forEach(({ l, s }, i) => [...s].forEach((c, k) => {
     const x = p.x0 + l + k, y = hz - 1 - i;
-    L.set(x, y, ink[c]);
+    L.set(x, y, c === 'K' ? ((x + y) & 1 ? ink.k : '.') : ink[c]);
     if (c === 'b') face.set(`${x},${y}`, p.x0); else face.delete(`${x},${y}`);
   }));
 }
@@ -330,9 +337,9 @@ function near() {
   }, () => int(r, 16, 44));
   for (const p of placed) {
     paint(L, p, ink, face, hz);
-    if (p.kind === 'pyre') { // the glow on the ground, fading out from under the pile
+    if (p.kind === 'pyre') { // the glow on the ground under the pile: one dithered row (the fire's restraint)
       const base = p.rows[0], x0 = p.x0 + base.l - 3, w = base.s.length + 6;
-      for (let y = hz; y < hz + 3; y++) for (let x = x0 + 2 * (y - hz); x < x0 + w - 2 * (y - hz); x++) if (y === hz || (x + y) % 2 === 0) L.set(x, y, ink.f);
+      for (let x = x0; x < x0 + w; x++) if ((x + hz) % 2 === 0) L.set(x, hz, ink.f);
     }
   }
   windows(L, r, face, () => 0.5);
