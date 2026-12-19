@@ -78,6 +78,29 @@ const drop = hall => { sceneSize(hall); const y0 = toScreen(0, 0)[1], y1 = toScr
   assert.notEqual(strip('mid', true), s, 'a new generation, a new strip');
 }
 
+// The 39° depths' look (round three, Fable B11, Antigravity B7: the corner under the west floor was a flat deep slab):
+// a gradient g from the horizon row Y (art px; dev: to the canvas's px) to the scene's bottom. Its colour on the row of
+// the hall's SW floor corner (the bottom-left wedge) is clearly not deep; it darkens down the rows and is never lighter
+// than the haze; and down to the lowest layer's bottom it is today's tuned depths (haze -> deep over DEPTH_AT).
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+function colourAt(gr, y) { // the gradient's colour at canvas row y, linear between its stops
+  const [y0, y1] = [gr.args[1], gr.args[3]], t = Math.min(1, Math.max(0, (y - y0) / (y1 - y0))), st = gr.stops;
+  let i = st.findIndex(s => s[0] >= t); if (i <= 0) return hexRgb(st[Math.max(0, i)][1]);
+  const [a, b] = [st[i - 1], st[i]], f = b[0] === a[0] ? 1 : (t - a[0]) / (b[0] - a[0]);
+  return hexRgb(a[1]).map((v, k) => v + (hexRgb(b[1])[k] - v) * f);
+}
+function depthsLook(deep, hall, Y, ink, what, dev = a => a) {
+  const gr = deep.gr, deepRgb = hexRgb(ink.deep), hazeRgb = hexRgb(ink.haze);
+  const corner = dev(toScreen(0, hall.h)[1] * RES), c = colourAt(gr, corner);
+  assert.ok(c.reduce((s, v, k) => s + Math.abs(v - deepRgb[k]), 0) >= 9, `${what}: the SW corner's row is not deep (${c.map(Math.round)} vs ${deepRgb})`);
+  const rows = Array.from({ length: 50 }, (_, i) => gr.args[1] + (i / 49) * (gr.args[3] - gr.args[1]));
+  rows.reduce((prev, y) => { const l = lum(colourAt(gr, y)); assert.ok(l <= prev + 1e-9, `${what}: darker down the rows`); return l; }, lum(hazeRgb));
+  const bottom = Math.max(...['far', 'mid', 'near', 'low'].filter(n => VISTA[n]).map(n => Y - VISTA[n].horizon + VISTA[n].rows.length));
+  const t = Math.min(1, (bottom - Y) / (DEPTH_AT * RES)), want = hazeRgb.map((v, k) => v + (deepRgb[k] - v) * t);
+  colourAt(gr, dev(bottom)).forEach((v, k) => assert.ok(Math.abs(v - want[k]) <= 1.5, `${what}: today's depths at the layers' bottom`));
+}
+
 // bakeCorners: sky above the horizon, the layers far to low with their horizon row on it, tiled across from x 0, the
 // depths below, then the hall's drop shadow.
 for (const day of [true, false]) {
@@ -94,10 +117,12 @@ for (const day of [true, false]) {
   const skyFill = log.findIndex((e, i) => e.op === 'fillRect' && log.slice(0, i).reverse().find(f => f.op === 'fillStyle=')?.v === sky.gr);
   assert.ok(skyFill >= 0, 'the sky is filled');
   assert.deepEqual(log[skyFill].a, [0, 0, c.width, Y], 'from y 0 down to the horizon');
-  // the depths: haze -> deep below the horizon
+  // the depths: haze -> deep from the horizon down to the scene's bottom (39°, round three B7: no flat deep corner)
   const deep = grads.find(e => e.gr.stops.some(s => s[1] === ink.deep));
   assert.ok(deep, 'a depths gradient');
-  assert.deepEqual(deep.gr.stops, [[0, ink.haze], [1, ink.deep]]);
+  assert.deepEqual(deep.a, [0, Y, 0, S.h * RES], "the depths reach deep on the scene's bottom");
+  assert.deepEqual([deep.gr.stops[0], deep.gr.stops.at(-1)], [[0, ink.haze], [1, ink.deep]]);
+  depthsLook(deep, hall, Y, ink, `corners ${day ? 'day' : 'night'}`);
   // the layers: each strip drawn with its horizon row on Y, tiled from x 0 across the canvas, far first
   const draws = log.map((e, i) => ({ ...e, i })).filter(e => e.op === 'drawImage');
   const firsts = [];
@@ -225,7 +250,10 @@ for (const [mode, dpr, hall] of [['flat', 1, hallOf(0)], ['39', 1, hallOf(0)], [
   const log = vcv.log, ink = T.ink.vistaDay;
   const grads = log.filter(e => e.op === 'createLinearGradient');
   assert.deepEqual(grads.find(e => e.gr.stops[0]?.[1] === ink.sky[0]).a, [0, dev(Y - SKY_H * RES), 0, dev(Y)], `${mode} ${dpr}: the sky ends on the horizon`);
-  assert.deepEqual(grads.find(e => e.gr.stops.some(s => s[1] === ink.deep)).a, [0, dev(Y), 0, dev(Y + DEPTH_AT * RES)], 'the depths start on it');
+  const deep = grads.find(e => e.gr.stops.some(s => s[1] === ink.deep));
+  assert.deepEqual(deep.a, [0, dev(Y), 0, dev(mode === '39' ? sceneSize(hall).h * RES : Y + DEPTH_AT * RES)], "the depths start on it, end on the scene's bottom in 39°");
+  if (mode === '39') depthsLook(deep, hall, Y, ink, `margins ${dpr}`, dev);
+  else assert.deepEqual(deep.gr.stops.map(([o, c]) => [o, c.toLowerCase()]).filter(([o]) => o === 0 || o === 1), [[0, ink.haze], [1, ink.deep]], "flat: today's depths");
   const draws = log.map((e, i) => ({ ...e, i })).filter(e => e.op === 'drawImage'), firsts = [];
   for (const name of ['far', 'mid', 'near', 'low']) {
     const s = strip(name, true), mine = draws.filter(e => e.a[0] === s);

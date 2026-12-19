@@ -17,6 +17,22 @@ export const DEPTH_AT = 60;
 const SHADOW = { blur: 8, down: 6, color: 'rgba(0, 0, 0, 0.55)' };
 const LAYERS = ['far', 'mid', 'near', 'low'];
 
+// The depths under the horizon row Y (art px), haze -> deep: { end, stops } (end: the row where deep is reached;
+// stops: [offset, colour], 0 at Y, 1 at end). Flat: deep DEPTH_AT under the horizon, as tuned in phase 1. 39° (round
+// three, B7 / B11): the same tuned fall down to the lowest layer's bottom, then a slow fall to deep on the scene's
+// bottom, so the corner wedge under the hall's west floor is the depths, never a flat deep slab. The corners and the
+// margins share it (the same rows); the margins are deep under it. Reads the 39° offset: after sceneSize(hall).
+const hexOf = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+export function depths(hall, Y, ink) {
+  const tuned = Y + DEPTH_AT * RES;
+  if (view.mode !== '39') return { end: tuned, stops: [[0, ink.haze], [1, ink.deep]] };
+  const end = Math.max(tuned, sceneSize(hall).h * RES);
+  const bottom = Math.min(tuned, Math.max(Y, ...LAYERS.filter(n => VISTA[n]).map(n => Y - VISTA[n].horizon + VISTA[n].rows.length)));
+  const t = (bottom - Y) / (DEPTH_AT * RES), h = rgbOf(ink.haze), d = rgbOf(ink.deep);
+  return { end, stops: [[0, ink.haze], [(bottom - Y) / (end - Y), hexOf(h.map((v, k) => v + (d[k] - v) * t))], [1, ink.deep]] };
+}
+
 // Layer `name` REPEATS widths wide (each tile lit by its own world x, vista.js layerImage), one canvas per theme,
 // generation, layer and light.
 const strips = new Map();
@@ -97,8 +113,8 @@ export function bakeCorners(S, hall, h39, day) {
   g.fillStyle = sky;
   g.fillRect(0, 0, c.width, Y);
   drawSky(g, day, { W: c.width, Y, Sw: c.width, fit: skyFit(hall) });
-  const deep = g.createLinearGradient(0, Y, 0, Y + DEPTH_AT * RES);
-  deep.addColorStop(0, ink.haze); deep.addColorStop(1, ink.deep);
+  const D = depths(hall, Y, ink), deep = g.createLinearGradient(0, Y, 0, D.end);
+  for (const [o, col] of D.stops) deep.addColorStop(o, col);
   g.fillStyle = deep;
   g.fillRect(0, Y, c.width, c.height - Y);
   for (const name of LAYERS) {
@@ -170,8 +186,8 @@ export function syncMargins({ stage, pan, scale, day, hall }) {
   g.fillStyle = sky;
   g.fillRect(0, 0, W, dev(Y));
   drawSky(g, day, { ox, oy, k, W, Y, Sw: sceneSize(hall).w * RES, fit: skyFit(hall) });
-  const deep = g.createLinearGradient(0, dev(Y), 0, dev(Y + DEPTH_AT * RES));
-  deep.addColorStop(0, ink.haze); deep.addColorStop(1, ink.deep);
+  const D = depths(hall, Y, ink), deep = g.createLinearGradient(0, dev(Y), 0, dev(D.end));
+  for (const [o, col] of D.stops) deep.addColorStop(o, col);
   g.fillStyle = deep;
   g.fillRect(0, dev(Y), W, H - dev(Y));
   for (const name of LAYERS) {
