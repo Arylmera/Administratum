@@ -36,7 +36,60 @@ growth). Base: `vista-p1` at 3a4203a. Worker C, write set: `tools/vista_art/xeno
 
 At the end: every `ui/*.test.mjs` and `orca-plugin/*.test.mjs`, once, with the count.
 
-## Open (asked of the coordinator)
+## Resolved (asked of the coordinator)
 
-- `tools/vista_art.mjs` writes only the four layers: sky bodies and the stars anchor need it to accept them.
-- `ui/theme.test.mjs` requires exactly eight vista ink keys: the extra slot `5` for the moons turns it red.
+- `tools/vista_art.mjs` wrote only the four layers: fixed upstream (d812251). `xenos.mjs` exports `sky` (frames and
+  anchors), and the tool checks it with `checkVista` before the write.
+- `ui/theme.test.mjs` required exactly eight vista ink keys: fixed upstream (d812251). Extra slots 5-9 are allowed and
+  must be the same in day and night.
+
+## As built
+
+- **Layers.** `far`: shards, ribbed needles, horns, bulbs (two shades). `mid`: ribbed spires, horns, shards, bulb
+  towers, broken arches (a full half and a stump snapped at 50-70 %, so the pair never closes into a pointed arch), and
+  the great spire (clawed roots, a collar, a webbed fin, a broken crown). The other mid structures are capped 14 rows
+  lower, so the spire stands above them. `near`: spore stalks with glowing seeds, bulbs, an overgrown stump with a
+  tendril, shards, and roots along the band. `low`: a mist sea with fungal caps and crystal outcrops. Apertures (`w`)
+  are sparse and irregular.
+- **Sky.** `sky moon-pale` (radius 22, slot 5, craters in 6; x 0.72, up 118, az 35, el 12) and `sky moon-green`
+  (radius 10, slot 6, a crescent with its shadowed side in 3; x 0.2, up 150, az 320, el 15). Stars at density 0.0016.
+- **Inks.** Day: a slate-teal dusk (sky `#182024` -> `#3a4a44`, haze `#34403d`), lit `#5fbfa4`. Night: near black (sky
+  `#020405` -> `#081010`, haze `#141c1b`), lit `#3f8f7c` (luma about 124; the flame `#bfe0ff` is about 219). Slot 5
+  `#c4ccc4` / `#8a9690`, slot 6 `#7fa898` / `#5a7a6e`.
+- **Landmarks** (`vista39`): monolith (22 x 118, a slanted top, carved channels, three glyphs), ringgate (72 x 84, a
+  broken ring on a plinth, five glyphs on the inner rim), spire (30 x 152, a round plan, a collar of apertures).
+
+## Proof
+
+| Code | Perturbation | Result |
+|---|---|---|
+| P1 | `far` column 0 inked at row 10 | red: `xenos vista far: columns 0 and 415 clear above the horizon` |
+| P2 | a `w` cell at x 1 in `mid` | red: `xenos vista mid: the window at 1,112 is a whole 2x2 cell on the even grid` |
+| P3 | night slot 5 `#ffffff` | red: `xenos/vista (artcheck.js checkVista)` (the body brighter than lit) |
+| P4 | night haze `#0a0f0f` | red: `xenos: ink.vistaNight.haze #0a0f0f lighter than slot 3 #0d1313` |
+| P5 | a fourth and a fifth landmark | red at the tool: `xenos: vista39: 5 landmarks, at most 4` |
+| P6 | 20 rows of `f` in `near` | red at the tool: `'near': 11193 'f' pixels, 33.7 % of its ink: at most 1.5 %` |
+
+Each perturbation was reverted with `git checkout`, then the sheets were regenerated: `node ui/art.test.mjs` ->
+`art ok`, `node ui/theme.test.mjs` -> `theme ok`. The whole suite, every `ui/*.test.mjs` and `orca-plugin/*.test.mjs`
+once: 63 passed, 0 failed.
+
+## Seen
+
+Served on 127.0.0.1:8147. `ui/sprites.html` C245-C248 and C252-C254. `tools/preview.html` with xenos: 39° day and
+night, 3D day (default pitch, low pitch, facing each moon) and night, flat day (the glass). The pilot 3D day beside it.
+Shots are JPEG, in `C:/Users/guill/AppData/Local/Temp/vista-p1/shots/`: `xenos-39-day-pass1.jpg`,
+`xenos-39-night.jpg`, `xenos-3d-day-default.jpg`, `xenos-3d-day-low.jpg`, `xenos-3d-day-moon.jpg`,
+`xenos-3d-night-moon.jpg`, `xenos-3d-night-green-moon.jpg`, `xenos-flat-day.jpg`, `xenos-sprites-mid-pass1.jpg`,
+`xenos-sprites-mid-pass2.jpg`, `xenos-sprites-near.jpg`, `xenos-sprites-vista39.jpg`.
+
+Pass 1 found three faults: the great spire was never placed (an arch stump took its slot), the arch pairs closed into
+a pointed (gothic) arch, and the moons sat at el 24 / 38, above any 3D frame (half the 40° FOV at the lowest pitch).
+Pass 2 fixed all three.
+
+## Deltas from the spec
+
+- The moons use two extra slots (5 and 6), not one, so the two moons differ in colour.
+- At this window size the flat view had no margins: there the vista showed only in the window glass.
+- Not seen: the flat view at night, and the 3D landmarks picked out one by one (seen only in the sprite viewer and
+  in passing in the 3D field).
