@@ -49,6 +49,14 @@ planet low in the sky, far stations. No city and no ground (`vista3d: "none"`).
   (0.75) that left the default view with the hall alone over the sea, so each is lowered (`lower`: cruiser 40, ring and
   spar 30). The cruiser behind the hall now reaches into the default frame, its keel flat and its prow sloping up to the
   deck (seen from above, not a stepped underside); at a pitch near 0.25 the hall hides it but for its mast.
+- **Six landmarks (spec D21).** Since 54cd439 the cap is 6: cruiser, ring, spar, freighter (a truss spine with five
+  containers, a drive lit at the stern), solar (a cross of four array wings round a core, the cells drawn in the plan T),
+  relay (an octagonal core, a long mast, a dish on an arm). `ORDER` ships the first `VISTA39_MAX.count` of them, each
+  lowered by its own drop. The distance is the mechanism's (`ui/vista3d.js` `LAND.r`, the terrain worker's file): the
+  proposal under `vista3d: "none"` is `[3.4, 4.4]` Rh. Checked with that radius set locally and reverted, at pitch 0.75:
+  from each landmark's own yaw (0.55 + k x 60°) it stands behind the hall at the top of the frame, its neighbours at the
+  edges (the freighter, the relay, the ring, the solar platform, the spar, the cruiser); at night the ring still reads.
+  At the current 5.2 / 6.6 Rh only the cruiser reaches the first view.
 - **Window** (coordinator Q2 a): the walls art is unchanged. The porthole keeps its own Earth; the glass silhouette
   darkens that Earth where the mid and near stations stand behind it (checked in the browser: 36 to 192 glass px
   covered per window). `windowVistaDay` / `windowVistaNight` were not needed.
@@ -71,7 +79,7 @@ Each perturbation was made, seen red, and reverted:
 A white cloud slot (`6` `#ffffff`) alone did not turn P8 red: hazed, it stays under the night lit. The gate is
 correct; the perturbation had to cross the limit.
 
-Whole suite: 63 test files (`ui/*.test.mjs`, `orca-plugin/*.test.mjs`), 63 passed.
+Whole suite after the last change (six landmarks, vista-p1 at 54cd439 merged): 63 test files (`ui/*.test.mjs`, `orca-plugin/*.test.mjs`), 63 passed.
 
 ### Seen in the browser (port 8163, `tools/preview.html`, `ui/sprites.html`)
 
@@ -94,6 +102,7 @@ Earth, 3D night (the cruiser). The pilot beside it: 39° day, 3D day, flat night
   near-black blue, and the stars show only above the horizon (the sky pass). At the default pitch 0.75 the user sees the
   hall over that flat sea, the cruiser's prow at the top edge, no star. Space looking down should have stars: the sea
   would need the star field too (or no sea under "none"). Not in my write set (`ui/hall3d.js`, `ui/vista3d.js`).
-- **The landmarks' height.** Lowered so one shows at the default pitch; the cost is that the hall hides the cruiser at a
-  pitch near 0.25. The other choice is to let them float at the hall's height and show only when the camera is tilted.
+- **The landmarks' height.** Lowered so they show at the default pitch; the cost is that the hall hides the one behind
+  it at a pitch near 0.25. Tuned against `LAND.r = [3.4, 4.4]` (not yet in `vista-p1`): retune the drops in `ORDER` if
+  the terrain worker lands another radius.
 - The night share of lit windows (D20) is left to the user's eye.
