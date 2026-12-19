@@ -10,9 +10,10 @@
 //               rooms' fences (scene39.js fenceItems) as low walls of that height too, their rail frame stretched up,
 //               in their room's colour, a gap at each gate; the rooms plan's open cells unwalled, as in the plan
 //               (their walks cross them anywhere), unless Settings > Hall plan, Low walls: then a doorway mid-side
-//   cutaway     four walls: the 39° view's north and west ones (with their windows and what hangs on them) and a south
-//               and an east one (isohall.js outerWalls, the gate's opening cut in the south one); each hidden while
-//               the camera is on its outer side, so the hall is never seen through a wall
+//   cutaway     four walls: the 39° view's north and west ones and a south and an east one (isohall.js outerWalls, the
+//               gate's opening cut in the south one), all four dressed with the north wall's windows and hangings
+//               (wallsOf); each hidden with what it carries while the camera is on its outer side, so the hall is never
+//               seen through a wall
 //   light       a sun and the sky by day; by night the moon and every flame (the art's 'bill' parts) as a point light
 //   the floor  its art (no voxels: RoomBuf), the rooms' floors, names and rugs (scene.js) on one texture, lit as the voxels;
 //               the Suzerains' daises on it too; their links cables of voxels (cableInto), a glowing bead running on them

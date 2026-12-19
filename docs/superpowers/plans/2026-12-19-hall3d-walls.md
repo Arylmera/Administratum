@@ -26,7 +26,8 @@ draws). The 39° and flat views are unchanged.
    misses: every existing foot, every floor strip (the Sanctum carpet, the open plan's channels), the gate and the
    floor in front of it, the rooms plan's sides between y0 and y1 (where its room cells lie) and its corridors, the
    open plan's desk area and its east column, the walk lanes, the petition queue. Else the group hangs only.
-   The standing part joins the room's always-drawn mesh and its feet join `r.feet` (figures stand off it).
+   The standing part joins its wall's mesh (cut away with it: at the default yaw the south and east walls are cut, and a
+   shelf row there would stand between the camera and the desks); its feet join `r.feet` (figures stand off it).
 5. **Meshes and cutaway.** The hung part goes into that wall's own mesh (`room.west`, `room.south`, `room.east`), so
    the cutaway takes it with the wall. The new panes go into a pane buffer per wall, remeshed with the north's by
    `panesOf` (the same `windowInk(day)` and vista rule), drawn only with their wall. A cut wall still shows its bare
@@ -44,7 +45,7 @@ draws). The 39° and flat views are unchanged.
 | G4 free floor | each added standing foot misses the strips, the gate front, the rooms sides, the existing feet; the rooms plan's south wall gets at least one (the rule is not vacuous) | drop the keep-out test |
 | G5 cutaway | through the real `draw` (fake WebGL2): with the camera south of the hall, the instances drawn drop by the south wall's mesh plus its panes, and the parapet is drawn | draw the south panes outside the wall's test |
 | G6 panes | the new panes are `kind: 'pane'`, out of the static walls; day and night colour them by `windowInk` | put the panes into the wall's static buffer |
-| G7 lights | the lights added are the copied groups' lights; past MAXL the screens drop first (existing test kept) | drop the copied lights |
+| G7 lights | no shipped world has a light on its north wall's dressing (probed): a light put on a north hanging (fixture) is turned onto the west and east walls; past MAXL the screens drop first (existing test kept) | drop the copied lights |
 | G8 39° unchanged | `isohall.test.mjs` pixel hashes stay green | change the 39° draw in buildHallInto (see red, revert) |
 
 ## Checks in the browser
