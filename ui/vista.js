@@ -64,11 +64,14 @@ export function layerImage(name, day, x0, w) {
   return { width: w, height, data };
 }
 
-// A sky body's pixels (sprites.js SKY.bodies): each slot in the ink mixed toward its haze (artcheck.js skyRgb), RGBA.
+// Whether body b shows at this hour: its anchor's hours ("day" or "night", artcheck.js), absent both.
+export const shownAt = (b, day) => !b.hours || b.hours === (day ? 'day' : 'night');
+// A sky body's pixels (sprites.js SKY.bodies): each slot in the ink mixed toward its haze (artcheck.js skyRgb), RGBA;
+// clear at an hour it does not show (shownAt), the same size.
 export function bodyImage(body, day) {
   const { rows } = body, w = rows[0].length, h = rows.length, data = new Uint8ClampedArray(4 * w * h);
   const ink = day ? T.ink.vistaDay : T.ink.vistaNight, col = {};
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+  if (shownAt(body, day)) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const c = rows[y][x];
     if (c !== '.') data.set([...(col[c] ??= skyRgb(ink, c)), 255], 4 * (y * w + x));
   }
@@ -85,8 +88,24 @@ export function starsImage(day) {
   return { width: n, height: n, data };
 }
 // Where body b is drawn in 2D, art px: its centre x * the scene's width W across, up above the horizon row Y; its top
-// left corner.
-export const skyAt = (b, W, Y) => ({ x: Math.round(b.x * W - b.rows[0].length / 2), y: Math.round(Y - b.up - b.rows.length / 2) });
+// left corner. With a fit (the 39° view, vistaview.js skyFit: { x0, span, top, pad, roof }): x across span from x0 (b.x
+// clamped to 0..1), the body inset so it stays inside the span, its top never above top; and its bottom clear of the
+// hall's roofline by pad: a body too low for its place slides away from the peak along its side of the roof until it
+// clears, and to the other side when its own has no room inside the span.
+export const skyAt = (b, W, Y, fit = null) => {
+  const w = b.rows[0].length, h = b.rows.length, y0 = Math.round(Y - b.up - h / 2);
+  if (!fit) return { x: Math.round(b.x * W - w / 2), y: y0 };
+  const { x0, span, roof } = fit, lo = x0, hi = x0 + span - w, y = Math.max(fit.top, y0);
+  let x = Math.round(x0 + Math.min(1, Math.max(0, b.x)) * (span - w));
+  const need = y + h + fit.pad - roof.y; // how far under the peak the roofline must be at the body's nearest edge
+  if (need > 0) {
+    const east = Math.ceil(roof.x + need / roof.east), west = Math.floor(roof.x - need / roof.west) - w;
+    const onEast = x + w / 2 >= roof.x;
+    x = onEast ? Math.max(x, east) : Math.min(x, west);
+    if (x > hi || x < lo) x = onEast ? west : east; // no room on its side: the other side
+  }
+  return { x: Math.min(hi, Math.max(lo, x)), y };
+};
 // The body (its index in SKY.bodies) opaque at wall-plane art px (px, py), the hall's wall W art px wide, the horizon
 // on the windows' bottom row; -1 none. The later body wins (drawn over).
 export function skyBodyAt(px, py, W) {
@@ -125,16 +144,17 @@ export function glassMap(win, px0, W = 0) {
 }
 
 // The glass inks with the building shades and the sky's: { ...windowDay|Night, U, V, Q, R }, Q / R the glass mixed
-// toward the mean colour of the sky's bodies by GLASS_SKY (none with no body); one object per light, theme and sky.
+// toward the mean colour of the bodies shown at that hour by GLASS_SKY (none with no body, the plain glass at an hour
+// none shows); one object per light, theme and sky.
 const dark = hex => hexOf(mixRgb(rgb(hex), [0, 0, 0], GLASS_DARK));
 export function skyMean(day) {
   const ink = day ? T.ink.vistaDay : T.ink.vistaNight, sum = [0, 0, 0];
   let n = 0;
-  for (const b of SKY.bodies) for (const row of b.rows) for (const c of row) if (c !== '.') { skyRgb(ink, c).forEach((v, k) => (sum[k] += v)); n++; }
+  for (const b of SKY.bodies.filter(b => shownAt(b, day))) for (const row of b.rows) for (const c of row) if (c !== '.') { skyRgb(ink, c).forEach((v, k) => (sum[k] += v)); n++; }
   return n ? sum.map(v => Math.round(v / n)) : null;
 }
 const overOf = (glass, day) => { const m = skyMean(day), sky = hex => hexOf(mixRgb(rgb(hex), m, GLASS_SKY));
-  return { ...glass, U: dark(glass.u), V: dark(glass.v), ...(m && { Q: sky(glass.u), R: sky(glass.v) }) }; };
+  return { ...glass, U: dark(glass.u), V: dark(glass.v), ...(m ? { Q: sky(glass.u), R: sky(glass.v) } : SKY.bodies.length && { Q: glass.u, R: glass.v }) }; }; // no body at this hour: plain glass
 const overs = new Map();
 export const glassOver = day => {
   const key = `${T.id} ${T.gen} ${day}`, hit = overs.get(key);

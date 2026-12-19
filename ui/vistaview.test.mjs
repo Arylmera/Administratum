@@ -78,6 +78,29 @@ const drop = hall => { sceneSize(hall); const y0 = toScreen(0, 0)[1], y1 = toScr
   assert.notEqual(strip('mid', true), s, 'a new generation, a new strip');
 }
 
+// The 39° depths' look (round three, Fable B11, Antigravity B7: the corner under the west floor was a flat deep slab):
+// a gradient g from the horizon row Y (art px; dev: to the canvas's px) to the scene's bottom. Its colour on the row of
+// the hall's SW floor corner (the bottom-left wedge) is clearly not deep; it darkens down the rows and is never lighter
+// than the haze; and down to the lowest layer's bottom it is today's tuned depths (haze -> deep over DEPTH_AT).
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+function colourAt(gr, y) { // the gradient's colour at canvas row y, linear between its stops
+  const [y0, y1] = [gr.args[1], gr.args[3]], t = Math.min(1, Math.max(0, (y - y0) / (y1 - y0))), st = gr.stops;
+  let i = st.findIndex(s => s[0] >= t); if (i <= 0) return hexRgb(st[Math.max(0, i)][1]);
+  const [a, b] = [st[i - 1], st[i]], f = b[0] === a[0] ? 1 : (t - a[0]) / (b[0] - a[0]);
+  return hexRgb(a[1]).map((v, k) => v + (hexRgb(b[1])[k] - v) * f);
+}
+function depthsLook(deep, hall, Y, ink, what, dev = a => a) {
+  const gr = deep.gr, deepRgb = hexRgb(ink.deep), hazeRgb = hexRgb(ink.haze);
+  const corner = dev(toScreen(0, hall.h)[1] * RES), c = colourAt(gr, corner);
+  assert.ok(c.reduce((s, v, k) => s + Math.abs(v - deepRgb[k]), 0) >= 9, `${what}: the SW corner's row is not deep (${c.map(Math.round)} vs ${deepRgb})`);
+  const rows = Array.from({ length: 50 }, (_, i) => gr.args[1] + (i / 49) * (gr.args[3] - gr.args[1]));
+  rows.reduce((prev, y) => { const l = lum(colourAt(gr, y)); assert.ok(l <= prev + 1e-9, `${what}: darker down the rows`); return l; }, lum(hazeRgb));
+  const bottom = Math.max(...['far', 'mid', 'near', 'low'].filter(n => VISTA[n]).map(n => Y - VISTA[n].horizon + VISTA[n].rows.length));
+  const t = Math.min(1, (bottom - Y) / (DEPTH_AT * RES)), want = hazeRgb.map((v, k) => v + (deepRgb[k] - v) * t);
+  colourAt(gr, dev(bottom)).forEach((v, k) => assert.ok(Math.abs(v - want[k]) <= 1.5, `${what}: today's depths at the layers' bottom`));
+}
+
 // bakeCorners: sky above the horizon, the layers far to low with their horizon row on it, tiled across from x 0, the
 // depths below, then the hall's drop shadow.
 for (const day of [true, false]) {
@@ -94,15 +117,17 @@ for (const day of [true, false]) {
   const skyFill = log.findIndex((e, i) => e.op === 'fillRect' && log.slice(0, i).reverse().find(f => f.op === 'fillStyle=')?.v === sky.gr);
   assert.ok(skyFill >= 0, 'the sky is filled');
   assert.deepEqual(log[skyFill].a, [0, 0, c.width, Y], 'from y 0 down to the horizon');
-  // the depths: haze -> deep below the horizon
+  // the depths: haze -> deep from the horizon down to the scene's bottom (39°, round three B7: no flat deep corner)
   const deep = grads.find(e => e.gr.stops.some(s => s[1] === ink.deep));
   assert.ok(deep, 'a depths gradient');
-  assert.deepEqual(deep.gr.stops, [[0, ink.haze], [1, ink.deep]]);
+  assert.deepEqual(deep.a, [0, Y, 0, S.h * RES], "the depths reach deep on the scene's bottom");
+  assert.deepEqual([deep.gr.stops[0], deep.gr.stops.at(-1)], [[0, ink.haze], [1, ink.deep]]);
+  depthsLook(deep, hall, Y, ink, `corners ${day ? 'day' : 'night'}`);
   // the layers: each strip drawn with its horizon row on Y, tiled from x 0 across the canvas, far first
   const draws = log.map((e, i) => ({ ...e, i })).filter(e => e.op === 'drawImage');
   const firsts = [];
   for (const name of ['far', 'mid', 'near', 'low']) {
-    const s = strip(name, day), mine = draws.filter(e => e.a[0] === s);
+    const s = strip(name, day), mine = draws.filter(e => e.a[0] === s && e.a[2] === Y - VISTA[name].horizon); // low: its smog sheets lie lower (below)
     assert.ok(mine.length > 0, `${name} is drawn`);
     mine.forEach((e, n) => assert.deepEqual(e.a.slice(1), [n * s.width, Y - VISTA[name].horizon], `${name} tile ${n} on the horizon`));
     const last = mine.at(-1).a[1];
@@ -120,6 +145,87 @@ for (const day of [true, false]) {
   assert.equal(sh.a[1] + last('shadowOffsetX='), 0, 'the shadow lands on the hall');
   assert.ok(last('shadowBlur=') > 0);
   assert.ok(sh.a[1] + c.width <= 0, 'the silhouette itself is off the canvas');
+}
+
+// The 39° sky's fit (round three, B8): the corners and the margins both place the bodies through skyFit (the hall's width
+// centred on the scene, the top under SKY_TOP), on the same art px rows. Xenos: two moons, one high (up 150).
+{
+  const { skyCanvases, skyFit } = await import('./vistaview.js'), { skyAt } = await import('./vista.js'), { SKY } = await import('./sprites.js');
+  setTheme('xenos'); view.mode = '39';
+  const hall = { w: 554, h: 366 }, S = sceneSize(hall), Y = Math.round(cornerHorizon(hall) * RES), fit = skyFit(hall);
+  assert.ok(SKY.bodies.length >= 2 && fit, 'xenos has bodies; 39° has a fit');
+  const c = bakeCorners(S, hall, { canvas: { width: S.w * RES, height: S.h * RES } }, true), cvs = skyCanvases(true).bodyCv;
+  SKY.bodies.forEach((b, i) => {
+    const at = skyAt(b, S.w * RES, Y, fit), d = c.log.find(e => e.op === 'drawImage' && e.a[0] === cvs[i]);
+    assert.deepEqual(d.a.slice(1, 3), [at.x, at.y], `corners: ${b.name} at the fitted place`);
+    assert.notDeepEqual(at, skyAt(b, S.w * RES, Y), `${b.name}: the fit moves it (the gate can tell)`);
+  });
+  setTheme('tier2');
+}
+
+// The smog sea (round three, D25 O1, coordinator's gate): the corner wedge under the hall's west floor, as the reference
+// view shows it (rooms hall, 1280x800, scale 2, centred: logical x from (S.w - 628) / 2), replayed from the corners'
+// recorded draw calls (an oracle apart from the code: the gradient's stops and each strip's own pixels, composited in
+// order at their globalAlpha; the drop shadow, a blur, is left out). Every shipped world, day and night: the wedge has
+// texture (each row's luminance spread, averaged over the rows, at least TEXTURE of the haze's luminance; the depths
+// alone are flat across a row) and stays dark (its mean at most DARK of the haze's luminance). A world with no ground
+// (vista3d "none": Orbital, whose `low` is sparse debris in the void) keeps the darkness cap and no texture floor.
+// Measured (rooms, the replay): the weakest texture Darwin's by day, 0.74 (1.4 % of its haze: its `low` is 95 % one
+// slot); the lightest Tower's by day, 52 % of its haze; the depths alone (104c326) 0.00.
+const TEXTURE = 0.012, DARK = 0.55, { WALL } = await import('./layout.js');
+function wedgeOf(hall, day) {
+  const S = sceneSize(hall), Y = Math.round(cornerHorizon(hall) * RES), c = bakeCorners(S, hall, { canvas: { width: S.w * RES, height: S.h * RES } }, day);
+  const ink = day ? T.ink.vistaDay : T.ink.vistaNight, srcOf = new Map();
+  for (const s of [...['far', 'mid', 'near', 'low'].filter(n => VISTA[n]).map(n => strip(n, day)), ...(VISTA.low ? [strip('low', day, true)] : [])]) srcOf.set(s, s.log.find(e => e.op === 'putImageData').a[0]);
+  const [nx, ny] = toScreen(0, WALL), [sx, sy] = toScreen(0, hall.h), [ex, ey] = toScreen(hall.w, hall.h);
+  const below = (x, y) => (x <= sx ? true : x <= nx ? y > sy + (x - sx) * (ny - sy) / (nx - sx) : false) && y > sy + (x - sx) * (ey - sy) / (ex - sx);
+  const x0 = Math.ceil((S.w - Math.min(S.w, 1256 / 2)) / 2 * RES), rows = [];
+  for (let ay = Y; ay < c.height; ay += 2) {
+    const row = [];
+    for (let ax = x0; ax < c.width; ax += 2) if (below(ax / RES, ay / RES)) row.push([ax, ay]);
+    if (row.length >= 8) rows.push(row);
+  }
+  let fill = null, alpha = 1;
+  const px = new Map();
+  for (const e of c.log) {
+    if (e.op === 'fillStyle=') fill = e.v;
+    else if (e.op === 'globalAlpha=') alpha = e.v;
+    else if (e.op === 'fillRect' && fill?.stops) for (const r of rows) for (const [ax, ay] of r) {
+      const [fx, fy, fw, fh] = e.a; if (ax >= fx && ax < fx + fw && ay >= fy && ay < fy + fh) px.set(`${ax} ${ay}`, colourAt(fill, ay));
+    }
+    else if (e.op === 'drawImage' && srcOf.has(e.a[0])) {
+      const img = srcOf.get(e.a[0]), [dx, dy] = [e.a[1], e.a[2]];
+      for (const r of rows) for (const [ax, ay] of r) {
+        const u = ax - dx, v = ay - dy;
+        if (u < 0 || v < 0 || u >= img.width || v >= img.height) continue;
+        const p = 4 * (v * img.width + u);
+        if (!img.data[p + 3]) continue;
+        const was = px.get(`${ax} ${ay}`) ?? [0, 0, 0];
+        px.set(`${ax} ${ay}`, was.map((w, k) => alpha * img.data[p + k] + (1 - alpha) * w));
+      }
+    }
+  }
+  const lums = rows.map(r => r.map(([ax, ay]) => lum(px.get(`${ax} ${ay}`))));
+  const all = lums.flat(), mean = all.reduce((a, b) => a + b, 0) / all.length;
+  const spread = r => { const m = r.reduce((a, b) => a + b, 0) / r.length; return Math.sqrt(r.reduce((a, b) => a + (b - m) ** 2, 0) / r.length); };
+  return { n: all.length, mean, texture: lums.reduce((a, r) => a + spread(r), 0) / lums.length, haze: lum(hexRgb(ink.haze)) };
+}
+{
+  const { THEMES } = await import('./theme.js');
+  view.mode = '39';
+  const hall = { w: 554, h: 366 }, seen = [];
+  for (const id of Object.keys(THEMES).filter(i => !i.startsWith('test-')).sort()) {
+    setTheme(id);
+    for (const day of [true, false]) {
+      const w = wedgeOf(hall, day), what = `${id} ${day ? 'day' : 'night'}`;
+      seen.push(`${what} mean ${w.mean.toFixed(1)} texture ${w.texture.toFixed(2)} haze ${w.haze.toFixed(1)}`);
+      if (process.env.SMOG_LOG) console.log(seen.at(-1));
+      assert.ok(w.n > 2000, `${what}: the wedge sampled (${w.n})`);
+      if (T.vista3d !== 'none') assert.ok(w.texture >= TEXTURE * w.haze, `${what}: the wedge has texture (${w.texture.toFixed(2)} under ${(TEXTURE * w.haze).toFixed(2)})`);
+      assert.ok(w.mean <= DARK * w.haze, `${what}: the wedge stays dark (${w.mean.toFixed(1)} over ${(DARK * w.haze).toFixed(1)})`);
+    }
+  }
+  setTheme('tier2');
 }
 
 // cutToHall: the hall's shape kept (today's destination-in), then the corners laid under it, then back to source-over.
@@ -209,10 +315,13 @@ for (const [mode, dpr, hall] of [['flat', 1, hallOf(0)], ['39', 1, hallOf(0)], [
   const log = vcv.log, ink = T.ink.vistaDay;
   const grads = log.filter(e => e.op === 'createLinearGradient');
   assert.deepEqual(grads.find(e => e.gr.stops[0]?.[1] === ink.sky[0]).a, [0, dev(Y - SKY_H * RES), 0, dev(Y)], `${mode} ${dpr}: the sky ends on the horizon`);
-  assert.deepEqual(grads.find(e => e.gr.stops.some(s => s[1] === ink.deep)).a, [0, dev(Y), 0, dev(Y + DEPTH_AT * RES)], 'the depths start on it');
+  const deep = grads.find(e => e.gr.stops.some(s => s[1] === ink.deep));
+  assert.deepEqual(deep.a, [0, dev(Y), 0, dev(mode === '39' ? sceneSize(hall).h * RES : Y + DEPTH_AT * RES)], "the depths start on it, end on the scene's bottom in 39°");
+  if (mode === '39') depthsLook(deep, hall, Y, ink, `margins ${dpr}`, dev);
+  else assert.deepEqual(deep.gr.stops.map(([o, c]) => [o, c.toLowerCase()]).filter(([o]) => o === 0 || o === 1), [[0, ink.haze], [1, ink.deep]], "flat: today's depths");
   const draws = log.map((e, i) => ({ ...e, i })).filter(e => e.op === 'drawImage'), firsts = [];
   for (const name of ['far', 'mid', 'near', 'low']) {
-    const s = strip(name, true), mine = draws.filter(e => e.a[0] === s);
+    const s = strip(name, true), mine = draws.filter(e => e.a[0] === s && e.a[6] === dev(Y - VISTA[name].horizon)); // low: its smog sheets lie lower
     const want = tiles(ox, k, s.width, 0, vcv.width);
     assert.equal(mine.length, want.length, `${mode} ${dpr}: ${name} tiled across`);
     mine.forEach((e, n) => assert.deepEqual(e.a.slice(1), [0, 0, s.width, s.height, want[n].x, dev(Y - VISTA[name].horizon), want[n].w, dev(Y - VISTA[name].horizon + s.height) - dev(Y - VISTA[name].horizon)], `${name} tile ${n}`));
@@ -226,6 +335,28 @@ for (const [mode, dpr, hall] of [['flat', 1, hallOf(0)], ['39', 1, hallOf(0)], [
   }
 }
 globalThis.devicePixelRatio = 1;
+// the margins place the 39° bodies through the same fit as the corners (B8): xenos, from the scene's origin
+{
+  const { skyCanvases, skyFit } = await import('./vistaview.js'), { skyAt } = await import('./vista.js'), { SKY } = await import('./sprites.js');
+  reset(); setTheme('xenos'); view.mode = '39'; backdropChanged({}, () => {});
+  const hall = { w: 554, h: 366 }, pan = { x: -40, y: -3 };
+  vcv.log.length = 0;
+  margins({ pan, hall });
+  const S = sceneSize(hall), Y = Math.round(cornerHorizon(hall) * RES), fit = skyFit(hall), k = 2 / RES, ox = 140 - 40, oy = 90 - 42 - 3, cvs = skyCanvases(true).bodyCv;
+  SKY.bodies.forEach((b, i) => {
+    const at = skyAt(b, S.w * RES, Y, fit), d = vcv.log.find(e => e.op === 'drawImage' && e.a[0] === cvs[i]);
+    assert.deepEqual(d.a.slice(1, 3), [ox + Math.round(at.x * k), oy + Math.round(at.y * k)], `margins: ${b.name} at the fitted place`);
+  });
+  // and continue the corners' smog sea: each sheet's body and crests on the same rows, at the sheet's alpha
+  const { smogSheets } = await import('./vistaview.js'), sheets = smogSheets(hall, Y), body = strip('low', true), crest = strip('low', true, true);
+  assert.ok(sheets.length >= 2, 'the rooms hall has a smog sea');
+  for (const sh of sheets) for (const [cv, a] of [[body, sh.alpha], [crest, sh.crest]]) {
+    const i = vcv.log.findIndex(e => e.op === 'drawImage' && e.a[0] === cv && e.a[6] === oy + Math.round(sh.y * k));
+    assert.ok(i > 0, `margins: the sheet at ${sh.y} drawn`);
+    assert.equal(vcv.log.slice(0, i).reverse().find(e => e.op === 'globalAlpha=').v, a, 'at its alpha');
+  }
+  reset();
+}
 // the key: the same call draws nothing; a pan blits the cached strips (no new canvas, no putImageData); night redraws
 {
   reset(); view.mode = '39';
