@@ -17,7 +17,8 @@
 //   the floor  its art (no voxels: RoomBuf), the rooms' floors, names and rugs (scene.js) on one texture, lit as the voxels;
 //               the Suzerains' daises on it too; their links cables of voxels (cableInto), a glowing bead running on them
 //   backdrop   Settings > Backdrop: Plates clears to the theme's backdrop colour; Vista draws the world outside under
-//               the hall (makeBackdrop3D, vista3d.js): the sky, a smog sea under the floor, the layers on rings round it
+//               the hall (makeBackdrop3D, vista3d.js): the sky, a smog sea far under the floor, a field of towers
+//               extruded from the layer art in fog, smog sheets, and the spire the hall stands on
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again; a click picks an actor (actorAt).
 import { VoxBuf, carve, seated, seatOf, meshOf, halfOf, standOff, benchUnder, reliefOf, cableInto, FIG, DEPTH, TILT } from './vox3d.js';
 import { buildHallInto, placeProps, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z } from './isohall.js';
@@ -33,7 +34,7 @@ import { bodyOf39 } from './actors.js';
 import * as S from './scene.js';
 import { settings } from './settings.js';
 import { vistaOn } from './vista.js';
-import { centreOf, ringsOf, seaOf, ringMesh, vistaEye, ringImage, inksAt } from './vista3d.js';
+import { FIELD, TEXEL, centreOf, seaOf, vistaEye, innerOf, inksAt, codesOf, boxesOf, spireOf, cityOf } from './vista3d.js';
 
 const MAXL = 64;
 const WALL_Z = () => 2 * WALL; // isohall.js roomPlan Z: the walls' height (art px)
@@ -100,26 +101,77 @@ void main() {
   vec4 c = texture(tex, uv); if (c.a < 0.5) discard; // outside the hall's floor
   o = vec4(lit(c.rgb, vec3(0.0, 1.0, 0.0), wp, 0.0), 1.0);
 }`;
-// The vista (vista3d.js): one small unlit program, three modes. 0 the sky and the depths, a full-screen triangle, the
-// view ray rebuilt from the camera's basis (any pitch): over level sky[1] up to sky[0], under it the haze down to deep.
-// 1 the smog sea, a disc in vista space (y = 0), low's colour fading to deep. 2 a ring, its day and night textures
-// mixed by the continuous night (its lit windows baked in the night one), never lit by the hall's flames.
+// The vista (vista3d.js): two small unlit programs. VISTA: 0 the sky, a full-screen triangle, the view ray rebuilt from
+// the camera's basis (any pitch): over level sky[1] up to sky[0], the haze on its lowest 0.10 of sine elevation, under
+// level the haze; 1 the smog sea, a quad in vista space (y = 0), the haze darkened toward deep in the abyss under the
+// hall; 3 a smog sheet, the same quad lifted, its alpha stepped from block noise, faded out round the hall. BOXES: the
+// towers and the spire, one instanced box draw each, their facades from the layer art's codes (vista3d.js codesOf), in
+// fog. Colours are the inks mixed by the continuous night (inksAt), never lit by the hall's flames.
+const HASH = `float h3(ivec3 p) {
+  uvec3 q = uvec3(p) * uvec3(1664525u, 1013904223u, 2654435761u); uint h = q.x ^ q.y ^ q.z;
+  h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+  return float(h) / 4294967295.0;
+}`;
 const VISTA_VS = `#version 300 es
-layout(location=0) in vec3 p; layout(location=1) in vec2 t; uniform mat4 mvp; uniform int mode; out vec2 uv; out vec3 vp;
-void main() { uv = t; vp = p; gl_Position = mode == 0 ? vec4(p.xy, 0.0, 1.0) : mvp * vec4(p, 1.0); }`;
+layout(location=0) in vec3 p; layout(location=1) in vec2 t; uniform mat4 mvp; uniform int mode; uniform float ly; out vec3 vp;
+void main() { vp = p + vec3(0.0, ly, 0.0); gl_Position = mode == 0 ? vec4(p.xy, 0.0, 1.0) : mvp * vec4(vp, 1.0); }`;
 const VISTA_FS = `#version 300 es
-precision highp float; precision highp int; in vec2 uv; in vec3 vp; out vec4 o;
-uniform int mode; uniform float night; uniform sampler2D dtex; uniform sampler2D ntex;
-uniform vec3 sky0; uniform vec3 sky1; uniform vec3 haze; uniform vec3 deep; uniform vec3 low;
-uniform vec3 right; uniform vec3 up; uniform vec3 fwd; uniform vec2 span; uniform vec3 sea;
+precision highp float; precision highp int; in vec3 vp; out vec4 o;
+uniform int mode; uniform vec3 sky0; uniform vec3 sky1; uniform vec3 haze; uniform vec3 deep;
+uniform vec3 right; uniform vec3 up; uniform vec3 fwd; uniform vec2 span; uniform vec3 sea; uniform vec3 eyeV; uniform vec3 fog;
+${HASH}
 void main() {
   if (mode == 0) {
     float e = normalize(fwd + vp.x * span.x * right + vp.y * span.y * up).y;
-    o = vec4(e >= 0.0 ? mix(sky1, sky0, smoothstep(0.0, 0.6, e)) : mix(haze, deep, smoothstep(0.0, 0.08, -e)), 1.0); return;
+    vec3 c = mix(sky1, sky0, smoothstep(0.0, 0.6, e));
+    o = vec4(e >= 0.0 ? mix(c, haze, 1.0 - smoothstep(0.0, 0.10, e)) : haze, 1.0); return;
   }
-  if (mode == 1) { float r = length(vp.xz); if (r > sea.z) discard; o = vec4(mix(low, deep, smoothstep(sea.x, sea.y, r)), 1.0); return; }
-  vec4 d = texture(dtex, uv), n = texture(ntex, uv); if (d.a < 0.5) discard;
-  o = vec4(mix(d.rgb, n.rgb, night), 1.0);
+  float r = length(vp.xz); if (r > sea.z) discard;
+  if (mode == 1) { o = vec4(mix(haze, deep, 0.65 * (1.0 - smoothstep(sea.x, sea.y, r))), 1.0); return; }
+  float q = 48.0, nz = 0.6 * h3(ivec3(floor(vp.x / (4.0 * q)), floor(vp.z / (2.0 * q)), int(vp.y))) + 0.4 * h3(ivec3(floor(vp.x / q), floor(vp.z / (0.5 * q)), 5));
+  float a = (nz > 0.62 ? 0.30 : nz > 0.45 ? 0.20 : 0.12) * smoothstep(fog.x, fog.y, r);
+  vec3 c = mix(mix(haze, sky1, 0.35), haze, 1.0 - exp(-length(vp - eyeV) / (2.0 * fog.z)));
+  o = vec4(c, a);
+}`;
+const BOX_VS = `#version 300 es
+layout(location=0) in vec3 at; layout(location=1) in vec3 ext; layout(location=2) in vec4 rect; layout(location=3) in vec2 ks;
+uniform mat4 mvp; uniform vec3 org; uniform float scl;
+out vec3 wp; out vec3 vp; flat out vec3 nrm; flat out vec3 b0; flat out vec3 bs; flat out vec4 fr; flat out vec2 fk;
+const vec3 N[6] = vec3[6](vec3(1,0,0), vec3(-1,0,0), vec3(0,1,0), vec3(0,-1,0), vec3(0,0,1), vec3(0,0,-1));
+const vec3 C[24] = vec3[24](
+  vec3(1,0,0), vec3(1,1,0), vec3(1,1,1), vec3(1,0,1),   vec3(0,0,1), vec3(0,1,1), vec3(0,1,0), vec3(0,0,0),
+  vec3(0,1,1), vec3(1,1,1), vec3(1,1,0), vec3(0,1,0),   vec3(0,0,0), vec3(1,0,0), vec3(1,0,1), vec3(0,0,1),
+  vec3(1,0,1), vec3(1,1,1), vec3(0,1,1), vec3(0,0,1),   vec3(0,0,0), vec3(0,1,0), vec3(1,1,0), vec3(1,0,0));
+const int I[6] = int[6](0, 1, 2, 0, 2, 3);
+void main() {
+  int f = gl_VertexID / 6; nrm = N[f]; b0 = at; bs = ext; fr = rect; fk = ks;
+  wp = at + C[f * 4 + I[gl_VertexID % 6]] * ext;
+  vp = (wp - org) * scl; // vista space: the towers as they are (scl 1), the spire scaled by 1/m (the real camera's picture)
+  gl_Position = mvp * vec4(vp, 1.0);
+}`;
+const BOX_FS = `#version 300 es
+precision highp float; precision highp int;
+in vec3 wp; in vec3 vp; flat in vec3 nrm; flat in vec3 b0; flat in vec3 bs; flat in vec4 fr; flat in vec2 fk; out vec4 o;
+uniform sampler2D codes; uniform vec3 s1; uniform vec3 s2; uniform vec3 s3; uniform vec3 s4; uniform vec3 lit; uniform vec3 haze;
+uniform float share; uniform vec2 fogY; uniform float fogD; uniform vec3 eyeV; uniform float texel;
+${HASH}
+void main() {
+  int kind = int(fk.x + 0.5), seed = int(fk.y + 0.5);
+  bool xf = abs(nrm.x) > 0.5, roof = nrm.y > 0.5;
+  vec3 c = roof ? s4 : nrm.y < -0.5 ? s1 : kind == 1 ? (xf ? s2 : s1) : (xf ? s3 : s2);
+  float along = xf ? wp.z - b0.z : wp.x - b0.x, down = b0.y + bs.y - wp.y, lift = 1.0;
+  if (!roof && kind != 2) {
+    int u = int(floor(along / texel)), v = int(floor(down / texel)), code = 3;
+    if (kind == 0) {
+      int tw = int(fr.z + 0.5), th = int(fr.w + 0.5);
+      u = clamp(u, 0, tw - 1); v = v % th;
+      code = int(texelFetch(codes, ivec2(int(fr.x + 0.5) + u, int(fr.y + 0.5) + v), 0).r * 255.0 + 0.5);
+    } else if (u % 4 <= 1 && v % 6 >= 2 && v % 6 <= 3 && h3(ivec3(u / 4, v / 6, seed)) < 0.45) code = 2; // the spire's own windows
+    if (code == 1) c = s1;
+    if (code == 2) { if (h3(ivec3(u / 2, v / 2, seed + 7919)) < share) { c = lit; lift = 0.5; } else c = s1; }
+  }
+  float f = max(smoothstep(fogY.x, fogY.y, wp.y), 1.0 - exp(-length(vp - eyeV) / fogD));
+  o = vec4(mix(c, haze, f * lift), 1.0);
 }`;
 const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; };
 const persp = (f, a, n, z) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (z + n) / (n - z), -1, 0, 0, 2 * z * n / (n - z), 0]); };
@@ -130,25 +182,32 @@ function look(e, c) {
   return new Float32Array([s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot(s, e), -dot(u, e), dot(f, e), 1]);
 }
 // What lies behind the hall, drawn first each frame (Settings > Backdrop): Plates, or a theme with no vista (or its art not
-// in yet), clears to the theme's backdrop as it always did and makes nothing. Vista (vista3d.js): the sky pass, the sea,
-// the rings far to near, depth test, culling and depth writes off (the hall, drawn after, always over it), from the
-// attenuated eye. Its program, meshes and textures are made on its first frame and kept: the textures a theme,
-// generation and layer art (as vistaview.js strip), the meshes a hall size.
+// in yet), clears to the theme's backdrop as it always did and makes nothing. Vista (vista3d.js), from the attenuated
+// eye: the sky and the sea (no depth), then with depth test and writes on the towers (unless the theme's vista3d is
+// "none") and the hall's spire (scaled by 1/m about the vista's centre: the real camera's picture, in the same depth),
+// the two smog sheets blended over them, and the depth cleared: the hall, drawn after, is never cut by the vista. Its
+// programs and buffers are made on its first frame and kept: the codes texture and the towers a layer art and hall size,
+// the spire a hall size.
 // state: { W, H, eye, target (world art px), HU, HV (the hall's floor, art px), night (0..1) }
 export function makeBackdrop3D(gl) {
-  let v; // the vista's GL objects: undefined not made yet, false its program failed
-  const make = () => {
+  let v; // the vista's GL objects: undefined not made yet, false a program failed
+  const program = (vs, fs, names) => {
     const prog = gl.createProgram();
-    for (const [t, s] of [[gl.VERTEX_SHADER, VISTA_VS], [gl.FRAGMENT_SHADER, VISTA_FS]]) {
+    for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
       const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
       if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(`hall3d vista: ${gl.getShaderInfoLog(sh)}`);
       gl.attachShader(prog, sh);
     }
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`hall3d vista: ${gl.getProgramInfoLog(prog)}`);
-    const u = Object.fromEntries(['mvp', 'mode', 'night', 'dtex', 'ntex', 'sky0', 'sky1', 'haze', 'deep', 'low', 'right', 'up', 'fwd', 'span', 'sea'].map(n => [n, gl.getUniformLocation(prog, n)]));
-    gl.useProgram(prog); gl.uniform1i(u.dtex, 2); gl.uniform1i(u.ntex, 3); // units 2 and 3: the floor keeps 0 and 1
-    return { prog, u, rings: new Map(), meshKey: '', sky: mesh(new Float32Array([-1, -1, 0, 0, 0, 3, -1, 0, 0, 0, -1, 3, 0, 0, 0])), sea: null };
+    return { prog, u: Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, n)])) };
+  };
+  const make = () => {
+    const sky = program(VISTA_VS, VISTA_FS, ['mvp', 'mode', 'ly', 'sky0', 'sky1', 'haze', 'deep', 'right', 'up', 'fwd', 'span', 'sea', 'eyeV', 'fog']);
+    const box = program(BOX_VS, BOX_FS, ['mvp', 'org', 'scl', 'codes', 's1', 's2', 's3', 's4', 'lit', 'haze', 'share', 'fogY', 'fogD', 'eyeV', 'texel']);
+    gl.useProgram(box.prog); gl.uniform1i(box.u.codes, 2); // unit 2: the floor keeps 0 and 1
+    return { sky, box, tri: mesh(new Float32Array([-1, -1, 0, 0, 0, 3, -1, 0, 0, 0, -1, 3, 0, 0, 0])), sea: null, seaKey: '',
+      codes: gl.createTexture(), art: [], towers: null, towersKey: '', spire: null, spireKey: '' };
   };
   // a mesh of (x, y, z, u, v) vertices -> its vertex array
   function mesh(data) {
@@ -159,65 +218,82 @@ export function makeBackdrop3D(gl) {
     gl.bindVertexArray(null);
     return { vao, buf, n: data.length / 5 };
   }
-  const dropMesh = m => { if (m) { gl.deleteBuffer(m.buf); gl.deleteVertexArray(m.vao); } };
-  // a ring's texture by day or night: its clear texels take the haze's colour, so a minified edge fades to it, not black
-  function texture(tx, name, day) {
-    const img = ringImage(name, day), data = new Uint8Array(img.data), h = rgb((day ? T.ink.vistaDay : T.ink.vistaNight).haze);
-    for (let i = 0; i < data.length; i += 4) if (!data[i + 3]) data.set(h, i);
-    gl.bindTexture(gl.TEXTURE_2D, tx);
+  // boxes (vista3d.js boxesOf, spireOf: 12 floats each) -> an instanced vertex array
+  function boxes(data) {
+    const vao = gl.createVertexArray(), buf = gl.createBuffer();
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    for (const [loc, n, o] of [[0, 3, 0], [1, 3, 12], [2, 4, 24], [3, 2, 40]]) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 48, o); gl.vertexAttribDivisor(loc, 1); }
+    gl.bindVertexArray(null);
+    return { vao, buf, n: data.length / 12 };
+  }
+  const drop = m => { if (m) { gl.deleteBuffer(m.buf); gl.deleteVertexArray(m.vao); } };
+  // the layers' codes (vista3d.js codesOf) as a texture, read texel by texel (texelFetch: no filtering)
+  function codes(c) {
+    const data = new Uint8Array(4 * c.width * c.height);
+    for (let i = 0; i < c.data.length; i++) data[4 * i] = c.data[i];
+    gl.bindTexture(gl.TEXTURE_2D, v.codes);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, img.width, img.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-    // nearest when magnified (it is, some 8x at the first view); mipmapped when minified (a ring at a grazing angle)
-    for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
-    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, c.width, c.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
   }
   return function backdrop(st) {
-    if (v === undefined && vistaOn()) try { v = make(); } catch (e) { console.warn('hall3d vista', e); v = false; } // its program failed: the plain clear for good
+    if (v === undefined && vistaOn()) try { v = make(); } catch (e) { console.warn('hall3d vista', e); v = false; } // a program failed: the plain clear for good
     if (!vistaOn() || !v) {
       const bg = rgb(T.ink?.backdrop ?? '#15171c'); gl.clearColor(bg[0] / 255, bg[1] / 255, bg[2] / 255, 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       return;
     }
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const rings = ringsOf(st.HU, st.HV), sea = seaOf(st.HU, st.HV), P = centreOf(st.HU, st.HV);
-    const mk = `${rings.map(r => `${r.name},${r.R},${r.k},${r.W},${r.H},${r.horizon}`).join(';')}:${sea.R}`;
-    if (mk !== v.meshKey) {
-      for (const r of v.rings.values()) { dropMesh(r.mesh); r.mesh = null; }
-      dropMesh(v.sea);
+    const sea = seaOf(st.HU, st.HV), P = centreOf(st.HU, st.HV), Rh = Math.hypot(st.HU, st.HV) / 2, city = cityOf() === 'towers';
+    if (v.seaKey !== `${sea.R}`) {
+      drop(v.sea);
       const R = sea.R;
       v.sea = mesh(new Float32Array([-R, 0, -R, 0, 0, R, 0, -R, 0, 0, R, 0, R, 0, 0, -R, 0, -R, 0, 0, R, 0, R, 0, 0, -R, 0, R, 0, 0]));
-      v.meshKey = mk;
+      v.seaKey = `${sea.R}`;
     }
-    const tk = `${T.id} ${T.gen}`;
-    for (const r of rings) {
-      let e = v.rings.get(r.name);
-      if (!e) v.rings.set(r.name, e = { day: gl.createTexture(), night: gl.createTexture(), key: '', L: null, mesh: null });
-      if (e.key !== tk || e.L !== VISTA[r.name]) { texture(e.day, r.name, true); texture(e.night, r.name, false); e.key = tk; e.L = VISTA[r.name]; }
-      e.mesh ??= mesh(ringMesh(r));
+    // the towers: again when the layer art or the hall's size changes
+    const art = ['far', 'mid', 'near'].map(n => VISTA[n]), hk = `${st.HU}x${st.HV}`;
+    if (city && (art.some((L, i) => L !== v.art[i]) || v.towersKey !== hk)) {
+      const c = codesOf();
+      if (art.some((L, i) => L !== v.art[i])) codes(c);
+      drop(v.towers); v.towers = boxes(boxesOf(st.HU, st.HV, undefined, undefined, c));
+      v.art = art; v.towersKey = hk;
     }
+    if (v.spireKey !== hk) { drop(v.spire); v.spire = boxes(spireOf(st.HU, st.HV)); v.spireKey = hk; }
     // the camera's basis, and the vista's own projection from the attenuated eye (vista space: P at the origin)
-    const { eye } = vistaEye(st.eye, P, rings.at(-1)?.R ?? sea.R), f = st.target.map((x, k) => x - st.eye[k]), fl = Math.hypot(...f), fwd = f.map(x => x / fl);
+    const { eye, m } = vistaEye(st.eye, P, innerOf(st.HU, st.HV)), f = st.target.map((x, k) => x - st.eye[k]), fl = Math.hypot(...f), fwd = f.map(x => x / fl);
     const rl = Math.hypot(fwd[2], fwd[0]), right = [-fwd[2] / rl, 0, fwd[0] / rl], up = [right[1] * fwd[2] - right[2] * fwd[1], right[2] * fwd[0] - right[0] * fwd[2], right[0] * fwd[1] - right[1] * fwd[0]];
-    const e = eye.map((x, k) => x - P[k]), far = 2 * (sea.R + Math.hypot(...e)), a = st.W / st.H;
+    const e = eye.map((x, k) => x - P[k]), far = 2 * (FIELD.outer * Rh + Math.hypot(...e)) + FIELD.greatH[1] * Rh, a = st.W / st.H;
     const mvp = mul(persp(FOV, a, Math.max(0.5, far / 20000), far), look(e, e.map((x, k) => x + fwd[k])));
-    const ink = inksAt(st.night), u = v.u;
+    const ink = inksAt(st.night), S = v.sky, u = S.u;
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE);
-    gl.useProgram(v.prog);
-    gl.uniformMatrix4fv(u.mvp, false, mvp); gl.uniform1f(u.night, st.night);
-    for (const k of ['sky0', 'sky1', 'haze', 'deep', 'low']) gl.uniform3fv(u[k], ink[k]);
-    gl.uniform3fv(u.right, right); gl.uniform3fv(u.up, up); gl.uniform3fv(u.fwd, fwd);
-    gl.uniform2f(u.span, Math.tan(FOV / 2) * a, Math.tan(FOV / 2)); gl.uniform3f(u.sea, sea.fade[0], sea.fade[1], sea.R);
-    gl.uniform1i(u.mode, 0); gl.bindVertexArray(v.sky.vao); gl.drawArrays(gl.TRIANGLES, 0, v.sky.n);
+    gl.useProgram(S.prog);
+    gl.uniformMatrix4fv(u.mvp, false, mvp);
+    for (const k of ['sky0', 'sky1', 'haze', 'deep']) gl.uniform3fv(u[k], ink[k]);
+    gl.uniform3fv(u.right, right); gl.uniform3fv(u.up, up); gl.uniform3fv(u.fwd, fwd); gl.uniform3fv(u.eyeV, e);
+    gl.uniform2f(u.span, Math.tan(FOV / 2) * a, Math.tan(FOV / 2)); gl.uniform3f(u.sea, sea.abyss[0], sea.abyss[1], sea.R);
+    gl.uniform3f(u.fog, 0.9 * Rh, 2.4 * Rh, FIELD.fogD * Rh); gl.uniform1f(u.ly, 0);
+    gl.uniform1i(u.mode, 0); gl.bindVertexArray(v.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, v.tri.n);
     gl.uniform1i(u.mode, 1); gl.bindVertexArray(v.sea.vao); gl.drawArrays(gl.TRIANGLES, 0, v.sea.n);
-    gl.uniform1i(u.mode, 2);
-    for (const r of rings) {
-      const e = v.rings.get(r.name);
-      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, e.day);
-      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, e.night);
-      gl.bindVertexArray(e.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, e.mesh.n);
+    // the towers and the spire, in depth
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    if (city) {
+      const B = v.box, b = B.u;
+      gl.useProgram(B.prog);
+      gl.uniformMatrix4fv(b.mvp, false, mvp); gl.uniform3fv(b.org, P); gl.uniform3fv(b.eyeV, e);
+      for (const k of ['s1', 's2', 's3', 's4', 'lit', 'haze']) gl.uniform3fv(b[k], ink[k]);
+      gl.uniform1f(b.share, ink.share); gl.uniform2f(b.fogY, FIELD.fogY[0] * Rh, FIELD.fogY[1] * Rh); gl.uniform1f(b.fogD, FIELD.fogD * Rh); gl.uniform1f(b.texel, TEXEL);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, v.codes);
+      gl.uniform1f(b.scl, 1); gl.bindVertexArray(v.towers.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.towers.n);
+      gl.uniform1f(b.scl, 1 / m); gl.bindVertexArray(v.spire.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, v.spire.n);
+      gl.activeTexture(gl.TEXTURE0);
     }
-    gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(null);
-    gl.depthMask(true);
+    // the smog sheets, lower first, blended over what they cover, writing no depth
+    gl.useProgram(S.prog); gl.uniform1i(u.mode, 3); gl.bindVertexArray(v.sea.vao);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    for (const y of FIELD.sheets) { gl.uniform1f(u.ly, (y + FIELD.sea) * Rh); gl.drawArrays(gl.TRIANGLES, 0, v.sea.n); }
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null);
+    gl.clear(gl.DEPTH_BUFFER_BIT); // the hall over all of it
   };
 }
 

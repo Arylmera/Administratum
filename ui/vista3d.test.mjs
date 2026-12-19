@@ -9,76 +9,141 @@ await import('./themes.js');
 const { VISTA, loadAllArt } = await import('./sprites.js');
 await loadAllArt();
 setTheme('tier2');
-const { layerImage } = await import('./vista.js');
 const V3 = await import('./vista3d.js');
-const { RING, SEA, INSIDE, centreOf, ringsOf, seaOf, ringMesh, vistaEye, ringImage, inksAt, lowColour } = V3;
+const { FIELD, SEA, TEXEL, MAXW, INSIDE, centreOf, seaOf, towersOf, poolOf, fieldOf, boxesOf, codesOf, spireOf, vistaEye, innerOf, inksAt, lowColour, cityOf } = V3;
 
 const HU = 700, HV = 500, Rh = Math.hypot(HU, HV) / 2;
-assert.ok(VISTA.far && VISTA.mid && VISTA.near && VISTA.low, 'the base vista has its four layers (fixture reaches every ring)');
+assert.ok(VISTA.far && VISTA.mid && VISTA.near && VISTA.low, 'the base vista has its four layers (the fixture reaches every layer)');
 
-// G3: the rings' order, the sea round them all, under the floor
+// T1: towersOf on a hand-built layer: clear columns split, tiers by extent, rows from the top, nothing under horizon
 {
-  const rings = ringsOf(HU, HV);
-  assert.deepEqual(rings.map(r => r.name), ['far', 'mid', 'near'], 'far to near: the draw order');
-  assert.ok(rings[0].R > rings[1].R && rings[1].R > rings[2].R, 'radii: far > mid > near');
-  assert.ok(rings[2].R > Rh, 'the near ring stands outside the hall');
-  const sea = seaOf(HU, HV);
-  assert.ok(sea.R > rings[0].R, 'the sea reaches past the far ring');
-  assert.ok(sea.fade[0] < sea.fade[1] && sea.fade[1] <= sea.R, 'the fade inside the disc');
-  assert.ok(sea.y < 0, 'the sea under the floor');
-  assert.equal(sea.y, -SEA.drop * Rh, 'SEA.drop half diagonals under it');
-  assert.deepEqual(centreOf(HU, HV), [HU / 2, sea.y, HV / 2], 'the vista centred under the hall, on the sea');
+  const L = { horizon: 6, rows: [
+    '..2.......',
+    '..2...33..',
+    '.222..33..',
+    '.222..3333',
+    '.222..3w33',
+    '.2w2..3333',
+    '1111111111',
+    '1111111111'] };
+  assert.deepEqual(towersOf(L), [
+    { x0: 1, x1: 4, tiers: [{ y0: 0, y1: 2, x0: 2, x1: 3 }, { y0: 2, y1: 6, x0: 1, x1: 4 }] },
+    { x0: 6, x1: 10, tiers: [{ y0: 1, y1: 3, x0: 6, x1: 8 }, { y0: 3, y1: 6, x0: 6, x1: 10 }] }]);
+  // a row with gaps is one tier by its extent; a clear row inside a tower ends the tier above it
+  const G = { horizon: 4, rows: ['.2.2.', '.222.', '.....', '.222.', '11111'] };
+  assert.deepEqual(towersOf(G), [{ x0: 1, x1: 4, tiers: [{ y0: 0, y1: 2, x0: 1, x1: 4 }, { y0: 3, y1: 4, x0: 1, x1: 4 }] }]);
+  // a full-width bar (a gantry row) joins every column: one tower, left out of the pool when wider than MAXW
+  const W = MAXW + 8, bar = { horizon: 3, rows: ['.'.repeat(W), '2'.repeat(W), '..22' + '.'.repeat(W - 4), '1'.repeat(W)] };
+  assert.equal(towersOf(bar).length, 1);
+  const keep = { ...VISTA };
+  VISTA.far = bar; VISTA.mid = L; delete VISTA.near;
+  assert.deepEqual(poolOf().map(t => [t.layer, t.x0]), [['mid', 6], ['mid', 1]], 'the bar left out; tallest last (4 rows < 6 rows)');
+  Object.assign(VISTA, keep);
 }
 
-// G4: repeats, texture width, square texels, the mesh closes the circle
-for (const r of ringsOf(HU, HV)) {
-  const L = VISTA[r.name], W = L.rows[0].length, H = L.rows.length;
-  assert.ok(Number.isInteger(r.k) && r.k >= 3 && r.k <= 5, `${r.name}: 3 to 5 repeats`);
-  assert.equal(r.k, RING[r.name].k);
-  assert.ok(r.k * W <= 2048, `${r.name}: its texture within WebGL2's guaranteed 2048`);
-  assert.deepEqual([r.W, r.H, r.horizon], [W, H, L.horizon]);
-  assert.ok(Math.abs(r.s - 2 * Math.PI * r.R / (r.k * W)) < 1e-9, `${r.name}: a texel as tall as it is wide`);
-  const m = ringMesh(r), n = m.length / 5;
-  assert.equal(n % 6, 0, 'whole quads (two triangles)');
-  let u0 = Infinity, u1 = -Infinity, yMin = Infinity, yMax = -Infinity, vMax = -Infinity;
+// T2: towersOf on every real layer: tiers inside their tower, ordered, square by construction, and every opaque texel
+// above horizon in exactly one tier
+for (const name of ['far', 'mid', 'near']) {
+  const L = VISTA[name], T2 = towersOf(L);
+  assert.ok(T2.length > 0, `${name}: some towers`);
+  const hit = new Map();
+  for (const t of T2) {
+    let y = -1;
+    for (const r of t.tiers) {
+      assert.ok(r.x0 >= t.x0 && r.x1 <= t.x1 && r.x0 < r.x1 && r.y0 < r.y1 && r.y1 <= L.horizon, `${name}: a tier inside its tower, above horizon`);
+      assert.ok(r.y0 >= y, `${name}: tiers top to bottom`); y = r.y1;
+      for (let yy = r.y0; yy < r.y1; yy++) for (let x = r.x0; x < r.x1; x++) if (L.rows[yy][x] !== '.') hit.set(`${x},${yy}`, (hit.get(`${x},${yy}`) ?? 0) + 1);
+    }
+  }
+  let opaque = 0;
+  for (let yy = 0; yy < L.horizon; yy++) for (let x = 0; x < L.rows[0].length; x++) if (L.rows[yy][x] !== '.') {
+    opaque++;
+    assert.equal(hit.get(`${x},${yy}`), 1, `${name}: texel ${x},${yy} in one tier`);
+  }
+  assert.ok(opaque > 0);
+}
+assert.ok(poolOf().length >= 5, 'the base art gives a pool of towers');
+
+// codes: the layers above their horizon, one under the other
+{
+  const c = codesOf(), at = (n, x, y) => c.data[(c.at[n] + y) * c.width + x];
+  assert.equal(c.at.far, 0);
+  assert.equal(c.at.mid, VISTA.far.horizon);
+  for (const n of ['far', 'mid', 'near']) for (let y = 0; y < VISTA[n].horizon; y += 3) for (let x = 0; x < VISTA[n].rows[0].length; x += 5) {
+    const ch = VISTA[n].rows[y][x];
+    assert.equal(at(n, x, y), ch === '.' ? 0 : ch === '1' ? 1 : ch === 'w' ? 2 : 3, `${n} ${x},${y}`);
+  }
+}
+
+// T3: the field: deterministic, in the annulus, about 600 spots, great spires past FIELD.greatR
+{
+  const f = fieldOf(HU, HV), d = s => Math.hypot(s.x, s.z);
+  assert.deepEqual(fieldOf(HU, HV), f, 'the same field twice');
+  assert.notDeepEqual(fieldOf(HU, HV, 'other'), f, 'another seed, another field');
+  assert.ok(f.length >= 500 && f.length <= 800, `about 600 towers (${f.length})`);
+  assert.ok(f.every(s => d(s) >= FIELD.inner * Rh && d(s) <= FIELD.outer * Rh), 'every tower in the annulus');
+  const outer = f.filter(s => d(s) > FIELD.greatR * Rh), great = f.filter(s => s.great);
+  assert.ok(great.every(s => d(s) > FIELD.greatR * Rh), 'great spires only far out');
+  assert.ok(great.length / outer.length > 0.08 && great.length / outer.length < 0.2, `about 14 % of those great (${great.length}/${outer.length})`);
+  assert.ok(great.every(s => s.h >= FIELD.greatH[0] * Rh && s.h <= FIELD.greatH[1] * Rh), 'great: 2.4 to 3.7 Rh');
+  assert.ok(f.filter(s => !s.great).every(s => s.h >= 0.5 * Rh && s.h <= 2.3 * Rh), 'others: under the floor\'s height mostly');
+}
+
+// T4: boxesOf: each spot's tiers stacked without gap from its top down to the sea, square, TEXEL px a texel; the
+// facades' rects on opaque art; a great spire's needle on top
+{
+  const P = centreOf(HU, HV), c = codesOf(), pool = poolOf();
+  const field = [{ x: 1000, z: 0, h: 0.6 * Rh, great: false, pick: 0.5 }, { x: 0, z: -2000, h: 3 * Rh, great: true, pick: 0.99 }];
+  const b = boxesOf(HU, HV, field, pool, c), n = b.length / 12, box = i => b.subarray(12 * i, 12 * i + 12);
+  const of = k => Array.from({ length: n }, (_, i) => box(i)).filter(x => x[11] === k);
+  for (const [k, s] of field.entries()) {
+    const all = of(k), tiers = all.filter(x => x[10] === 0), needle = all.filter(x => x[10] === 2);
+    assert.ok(tiers.length >= 1, 'a tower has tiers');
+    assert.ok(Math.abs(tiers[0][1] + tiers[0][4] - (P[1] + s.h)) < 1e-3, 'its top at the spot\'s top');
+    for (let i = 1; i < tiers.length; i++) assert.ok(Math.abs(tiers[i][1] + tiers[i][4] - tiers[i - 1][1]) < 1e-3, 'stacked without a gap');
+    assert.ok(Math.abs(tiers.at(-1)[1] - P[1]) < 1e-3, 'the lowest on the sea');
+    for (const t of tiers) {
+      assert.equal(t[3], t[5], 'a square tier');
+      assert.equal(t[3], TEXEL * t[8], 'TEXEL px a texel across');
+      assert.ok(Math.abs(t[2] + t[5] / 2 - (P[2] + s.z)) < 1e-3, 'centred on the spot in z');
+      for (let r = 0; r < t[9]; r++) for (const u of [t[6], t[6] + t[8] - 1]) assert.ok(c.data[(t[7] + r) * c.width + u] > 0, 'the facade\'s rect on the art (each row\'s ends opaque)');
+    }
+    for (const t of tiers.slice(0, -1)) assert.ok(t[4] <= TEXEL * t[9] + 1e-3, 'an upper tier as tall as drawn');
+    assert.equal(needle.length, s.great ? 1 : 0, 'a needle on a great spire only');
+    if (s.great) assert.ok(Math.abs(needle[0][1] - (P[1] + s.h)) < 1e-3, 'the needle on its top');
+  }
+  assert.ok(of(0).filter(x => x[10] === 0).at(-1)[4] > 0, 'the lowest tier reaches the sea');
+  const all = boxesOf(HU, HV);
+  assert.ok(all.length / 12 >= 500, `the whole field (${all.length / 12} boxes)`);
+  assert.equal(boxesOf(HU, HV, fieldOf(HU, HV), []).length, 0, 'no towers in the art: no boxes');
+}
+
+// T5: the spire under the floor, down to the sea, inside its cornice, the cornice round the whole hall
+{
+  const s = spireOf(HU, HV), n = s.length / 12, sea = seaOf(HU, HV).y, box = i => s.subarray(12 * i, 12 * i + 12);
+  const [c] = [box(0)];
+  assert.ok(c[0] < 0 && c[2] < 0 && c[0] + c[3] > HU && c[2] + c[5] > HV, 'the cornice wider than the hall');
+  let toSea = 0;
   for (let i = 0; i < n; i++) {
-    const [x, y, z, u, v] = m.subarray(5 * i, 5 * i + 5);
-    assert.ok(Math.abs(Math.hypot(x, z) - r.R) < 1e-6 * r.R, 'every vertex on the cylinder');
-    u0 = Math.min(u0, u); u1 = Math.max(u1, u); yMin = Math.min(yMin, y); yMax = Math.max(yMax, y); vMax = Math.max(vMax, v);
-    // G5: the horizon row on the sea (vista space y = 0), the top row horizon texels above it
-    assert.ok(Math.abs(y - (r.horizon - v * r.H) * r.s) < 1e-6 * r.R, 'y follows the texture row');
+    const b = box(i);
+    assert.ok(b[1] + b[4] < 0, 'under the floor');
+    assert.ok(b[0] >= c[0] && b[0] + b[3] <= c[0] + c[3] && b[2] >= c[2] && b[2] + b[5] <= c[2] + c[5], 'inside the cornice');
+    assert.equal(b[10], 1, 'kind: the spire');
+    if (Math.abs(b[1] - sea) < 1e-3) toSea++;
   }
-  assert.deepEqual([u0, u1], [0, 1], `${r.name}: u spans the texture once round the circle`);
-  assert.ok(Math.abs(yMin) < 1e-9, `${r.name}: its lowest vertex on the sea, none under it`);
-  assert.ok(Math.abs(yMax - r.horizon * r.s) < 1e-6 * r.R, `${r.name}: its top row horizon texels up`);
-  assert.ok(Math.abs(vMax - r.horizon / r.H) < 1e-6, `${r.name}: the mesh stops at the horizon row`);
-  // the seam: the first and the last column on the same spot
-  const at = u => { for (let i = 0; i < n; i++) if (m[5 * i + 3] === u) return [m[5 * i], m[5 * i + 2]]; };
-  const a = at(0), b = at(1);
-  assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6 * r.R, `${r.name}: the circle closes`);
-  // not mirrored: seen from inside, u (the art's columns) runs to the screen's right, as in the 2D views. Facing out at
-  // the vertex P, screen-right is cross(P / |P|, up) = (-z, 0, x) / |P|; a step of u must move along it.
-  for (let t = 0; t < n; t += 3) {
-    const tri = [0, 1, 2].map(j => m.subarray(5 * (t + j), 5 * (t + j) + 5)).sort((p, q) => p[3] - q[3]), [p, q] = [tri[0], tri[2]];
-    assert.ok((q[0] - p[0]) * -p[2] + (q[2] - p[2]) * p[0] > 0, `${r.name}: the art's columns left to right from inside`);
-  }
-  // no gap: every triangle spans one column, its top and bottom edges on the same two u's
-  for (let t = 0; t < n; t += 3) {
-    const tri = [0, 1, 2].map(j => m.subarray(5 * (t + j), 5 * (t + j) + 5)), us = new Set(tri.map(p => p[3])), up = tri.filter(p => p[1] > 0), dn = tri.filter(p => p[1] === 0);
-    assert.equal(us.size, 2, `${r.name}: a triangle spans one column`);
-    assert.ok(Math.abs(Math.max(...us) - Math.min(...us) - 1 / (n / 6)) < 1e-6, `${r.name}: that column one step wide`);
-    assert.ok(up.length && dn.length, `${r.name}: from the top row to the sea`);
-  }
+  assert.equal(toSea, 5, 'the shaft and four buttresses down to the sea');
+  assert.ok(sea === -FIELD.sea * Rh && SEA.drop === FIELD.sea, 'the sea FIELD.sea Rh under the floor');
 }
 
-// G6: the attenuated eye
+// G6: the attenuated eye; at the first view (the hall's whole in sight at pitch 0.75) it is the camera itself
 {
-  const P = centreOf(HU, HV), rn = ringsOf(HU, HV)[2].R;
+  const P = centreOf(HU, HV), rn = innerOf(HU, HV);
+  assert.equal(rn, FIELD.inner * Rh);
   const inside = [P[0] + 100, 400, P[2] + 200];
   assert.deepEqual(vistaEye(inside, P, rn), { eye: inside, m: 1 }, 'inside: the camera as it is');
   const far = [P[0] + 3000, 2700, P[2] + 4000], { eye, m } = vistaEye(far, P, rn);
   assert.ok(m > 1);
-  assert.ok(Math.abs(Math.hypot(eye[0] - P[0], eye[2] - P[2]) - INSIDE * rn) < 1e-9, 'outside: brought back on INSIDE x the near ring');
+  assert.ok(Math.abs(Math.hypot(eye[0] - P[0], eye[2] - P[2]) - INSIDE * rn) < 1e-9, 'outside: brought back on INSIDE x the inner radius');
   for (let k = 0; k < 3; k++) assert.ok(Math.abs((eye[k] - P[k]) * m - (far[k] - P[k])) < 1e-9, 'the same direction, scaled about P (the same picture)');
   const edge = INSIDE * rn, e1 = vistaEye([P[0] + edge - 1e-6, 50, P[2]], P, rn), e2 = vistaEye([P[0] + edge + 1e-6, 50, P[2]], P, rn);
   assert.ok(Math.abs(e1.eye[0] - e2.eye[0]) < 1e-5 && Math.abs(e1.m - e2.m) < 1e-6, 'continuous at the edge: no pop while zooming');
@@ -89,10 +154,11 @@ for (const r of ringsOf(HU, HV)) {
   const hex = h => rgb(h).map(c => c / 255), D = T.ink.vistaDay, N = T.ink.vistaNight, close = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
   const i0 = inksAt(0), i1 = inksAt(1), ih = inksAt(0.5);
   assert.ok(close(i0.sky0, hex(D.sky[0])) && close(i0.sky1, hex(D.sky[1])) && close(i0.haze, hex(D.haze)) && close(i0.deep, hex(D.deep)), 'night 0: the day inks');
-  assert.ok(close(i1.sky0, hex(N.sky[0])) && close(i1.deep, hex(N.deep)), 'night 1: the night inks');
+  assert.ok(close(i1.sky0, hex(N.sky[0])) && close(i1.deep, hex(N.deep)) && close(i1.s3, hex(N[3])) && close(i1.lit, hex(N.lit)), 'night 1: the night inks');
   assert.ok(close(ih.deep, hex(D.deep).map((v, k) => (v + hex(N.deep)[k]) / 2)), 'night 0.5: half way (continuous, not a switch)');
-  const lowDay = lowColour(true);
-  assert.ok(close(i0.low, lowDay.map(c => c / 255)), 'the sea: low\'s colour');
+  assert.ok(close(i0.s1, hex(D[1])) && close(i0.s4, hex(D[4])), 'the slots');
+  assert.ok(i0.share < i1.share, 'more windows lit at night');
+  assert.ok(close(i0.low, lowColour(true).map(c => c / 255)), 'low\'s colour');
   assert.notDeepEqual(lowColour(true), lowColour(false), 'low by day and by night');
   const keep = T.ink.vistaDay;
   T.ink.vistaDay = { ...keep, deep: '#102030' };
@@ -100,24 +166,12 @@ for (const r of ringsOf(HU, HV)) {
   T.ink.vistaDay = keep;
 }
 
-// G7: ring textures: the 2D rule over k widths, deterministic, each repeat lit by its own world x
+// D17: the theme's vista3d
 {
-  const keep = VISTA.near, W = 100;
-  const fx = { rows: Array.from({ length: 40 }, (_, r) => (r < 20 ? '.'.repeat(W) : 'w'.repeat(W))), horizon: 20 };
-  VISTA.near = fx;
-  const k = RING.near.k, a = ringImage('near', false), b = ringImage('near', false);
-  assert.equal(a.width, k * W);
-  assert.deepEqual(a.data, b.data, 'the same bytes twice');
-  assert.deepEqual(a.data, layerImage('near', false, 0, k * W).data, 'the 2D views\' rule (vista.js layerImage)');
-  assert.notDeepEqual(ringImage('near', true).data, a.data, 'day and night textures differ');
-  const lit = rgb(T.ink.vistaNight.lit), litCols = rep => {
-    const s = new Set();
-    for (let y = 20; y < 40; y++) for (let x = 0; x < W; x++) { const i = 4 * (y * a.width + rep * W + x); if (a.data[i] === lit[0] && a.data[i + 1] === lit[1] && a.data[i + 2] === lit[2]) s.add(`${x},${y}`); }
-    return [...s].sort().join(' ');
-  };
-  assert.ok(litCols(0).length > 0, 'some windows lit (the fixture reaches both branches)');
-  assert.notEqual(litCols(0), litCols(1), 'repeats lit apart (world x), not clones');
-  VISTA.near = keep;
+  assert.equal(cityOf(), 'towers', 'unset: towers');
+  T.vista3d = 'none'; assert.equal(cityOf(), 'none');
+  T.vista3d = 'rings'; assert.equal(cityOf(), 'towers', 'anything else: towers');
+  delete T.vista3d;
 }
 
 // ---- hall3d.js: the backdrop in the real draw(), on a recording fake WebGL2 ----
@@ -190,29 +244,47 @@ const programs = log => log.filter(l => l.startsWith('createProgram')).length;
   Object.assign(VISTA, keep);
 }
 
-// G2: Vista: one more program, made once; the vista under the hall, never writing depth, culling off; the hall after it
-// with depth test and depth writes on
+// G2: Vista: two more programs, made once; the sky and the sea under no depth, then the towers and the spire (two
+// instanced box draws) with depth test and writes on, the sheets blended, and the depth cleared before the hall's
+// first draw
+const vistaOf = log => { // a frame's vista part: from its viewport to the depth clear before the hall
+  const i = log.indexOf(log.find(l => l.startsWith('viewport '))), j = log.indexOf(`clear ${0x100}`, i);
+  return { part: log.slice(i, j), end: j };
+};
+const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.slice(0, upTo)) { if (l === on) s = true; if (l === off) s = false; } return s; };
 {
   settings.backdrop = 'vista';
   const log = frame(makeHall3D, 3);
-  assert.equal(programs(log), 3, 'one program for the vista, made once over three frames');
-  const first = log.findIndex(l => l.startsWith('drawArraysInstanced'));
-  const vista = log.slice(0, first), draws = vista.map((l, i) => [l, i]).filter(([l]) => l.startsWith('drawArrays '));
-  assert.ok(draws.length >= 5, 'sky, sea and three rings drawn before the hall');
-  const state = (upTo, on, off) => { let s = null; for (const l of vista.slice(0, upTo)) { if (l === on) s = true; if (l === off) s = false; } return s; };
-  for (const [, i] of draws) {
-    assert.equal(state(i, 'depthMask true', 'depthMask false'), false, 'no depth write under a vista draw');
-    assert.equal(state(i, 'enable DEPTH_TEST', 'disable DEPTH_TEST'), false, 'no depth test under a vista draw');
-    assert.equal(state(i, 'enable CULL_FACE', 'disable CULL_FACE'), false, 'no culling: the rings seen from inside');
+  assert.equal(programs(log), 4, 'two programs for the vista (sky and boxes), made once over three frames');
+  const { part, end } = vistaOf(log);
+  assert.ok(end > 0, 'the depth cleared after the vista');
+  const hall = log.findIndex((l, i) => i > end && l.startsWith('drawArraysInstanced'));
+  assert.ok(hall > end, 'the hall drawn after the depth clear');
+  assert.ok(!log.slice(end + 1, hall).some(l => l.startsWith('drawArrays')), 'nothing of the vista drawn after the clear');
+  const flat = part.map((l, i) => [l, i]).filter(([l]) => l.startsWith('drawArrays ')), inst = part.map((l, i) => [l, i]).filter(([l]) => l.startsWith('drawArraysInstanced'));
+  assert.equal(inst.length, 2, 'the towers and the spire: one instanced box draw each');
+  assert.ok(inst.every(([l]) => l.startsWith('drawArraysInstanced TRIANGLES 0 36 ')), 'boxes of 36 vertices');
+  assert.ok(Number(inst[0][0].split(' ').at(-1)) >= 500, 'the whole field in one draw');
+  for (const [, i] of inst) {
+    assert.equal(state(part, i, 'enable DEPTH_TEST', 'disable DEPTH_TEST'), true, 'the boxes depth tested');
+    assert.equal(state(part, i, 'depthMask true', 'depthMask false'), true, 'and writing depth');
   }
-  assert.equal(state(first, 'depthMask true', 'depthMask false'), true, 'depth writes back on before the hall');
-  assert.equal(state(first, 'enable DEPTH_TEST', 'disable DEPTH_TEST'), true, 'depth test back on before the hall');
-  assert.ok(!vista.some(l => l.startsWith('clearColor')), 'no clear colour: the sky pass covers the frame');
-  assert.equal(log.filter(l => l.startsWith('createTexture')).length, 2 + 6, 'the floor two, a day and a night texture a ring');
+  assert.equal(flat.length, 4, 'the sky, the sea and two smog sheets');
+  for (const [, i] of flat.slice(0, 2)) assert.equal(state(part, i, 'enable DEPTH_TEST', 'disable DEPTH_TEST'), false, 'the sky and the sea under no depth test');
+  for (const [, i] of flat.slice(2)) {
+    assert.ok(i > inst[1][1], 'the sheets after the boxes');
+    assert.equal(state(part, i, 'enable BLEND', 'disable BLEND'), true, 'a sheet blended');
+    assert.equal(state(part, i, 'depthMask true', 'depthMask false'), false, 'a sheet writes no depth');
+    assert.equal(state(part, i, 'enable DEPTH_TEST', 'disable DEPTH_TEST'), true, 'a sheet behind the towers');
+  }
+  assert.equal(state(log, hall, 'disable BLEND', 'enable BLEND'), true, 'no blending left on for the hall');
+  assert.equal(state(log, hall, 'depthMask true', 'depthMask false'), true, 'depth writes on for the hall');
+  assert.ok(!part.some(l => l.startsWith('clearColor')), 'no clear colour: the sky pass covers the frame');
+  assert.equal(log.filter(l => l.startsWith('createTexture')).length, 2 + 1, 'the floor two, the codes one');
 }
 
-// G2b: the textures follow the art (another near object: a rebuild; the same art: none), and an empty VISTA (the art
-// not loaded yet) draws as Plates until it lands
+// G2b: the towers follow the art (another near: the codes again; the same art: none), and an empty VISTA (the art not
+// loaded yet) draws as Plates until it lands
 {
   const log = [], c = canvas3d(log), h = makeHall3D(c), v = { hall, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] };
   const uploads = () => log.filter(l => l.startsWith('texImage2D') && !l.includes('{obj}')).length;
@@ -223,7 +295,7 @@ const programs = log => log.filter(l => l.startsWith('createProgram')).length;
   const keep = VISTA.near;
   VISTA.near = { ...keep };
   h.draw(v, new Map(), 3);
-  assert.equal(uploads(), n0 + 2, 'another near: its day and night textures again');
+  assert.equal(uploads(), n0 + 1, 'another near: the codes again');
   VISTA.near = keep;
   h.draw(v, new Map(), 4);
   const vk = { ...VISTA };
@@ -234,7 +306,16 @@ const programs = log => log.filter(l => l.startsWith('createProgram')).length;
   Object.assign(VISTA, vk);
   log.length = 0;
   h.draw(v, new Map(), 6);
-  assert.ok(!log.some(l => l.startsWith('clearColor')) && log.some(l => l === 'depthMask false'), 'the art in: the vista');
+  assert.ok(!log.some(l => l.startsWith('clearColor')) && log.some(l => l === `clear ${0x100}`), 'the art in: the vista');
+}
+
+// D17: a theme whose vista3d is "none": the sky, the sea and the smog, no tower and no spire
+{
+  T.vista3d = 'none';
+  const { part } = vistaOf(frame(makeHall3D, 1));
+  delete T.vista3d;
+  assert.equal(part.filter(l => l.startsWith('drawArraysInstanced')).length, 0, 'no box drawn');
+  assert.equal(part.filter(l => l.startsWith('drawArrays ')).length, 4, 'the sky, the sea and two sheets');
 }
 
 // G9: a vista program that fails to link (a driver's own rule) falls back to the plain clear for good, the 3D view kept

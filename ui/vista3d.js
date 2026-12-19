@@ -1,71 +1,155 @@
-// The vista in the 3D view (spec 2026-12-19-vista-design.md "3D view", plan 2026-12-19-vista-3d.md): its pure part, no
-// GL. hall3d.js makeBackdrop3D draws it. Everything is in art px (the 3D world's unit) and in vista space: centred under
-// the hall's middle on the smog sea (centreOf), y = 0 the sea. The far, mid and near layers stand on concentric rings
-// round the hall, their horizon row on the sea and nothing under it, so the sea (drawn first) never covers them and the
-// spires rise through it; the sea is a disc, low's colour fading to deep. The camera sees the vista from an attenuated
-// eye (vistaEye): the same picture as the vista scaled about its centre, so zooming out never leaves the near ring.
+// The vista in the 3D view (spec 2026-12-19-vista-design.md "Phase 2" D12-D14, D17; plan 2026-12-19-vista-3d-towers.md):
+// its pure part, no GL. hall3d.js makeBackdrop3D draws it. Everything is in art px (the 3D world's unit). Rh: the hall's
+// half diagonal. A field of voxel towers in fog stands round the hall on a smog sea, FIELD.sea Rh under the floor; the
+// towers are extruded from the layer art (towersOf), placed by fieldOf, cut into boxes by boxesOf (one instanced draw).
+// The hall stands on its own spire (spireOf). The vista is seen from an attenuated eye (vistaEye): the same picture as
+// the vista scaled about its centre, so zooming out never takes the camera into the field.
 import { VISTA } from './sprites.js';
 import { T, rgb } from './theme.js';
-import { layerImage } from './vista.js';
+import { layerImage, LIT_SHARE } from './vista.js';
+import { rnd } from './liveliness.js';
 
-// The rings: radius in the hall's half diagonals, repeats round the circle (3..5, k x width <= 2048: WebGL2's
-// guaranteed texture size). The sea: its radius, its fade from low to deep and its drop under the floor, in half
-// diagonals (deep enough that at the first view's pitch the spires rise through it into the frame). INSIDE: how far into the near ring the attenuated eye may go (of its radius).
-export const RING = { far: { r: 4, k: 4 }, mid: { r: 2.5, k: 3 }, near: { r: 1.5, k: 3 } };
-export const SEA = { r: 6, fade: [1.2, 5.5], drop: 0.6 };
+// The field, in Rh: its sea under the floor, the annulus the towers stand in, the grid cell and how full it is, the
+// radius past which great spires stand and their share, height and needle; the fog (D13): by height between fogY, by
+// distance over fogD; the smog sheets' heights. TEXEL: art px a layer texel spans on a facade (no coarser than a hall
+// voxel seen from the first view). MAXW: the widest tower kept (texels): a wider one is a bridge or a gantry row, not
+// a tower.
+export const FIELD = { sea: 2.2, inner: 2.2, outer: 14, cell: 0.8, fill: 0.75, greatR: 4.5, great: 0.14, greatH: [2.4, 3.7], needle: 0.25,
+  fogY: [-0.9, -2.0], fogD: 9, sheets: [-1.5, -1.0] };
+export const SEA = { drop: FIELD.sea, r: 40 };
+export const TEXEL = 2, MAXW = 64;
 export const INSIDE = 0.8;
-const NAMES = ['far', 'mid', 'near'];
+const LAYERS = ['far', 'mid', 'near'];
 
 const half = (HU, HV) => Math.hypot(HU, HV) / 2;
 // The vista's centre in world art px: under the hall's middle, on the sea.
 export const centreOf = (HU, HV) => [HU / 2, -SEA.drop * half(HU, HV), HV / 2];
 
-// The rings far to near (the draw order), those the theme's vista has: radius R, repeats k, texel size s (square:
-// k widths round the circle), the frame's W, H and horizon row.
-export function ringsOf(HU, HV) {
-  const Rh = half(HU, HV);
-  return NAMES.filter(n => VISTA[n]).map(name => {
-    const L = VISTA[name], W = L.rows[0].length, R = RING[name].r * Rh, k = RING[name].k;
-    return { name, R, k, s: 2 * Math.PI * R / (k * W), W, H: L.rows.length, horizon: L.horizon };
-  });
-}
-
-// The sea: y in world art px, its radius and its fade's two radii.
+// The sea: y in world art px, its radius, and the abyss under the hall (its darkening toward deep fades out between
+// these two radii).
 export function seaOf(HU, HV) {
   const Rh = half(HU, HV);
-  return { y: -SEA.drop * Rh, R: SEA.r * Rh, fade: SEA.fade.map(f => f * Rh) };
+  return { y: -SEA.drop * Rh, R: SEA.r * Rh, abyss: [0.6 * Rh, 3.2 * Rh] };
 }
 
-// A ring's triangles in vista space, 5 floats a vertex (x, y, z, u, v): segs columns round the circle, u 0..1 once
-// round, v the texture's row over its height, from row 0 (horizon texels up) down to the horizon row on the sea.
-export function ringMesh(r, segs = 48 * r.k) {
-  const out = new Float32Array(segs * 6 * 5), top = r.horizon * r.s, vb = r.horizon / r.H;
-  let o = 0;
-  const vert = (i, up) => {
-    const a = 2 * Math.PI * i / segs;
-    out.set([-r.R * Math.sin(a), up ? top : 0, r.R * Math.cos(a), i / segs, up ? 0 : vb], o); o += 5; // -sin: u runs to the right seen from inside
-  };
-  for (let i = 0; i < segs; i++) { // seen from inside: either winding, culling is off for the vista
-    vert(i, true); vert(i, false); vert(i + 1, false);
-    vert(i, true); vert(i + 1, false); vert(i + 1, true);
+// A layer's towers: the columns clear in every row above `horizon` split it; in a tower each run of rows with one
+// opaque extent (first to last opaque texel of the row) is a square tier. Rows below horizon are the smog: not drawn.
+// A tower: { x0, x1 (its columns, x1 past the last), tiers top to bottom: { y0, y1, x0, x1 } (rows and extent, ends
+// excluded) }. A row with gaps is taken by its extent: one solid tier.
+const towerCache = new WeakMap();
+export function towersOf(L) {
+  if (towerCache.has(L)) return towerCache.get(L);
+  const { rows, horizon } = L, W = rows[0].length, top = Math.min(horizon, rows.length);
+  const used = c => { for (let y = 0; y < top; y++) if (rows[y][c] !== '.') return true; return false; };
+  const out = [];
+  for (let c = 0; c < W;) {
+    if (!used(c)) { c++; continue; }
+    let e = c; while (e < W && used(e)) e++;
+    const tiers = [];
+    for (let y = 0; y < top; y++) {
+      let a = -1, b = -1;
+      for (let x = c; x < e; x++) if (rows[y][x] !== '.') { if (a < 0) a = x; b = x + 1; }
+      if (a < 0) { if (tiers.length) tiers.at(-1).gap = true; continue; } // a clear row inside a tower: the tier above ends
+      const t = tiers.at(-1);
+      if (t && !t.gap && t.x0 === a && t.x1 === b && t.y1 === y) t.y1 = y + 1;
+      else tiers.push({ y0: y, y1: y + 1, x0: a, x1: b });
+    }
+    for (const t of tiers) delete t.gap;
+    out.push({ x0: c, x1: e, tiers });
+    c = e;
+  }
+  towerCache.set(L, out);
+  return out;
+}
+
+// The towers every layer gives (far, mid, near), those no wider than MAXW, each with its layer and its height in
+// texels; tallest last.
+export function poolOf() {
+  const out = [];
+  for (const name of LAYERS) if (VISTA[name]) for (const t of towersOf(VISTA[name])) {
+    if (t.tiers.some(r => r.x1 - r.x0 > MAXW)) continue;
+    out.push({ ...t, layer: name, rows: t.tiers.reduce((s, r) => s + r.y1 - r.y0, 0) });
+  }
+  return out.sort((a, b) => a.rows - b.rows || a.x0 - b.x0);
+}
+
+// The field's spots, round the hall's centre (x, z), each its top above the sea (h, art px), whether a great spire,
+// and a pick (0..1: which tower of the pool). Deterministic: rnd() of the seed and the cell.
+export function fieldOf(HU, HV, seed = 'vista') {
+  const Rh = half(HU, HV), F = FIELD, cell = F.cell * Rh, n = Math.ceil(F.outer / F.cell), out = [];
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    const r = k => rnd(`${seed} ${i} ${j} ${k}`);
+    const x = (i + 0.15 + 0.7 * r('x')) * cell, z = (j + 0.15 + 0.7 * r('z')) * cell, d = Math.hypot(x, z), v = r('v');
+    if (d < F.inner * Rh || d > F.outer * Rh || r('fill') >= F.fill) continue;
+    const great = d > F.greatR * Rh && v > 1 - F.great;
+    const h = (great ? F.greatH[0] + (F.greatH[1] - F.greatH[0]) * r('h') : 0.5 + 1.5 * v * v + 0.3 * v) * Rh;
+    out.push({ x, z, h, great, pick: r('pick') });
   }
   return out;
 }
 
+// The boxes of the field, 12 floats each (the instanced draw's): x0 y0 z0 (world art px), sx sy sz, the facade's art
+// rect u0 v0 tw th (atlas texels: codesOf), kind (0 a tower's tier, 1 the spire, 2 a needle) and a seed (its windows'
+// hash). A spot's tower (great spires from the tallest third of the pool) is stacked down from its top, each tier
+// TEXEL px a texel, centred on the tower's axis in z and offset in x as drawn; the tier that reaches the sea is cut there,
+// the lowest stretched down to it (its rows repeat).
+export function boxesOf(HU, HV, field = fieldOf(HU, HV), pool = poolOf(), atlas = codesOf()) {
+  if (!pool.length) return new Float32Array(0);
+  const P = centreOf(HU, HV), Rh = half(HU, HV), out = [];
+  field.forEach((s, k) => {
+    const lo = s.great ? Math.floor(pool.length * 2 / 3) : 0, t = pool[Math.min(pool.length - 1, lo + Math.floor(s.pick * (pool.length - lo)))];
+    const base = t.tiers.at(-1), axis = (base.x0 + base.x1) / 2, top = P[1] + s.h;
+    let y = top;
+    for (let i = 0; i < t.tiers.length && y > P[1]; i++) {
+      const r = t.tiers[i], w = (r.x1 - r.x0) * TEXEL, last = i === t.tiers.length - 1;
+      const y0 = last ? P[1] : Math.max(P[1], y - (r.y1 - r.y0) * TEXEL), cx = P[0] + s.x + ((r.x0 + r.x1) / 2 - axis) * TEXEL;
+      out.push(cx - w / 2, y0, P[2] + s.z - w / 2, w, y - y0, w, r.x0, atlas.at[t.layer] + r.y0, r.x1 - r.x0, r.y1 - r.y0, 0, k);
+      y = y0;
+    }
+    if (s.great) { const w = 2 * TEXEL; out.push(P[0] + s.x - w / 2, top, P[2] + s.z - w / 2, w, FIELD.needle * Rh, w, 0, 0, 1, 1, 2, k); }
+  });
+  return new Float32Array(out);
+}
+
+// The layers' texels above their horizon as codes, one layer under the other (`at`: each layer's first row): 0 clear,
+// 1 a dark trim ('1'), 2 a window ('w'), 3 the body (any other slot: the face picks its colour).
+export function codesOf() {
+  const names = LAYERS.filter(n => VISTA[n]), at = {};
+  let H = 0, W = 1;
+  for (const n of names) { at[n] = H; H += Math.min(VISTA[n].horizon, VISTA[n].rows.length); W = Math.max(W, VISTA[n].rows[0].length); }
+  const data = new Uint8Array(W * Math.max(1, H));
+  for (const n of names) {
+    const { rows, horizon } = VISTA[n];
+    for (let y = 0; y < Math.min(horizon, rows.length); y++) for (let x = 0; x < rows[y].length; x++) {
+      const ch = rows[y][x];
+      data[(at[n] + y) * W + x] = ch === '.' ? 0 : ch === '1' ? 1 : ch === 'w' ? 2 : 3;
+    }
+  }
+  return { width: W, height: Math.max(1, H), data, at };
+}
+
+// The hall's spire (D14), world art px, 12-float boxes (kind 1): a cornice just under the floor and wider than the
+// hall, a neck, a shaft down to the sea, four buttresses at its corners. Box: [x0, y0, z0, x1, y1, z1].
+export function spireOf(HU, HV) {
+  const sea = seaOf(HU, HV).y, ins = (k, a) => Math.min(a, k);
+  const parts = [[-24, -40, -24, HU + 24, -1, HV + 24], [ins(HU / 4, 30), -160, ins(HV / 4, 10), HU - ins(HU / 4, 30), -40, HV - ins(HV / 4, 10)],
+    [ins(HU / 3, 90), sea, ins(HV / 3, 50), HU - ins(HU / 3, 90), -160, HV - ins(HV / 3, 50)]];
+  const b = 50, bx = ins(HU / 4, 60), bz = ins(HV / 4, 20);
+  for (const [x, z] of [[bx, bz], [HU - bx - b, bz], [bx, HV - bz - b], [HU - bx - b, HV - bz - b]]) parts.push([x, sea, z, x + b, -90, z + b]);
+  return new Float32Array(parts.flatMap(([x0, y0, z0, x1, y1, z1], k) => [x0, y0, z0, x1 - x0, y1 - y0, z1 - z0, 0, 0, 1, 1, 1, 1000 + k]));
+}
+
 // The eye the vista is seen from: the camera's, brought back toward the centre P when it is further out than INSIDE x
-// the near ring (horizontally), by m. Seeing the vista from there with the camera's orientation is seeing it scaled by
-// m about P: the picture keeps its angles, the camera never leaves the near ring, and the vista's own near and far
-// planes never clip it.
+// rNear (horizontally), by m. Seeing the vista from there with the camera's orientation is seeing it scaled by m about
+// P: the picture keeps its angles and the camera never enters the field. rNear: the field's inner radius, so at the
+// first view m is 1.
 export function vistaEye(eye, P, rNear) {
   const dh = Math.hypot(eye[0] - P[0], eye[2] - P[2]), m = Math.max(1, dh / (INSIDE * rNear));
   return m === 1 ? { eye, m } : { eye: eye.map((v, k) => P[k] + (v - P[k]) / m), m };
 }
+export const innerOf = (HU, HV) => FIELD.inner * half(HU, HV);
 
-// Ring `name`'s texture by day or night: its layer k widths wide from world x 0, as the 2D views draw it (vista.js
-// layerImage: haze by layer, each 'w' lit by a hash of its world cell, so the repeats are not clones).
-export const ringImage = (name, day) => layerImage(name, day, 0, RING[name].k * VISTA[name].rows[0].length);
-
-// low's mean colour (0..255) by day or night: the sea's near colour; the haze when the vista has no low.
+// low's mean colour (0..255) by day or night; the haze when the vista has no low.
 let lowKey = [], lowCache = {};
 export function lowColour(day) {
   const key = [T.gen, VISTA.low, T.ink.vistaDay, T.ink.vistaNight];
@@ -78,11 +162,18 @@ export function lowColour(day) {
   return (lowCache[day] = n ? sum.map(v => Math.round(v / n)) : rgb((day ? T.ink.vistaDay : T.ink.vistaNight).haze));
 }
 
-// The vista's colours at night (0 day .. 1 night, continuous), 0..1 floats: the sky's zenith and horizon, the haze, the
-// depths and the sea's low; read from the theme's inks each call.
+// The vista's colours at night (0 day .. 1 night, continuous), 0..1 floats: the sky's zenith and horizon, the haze,
+// the depths, low, the four slots (s1..s4), a lit window and the share of windows lit; read from the theme's inks
+// each call.
 export function inksAt(night) {
   const D = T.ink.vistaDay, N = T.ink.vistaNight, f = c => c / 255;
   const mix = (a, b) => a.map((v, k) => f(v) + (f(b[k]) - f(v)) * night);
-  return { sky0: mix(rgb(D.sky[0]), rgb(N.sky[0])), sky1: mix(rgb(D.sky[1]), rgb(N.sky[1])), haze: mix(rgb(D.haze), rgb(N.haze)),
-    deep: mix(rgb(D.deep), rgb(N.deep)), low: mix(lowColour(true), lowColour(false)) };
+  const out = { sky0: mix(rgb(D.sky[0]), rgb(N.sky[0])), sky1: mix(rgb(D.sky[1]), rgb(N.sky[1])), haze: mix(rgb(D.haze), rgb(N.haze)),
+    deep: mix(rgb(D.deep), rgb(N.deep)), low: mix(lowColour(true), lowColour(false)), lit: mix(rgb(D.lit), rgb(N.lit)),
+    share: LIT_SHARE.day + (LIT_SHARE.night - LIT_SHARE.day) * night };
+  for (const s of [1, 2, 3, 4]) out[`s${s}`] = mix(rgb(D[s]), rgb(N[s]));
+  return out;
 }
+
+// What the theme's 3D vista draws (D17): "towers" (the default) or "none" (sky, sea and smog only).
+export const cityOf = () => (T.vista3d === 'none' ? 'none' : 'towers');
