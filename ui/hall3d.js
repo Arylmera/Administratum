@@ -16,6 +16,8 @@
 //   light       a sun and the sky by day; by night the moon and every flame (the art's 'bill' parts) as a point light
 //   the floor  its art (no voxels: RoomBuf), the rooms' floors, names and rugs (scene.js) on one texture, lit as the voxels;
 //               the Suzerains' daises on it too; their links cables of voxels (cableInto), a glowing bead running on them
+//   backdrop   Settings > Backdrop: Plates clears to the theme's backdrop colour; Vista draws the world outside under
+//               the hall (makeBackdrop3D, vista3d.js): the sky, a smog sea under the floor, the layers on rings round it
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again; a click picks an actor (actorAt).
 import { VoxBuf, carve, seated, seatOf, meshOf, halfOf, standOff, benchUnder, reliefOf, cableInto, FIG, DEPTH, TILT } from './vox3d.js';
 import { buildHallInto, placeProps, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z } from './isohall.js';
@@ -25,11 +27,13 @@ import { WALL, zonesOf, wingZones } from './layout.js';
 import { RES } from './sprites.js';
 import { VS39 } from './iso.js';
 import { T, rgb } from './theme.js';
-import { SCRIBE39, ADEPT39, WATCH39, MAPS, MAGOS, MAGOS_AT, MAGOS39, MAGOS39_AT } from './sprites.js';
+import { SCRIBE39, ADEPT39, WATCH39, MAPS, MAGOS, MAGOS_AT, MAGOS39, MAGOS39_AT, VISTA } from './sprites.js';
 import { rankOf } from './ranks.js';
 import { bodyOf39 } from './actors.js';
 import * as S from './scene.js';
 import { settings } from './settings.js';
+import { vistaOn } from './vista.js';
+import { centreOf, ringsOf, seaOf, ringMesh, vistaEye, ringImage, inksAt } from './vista3d.js';
 
 const MAXL = 64;
 const WALL_Z = () => 2 * WALL; // isohall.js roomPlan Z: the walls' height (art px)
@@ -96,6 +100,27 @@ void main() {
   vec4 c = texture(tex, uv); if (c.a < 0.5) discard; // outside the hall's floor
   o = vec4(lit(c.rgb, vec3(0.0, 1.0, 0.0), wp, 0.0), 1.0);
 }`;
+// The vista (vista3d.js): one small unlit program, three modes. 0 the sky and the depths, a full-screen triangle, the
+// view ray rebuilt from the camera's basis (any pitch): over level sky[1] up to sky[0], under it the haze down to deep.
+// 1 the smog sea, a disc in vista space (y = 0), low's colour fading to deep. 2 a ring, its day and night textures
+// mixed by the continuous night (its lit windows baked in the night one), never lit by the hall's flames.
+const VISTA_VS = `#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec2 t; uniform mat4 mvp; uniform int mode; out vec2 uv; out vec3 vp;
+void main() { uv = t; vp = p; gl_Position = mode == 0 ? vec4(p.xy, 0.0, 1.0) : mvp * vec4(p, 1.0); }`;
+const VISTA_FS = `#version 300 es
+precision highp float; in vec2 uv; in vec3 vp; out vec4 o;
+uniform int mode; uniform float night; uniform sampler2D dtex; uniform sampler2D ntex;
+uniform vec3 sky0; uniform vec3 sky1; uniform vec3 haze; uniform vec3 deep; uniform vec3 low;
+uniform vec3 right; uniform vec3 up; uniform vec3 fwd; uniform vec2 span; uniform vec3 sea;
+void main() {
+  if (mode == 0) {
+    float e = normalize(fwd + vp.x * span.x * right + vp.y * span.y * up).y;
+    o = vec4(e >= 0.0 ? mix(sky1, sky0, smoothstep(0.0, 0.6, e)) : mix(haze, deep, smoothstep(0.0, 0.08, -e)), 1.0); return;
+  }
+  if (mode == 1) { float r = length(vp.xz); if (r > sea.z) discard; o = vec4(mix(low, deep, smoothstep(sea.x, sea.y, r)), 1.0); return; }
+  vec4 d = texture(dtex, uv), n = texture(ntex, uv); if (d.a < 0.5) discard;
+  o = vec4(mix(d.rgb, n.rgb, night), 1.0);
+}`;
 const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; };
 const persp = (f, a, n, z) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (z + n) / (n - z), -1, 0, 0, 2 * z * n / (n - z), 0]); };
 function look(e, c) {
@@ -104,6 +129,98 @@ function look(e, c) {
   const f = nor(sub(c, e)), s = nor(cross(f, [0, 1, 0])), u = cross(s, f);
   return new Float32Array([s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot(s, e), -dot(u, e), dot(f, e), 1]);
 }
+// What lies behind the hall, drawn first each frame (Settings > Backdrop): Plates, or a theme with no vista (or its art not
+// in yet), clears to the theme's backdrop as it always did and makes nothing. Vista (vista3d.js): the sky pass, the sea,
+// the rings far to near, depth test, culling and depth writes off (the hall, drawn after, always over it), from the
+// attenuated eye. Its program, meshes and textures are made on its first frame and kept: the textures a theme,
+// generation and layer art (as vistaview.js strip), the meshes a hall size.
+// state: { W, H, eye, target (world art px), HU, HV (the hall's floor, art px), night (0..1) }
+export function makeBackdrop3D(gl) {
+  let v = null;
+  const make = () => {
+    const prog = gl.createProgram();
+    for (const [t, s] of [[gl.VERTEX_SHADER, VISTA_VS], [gl.FRAGMENT_SHADER, VISTA_FS]]) {
+      const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(`hall3d vista: ${gl.getShaderInfoLog(sh)}`);
+      gl.attachShader(prog, sh);
+    }
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`hall3d vista: ${gl.getProgramInfoLog(prog)}`);
+    const u = Object.fromEntries(['mvp', 'mode', 'night', 'dtex', 'ntex', 'sky0', 'sky1', 'haze', 'deep', 'low', 'right', 'up', 'fwd', 'span', 'sea'].map(n => [n, gl.getUniformLocation(prog, n)]));
+    gl.useProgram(prog); gl.uniform1i(u.dtex, 2); gl.uniform1i(u.ntex, 3); // units 2 and 3: the floor keeps 0 and 1
+    return { prog, u, rings: new Map(), meshKey: '', sky: mesh(new Float32Array([-1, -1, 0, 0, 0, 3, -1, 0, 0, 0, -1, 3, 0, 0, 0])), sea: null };
+  };
+  // a mesh of (x, y, z, u, v) vertices -> its vertex array
+  function mesh(data) {
+    const vao = gl.createVertexArray(), buf = gl.createBuffer();
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+    gl.bindVertexArray(null);
+    return { vao, buf, n: data.length / 5 };
+  }
+  const dropMesh = m => { if (m) { gl.deleteBuffer(m.buf); gl.deleteVertexArray(m.vao); } };
+  // a ring's texture by day or night: its clear texels take the haze's colour, so a minified edge fades to it, not black
+  function texture(tx, name, day) {
+    const img = ringImage(name, day), data = new Uint8Array(img.data), h = rgb((day ? T.ink.vistaDay : T.ink.vistaNight).haze);
+    for (let i = 0; i < data.length; i += 4) if (!data[i + 3]) data.set(h, i);
+    gl.bindTexture(gl.TEXTURE_2D, tx);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, img.width, img.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    // nearest when magnified (it is, some 8x at the first view); mipmapped when minified (a ring at a grazing angle)
+    for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+  return function backdrop(st) {
+    if (!vistaOn()) {
+      const bg = rgb(T.ink?.backdrop ?? '#15171c'); gl.clearColor(bg[0] / 255, bg[1] / 255, bg[2] / 255, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      return;
+    }
+    v ??= make();
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const rings = ringsOf(st.HU, st.HV), sea = seaOf(st.HU, st.HV), P = centreOf(st.HU, st.HV);
+    const mk = `${rings.map(r => `${r.name},${r.R},${r.k},${r.W},${r.H},${r.horizon}`).join(';')}:${sea.R}`;
+    if (mk !== v.meshKey) {
+      for (const r of v.rings.values()) { dropMesh(r.mesh); r.mesh = null; }
+      dropMesh(v.sea);
+      const R = sea.R;
+      v.sea = mesh(new Float32Array([-R, 0, -R, 0, 0, R, 0, -R, 0, 0, R, 0, R, 0, 0, -R, 0, -R, 0, 0, R, 0, R, 0, 0, -R, 0, R, 0, 0]));
+      v.meshKey = mk;
+    }
+    const tk = `${T.id} ${T.gen}`;
+    for (const r of rings) {
+      let e = v.rings.get(r.name);
+      if (!e) v.rings.set(r.name, e = { day: gl.createTexture(), night: gl.createTexture(), key: '', L: null, mesh: null });
+      if (e.key !== tk || e.L !== VISTA[r.name]) { texture(e.day, r.name, true); texture(e.night, r.name, false); e.key = tk; e.L = VISTA[r.name]; }
+      e.mesh ??= mesh(ringMesh(r));
+    }
+    // the camera's basis, and the vista's own projection from the attenuated eye (vista space: P at the origin)
+    const { eye } = vistaEye(st.eye, P, rings.at(-1)?.R ?? sea.R), f = st.target.map((x, k) => x - st.eye[k]), fl = Math.hypot(...f), fwd = f.map(x => x / fl);
+    const rl = Math.hypot(fwd[2], fwd[0]), right = [-fwd[2] / rl, 0, fwd[0] / rl], up = [right[1] * fwd[2] - right[2] * fwd[1], right[2] * fwd[0] - right[0] * fwd[2], right[0] * fwd[1] - right[1] * fwd[0]];
+    const e = eye.map((x, k) => x - P[k]), far = 2 * (sea.R + Math.hypot(...e)), a = st.W / st.H;
+    const mvp = mul(persp(FOV, a, Math.max(0.5, far / 20000), far), look(e, e.map((x, k) => x + fwd[k])));
+    const ink = inksAt(st.night), u = v.u;
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    gl.useProgram(v.prog);
+    gl.uniformMatrix4fv(u.mvp, false, mvp); gl.uniform1f(u.night, st.night);
+    for (const k of ['sky0', 'sky1', 'haze', 'deep', 'low']) gl.uniform3fv(u[k], ink[k]);
+    gl.uniform3fv(u.right, right); gl.uniform3fv(u.up, up); gl.uniform3fv(u.fwd, fwd);
+    gl.uniform2f(u.span, Math.tan(FOV / 2) * a, Math.tan(FOV / 2)); gl.uniform3f(u.sea, sea.fade[0], sea.fade[1], sea.R);
+    gl.uniform1i(u.mode, 0); gl.bindVertexArray(v.sky.vao); gl.drawArrays(gl.TRIANGLES, 0, v.sky.n);
+    gl.uniform1i(u.mode, 1); gl.bindVertexArray(v.sea.vao); gl.drawArrays(gl.TRIANGLES, 0, v.sea.n);
+    gl.uniform1i(u.mode, 2);
+    for (const r of rings) {
+      const e = v.rings.get(r.name);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, e.day);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, e.night);
+      gl.bindVertexArray(e.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, e.mesh.n);
+    }
+    gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(null);
+    gl.depthMask(true);
+  };
+}
+
 // The room's voxels, its rooms' low walls (the 39° view's cutaway slabs, SLAB_Z) raised to a third of the wall: in 3D
 // nothing needs to see over them from one fixed angle. The sanctum's rails (lower) stay. The floor and its strips
 // (channels, sills) are no voxels: kept in floors, painted on the floor's texture (paintFloors), a fraction of the room's
@@ -267,6 +384,7 @@ export function makeHall3D(canvas) {
     floorSize = [2 * hall.w, 2 * (hall.h - WALL)]; // art px: u = 2x, v = 2(y - WALL)
   }
 
+  const backdrop = makeBackdrop3D(gl);
   const U = n => gl.getUniformLocation(prog, n), u = { mvp: U('mvp'), off: U('off'), rot: U('rot'), scl: U('scl'), sun: U('sun'), night: U('night'), nl: U('nl'), lp: U('lp') };
 
   // a mesh on the GPU: its own buffer and vertex array (11 floats an instance, vox3d.js meshOf)
@@ -450,10 +568,9 @@ export function makeHall3D(canvas) {
 
   // the camera's projection x view at distance dist (aspect a), round cam.target at cam.yaw and cam.pitch; near and far
   // by the distance: a fixed near of 4 left the far floor some 0.02 art px of depth precision
+  const eyeOf = dist => { const t = cam.target, cp = Math.cos(cam.pitch); return [t[0] + dist * cp * Math.sin(cam.yaw), t[1] + dist * Math.sin(cam.pitch), t[2] + dist * cp * Math.cos(cam.yaw)]; };
   function viewOf(dist, a) {
-    const t = cam.target, cp = Math.cos(cam.pitch);
-    const eye = [t[0] + dist * cp * Math.sin(cam.yaw), t[1] + dist * Math.sin(cam.pitch), t[2] + dist * cp * Math.cos(cam.yaw)];
-    return mul(persp(FOV, a, Math.max(0.5, dist / 60), dist * 4 + 4000), look(eye, t));
+    return mul(persp(FOV, a, Math.max(0.5, dist / 60), dist * 4 + 4000), look(eyeOf(dist), cam.target));
   }
   // view: the 39° layout of the frame (app.js glide), hall and level in it; actors: the cast's
   let last = null; // the frame's projection and the actors' drawn spots (actorAt)
@@ -530,8 +647,7 @@ export function makeHall3D(canvas) {
 
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     gl.viewport(0, 0, W, H);
-    const bg = rgb(T.ink?.backdrop ?? '#15171c'); gl.clearColor(bg[0] / 255, bg[1] / 255, bg[2] / 255, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    backdrop({ W, H, eye: eyeOf(cam.dist), target: cam.target, HU, HV, night }); // the clear, or the vista under the hall
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
 
     gl.useProgram(prog);

@@ -115,4 +115,121 @@ for (const r of ringsOf(HU, HV)) {
   VISTA.near = keep;
 }
 
+// ---- hall3d.js: the backdrop in the real draw(), on a recording fake WebGL2 ----
+// Every gl call is logged (name and args, objects by their creation id, typed arrays by length and sum). G1 compares the
+// whole log of a frame under Plates, and under Vista with a theme with no vista, with the one of hall3d.js as it was
+// before the 3D vista (8575b1b), loaded from a temporary copy whose imports point at this tree.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+
+const ctx2d = () => new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(4 * w * h), width: w, height: h })
+  : k === 'measureText' ? t => ({ width: 3 * String(t).length }) : k === 'createLinearGradient' || k === 'createRadialGradient' || k === 'createPattern' ? () => ({ addColorStop() {} })
+  : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(4 * w * h), width: w, height: h }) : typeof k === 'string' ? () => {} : undefined), set: (o, k, v) => { o[k] = v; return true; } });
+const canvas2d = () => ({ width: 1, height: 1, getContext: () => ctx2d(), toDataURL: () => '' });
+globalThis.document.createElement = canvas2d;
+globalThis.document.fonts = undefined;
+globalThis.document.documentElement ??= { style: {}, classList: { toggle() {}, contains: () => false } };
+globalThis.getComputedStyle ??= () => ({ getPropertyValue: () => '' });
+globalThis.location ??= { search: '' };
+const mem = new Map();
+globalThis.localStorage ??= { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
+globalThis.devicePixelRatio = 1;
+
+function fakeGl(log) {
+  let id = 0;
+  const name = a => (a && typeof a === 'object' && '__id' in a ? a.__id : ArrayBuffer.isView(a) ? `[${a.constructor.name} ${a.length} ${Array.prototype.reduce.call(a, (s, v) => s + v, 0).toFixed(3)}]` : a && typeof a === 'object' ? '{obj}' : a);
+  const ret = { getShaderParameter: true, getProgramParameter: true, getExtension: null, getParameter: 4096, getShaderInfoLog: '', getProgramInfoLog: '' };
+  return new Proxy({}, { get: (o, k) => {
+    if (typeof k !== 'string') return undefined;
+    if (/^[A-Z0-9_]+$/.test(k)) return k;
+    return (...a) => {
+      log.push([k, ...a.map(name)].join(' '));
+      if (k.startsWith('create') || k === 'getUniformLocation') return { __id: `${k}#${++id}${k === 'getUniformLocation' ? `:${a[1]}` : ''}` };
+      return ret[k];
+    };
+  } });
+}
+const canvas3d = log => { const gl = fakeGl(log); return { gl, clientWidth: 800, clientHeight: 500, width: 1, height: 1, addEventListener() {}, setPointerCapture() {}, getContext: () => gl }; };
+
+const { hallOf } = await import('./layout.js');
+const { settings } = await import('./settings.js');
+const hall = hallOf(0);
+const frame = (make, n = 1) => {
+  const log = [], c = canvas3d(log), h = make(c);
+  const view = { hall, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] };
+  for (let i = 0; i < n; i++) h.draw(view, new Map(), 1000 + i);
+  return log;
+};
+const here = fileURLToPath(new URL('.', import.meta.url)), tmp = mkdtempSync(join(tmpdir(), 'hall3d-old-'));
+const old = execFileSync('git', ['show', '8575b1b:ui/hall3d.js'], { cwd: here, encoding: 'utf8' })
+  .replace(/from '\.\/([^']+)'/g, (_, f) => `from '${pathToFileURL(join(here, f)).href}'`);
+writeFileSync(join(tmp, 'hall3d.old.mjs'), old);
+const OLD = (await import(pathToFileURL(join(tmp, 'hall3d.old.mjs')).href)).makeHall3D;
+rmSync(tmp, { recursive: true, force: true });
+const { makeHall3D } = await import('./hall3d.js');
+const programs = log => log.filter(l => l.startsWith('createProgram')).length;
+
+// G1: Plates, and a theme with no vista under Vista: today's draw path, call for call
+{
+  settings.backdrop = 'plates';
+  const a = frame(OLD, 2), b = frame(makeHall3D, 2);
+  assert.ok(a.some(l => l.startsWith('clearColor')), 'the fixture reaches the clear');
+  assert.deepEqual(b, a, 'Plates: the 3D frame as before the vista');
+  settings.backdrop = 'vista';
+  const keep = { ...VISTA };
+  for (const k of Object.keys(VISTA)) delete VISTA[k];
+  assert.deepEqual(frame(makeHall3D, 2), a, 'a theme with no vista: the 3D frame as before');
+  Object.assign(VISTA, keep);
+}
+
+// G2: Vista: one more program, made once; the vista under the hall, never writing depth, culling off; the hall after it
+// with depth test and depth writes on
+{
+  settings.backdrop = 'vista';
+  const log = frame(makeHall3D, 3);
+  assert.equal(programs(log), 3, 'one program for the vista, made once over three frames');
+  const first = log.findIndex(l => l.startsWith('drawArraysInstanced'));
+  const vista = log.slice(0, first), draws = vista.map((l, i) => [l, i]).filter(([l]) => l.startsWith('drawArrays '));
+  assert.ok(draws.length >= 5, 'sky, sea and three rings drawn before the hall');
+  const state = (upTo, on, off) => { let s = null; for (const l of vista.slice(0, upTo)) { if (l === on) s = true; if (l === off) s = false; } return s; };
+  for (const [, i] of draws) {
+    assert.equal(state(i, 'depthMask true', 'depthMask false'), false, 'no depth write under a vista draw');
+    assert.equal(state(i, 'enable DEPTH_TEST', 'disable DEPTH_TEST'), false, 'no depth test under a vista draw');
+    assert.equal(state(i, 'enable CULL_FACE', 'disable CULL_FACE'), false, 'no culling: the rings seen from inside');
+  }
+  assert.equal(state(first, 'depthMask true', 'depthMask false'), true, 'depth writes back on before the hall');
+  assert.equal(state(first, 'enable DEPTH_TEST', 'disable DEPTH_TEST'), true, 'depth test back on before the hall');
+  assert.ok(!vista.some(l => l.startsWith('clearColor')), 'no clear colour: the sky pass covers the frame');
+  assert.equal(log.filter(l => l.startsWith('createTexture')).length, 2 + 6, 'the floor two, a day and a night texture a ring');
+}
+
+// G2b: the textures follow the art (another near object: a rebuild; the same art: none), and an empty VISTA (the art
+// not loaded yet) draws as Plates until it lands
+{
+  const log = [], c = canvas3d(log), h = makeHall3D(c), v = { hall, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] };
+  const uploads = () => log.filter(l => l.startsWith('texImage2D') && !l.includes('{obj}')).length;
+  h.draw(v, new Map(), 1);
+  const n0 = uploads();
+  h.draw(v, new Map(), 2);
+  assert.equal(uploads(), n0, 'the same art: no texture upload');
+  const keep = VISTA.near;
+  VISTA.near = { ...keep };
+  h.draw(v, new Map(), 3);
+  assert.equal(uploads(), n0 + 2, 'another near: its day and night textures again');
+  VISTA.near = keep;
+  h.draw(v, new Map(), 4);
+  const vk = { ...VISTA };
+  for (const k of Object.keys(VISTA)) delete VISTA[k];
+  log.length = 0;
+  h.draw(v, new Map(), 5);
+  assert.ok(log.some(l => l.startsWith('clearColor')), 'the art not in yet: the clear colour');
+  Object.assign(VISTA, vk);
+  log.length = 0;
+  h.draw(v, new Map(), 6);
+  assert.ok(!log.some(l => l.startsWith('clearColor')) && log.some(l => l === 'depthMask false'), 'the art in: the vista');
+}
+
 console.log('vista3d: ok');
