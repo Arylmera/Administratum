@@ -575,15 +575,19 @@ export function magosVox(hall) {
 // The first view (round three, task 5: the user's choice from the camera mock): yaw YAW0, pitch PITCH0, aimed at the
 // middle of fitBox at the nearest distance (40..4000) at which its eight corners (floor to wall top) all project inside
 // 0.92 of the view. fitBox: in the rooms plan, the rooms in use (layout.js zonesOf: a room with a desk in use, not
-// empty), else (none in use, or the open hall) the whole hall. Art px: [u0, u1, v0, v1].
-export const YAW0 = 0.55, PITCH0 = 0.60, ZOOM = [40, 4000];
+// empty), else (none in use, or the open hall) the whole hall. Art px: [u0, u1, v0, v1]. The view fits again only when
+// the set of rooms in use changes (roomsInUse; a freed room stays in use for planLayout's own grace, DEPT_GRACE_MS),
+// easing there over EASE_MS.
+export const YAW0 = 0.55, PITCH0 = 0.60, ZOOM = [40, 4000], EASE_MS = 800;
 const clip = (m, x, y, z) => { const v = [0, 1, 2, 3].map(i => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i]); return [v[0] / v[3], v[1] / v[3], v[3]]; };
 const eyeAt = (t, dist, yaw, pitch) => { const cp = Math.cos(pitch); return [t[0] + dist * cp * Math.sin(yaw), t[1] + dist * Math.sin(pitch), t[2] + dist * cp * Math.cos(yaw)]; };
 const viewAt = (t, dist, yaw, pitch, a) => mul(persp(FOV, a, Math.max(0.5, dist / 60), dist * 4 + 4000), look(eyeAt(t, dist, yaw, pitch), t)); // near and far by the distance: a fixed near of 4 left the far floor some 0.02 art px of depth precision
+const roomZones = view => (view.hall.sanct ? zonesOf(view.blocks ?? [], view.hall).filter(Z => Z.kind === 'room' && !Z.empty) : []);
+// the ids of the rooms in use, sorted ([] in the open hall): what the first view's refit is keyed on, not their sizes
+export const roomsInUse = view => roomZones(view).map(Z => Z.id).sort();
 export function fitBox(view) {
   const hall = view.hall, all = [0, 2 * hall.w, 0, 2 * (hall.h - WALL)];
-  if (!hall.sanct) return all;
-  const Zs = zonesOf(view.blocks ?? [], hall).filter(Z => Z.kind === 'room' && !Z.empty);
+  const Zs = roomZones(view);
   if (!Zs.length) return all;
   return [2 * Math.min(...Zs.map(Z => Z.x)), 2 * Math.max(...Zs.map(Z => Z.x + Z.w)), 2 * (Math.min(...Zs.map(Z => Z.y)) - WALL), 2 * (Math.max(...Zs.map(Z => Z.y + Z.h)) - WALL)];
 }
@@ -853,8 +857,9 @@ export function makeHall3D(canvas) {
   // the camera kept between runs (adm.cam3d), a hall of another size starting from the default view
   let kept = null;
   try { kept = JSON.parse(localStorage.getItem('adm.cam3d') ?? 'null'); } catch {}
-  // auto: the first view, fitted again while the rooms in use change (firstView), until a turn, a pan or a zoom
-  const cam = { yaw: num('yaw3d', kept?.yaw ?? YAW0), pitch: num('pitch3d', kept?.pitch ?? PITCH0), dist: 0, target: [0, 0, 0], hall: '', auto: false, fit: '' };
+  // auto: the first view, fitted again when the set of rooms in use changes (firstView), until a turn, a pan or a zoom;
+  // ease: a refit under way ({ t0, from, to }: target and distance), EASE_MS long
+  const cam = { yaw: num('yaw3d', kept?.yaw ?? YAW0), pitch: num('pitch3d', kept?.pitch ?? PITCH0), dist: 0, target: [0, 0, 0], hall: '', auto: false, fit: '', ease: null };
   let saveAt = 0;
   const keep = () => { clearTimeout(saveAt); saveAt = setTimeout(() => localStorage.setItem('adm.cam3d', JSON.stringify({ yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist, target: cam.target, hall: cam.hall })), 400); };
   let drag = null;
@@ -871,11 +876,11 @@ export function makeHall3D(canvas) {
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4) moved = true;
-    stir(); cam.auto = false;
+    stir(); cam.auto = false; cam.ease = null;
     if (drag.pan) { const k = cam.dist / 900, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); cam.target = [cam.target[0] - dx * c * k, cam.target[1], cam.target[2] + dx * s * k - dy * k]; }
     else { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.05, Math.min(1.5, cam.pitch + dy * 0.006)); }
   });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(ZOOM[0], Math.min(ZOOM[1], cam.dist * Math.exp(e.deltaY * 0.001))); cam.auto = false; keep(); stir(); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(ZOOM[0], Math.min(ZOOM[1], cam.dist * Math.exp(e.deltaY * 0.001))); cam.auto = false; cam.ease = null; keep(); stir(); }, { passive: false });
 
   const draws = [];
   const ONE = [1, 1, 1]; // a draw's scale: the meshes as built (a carved figure's: figure)
@@ -892,13 +897,25 @@ export function makeHall3D(canvas) {
     const hall = view.hall, day = !!view.level?.beams, night = Math.min(1, Math.max(0, ((view.level?.dark ?? 0.18) - 0.18) / 0.6));
     const hk = `${hall.w}x${hall.h}`, HU = 2 * hall.w, HV = 2 * (hall.h - WALL);
     const dpr = devicePixelRatio || 1, W = Math.max(1, canvas.clientWidth * dpr | 0), H = Math.max(1, canvas.clientHeight * dpr | 0);
-    const fit = `${fitBox(view)} ${W}x${H}`;
+    const fit = `${roomsInUse(view)} ${hk} ${W}x${H}`;
     if (!cam.dist) { // the first view: the last run's of this hall, else the rooms in use (firstView)
       if (kept?.hall === hk && !q.has('yaw3d')) { cam.target = kept.target; cam.dist = kept.dist; cam.auto = false; }
-      else cam.auto = true, cam.fit = '';
+      else cam.auto = true, cam.fit = '', cam.ease = null;
       kept = null;
     }
-    if (cam.auto && cam.fit !== fit) { ({ target: cam.target, dist: cam.dist } = firstView(view, W / H, cam.yaw, cam.pitch)); cam.fit = fit; }
+    if (cam.auto && cam.fit !== fit) { // the first fit at once, a refit eased from where the camera is
+      const to = firstView(view, W / H, cam.yaw, cam.pitch);
+      if (cam.fit) cam.ease = { t0: now, from: { target: cam.target, dist: cam.dist }, to };
+      else ({ target: cam.target, dist: cam.dist } = to);
+      cam.fit = fit;
+    }
+    if (cam.ease) { // smoothstep in time; the distance eased on its log (a zoom's even pace)
+      const { t0, from, to } = cam.ease, t = Math.max(0, Math.min(1, (now - t0) / EASE_MS)), k = t * t * (3 - 2 * t);
+      cam.target = from.target.map((x, i) => x + (to.target[i] - x) * k);
+      cam.dist = Math.exp(Math.log(from.dist) + (Math.log(to.dist) - Math.log(from.dist)) * k);
+      if (t >= 1) cam.ease = null, cam.target = to.target, cam.dist = to.dist;
+      else stir();
+    }
     else if (cam.hall !== hk) { // the hall grew or shrank (a window's size, a bay): the camera stays, its target kept on the floor
       cam.target = [Math.max(0, Math.min(HU, cam.target[0])), cam.target[1], Math.max(0, Math.min(HV, cam.target[2]))];
     }

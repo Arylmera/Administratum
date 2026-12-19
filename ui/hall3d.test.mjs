@@ -256,7 +256,7 @@ setHallPlan('open');
   localStorage.removeItem('adm.cam3d');
   const c = canvasOf(), h = H3.makeHall3D(c);
   h.draw(view(none), new Map(), 1); const a0 = at(h);
-  h.draw(view(crew), new Map(), 2); const a1 = at(h);
+  h.draw(view(crew), new Map(), 2); h.draw(view(crew), new Map(), 2 + H3.EASE_MS); const a1 = at(h);
   assert.notEqual(a1, a0, 'C5: the first view follows the rooms in use');
   c.on.wheel({ preventDefault() {}, deltaY: 50 });
   h.draw(view(crew), new Map(), 3); const a2 = at(h);
@@ -269,6 +269,45 @@ setHallPlan('open');
   assert.equal(at(k), k0, 'C5: a saved camera is kept, whatever the rooms');
   assert.ok(k0 !== a0, 'C5: and it is not the first view');
   localStorage.removeItem('adm.cam3d'); setHallPlan('open');
+}
+
+// C6: the first view refits only when the set of rooms in use changes: a room growing (more scribes, the same rooms)
+// moves nothing; a room freed counts as in use for the rooms' own grace (planLayout's DEPT_GRACE_MS: no second grace
+// here), then the view refits. C7: a refit eases from the old view to the new one over EASE_MS, never a jump; the app
+// draws every frame meanwhile (moving); the new view exactly at the end.
+{
+  const L = await import('./layout.js');
+  const gl = new Proxy({}, { get: (o, k) => (typeof k !== 'string' ? undefined : /^[A-Z0-9_]+$/.test(k) ? k
+    : (...a) => (k.startsWith('create') || k === 'getUniformLocation' ? {} : { getShaderParameter: true, getProgramParameter: true, getParameter: 4096 }[k] ?? null)) });
+  const c = { clientWidth: 1280, clientHeight: 715, width: 1, height: 1, addEventListener() {}, setPointerCapture() {}, getContext: () => gl };
+  setHallPlan('rooms'); localStorage.removeItem('adm.cam3d');
+  const rooms = [{ id: 'r1', color: '#ff0000', pattern: 'a' }, { id: 'r2', color: '#00ff00', pattern: 'b' }];
+  const ids = (p, n) => Array.from({ length: n }, (_, i) => p + i);
+  const A = n => ({ name: 'A', color: '#ffffff', room: 'r1', ids: ids('a', n), helpers: [] }), B = { name: 'B', color: '#ffffff', room: 'r2', ids: ids('b', 3), helpers: [] };
+  let lay = null, hall = null;
+  const viewAt = (now, depts) => { lay = L.planLayout(lay, depts, now, {}, L.SCENE, L.layoutDepartments, rooms); hall = hallOf(lay.bays, lay.size, lay.wing); return { hall, level: { beams: true, dark: 0.18 }, desks: [], blocks: lay.blocks, consoles: [] }; };
+  const h = H3.makeHall3D(c), E = H3.EASE_MS, pos = () => h.project(100, 100).map(x => +x.toFixed(3)).join(',');
+  const frame = (now, depts) => { const v = viewAt(now, depts); h.draw(v, new Map(), now); return v; };
+  frame(0, [A(6), B]); frame(E, [A(6), B]); const p0 = pos();
+  assert.deepEqual(H3.roomsInUse(viewAt(E, [A(6), B])), ['r1', 'r2'], 'C6: both rooms in use');
+  frame(2 * E, [A(9), B]); frame(3 * E, [A(9), B]);
+  assert.equal(pos(), p0, 'C6: a room growing (the same rooms in use) moves nothing');
+  const t = 4 * E; frame(t, [A(9)]); // B's last scribe leaves: its room stays in use for the rooms' grace
+  frame(t + L.DEPT_GRACE_MS - 1, [A(9)]);
+  assert.equal(pos(), p0, 'C6: a room freed less than the grace ago still in the view');
+  const t1 = t + L.DEPT_GRACE_MS + 1, v1 = frame(t1, [A(9)]);
+  assert.deepEqual(H3.roomsInUse(v1), ['r1'], 'C6: past the grace, one room in use');
+  // C7: the refit's first frame is the old view (no jump); halfway, between; at EASE_MS, the new fit exactly
+  assert.equal(pos(), p0, 'C7: the refit starts from the old view');
+  assert.ok(h.moving(), 'C7: the app draws every frame while the camera eases');
+  frame(t1 + E / 2, [A(9)]); const mid = pos();
+  frame(t1 + E, [A(9)]); const end = pos();
+  const want = H3.makeHall3D({ ...c }); want.draw(v1, new Map(), 0); // a fresh camera: the new fit at once
+  assert.equal(end, (want.draw(v1, new Map(), 0), want.project(100, 100).map(x => +x.toFixed(3)).join(',')), 'C7: at EASE_MS the new fit exactly');
+  const d = (a, b) => Math.hypot(...a.split(',').map((x, i) => x - b.split(',')[i]));
+  assert.ok(d(mid, p0) > 0.05 * d(end, p0) && d(mid, end) > 0.05 * d(end, p0) && d(end, p0) > 0.01, `C7: halfway between the old view and the new (${p0} | ${mid} | ${end})`);
+  frame(t1 + 2 * E, [A(9)]); assert.equal(pos(), end, 'C7: and it stays');
+  setHallPlan('open');
 }
 
 console.log('hall3d: ok');

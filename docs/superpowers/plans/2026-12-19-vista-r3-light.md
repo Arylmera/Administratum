@@ -60,10 +60,17 @@ Antigravity P1, P3, P4. Worker L (Orca task `task_ee8dabba673e`), base `6387f97`
 - **Strips.** The fix also shows the open plan's channels and sills in 3D (the same rule hid them).
 - **The edge.** `SLAB` 10, `PARAPET` 6, `POST` 10; slab ring 1 px outside the floor's quad (no z-fight); the
   parapets and posts replace the south and east walls while those are cut away.
-- **The first view** is fitted again while the rooms in use change, until the user turns, pans or zooms (the roster
-  arrives after the first frame: a one-shot fit would see no room in use).
-- **G6b** (`vista3d.test.mjs`, worker B's): at pitch 0.60 the first view on a square canvas sees the vista from an
-  eye attenuated by m 1.06 to 1.08; the coordinator chose that worker B raises the inner radius. Red until B lands.
+- **The first view** is fitted again when the set of rooms in use changes, until the user turns, pans or zooms (the
+  roster arrives after the first frame: a one-shot fit would see no room in use). The coordinator's terms (msg
+  msg_421be0e8240d): keyed on the rooms' ids, not their sizes (`roomsInUse`); a freed room stays in use for the rooms'
+  own grace, which planLayout already applies (`DEPT_GRACE_MS`: the room's zone stays not empty until then, measured), so
+  the camera adds none; the camera eases over `EASE_MS` 800 (smoothstep, the distance on its log), never jumps. Gates C6,
+  C7. Perturbations: a jump (K8), freed rooms ignored (K9), no frames drawn during the ease (K10): red. Keyed on the
+  rooms' geometry (K7) stays green: in the rooms plan a room's cell changes size only when the hall does (30 scribes:
+  366 -> 430 high), and the hall's size is in the key anyway, so K7 is an equivalent mutant.
+- **G6b** (`vista3d.test.mjs`, worker B's): at pitch 0.60 the first view on a square canvas saw the vista from an eye
+  attenuated by m 1.06 to 1.08; worker B raised the inner radius (INSIDE 1.22, G6b over pitch 0.75 and 0.60), merged
+  from vista-p1: green with this camera.
 
 ## Measured (rooms, n = 12, night, the same kept camera on both builds: yaw 0.55, pitch 0.75, dist 1539)
 
@@ -92,4 +99,4 @@ Lights: a manned desk sends two (candle, slate). Rooms 12 scribes: 39; 24: 67; 3
 
 ## Worklog
 
-Done: 1-5, docs. Blockers: G6b red until worker B lands. Irreversible: none.
+Done: 1-5, docs, the eased refit. Blockers: none. Irreversible: none.
