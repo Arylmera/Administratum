@@ -1,4 +1,4 @@
-// Shared sizes and anchors for the vista, the world outside the hall (tools/vista_art.mjs; spec
+// Shared sizes, anchors and drawing helpers for the vista, the world outside the hall (tools/vista_art.mjs; spec
 // docs/superpowers/specs/2026-12-19-vista-design.md). Its layers, back to front, in art px: widths coprime-ish and wider
 // than a window period, so neighbouring windows never show the same crop. Frames are rows of layer chars: '1'..'4' the
 // slots of ink.vistaDay / vistaNight, 'w' a window, '.' clear.
@@ -10,3 +10,18 @@ export const HORIZON = { far: 100, mid: 110, near: 124, low: 0 };
 export const ANCHORS = Object.fromEntries(NAMES.map(n => [n, { horizon: HORIZON[n] }]));
 
 export const grid = (w, h, f) => Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => f(x, y) ?? '.').join(''));
+
+// a fixed-seed LCG (Numerical Recipes constants): the same drawing on every run
+export const lcg = seed => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+export const int = (r, a, b) => a + Math.floor(r() * (b - a + 1));
+export const pick = (r, list) => list[Math.floor(r() * list.length)];
+
+// A layer being drawn: W x H chars, '.' clear. x wraps (the layer tiles), y outside the frame is ignored.
+export class Layer {
+  constructor(W, H) { this.W = W; this.H = H; this.px = Array.from({ length: H }, () => Array(W).fill('.')); }
+  get(x, y) { return y < 0 || y >= this.H ? '.' : this.px[y][((x % this.W) + this.W) % this.W]; }
+  set(x, y, c) { if (y >= 0 && y < this.H) this.px[y][((x % this.W) + this.W) % this.W] = c; }
+  fill(x0, y0, w, h, c) { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) this.set(x, y, c); }
+  rows() { return this.px.map(r => r.join('')); }
+}
+

@@ -91,11 +91,11 @@ assert.equal(new Set(Object.values(got)).size, 14, 'each hall, theme and light d
 
 // The vista through the windows (vista.js glassMap, spec R3): under Vista, tier2's glass shows the city's silhouette,
 // in the base hall, the translated one beside a west wing, and the mirror hall; the vault (its own windows, no vista)
-// draws exactly its Plates art. Recorded 2026-12-19 on the placeholder blocks, not yet looked at in the real app:
-// re-record once the user has seen them.
+// draws exactly its Plates art. Recorded 2026-12-19 on the Administratum art (phase 2), seen by the worker in the flat
+// view, day and night; the user's check is still pending.
 const FLAT_VISTA = {
-  'tier2 0 day': 'eeb573ae17f5', 'tier2 0 night': '3331e33f35f2', 'tier2 2 day': '3a3653dc7a93', 'tier2 2 night': '91f93b789e90',
-  'tier2 wing': 'add37f383a82', 'tier2 rooms day': 'c9658f68c8a5',
+  'tier2 0 day': 'e26e47b5417e', 'tier2 0 night': 'a409f29d8e38', 'tier2 2 day': 'f19a5f9d5784', 'tier2 2 night': '2cde900574c2',
+  'tier2 wing': 'a65bee7587ee', 'tier2 rooms day': 'c097af24644a',
 };
 {
   const vgot = {}, draw = (k, ...a) => { const cv = fakeCanvas(); drawStatic(cv.getContext('2d'), ...a); vgot[k] = sha(cv.log.join('\n')); };
