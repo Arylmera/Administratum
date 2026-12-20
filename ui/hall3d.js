@@ -260,6 +260,7 @@ void main() {
     int code = int(texelFetch(codes, ivec2(int(fr.x + 0.5) + u, int(fr.y + 0.5) + v % th), 0).r * 255.0 + 0.5); // a stretched tier's rows repeat; its windows are lit by the unwrapped row
     if (code == 1) c = s1;
     if (code == 4) { c = lit; lift = 0.5; } // always lit ('f'): a fire, a pour, a sign, in the windows' half fog
+    if (code == 7) c = s5; else if (code == 8) c = s6; else if (code == 9) c = s7; // the theme's extra slots 5 to 7, in their own colours
     if (code == 2) { if (h3(ivec3(u, v, seed + 7919)) < share) { c = lit; lift = 0.5; } else c = s1; }
   }
   // the hall's glow on its base (Fable P3): toward the lit ink, strongest at the floor and fading down over 0.3 Rh,

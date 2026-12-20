@@ -480,10 +480,8 @@ named `<name> <view>` (a name of `a`-`z`, `0`-`9` and `-`):
   one behind the hall from the first view, the first by name) stands closer, about 3 Rh, so it shows in the default
   frame.
 - **Extra slots.** A vista ink may have slots `5`, `6` and `7` (both `vistaDay` and `vistaNight`; the check refuses a
-  character that is in one only). The flat and 2.5D views draw a slot in its own colour, and so do the terrain relief
-  and the landmarks. With `"vista3d": "towers"` only `1`, `w` and `f` keep their colour: every other character of the
-  layer turns into the tower's shaded body, so a slot `5`, `6` or `7` in a tower layer shows in 3D as the body, not in
-  its own colour. Draw a colour that must show in 3D in a landmark, or use `"terrain"`.
+  character that is in one only). Every view draws a slot in its own colour: the flat and 2.5D views, the towers, the terrain relief and the
+  landmarks. In 3D a tower's face in slot `5`, `6` or `7` is flat (not shaded by its direction like slots `2` to `4`).
 
 ### The hall's base
 
