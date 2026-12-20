@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadPacks, PACKS } from '../ui/themes.js'; // first: it registers the shipped themes
-import { gestureWarnings, rankWarnings, terrainBad } from '../ui/artcheck.js';
+import { gestureWarnings, rankWarnings } from '../ui/artcheck.js';
 import { RANK_FAMILIES } from '../ui/ranks.js';
 import { GESTURE_FRAMES } from '../ui/gestures.js';
 
@@ -120,16 +120,8 @@ async function check(target) {
   const reason = m => (/:\s*$/.test(m) ? `${m.trimEnd()} ${/\.png:\s*$/.test(m) ? 'unreadable PNG' : 'unreadable'}` : m);
   for (const { theme, message } of entry.warnings) if (mine(theme)) warnings.push(`${theme}: ${message}`);
   for (const { theme, message } of entry.problems) if (theme === null ? !only : mine(theme)) problems.push(`${theme ?? 'pack'}: ${reason(message)}`);
-  // the relief a vista3d "terrain" theme extrudes (artcheck.js terrainBad): the theme's own vista only. The app still loads such a vista;
-  // the checker holds a pack to the contract, so a stray texel never stands as a spike.
-  const { ART } = await import('../ui/sprites.js'), { THEMES, resolve } = await import('../ui/theme.js'), relief = new Set();
-  for (const t of entry.themes) {
-    const f = t.id.slice(id.length + 1), own = ART.themed[t.id]?.vista;
-    if (!mine(f) || !own || !THEMES[t.id] || resolve(THEMES[t.id]).vista3d !== 'terrain') continue;
-    for (const m of terrainBad(own.frames, own.anchors)) { problems.push(`${f}: vista: ${m}`); relief.add(f); }
-  }
-  const ok = entry.themes.filter(t => { const f = t.id.slice(id.length + 1); return mine(f) && !misnamed.includes(f) && !relief.has(f); }).length; // a misnamed one: once, with problems
-  const bad = new Set([...entry.problems.filter(p => p.theme !== null && mine(p.theme)).map(p => p.theme), ...relief]).size;
+  const ok = entry.themes.filter(t => { const f = t.id.slice(id.length + 1); return mine(f) && !misnamed.includes(f); }).length; // a misnamed one: once, with problems
+  const bad = new Set(entry.problems.filter(p => p.theme !== null && mine(p.theme)).map(p => p.theme)).size;
   report(warnings, problems, ok, bad + misnamed.filter(mine).length);
 }
 // The lines, the count, the exit code. No theme at all fails: the installer refuses a pack without one (packs.rs).

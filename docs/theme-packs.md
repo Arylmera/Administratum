@@ -471,10 +471,10 @@ named `<name> <view>` (a name of `a`-`z`, `0`-`9` and `-`):
   by row from its top (the roofs lighter, the faces shaded by direction), `w` and `f` lit as the towers' windows, `s`
   and holes under a column's top filled by the slot below. The landmarks stand on plateaus cut into the relief. The
   tower contract (one span a row, gaps between towers) does not apply: draw the ridges joined, and the check holds
-  you to it for `far`, `mid` and `near`, the theme's own vista only (smoke `s` counts as clear). Every inked pixel
+  you to it, in the app and in the check, for `far`, `mid` and `near`, the theme's own vista only (smoke `s` counts as clear). Every inked pixel
   above the horizon must be joined by its four sides, through inked pixels, to the row just above the horizon: a
   pixel on its own stands as a whole column, a spike. The two end columns of a layer must be within 3 rows of each
-  other in height (the ring meets itself). The app still loads a relief that breaks this; the check refuses it. A
+  other in height (the ring meets itself). The app refuses a relief that breaks this, as it refuses any bad vista (the theme is left out, with the reason). A
   column is as tall as the first inked pixel above the horizon, so a thin thing (a pole, a mast, an antenna, a
   rope, a banner) becomes a full-height spike: put it in a landmark, not in the layer. The first landmark (the
   one behind the hall from the first view, the first by name) stands closer, about 3 Rh, so it shows in the default
@@ -586,9 +586,9 @@ workshop: workshop/theme.json: px.r: not a #rrggbb colour
 1 theme ok, 1 with problems
 ```
 
-For a theme with `"vista3d": "terrain"`, the check also holds its own vista to the relief rule (see *Landmarks*): a
-floating pixel or a seam gap is a problem (`workshop: vista: 'mid': relief: ...`), though the app would still load
-it. It ends with exit code 0 only when there is none. Lines starting `warning:` name the files the installer would leave
+For a theme with `"vista3d": "terrain"`, the app, and so the check, also holds its own vista to the relief rule (see
+*Landmarks*): a floating pixel or a seam gap is a problem (`workshop: workshop/vista: 'mid': relief: ...`), and the
+theme is left out. It ends with exit code 0 only when there is none. Lines starting `warning:` name the files the installer would leave
 out (a `.js`, a file two folders deep, a file over 2 MiB), a missing `pack.json` or licence, and a frame this version
 of the app does not know (`is not a frame this version of the app knows: ignored`: a frame of a newer version, or a
 typo). They do not fail the check, but those files will not reach anyone who installs the pack, and those frames are

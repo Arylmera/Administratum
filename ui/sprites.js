@@ -4,7 +4,7 @@
 import { BASE, T, THEMES, onTheme, beforeTheme, resolve } from './theme.js';
 import { artRootOf, dropTheme, packOf, warnTheme } from './themes.js'; // the themes, and the art they bring (ui/art/<theme>/)
 import { loadSheet } from './art.js';
-import { checkSheet, checkVista, checkVista39, knownFrames, knownVista, knownVista39, VISTA_LAYERS } from './artcheck.js';
+import { checkSheet, checkVista, checkVista39, terrainBad, knownFrames, knownVista, knownVista39, VISTA_LAYERS } from './artcheck.js';
 import { outline, outlined } from './outline.js';
 import { GESTURES, GESTURE_FRAMES, SEATED_FRAME } from './gestures.js';
 export { BASE };
@@ -126,6 +126,8 @@ async function readTheme(th) {
       sheets[f] = sheet;
       if (unknown.length) warnTheme(th.id, `${pack.folder}/${f}: ${unknown.map(n => `'${n}'`).join(', ')} ${unknown.length === 1 ? 'is not a frame' : 'are not frames'} this version of the app knows: ignored`);
       const bad = vista ? vista[1](sheet, { day: ink.vistaDay, night: ink.vistaNight }) : checkSheet(f, sheet, base[f]);
+      // a theme that extrudes the vista as terrain also holds it to the relief's contract (artcheck.js terrainBad)
+      if (f === 'vista' && !bad.length && resolve(THEMES[th.id] ?? th).vista3d === 'terrain') bad.push(...terrainBad(sheet.frames, sheet.anchors).map(m => `vista: ${m}`));
       if (bad.length) throw new Error(bad.join('; '));
     }));
   } catch (e) {

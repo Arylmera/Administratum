@@ -413,8 +413,8 @@ try {
     assert.equal(own.status, 0, own.stdout + own.stderr);
     assert.match(own.stdout, /^1 theme ok, 0 with problems$/m, own.stdout);
     assert.doesNotMatch(own.stdout, /warning:/, own.stdout);
-    // the relief of a vista3d "terrain" theme (artcheck.js terrainBad): a joined ridge passes, a floating texel (a spike in 3D) or a seam gap fails,
-    // the theme counted once. The vista is drawn here: one 'mid' layer in the key's slots 1 and 2, the synth world's inks.
+    // the relief of a vista3d "terrain" theme (artcheck.js terrainBad, run by the loader, sprites.js readTheme): a joined ridge loads, a floating texel
+    // (a spike in 3D) or a seam gap drops the theme, counted once. The vista is drawn here: one 'mid' layer in the key's slots 1 and 2, the synth world's inks.
     const synth = JSON.parse(fs.readFileSync(path.join(repo, 'ui', 'art', 'synth', 'theme.json'), 'utf8'));
     const ridge = ['.'.repeat(24), ...Array.from({ length: 3 }, (_, i) => '.'.repeat(8 + i) + '2'.repeat(8 - 2 * i) + '.'.repeat(8 + i)), ...Array.from({ length: 3 }, () => '1'.repeat(24))].map(r => r.slice(0, 24));
     const relief = rows => {
@@ -430,11 +430,11 @@ try {
     assert.match(joined.stdout, /^1 theme ok, 0 with problems$/m, joined.stdout);
     const spike = relief(ridge.map((r, y) => (y === 0 ? '.'.repeat(20) + '2' + '...' : r)));
     assert.equal(spike.status, 1, spike.stdout);
-    assert.match(spike.stdout, /^workshop: vista: 'mid': relief: 1 floating texels, .* first 20,0: /m, spike.stdout);
+    assert.match(spike.stdout, /^workshop: workshop\/vista: 'mid': relief: 1 floating texels, .* first 20,0: /m, spike.stdout);
     assert.match(spike.stdout, /^0 themes ok, 1 with problems$/m, spike.stdout);
     const gap = relief(ridge.map((r, y) => (y < 4 ? '2' + r.slice(1) : r)).map((r, y) => (y === 3 ? r.slice(0, 23) + '.' : r)));
     assert.equal(gap.status, 1, gap.stdout);
-    assert.match(gap.stdout, /^workshop: vista: 'mid': relief seam: the end columns are 4 and 0 rows high/m, gap.stdout);
+    assert.match(gap.stdout, /^workshop: workshop\/vista: 'mid': relief seam: the end columns are 4 and 0 rows high/m, gap.stdout);
     fs.writeFileSync(at, JSON.stringify({ ...json, art: [...json.art, 'vista'], ink: { ...json.ink, vistaDay: synth.ink.vistaDay, vistaNight: synth.ink.vistaNight } }));
     assert.equal(check(path.join(copy, 'workshop')).status, 0, 'the same seam gap in a theme that does not extrude terrain: no relief rule');
     // a truncated PNG still gives a reason (the theme otherwise sound again)
