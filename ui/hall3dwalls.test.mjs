@@ -30,6 +30,13 @@ const vals = b => [...b.vox.values()];
 // the test's own turns, back from a wall to the north wall: (u, v) on that wall -> (u, v) on the north one
 const back = { west: (U, V, p) => [V - p.v, p.u], east: (U, V, p) => [p.v, U - p.u], south: (U, V, p) => [U - p.u, V - p.v] };
 const depthOf = { west: (U, V, p) => p.u, east: (U, V, p) => U - p.u, south: (U, V, p) => V - p.v };
+// where a copied voxel came from on the north wall: turned back, and moved back along its wall when it lies in one of
+// its window units (wallsOf lays them at the wall's own rhythm) and the north has it there, else unmoved (the pipe
+// running behind a unit is not moved)
+const origin = (W, src, wall, p) => {
+  const [a, v] = back[wall](W.U, W.V, p), sh = W.shifted[wall].find(x => a >= x.a0 && a < x.a1), q = sh && src.get(vkey(a - sh.d, v, p.z));
+  return q && q.c === p.c && q.id === p.id ? [a - sh.d, v] : [a, v];
+};
 const hit = (a, b) => a.u0 < b.u1 && b.u0 < a.u1 && a.v0 < b.v1 && b.v0 < a.v1;
 
 // ---- G4: standing props only on free floor ----
@@ -61,7 +68,8 @@ for (const plan of ['rooms', 'open']) for (const size of SIZES) for (const th of
     assert.equal(H3.wallsOf(hall, R2).added.filter(a => a.wall === 'south').length, 0, `G4 ${tag}: no standing prop over a strip`);
   }
 }
-assert.ok(south >= 3, `G4: the rooms plan's south wall gets standing props where its floor is free (${south})`);
+// (2, not 3, since the windows keep their own rhythm on it: a shelf yields to a window)
+assert.ok(south >= 2, `G4: the rooms plan's south wall gets standing props where its floor is free (${south})`);
 
 // ---- G1 dressed, G2 turned (and nothing floats), G6 panes apart, G3 the gate ----
 for (const plan of ['rooms', 'open']) for (const size of SIZES) for (const th of SHIPPED) {
@@ -90,7 +98,7 @@ for (const plan of ['rooms', 'open']) for (const size of SIZES) for (const th of
     for (const p of own.concat(panes)) {
       const o = src.get(vkey(p.u, p.v, p.z));
       if (p.id === ID.wall || (o && o.c === p.c && o.id === p.id && wall === 'west' && p.u <= 4)) continue; // the wall itself, the north wall's own west end
-      const [u, v] = back[wall](U, V, p), q = src.get(vkey(u, v, p.z));
+      const [u, v] = origin(W, src, wall, p), q = src.get(vkey(u, v, p.z));
       assert.ok(q && q.c === p.c && q.id === p.id, `G2 ${tag}: ${wall} voxel ${p.u},${p.v},${p.z} (${p.c}) is the north's ${u},${v} turned (${q?.c})`);
       const d = depthOf[wall](U, V, p), stands = added.some(f => p.u >= f.u0 && p.u < f.u1 && p.v >= f.v0 && p.v < f.v1);
       assert.ok(d <= reach || stands, `G2 ${tag}: ${wall} voxel ${p.u},${p.v},${p.z} hangs on its wall (depth ${d}) or stands on a foot`);
@@ -100,7 +108,7 @@ for (const plan of ['rooms', 'open']) for (const size of SIZES) for (const th of
   }
   // G3: nothing over the gate's opening or its frame's columns, on any wall buffer reaching the south
   for (const p of vals(W.south).concat(vals(W.panes.south))) {
-    if (p.id === ID.wall) { assert.ok(!(p.u >= g0 && p.u <= g1 && p.z <= E.gz), `G3 ${tag}: the gate's opening stays open (${p.u},${p.z})`); continue; }
+    if (p.id === ID.wall) { assert.ok(!(p.u >= E.door[0] && p.u <= E.door[1] && p.z < E.door[2]), `G3 ${tag}: the gate's doorway stays open (${p.u},${p.z})`); continue; }
     assert.ok(p.u < g0 - 4 || p.u > g1 + 4, `G3 ${tag}: nothing hangs over the gate (${p.u},${p.v},${p.z} ${p.c})`);
   }
 }
@@ -115,8 +123,42 @@ for (const plan of ['rooms', 'open']) for (const size of SIZES) for (const th of
   R.b.lights.push(L, floor);
   const W = H3.wallsOf(hall, R);
   for (const w of ['west', 'south', 'east']) assert.ok(!W[w].lights.some(l => l[1] === floor[1]), `G7: a light on the floor before a hanging stays off the ${w} wall`);
-  assert.ok(W.west.lights.some(l => l[0] === L[2] && l[1] === L[1] && l[2] === V - L[0]), 'G7: the light turned onto the west wall');
-  assert.ok(W.east.lights.some(l => l[0] === W.U - L[2] && l[1] === L[1] && l[2] === L[0]), 'G7: and onto the east wall');
+  // where it lands along the wall: its own place, or its window unit's (moved by d with it)
+  const along = (w, a) => a === L[0] || W.shifted[w].some(x => a >= x.a0 && a < x.a1 && a - x.d === L[0]);
+  assert.ok(W.west.lights.some(l => l[0] === L[2] && l[1] === L[1] && along('west', V - l[2])), 'G7: the light turned onto the west wall');
+  assert.ok(W.east.lights.some(l => l[0] === W.U - L[2] && l[1] === L[1] && along('east', l[2])), 'G7: and onto the east wall');
+}
+
+// ---- G10: no gap between the gate and the south wall: behind every gate voxel over its foot, each cell to the wall's
+// plane is the gate's or the wall's, but in the doorway (open through the wall) ----
+for (const plan of ['rooms', 'open']) for (const size of SIZES) for (const th of ['tier2', 'cyber', 'darwin']) {
+  setHallPlan(plan); setTheme(th);
+  const hall = hallOf(0, size), tag = `${plan} ${size.w}x${size.h} ${th}`, E = H3.edgeOf(hall), W = H3.wallsOf(hall), V = W.V, [d0, d1, dz] = E.door;
+  const gate = [...E.gateBuf.vox.values()], filled = (u, v, z) => E.gateBuf.vox.has(vkey(u, v, z)) || W.south.vox.has(vkey(u, v, z));
+  assert.ok(d1 > d0 && dz > 10 && d0 > E.gate[0] && d1 < E.gate[1], `G10 ${tag}: the doorway inside the gate (${d0}..${d1}, ${dz} high)`);
+  let n = 0;
+  for (let u = E.gate[0]; u <= E.gate[1]; u++) for (let z = 10; z <= E.gz; z += 5) {
+    if (u >= d0 && u <= d1 && z < dz) continue; // the doorway
+    const vs = gate.filter(p => p.u === u && p.z === z).map(p => p.v);
+    if (!vs.length) continue;
+    for (let v = Math.max(...vs) + 1; v <= V; v++, n++) assert.ok(filled(u, v, z), `G10 ${tag}: a gap behind the gate at ${u},${v},${z}`);
+  }
+  assert.ok(n > 100, `G10 ${tag}: the cells behind the gate checked (${n})`);
+  for (let u = d0; u <= d1; u++) assert.ok(!W.south.vox.has(vkey(u, V, 0)) && !W.south.vox.has(vkey(u, V, dz - 1)), `G10 ${tag}: the doorway open through the wall (u ${u})`);
+}
+
+// ---- G9: the Hall of Honours plaque hangs on the north wall only (behind the Magos), never copied onto the others ----
+for (const plan of ['rooms', 'open']) for (const size of SIZES) for (const th of ['tier2', 'cyber', 'darwin']) {
+  setHallPlan(plan); setTheme(th);
+  const hall = hallOf(0, size), tag = `${plan} ${size.w}x${size.h} ${th}`, R0 = H3.roomOf(hall), P = R0.placed.find(p => p.name === 'HONOURS');
+  if (!P) continue; // a hall with no alcove has no plaque
+  // the oracle: the plaque's own cells, by place (a decal: its voxels carry the decals' id, as the hangings')
+  const W = H3.wallsOf(hall), U = W.U, V = W.V, mine = (u, v, z) => u >= P.foot.u0 && u < P.foot.u1 && v < P.foot.v1 + 3 && z >= P.z0 && z < P.z1;
+  assert.ok(vals(W.north).some(p => p.id !== ID.wall && mine(p.u, p.v, p.z)), `G9 ${tag}: the plaque on the north wall`);
+  for (const w of NEW) {
+    const p = vals(W[w]).concat(vals(W.panes[w])).find(p => p.id !== ID.wall && mine(...origin(W, R0.b.vox, w, p), p.z));
+    assert.ok(!p, `G9 ${tag}: no plaque on the ${w} wall (${p && `${p.u},${p.v},${p.z}`})`);
+  }
 }
 
 // ---- G5: the cutaway through the real draw (a fake WebGL2): a cut wall takes its dressing and glass with it, its
@@ -148,4 +190,21 @@ for (const plan of ['rooms', 'open']) for (const size of SIZES) for (const th of
   assert.ok(cut.includes(lowN), 'G5: its bare parapet drawn');
   assert.ok(seen.includes(wallN) && seen.includes(glassN) && !seen.includes(lowN), 'G5: the south wall in sight: dressed, glazed, no parapet');
 }
+// ---- G11: windows all along every wall: no stretch of a west, south or east wall bare of window longer than the
+// north wall's widest gap between two of its windows (+40), its ends included (the gate's span counts as covered) ----
+for (const plan of ['rooms', 'open']) for (const size of [...SIZES, { w: 346, h: 248 }, { w: 554, h: 792 }]) for (const th of ['tier2', 'darwin']) {
+  setHallPlan(plan); setTheme(th);
+  const hall = hallOf(0, size), tag = `${plan} ${size.w}x${size.h} ${th}`, W = H3.wallsOf(hall), [g0, g1] = H3.edgeOf(hall).gate;
+  const cols = us => [...new Set(us)].sort((a, b) => a - b);
+  const gaps = c => c.slice(1).map((a, i) => a - c[i]).filter(d => d > 1);
+  const north = cols(vals(W.north).filter(p => p.id === ID.window).map(p => p.u)), most = Math.max(...gaps(north)) + 40;
+  for (const w of NEW) {
+    const L = w === 'south' ? W.U : W.V, c = cols(vals(W[w]).filter(p => p.id === ID.window).map(p => back[w](W.U, W.V, p)[0])
+      .concat(w === 'south' ? Array.from({ length: g1 - g0 + 9 }, (_, i) => W.U - (g0 - 4 + i)) : []));
+    const all = [0, ...c, L];
+    const worst = Math.max(...all.slice(1).map((a, i) => a - all[i]));
+    assert.ok(c.length && worst <= most, `G11 ${tag}: the ${w} wall (${L}) bare of window over ${worst} (at most ${most})`);
+  }
+}
+
 console.log('hall3dwalls: ok');

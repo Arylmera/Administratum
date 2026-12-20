@@ -13,7 +13,7 @@ const drawnBy = n => (SHEET_OF[n] ?? '?').replace(/[^/]*$/, '');
 
 // The cloud's light over a window's sky glass (the frame's `u` slots): a soft band crossing it every CLOUD_S. Its middle
 // at t, in window widths from the west edge (-0.8 .. 1.8: in and out of sight).
-const CLOUD_S = 34;
+export const CLOUD_S = 34;
 export const cloudAt = (x, t) => -0.8 + 2.6 * ((t / CLOUD_S + rnd(`window ${x}`)) % 1);
 const masks = new WeakMap();
 function maskOf(win) {
@@ -26,17 +26,23 @@ function maskOf(win) {
   }
   return masks.get(win);
 }
+// Whether this world's windows look on a sky (hall3d.js too)
+export const cloudy = () => SKY.includes(drawnBy('WINDOW'));
+// The cloud's colour at its middle and its alpha there, by the hour and the setting's amount k: with a vista its haze
+// (vista.js; checked #rrggbb, themepack.js), else white by day, the glass by night; ink: the glass's (its edges, clear)
+export function cloudInk(day, k) {
+  const haze = vistaOn() && (day ? T.ink.vistaDay : T.ink.vistaNight).haze;
+  const ink = haze || (/^#[0-9a-f]{6}$/i.test(T.ink.windowDay?.u) ? T.ink.windowDay.u : '#ffffff'); // a pack may write rgb(...): a white cloud
+  return { ink, mid: haze || (day ? '#ffffff' : ink), a: (day ? 0.4 : 0.55) * k };
+}
 let pane = null;
 export const freshPane = () => { pane = null; }; // the tests' own canvas
 export function drawClouds(g, windows, t, day, k) {
-  const { win, winDx } = wallArt(), mask = k && SKY.includes(drawnBy('WINDOW')) ? maskOf(win) : null;
+  const { win, winDx } = wallArt(), mask = k && cloudy() ? maskOf(win) : null;
   if (!mask) return;
   const w = mask.width, h = mask.height;
   if (pane?.width !== w || pane?.height !== h) { pane = document.createElement('canvas'); pane.width = w; pane.height = h; }
-  // with a vista the cloud is its haze (vista.js; checked #rrggbb, themepack.js), else white by day, the glass by night
-  const haze = vistaOn() && (day ? T.ink.vistaDay : T.ink.vistaNight).haze;
-  const p = pane.getContext('2d'), ink = haze || (/^#[0-9a-f]{6}$/i.test(T.ink.windowDay?.u) ? T.ink.windowDay.u : '#ffffff'); // a pack may write rgb(...): a white cloud
-  const mid = haze ? hexA(haze, (day ? 0.4 : 0.55) * k) : day ? `rgba(255,255,255,${0.4 * k})` : hexA(ink, 0.55 * k);
+  const p = pane.getContext('2d'), C = cloudInk(day, k), ink = C.ink, mid = hexA(C.mid, C.a);
   for (const x of windows) {
     const c = cloudAt(x, t) * w, r = 0.7 * w, grad = p.createLinearGradient(c - r, 0, c + r, h * 0.35);
     grad.addColorStop(0, hexA(ink, 0)); grad.addColorStop(0.5, mid); grad.addColorStop(1, hexA(ink, 0));

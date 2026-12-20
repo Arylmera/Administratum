@@ -253,9 +253,10 @@ export function beginFrame(layout, now) {
   prunePiles(now, layout);
   return frameDt;
 }
-// The back wall's slow life, over the background (backwall.js; 39°: on the wall's plane).
-export function backWall(g, layout, now) {
-  drawClouds(g, propsOf(H).windows, now / 1000, !!layout.level?.beams, AMOUNT[settings.liveliness]);
+// The back wall's slow life, over the background (backwall.js; 39°: on the wall's plane). windows: the slots (the 39°
+// view's west wall: one window's own, westwin.js westFace)
+export function backWall(g, layout, now, windows = propsOf(H).windows) {
+  drawClouds(g, windows, now / 1000, !!layout.level?.beams, AMOUNT[settings.liveliness]);
 }
 export function drawScene(g, layout, actors, fillOf, now) {
   beginFrame(layout, now);

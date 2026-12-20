@@ -14,9 +14,9 @@ export const SCENE = { w: 346, h: 226 + WALL_DY };
 export const MAX_W = 554; // ~1.6x: wider windows get bigger pixels instead of wider aisles (app.js)
 const RIGHT_W = 138; // the refectorium/sanctum column, east of the scriptorium's 8 px east wall
 export const SLOT_H = 64;
-// The rooms plan's rows (mirrorHall, packMirror): tighter, a desk, its seated scribe and a lane under them; a slot of
-// consoles (2 x 2) still fits, its lower seats just over the lane
-export const ROOM_SLOT_H = 52;
+// The rooms plan's rows (mirrorHall, packMirror): tighter, a desk, its seated scribe, its department's plaque under the
+// scribe (PLAQUE_H, never over it) and a lane under them; a slot of consoles (2 x 2) still fits, its lower seats just over the lane
+export const ROOM_SLOT_H = 60;
 // The growing hall: each bay adds BAY_H of scriptorium floor (one slot row) above the bottom aisle; the aisle,
 // the grand gate and the hall's queue slots move down with it. Sanctum and refectorium stay where they are.
 export const BAY_H = SLOT_H;
@@ -84,6 +84,9 @@ export const COMPUTER_W = 30; // a room's computer strip, on its Sanctum side (l
 // its queue on the Sanctum side (ROOM_CX in from the room's edge), the room's main lamps in a column on the desks' side
 // (ROOM_LAMP_X in from that edge), one per department of the room (I6b: mainSpots)
 export const ROOM_CX = 13, ROOM_LAMP_X = 25.5, ROOM_LAMP_STEP = 16;
+// A room's bottom band on its Sanctum side, its name's in 3D (hall3d.js roomNameAt: the plaque and its margin): its
+// computer's queue stops over it
+export const ROOM_NAME_BAND = 12;
 export const HORS_COLOR = '#8a8f98'; // Hors zones: the departments in no rule
 export const MIN_H = WALL + 18 + 4 * SLOT_H + 30;
 function mirrorHall(bays, size) {
@@ -323,7 +326,11 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
         const last = r === places.length - 1 && !trows, rows = need[r];
         const zone = { x: S.x0 + 2, y, w: S.x1 - S.x0 - 4, h: last ? Math.max(rows * R - 6, aisleY - 6 - y) : rows * R - 6 };
         const cx = side === 'L' ? S.x1 - ROOM_CX : S.x0 + ROOM_CX, lx = side === 'L' ? S.x1 - ROOM_LAMP_X : S.x0 + ROOM_LAMP_X;
-        computers.set(q.key, [0, 1, 2].map(k => ({ x: cx, y: y + 15 + 14 * k }))); // its three spots within a one-row cell (R - 6 high)
+        // its spots: the first at the computer, the others its queue down the strip below it, 14 px apart, down to the
+        // band its name lies in (3D: hall3d.js roomNameAt, ROOM_NAME_BAND), three at least (a one-row cell, R - 6 high), so
+        // its shells stand in line, not on one another (actors.js)
+        const room = zone.y + zone.h - ROOM_NAME_BAND - (y + 15);
+        computers.set(q.key, Array.from({ length: Math.max(3, Math.floor(room / 14) + 1) }, (_, k) => ({ x: cx, y: y + 15 + 14 * k })));
         const placed = [];
         for (const [d, gm, bx, by] of cellOf(q.key, y).at) {
           if (full || by + gm.h > y1) { full = true; overflow += d.empty ? 1 : gm.slotsOf.filter(k => k.id).length; continue; }

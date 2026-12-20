@@ -127,8 +127,8 @@ for (const hall of [hallOf(0), hallOf(2, { w: MAX_W, h: 600 })]) {
 // An art or layout change on purpose changes them: re-record (print the hash below) once the new look is checked.
 // The west wing (O10c): recorded once looked at on screen.
 const GRID = {
-  'tier2 346x248 day': 'fb75b3e195e1', 'tier2 554x728 night': 'f6ed0a8a6b34', 'vault 346x248 day': '94a4964d0ad9', 'vault 554x728 night': '8fd17f49e9e3',
-  'tier2 492x504 day wing': '6d7a183deb08', 'vault 492x504 day wing': '7ed75d0157fc', // the rooms down to the hall's bottom, the wing's windows (2026-11-09)
+  'tier2 346x248 day': 'a2e64f0cea47', 'tier2 554x728 night': 'fb71e3e5cec3', 'vault 346x248 day': 'ebde674c9bf7', 'vault 554x728 night': '31192e1c2d40',
+  'tier2 492x504 day wing': '9c659a735c86', 'vault 492x504 day wing': '2dd7273b77a9', // the rooms down to the hall's bottom, the wing's windows (2026-11-09); the west wall dressed (westInto, 2026-12-20)
 };
 const got = {};
 for (const id of ['tier2', 'vault']) {

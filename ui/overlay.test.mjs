@@ -226,6 +226,26 @@ console.log('overlay ok');
   for (const [e, R] of [[terra, H.rooms[0]], [room[0], H.rooms[1]], [room[1], H.rooms[2]]]) assert.ok(top(e) >= R.top && top(e) + 8 <= R.y, `${e.textContent}: on ${R.id}'s top wall`);
   assert.ok(!ov.children.some(e => e.textContent.startsWith('room:')), 'the placeholder has none');
 }
+// A department in a room of its own name (the room's plaque names the folder already): its plaque its branch or
+// worktree alone (main too); with no branch, its name; a department of another name in that room keeps its own.
+{
+  const { rooms } = await import('./rooms.js');
+  const { hallOf, planLayout, layoutDepartments, SCENE } = await import('./layout.js');
+  const { renderPlaques } = await import('./overlay.js');
+  rooms.list = [{ id: 'rC', name: 'q1', pattern: '**/pair/**', color: '#0000cc' }];
+  const P = planLayout(null, [{ name: 'Q1', color: '#ffffff', ids: ['p1'], room: 'rC' }, { name: 'Q2', color: '#ffffff', ids: ['p2'], room: 'rC' }], 0, {}, SCENE, layoutDepartments, rooms.list);
+  const H = hallOf(P.bays, SCENE, P.wing), ov = document.createElement('div');
+  const roster = [{ id: 'p1', dept: 'Q1', cwd: 'C:/pair/1', sinceMs: 1, room: 'rC', branch: 'fix/walls' }, { id: 'p2', dept: 'Q2', cwd: 'C:/pair/2', sinceMs: 1, room: 'rC', branch: 'feat' }];
+  initOverlay({ cast: { actors: new Map() }, canvas, overlay: ov, at: (x, y) => [x, y], feet: () => [0, 0], strip: () => false, hall: () => H, layout: () => P,
+    roster: () => roster, mouse: () => null, actorAt: () => null, paused: () => false, hhmm: () => '' });
+  const texts = () => ov.children.filter(e => e.classList.contains('plaque') && !e.classList.contains('room')).map(e => e.textContent).sort();
+  renderPlaques(P.blocks);
+  assert.deepEqual(texts(), ['Q2feat', 'fix/walls'], 'in a room of its name: its branch alone; another department its name and branch');
+  roster[0].branch = 'main'; renderPlaques(P.blocks);
+  assert.deepEqual(texts(), ['Q2feat', 'main'], 'its default branch too');
+  roster[0].branch = undefined; renderPlaques(P.blocks);
+  assert.deepEqual(texts(), ['Q1', 'Q2feat'], 'no branch: its name');
+}
 console.log('overlay rooms ok');
 // The break-out room's name, under its fence: upright in the flat view; in 39° on the floor as its departments' plaques
 // (standing, it covered the plaque of the department packed last).
