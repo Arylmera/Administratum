@@ -1,7 +1,8 @@
 // The 3D view (Settings > View > 3D): the 39° hall's volumes as voxels (vox3d.js), drawn by WebGL2 with a free camera.
 // The same layout and actors as the 39° view (its layout: view.js keeps mode '39' under view.three); what it builds:
 //   the room    isohall.js buildHallInto (surfaces, windows, props) and the gate, one mesh a theme/size/day
-//   furniture   a mesh a kind (desk, lectern, console, room computer), drawn at each placeOf spot
+//   furniture   a mesh a kind (desk, lectern, console, room computer), drawn at each placeOf spot; the mailbox and its
+//               shelf from their flat frames on their 39° foot (mailboxVox), a click on them opens the panel (mailAt)
 //   the Magos   on the throne (scene39.js magos): its one view (the theme's 39° art, else the flat one) with its arm,
 //               seated where the 39° view seats it (vox3d.js seated): its thighs on the throne's seat, its shins
 //               down before it, the seat measured on the throne's own voxels (seatOf)
@@ -11,10 +12,13 @@
 //               in their room's colour, a gap at each gate; the rooms plan's open cells unwalled, as in the plan
 //               (their walks cross them anywhere), unless Settings > Hall plan, Low walls: then a doorway mid-side
 //   cutaway     four walls: the 39° view's north and west ones and a south and an east one (isohall.js outerWalls, the
-//               gate's opening cut in the south one), all four dressed with the north wall's windows and hangings
-//               (wallsOf); each hidden with what it carries while the camera is on its outer side, so the hall is never
-//               seen through a wall
+//               gate's doorway cut in the south one, the wall brought forward to the gate's back: edgeOf), all four
+//               dressed with the north wall's windows and hangings (wallsOf; the Hall of Honours plaque the north
+//               wall's alone); each hidden with what it carries while the camera is on its outer side, so the hall is
+//               never seen through a wall
 //   light       a sun and the sky by day; by night the moon and every flame (the art's 'bill' parts) as a point light
+//   the air     Settings > Appearance > Liveliness (air3d.js): a cloud's light over the sky glass (LIGHT), sparks over
+//               the braziers, the open plan's floor pulses, and by day the windows' beams blended over the hall (beams)
 //   the floor  its art (no voxels: RoomBuf), the rooms' floors, names and rugs (scene.js) on one texture, lit as the voxels;
 //               the Suzerains' daises on it too; their links cables of voxels (cableInto), a glowing bead running on them
 //   backdrop   Settings > Backdrop: Plates clears to the theme's backdrop colour; Vista draws the world outside under
@@ -22,19 +26,23 @@
 //               extruded from the layer art in fog, smog sheets, and the base the hall stands on
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again; a click picks an actor (actorAt).
 import { VoxBuf, vkey, carve, seated, seatOf, meshOf, halfOf, standOff, benchUnder, reliefOf, cableInto, FIG, DEPTH, TILT } from './vox3d.js';
-import { buildHallInto, placeProps, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z } from './isohall.js';
-import { placeOf, FRONT_GAP } from './scene39.js';
+import { buildHallInto, placeProps, gateOf, outerWalls, sealsOnDesk, ID, SLAB_Z, wallGroups, windowUnits, unitsAlong, UNIT_GAP, WALL_END } from './isohall.js';
+import { placeOf, FRONT_GAP, mailboxFoot } from './scene39.js';
+import { mailboxDrawn } from './mailbox.js';
 import { build39 } from './faces.js';
 import { WALL, zonesOf, wingZones } from './layout.js';
 import { RES } from './sprites.js';
 import { VS39 } from './iso.js';
 import { T, rgb } from './theme.js';
-import { SCRIBE39, ADEPT39, WATCH39, MAPS, MAGOS, MAGOS_AT, MAGOS39, MAGOS39_AT, VISTA, VISTA39, SKY } from './sprites.js';
+import { SCRIBE39, ADEPT39, WATCH39, MAPS, PROP_AT, MAGOS, MAGOS_AT, MAGOS39, MAGOS39_AT, VISTA, VISTA39, SKY } from './sprites.js';
 import { rankOf } from './ranks.js';
 import { bodyOf39 } from './actors.js';
 import * as S from './scene.js';
 import { settings } from './settings.js';
 import { vistaOn, windowInk } from './vista.js';
+import { CLOUD_S, cloudy, cloudInk } from './backwall.js';
+import { wallArt } from './wallart.js';
+import { windowsOf, cloudTag, sparkSpots, pulseSpots, beamTris } from './air3d.js';
 import { FIELD, texelOf, centreOf, seaOf, vistaEye, innerOf, inksAt, codesOf, slotsOf, boxesOf, baseOf, plinthOf, crownsOf, BASE, glowAt, SEA_GRID, seaGridOf, terrainOf, cityOf, fieldOf, landmarksOf, landBoxesOf, clearOf, skyOf, starAt, SKY_N } from './vista3d.js';
 
 const MAXL = 96; // the lights a frame sends (lp, lc: 2 x 96 vec3, under WebGL2's 224 fragment uniform vectors): a desk has two (its flame, its slate)
@@ -49,10 +57,24 @@ const SEAT_V = 14, LAP = 8, SEAT = { seat: 12, front: SEAT_V };
 // uniforms' values): by day the sun and the sky, the sky's part tinted by the world (skyT); by night the ambient (amb,
 // the world's night haze) and every light (lp, nl of them: a flame, a screen) in its own colour (lc), a figure's (fig
 // 1) light never under its ambient and fill (a floor, not an addition: a lamp-lit scribe as before, an unlit one
-// never black). kind: 0 plain, 1 glows, 2 a window pane.
+// never black). kind: 0 plain, 1 glows, 2 a window pane, past 3 a pane of sky glass with its window (air3d.js cloudTag:
+// 3 + 4 a0 + wall + 0.99 phase), a cloud's light crossing it as backwall.js drawClouds draws it: a band CLOUD_S s a
+// crossing, cloud (t, its alpha at its middle (0: none), the window art's w and h px), in cloudC, over the sky glass's
+// height winBox (z0, z1; U, V: the walls' turns, a along each wall from its left end seen from inside).
 const LIGHT = `uniform vec3 sun; uniform vec3 skyT; uniform float night; uniform vec3 amb; uniform vec3 fill; uniform float fig;
-uniform int nl; uniform vec3 lp[${MAXL}]; uniform vec3 lc[${MAXL}];
+uniform int nl; uniform vec3 lp[${MAXL}]; uniform vec3 lc[${MAXL}]; uniform vec4 cloud; uniform vec3 cloudC; uniform vec4 winBox;
+vec3 lit0(vec3 vc, vec3 vn, vec3 wp, float kind);
 vec3 lit(vec3 vc, vec3 vn, vec3 wp, float kind) {
+  vec3 c = lit0(vc, vn, wp, kind);
+  if (kind < 2.5 || cloud.y <= 0.0) return c;
+  float e = kind - 3.0, id = floor(e), ph = (e - id) / 0.99, wall = mod(id, 4.0), a0 = (id - wall) / 4.0;
+  float a = wall < 0.5 ? wp.x : wall < 1.5 ? winBox.w - wp.z : wall < 2.5 ? winBox.z - wp.x : wp.z;
+  float w = cloud.z, h = cloud.w, X = a - a0, Y = (winBox.y - wp.y) / max(1.0, winBox.y - winBox.x) * h;
+  float cx = (-0.8 + 2.6 * fract(cloud.x / ${CLOUD_S}.0 + ph)) * w, r = 0.7 * w; // backwall.js cloudAt
+  vec2 g = vec2(2.0 * r, 0.35 * h); float s = dot(vec2(X - (cx - r), Y), g) / dot(g, g);
+  return mix(c, cloudC, s > 0.0 && s < 1.0 ? cloud.y * (1.0 - abs(2.0 * s - 1.0)) : 0.0);
+}
+vec3 lit0(vec3 vc, vec3 vn, vec3 wp, float kind) {
   float d = max(dot(vn, sun), 0.0), sky = 0.5 + 0.5 * vn.y;
   vec3 day = vc * (skyT * (0.42 * sky + 0.30) + 0.55 * d);
   if (kind > 1.5) day = vc * 1.3; // a window pane, lit from outside
@@ -70,7 +92,7 @@ vec3 lit(vec3 vc, vec3 vn, vec3 wp, float kind) {
 const VS_SRC = `#version 300 es
 layout(location=0) in vec3 at; layout(location=1) in vec3 ext; layout(location=2) in float face; layout(location=3) in vec4 col;
 uniform mat4 mvp; uniform vec3 off; uniform int rot; uniform vec3 scl;
-out vec3 vc; out vec3 vn; out vec3 wp; out float kind;
+out vec3 vc; out vec3 vn; out vec3 wp; flat out float kind; // flat: a pane's window, packed (LIGHT)
 const vec3 N[6] = vec3[6](vec3(1,0,0), vec3(-1,0,0), vec3(0,1,0), vec3(0,-1,0), vec3(0,0,1), vec3(0,0,-1));
 const vec3 C[24] = vec3[24](
   vec3(1,0,0), vec3(1,1,0), vec3(1,1,1), vec3(1,0,1),   vec3(0,0,1), vec3(0,1,1), vec3(0,1,0), vec3(0,0,0),
@@ -87,7 +109,7 @@ void main() {
   gl_Position = mvp * vec4(wp, 1.0);
 }`;
 const FS_SRC = `#version 300 es
-precision highp float; in vec3 vc; in vec3 vn; in vec3 wp; in float kind; out vec4 o;
+precision highp float; in vec3 vc; in vec3 vn; in vec3 wp; flat in float kind; out vec4 o;
 ${LIGHT}
 void main() { o = vec4(lit(vc, vn, wp, kind), 1.0); }`;
 
@@ -106,6 +128,18 @@ void main() {
   }
   vec4 c = texture(tex, uv); if (c.a < 0.5) discard; // outside the hall's floor
   o = vec4(lit(c.rgb, vec3(0.0, 1.0, 0.0), wp, 0.0), 1.0);
+}`;
+// The day's beams (air3d.js beamTris): unlit, blended over the hall, no depth written. A shaft (q.y 0) in beamC at its
+// alpha, over what is behind it (source-over); its patch on the floor (1) added (lighter), fading from its middle.
+const BEAM_VS = `#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec4 q; uniform mat4 mvp; out vec4 vq;
+void main() { vq = q; gl_Position = mvp * vec4(p, 1.0); }`;
+const BEAM_FS = `#version 300 es
+precision highp float; in vec4 vq; uniform vec3 beamC; out vec4 o;
+void main() {
+  if (vq.y < 0.5) { o = vec4(beamC * vq.x, vq.x); return; }
+  float f = clamp(1.0 - length(vq.zw), 0.0, 1.0), a = vq.x * f * f;
+  o = vec4(beamC * a, 0.0);
 }`;
 // The vista (vista3d.js): two small unlit programs. VISTA: 0 the sky, a full-screen triangle, the view ray rebuilt from
 // the camera's basis (any pitch): over level sky[1] up to sky[0], the haze on its lowest 0.10 of sine elevation, under
@@ -467,9 +501,18 @@ export function roomOf(hall) {
 // ring 1 px outside the floor's quad (never under it: no z-fight), the wall's lowest rows on its faces; on the cutaway
 // sides (south, east: drawn while that wall is hidden) a parapet PARAPET px high, the wall's top rows, on the wall's
 // line, open over the gate's columns; a post POST px high at each cutaway corner (SW, SE, NE). The gate's voxels and
-// columns come with it (roomMesh cuts them out of the south wall). -> { U, V, slab, south, east, gateBuf, gate: [g0, g1], gz }
+// columns come with it (roomMesh cuts them out of the south wall). -> { U, V, slab, south, east, gateBuf, gate: [g0, g1], gz,
+// door: [d0, d1, dz] the doorway's columns and height (the only opening in the south wall), reveal: the wall between the
+// gate's back and the wall's plane (wallsOf lays it in the south wall) }
 // (the art's columns counted from u + v, offset to stay positive: the north-west ring starts at -1)
 export const SLAB = 10, PARAPET = 6, POST = 10;
+// The north wall's face where the Hall of Honours plaque hangs (art px of v): the front of its relief, a hair over it
+// (overlay.js writes the week's marks there); the wall's own face when the hall has no plaque
+export const wallFace = R => { const P = R.placed.find(p => p.name === 'HONOURS'); return (P ? P.foot.v1 + 1 : 0) + 0.05; }; // its foot's v1: its relief's last row (vox3d.js reliefOf 'board', 2 deep)
+// An open cell's name plaque (w x h, logical px) on its floor: in the cell's bottom corner on the Sanctum's side (east:
+// the cell lies west of it, so its bottom right), ROOM_NAME_IN in from both edges -> its top-left [x, y]
+export const ROOM_NAME_IN = 3;
+export const roomNameAt = ([zx, zy, zw, zh], east, w, h) => [east ? zx + zw - w - ROOM_NAME_IN : zx + ROOM_NAME_IN, zy + zh - h - ROOM_NAME_IN];
 export function edgeOf(hall) {
   const O = outerWalls(hall), U = O.U, V = O.V, Z = WALL_Z(), G = gateOf(hall), gateBuf = new VoxBuf();
   if (G.sheet) build39(gateBuf, G.sheet, G.u0, G.v0, 1);
@@ -481,8 +524,22 @@ export function edgeOf(hall) {
   const low = (b, u0, u1, v0, v1, z1) => { if (u1 <= u0 || v1 <= v0) return; const art = (i, r) => tex(i + u0 + v0 + 4096, r); b.box({ u0, u1, v0, v1, z0: 0, z1, id: ID.wall, top, front: art, side: art }); };
   low(south, 0, g0, V, V + 1, PARAPET); low(south, g1 + 1, U + 1, V, V + 1, PARAPET); low(east, U, U + 1, 0, V, PARAPET);
   for (const [b, u, v] of [[south, -1, V], [south, U, V], [east, U, -1], [east, U, V]]) low(b, u, u + 2, v, v + 2, POST);
-  return { U, V, slab, south, east, gateBuf, gate: [g0, g1], gz };
+  // the gate against the south wall: the wall open only through its doorway (its leaves' columns, up to their top), the
+  // wall brought forward from its plane to the gate's back over the gate's width (its reveal), the doorway's jambs and
+  // lintel with it, so no gap shows between the gate and the wall; never in a cell the gate fills
+  const L = G.leaves, door = L ? [G.u0 + L.rect[0], G.u0 + L.rect[0] + L.rect[2] - 1, G.sheet.fh - L.rect[1]] : [g0, g1, gz + 1];
+  // the gate's back in each of its cells (u, z) over its foot; a cell it leaves open (its arch) from its shallowest back
+  const reveal = new VoxBuf(), back = new Map();
+  for (const p of gateBuf.vox.values()) if (p.z >= GATE_FOOT) back.set(`${p.u},${p.z}`, Math.max(back.get(`${p.u},${p.z}`) ?? -1, p.v));
+  const least = back.size ? Math.min(...back.values()) : V - 1;
+  for (let u = g0; u <= g1; u++) for (let z = u >= door[0] && u <= door[1] ? door[2] : 0; z <= gz; z++) {
+    const v0 = (back.get(`${u},${z}`) ?? least) + 1, art = (i, r) => tex(i + u + v0 + 4096, Z - z - 1 + r);
+    if (v0 < V) reveal.box({ u0: u, u1: u + 1, v0, v1: V, z0: z, z1: z + 1, id: ID.wall, top, front: art, side: art });
+  }
+  for (const k of [...reveal.vox.keys()]) if (gateBuf.vox.has(k)) reveal.vox.delete(k);
+  return { U, V, slab, south, east, gateBuf, gate: [g0, g1], gz, door, reveal };
 }
+const GATE_FOOT = 8; // the gate's base and step (isohall.js GATE: 6 high) reach the wall; its back is measured above them
 // The room's walls apart (the cutaway) and dressed (task W, plan docs/superpowers/plans/2026-12-19-hall3d-walls.md): the
 // north wall's dressing as before (its windows, hangings, pipe run; the panes on their own, by the hour), and the same
 // dressing on the west, south and east walls, turned to face into the hall (west and east a quarter turn, south a half
@@ -495,7 +552,7 @@ export function edgeOf(hall) {
 // -> { U, V, rest, north, west, south, east, panes: { north, west, south, east }, feet (with the new standing props'),
 //      added: [{ wall, foot }] the standing groups placed }
 export const WALLS = ['north', 'west', 'south', 'east'];
-const NEAR = 4, END = 5, GATE_PAD = 4; // isohall.js WALL_V0 (a prop against the north wall stands there); a wall's end margin; the gate's
+const END = WALL_END, GATE_PAD = 4; // a wall's end margin (isohall.js, the 39° view's west wall's too); the gate's
 const turnsOf = (U, V) => ({ west: (u, v) => [v, V - u], east: (u, v) => [U - v, u], south: (u, v) => [U - u, V - v] });
 const rectOf = (f, t) => { const [a, b] = t(f.u0, f.v0), [c, d] = t(f.u1 - 1, f.v1 - 1); return { u0: Math.min(a, c), u1: Math.max(a, c) + 1, v0: Math.min(b, d), v1: Math.max(b, d) + 1 }; };
 const meets = (a, b) => a.u0 < b.u1 && b.u0 < a.u1 && a.v0 < b.v1 && b.v0 < a.v1;
@@ -526,7 +583,9 @@ export function wallsOf(hall, R = roomOf(hall), E = edgeOf(hall)) {
   // the south and east walls, the gate's opening (its width, its height) cut in the south one
   const south = new VoxBuf(), east = new VoxBuf();
   south.box(O.south); east.box(O.east);
-  for (const [key, p] of south.vox) if (p.u >= g0 && p.u <= g1 && p.z <= E.gz) south.vox.delete(key);
+  const [d0, d1, dz] = E.door;
+  for (const [key, p] of south.vox) if (p.u >= d0 && p.u <= d1 && p.z < dz) south.vox.delete(key);
+  for (const [key, p] of E.reveal.vox) south.vox.set(key, p);
   // the north and west walls as built: a wall's own voxels, its windows and decals; not the standing props (a shelf
   // against the wall keeps its back), but the boxes along it (the pipe, its brackets) and what hangs high on it
   const north = new VoxBuf(), west = new VoxBuf(), rest = new VoxBuf(), panes = Object.fromEntries(WALLS.map(w => [w, new VoxBuf()]));
@@ -534,14 +593,10 @@ export function wallsOf(hall, R = roomOf(hall), E = edgeOf(hall)) {
   for (const [key, p] of b.vox) (p.kind === 'pane' ? panes.north : hung(p) && p.v <= 4 && p.u > 4 ? north : hung(p) && p.u <= 4 ? west : rest).vox.set(key, p);
   rest.lights = b.lights;
   // the north wall's pieces, grouped where their columns overlap
-  const pieces = placed.filter(p => p.on === 'wall' || p.v0 <= NEAR).map(p => ({ p, u0: p.foot.u0, u1: p.foot.u1, stands: p.on !== 'wall' })).sort((a, c) => a.u0 - c.u0);
-  const groups = [];
-  for (const q of pieces) {
-    const g = groups.at(-1);
-    if (g && q.u0 < g.a1) { g.a1 = Math.max(g.a1, q.u1); g.pieces.push(q); }
-    else groups.push({ a0: q.u0, a1: q.u1, pieces: [q], hung: [], stand: [], lights: [], standLights: [] });
-    q.g = groups.at(-1);
-  }
+  // (the Hall of Honours plaque, only: the north wall's alone, behind the Magos, never copied onto the others)
+  // (isohall.js wallGroups, the 39° view's west wall's too), each with its voxels and lights
+  const groups = wallGroups(placed).map(g => ({ ...g, hung: [], stand: [], lights: [], standLights: [] })), pieces = [];
+  for (const g of groups) for (const q of g.pieces) { q.g = g; pieces.push(q); }
   const byId = new Map();
   for (const q of pieces) if (q.p.ids[0] >= ID.prop) for (const i of q.p.ids) byId.set(i, q);
   const runs = plan.surfaces.filter(s => s.kind === 'box' && (s.tex === 'pipe h' || s.tex === 'fitting h') && s.v0 <= 1), run = [];
@@ -550,39 +605,50 @@ export function wallsOf(hall, R = roomOf(hall), E = edgeOf(hall)) {
     if (p.id === ID.wall) continue;
     if (inRun(p)) { run.push(p); continue; }
     const q = p.id >= ID.prop ? byId.get(p.id) : p.id === ID.window || p.id === ID.decal ? pieces.find(q => q.p.ids[0] === p.id && p.u >= q.u0 && p.u < q.u1) : null;
-    if (q) (q.stands ? q.g.stand : q.g.hung).push(p);
+    if (q && !q.only) (q.stands ? q.g.stand : q.g.hung).push(p);
   }
   // a light goes with the piece it lies on (its foot; a hanging's relief 3 px off it), not with a prop on the floor before it
   const on = (q, l) => l[0] >= q.u0 && l[0] < q.u1 && l[2] >= q.p.foot.v0 - 1 && l[2] < q.p.foot.v1 + (q.stands ? 0 : 3);
   for (const l of b.lights) {
     const q = pieces.find(q => on(q, l));
-    if (q) (q.stands ? q.g.standLights : q.g.lights).push(l);
+    if (q && !q.only) (q.stands ? q.g.standLights : q.g.lights).push(l);
   }
   // onto the other walls
   const T4 = turnsOf(U, V), bufs = { west, south, east }, busy = busyOf(hall, R, E), added = [], allFeet = [...feet];
   const overGate = (wall, a0, a1) => wall === 'south' && U - a0 >= g0 - GATE_PAD && U - a1 + 1 <= g1 + GATE_PAD;
+  // the windows by each wall's own rhythm (the north wall's would leave a wall's ends bare: its west end is shelves and
+  // the plaque, and a wall longer or shorter than it ends elsewhere): a window with the hanging just after it (a unit),
+  // one every pitch along the wall, spread over its whole length (isohall.js windowUnits, unitsAlong: the 39° view's
+  // west wall the same); none over the gate
+  const rhythm = windowUnits(groups), units = rhythm.units;
+  const inUnit = new Set(units.flatMap(x => x.parts)), shifted = { west: [], south: [], east: [] };
   for (const wall of ['west', 'south', 'east']) {
     const t = T4[wall], buf = bufs[wall], L = wall === 'south' ? U : V;
-    const lay = p => {
-      const [u, v] = t(p.u, p.v), k = vkey(u, v, p.z), q = { ...p, u, v };
+    const lay = (p, d = 0) => {
+      const [u, v] = t(p.u + d, p.v), k = vkey(u, v, p.z), q = { ...p, u, v };
       if (p.kind === 'pane') { panes[wall].vox.set(k, q); buf.vox.delete(k); } else buf.vox.set(k, q);
     };
-    const light = l => { const [u, v] = t(l[0], l[2]); buf.lights.push([u, l[1], v, ...l.slice(3)]); };
+    const light = (l, d = 0) => { const [u, v] = t(l[0] + d, l[2]); buf.lights.push([u, l[1], v, ...l.slice(3)]); };
     for (const p of run) if (p.u >= END && p.u < L - END && !overGate(wall, p.u, p.u + 1)) lay(p);
+    const spans = [];
+    for (const { x, at, d } of unitsAlong(rhythm, L, END, (a0, a1) => overGate(wall, a0, a1))) {
+      for (const g of x.parts) { g.hung.forEach(p => lay(p, d)); g.lights.forEach(l => light(l, d)); }
+      spans.push([at - UNIT_GAP, at + x.a1 - x.a0 + UNIT_GAP]); shifted[wall].push({ a0: at, a1: at + x.a1 - x.a0, d });
+    }
     for (const g of groups) {
-      if (g.a0 < END || g.a1 > L - END || overGate(wall, g.a0, g.a1)) continue;
-      g.hung.forEach(lay); g.lights.forEach(light);
+      if (inUnit.has(g) || g.a0 < END || g.a1 > L - END || overGate(wall, g.a0, g.a1) || spans.some(([a, b]) => g.a0 < b && a < g.a1)) continue; // a window's place is its own
+      g.hung.forEach(p => lay(p)); g.lights.forEach(l => light(l));
       if (!g.stand.length) continue;
       // its foot: what it covers on the floor, turned (its voxels', a shelf's books and all)
       const S = g.pieces.filter(q => q.stands), foot = rectOf({ u0: Math.min(...g.stand.map(p => p.u)), u1: Math.max(...g.stand.map(p => p.u)) + 1, v0: Math.min(...g.stand.map(p => p.v)), v1: Math.max(...g.stand.map(p => p.v)) + 1 }, t);
       const wide = { u0: foot.u0 - 2, u1: foot.u1 + 2, v0: foot.v0 - 2, v1: foot.v1 + 2 };
       if (wide.u0 < 0 || wide.v0 < 0 || wide.u1 > U || wide.v1 > V || busy.some(x => meets(wide, x))) continue; // not free: hangings only
-      g.stand.forEach(lay); g.standLights.forEach(light);
+      g.stand.forEach(p => lay(p)); g.standLights.forEach(l => light(l));
       const f = { ...foot, z1: Math.max(...S.map(q => q.p.z1)), name: S[0].p.name };
       added.push({ wall, foot: f }); allFeet.push(f); busy.push(f);
     }
   }
-  return { U, V, rest, north, west, south, east, panes, feet: allFeet, added };
+  return { U, V, rest, north, west, south, east, panes, feet: allFeet, added, shifted };
 }
 const SUN = (s => s.map(x => x / Math.hypot(...s)))([0.45, 0.8, 0.35]); // the sun's direction (GL world, normalised)
 // The lights a frame sends: at most MAXL, the full ones (flames, the room's lamps) first, then the dim ones (screens),
@@ -674,6 +740,35 @@ export function magosVox(hall) {
   return { b: seated(f, { seat: seat.seat, lap: LAP, front: seat.front, span, back: robe, tilt: TILT }), u, v, seat };
 }
 
+// The mailbox and its archive shelf (mailbox.js mailboxDrawn: nothing while the feature is off), from their flat
+// frames, each on its 39° footprint (scene39.js mailboxFoot): the frame's silhouette pushed back the footprint's depth,
+// a row's colours on all its depth; the pillar box round (each run of a row an ellipse, as wide as the run, the
+// footprint deep), the bookcase square. Its red seal (yours waiting) a voxel proud of the pillar's front, where the flat
+// view pins it (PROP_AT.MAILBOX.seal). -> { b, u0, v0, foot }: built at the origin, its front (+v) on the foot's front
+export function mailboxVox(d) {
+  const map = MAPS[d.frame], foot = mailboxFoot(d), D = foot.v1 - foot.v0, h = map.length, b = new VoxBuf(), round = d.kind === 'mailbox';
+  map.forEach((row, r) => {
+    const z = h - 1 - r;
+    for (let c = 0; c < row.length; c++) {
+      if (row[c] === '.') continue;
+      let a = c, e = c;
+      while (a > 0 && row[a - 1] !== '.') a--;
+      while (e + 1 < row.length && row[e + 1] !== '.') e++;
+      const half = (e - a + 1) / 2, x = (c + 0.5 - (a + half)) / half, dh = round ? (D / 2) * Math.sqrt(Math.max(0, 1 - x * x)) : D / 2;
+      for (let v = Math.round(D / 2 - dh); v < Math.round(D / 2 + dh); v++) b.put(c, v, z, row[c], ID.prop, 1);
+    }
+  });
+  if (d.seal && round) {
+    const S = MAPS.COMMIT_SEAL, [sx, sy] = PROP_AT.MAILBOX.seal.map(q => Math.round(RES * q));
+    S.forEach((row, r) => { for (let c = 0; c < row.length; c++) {
+      if (row[c] === '.') continue;
+      let v = D - 1; while (v > 0 && !b.vox.has(vkey(sx + c, v, h - 1 - sy - r))) v--; // the pillar's front at that pixel
+      b.put(sx + c, v + 1, h - 1 - sy - r, row[c], ID.prop, 1);
+    } });
+  }
+  return { b, u0: foot.u0, v0: foot.v0, foot: { ...foot, z1: h } };
+}
+
 // The first view (round three, task 5: the user's choice from the camera mock): yaw YAW0, pitch PITCH0, aimed at the
 // middle of fitBox at the nearest distance (40..4000) at which its eight corners (floor to wall top) all project inside
 // 0.92 of the view. fitBox: in the rooms plan, the rooms in use (layout.js zonesOf: a room with a desk in use, not
@@ -723,7 +818,20 @@ export function makeHall3D(canvas) {
   }
   gl.linkProgram(fprog);
   if (!gl.getProgramParameter(fprog, gl.LINK_STATUS)) throw new Error(`hall3d floor: ${gl.getProgramInfoLog(fprog)}`);
-  const LU = ['sun', 'skyT', 'night', 'amb', 'fill', 'fig', 'nl', 'lp', 'lc']; // LIGHT's uniforms, in both programs
+  const bprog = gl.createProgram(); // the beams (BEAM_VS), their triangles made each frame by day
+  for (const [t, s] of [[gl.VERTEX_SHADER, BEAM_VS], [gl.FRAGMENT_SHADER, BEAM_FS]]) {
+    const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(`hall3d beams: ${gl.getShaderInfoLog(sh)}`);
+    gl.attachShader(bprog, sh);
+  }
+  gl.linkProgram(bprog);
+  if (!gl.getProgramParameter(bprog, gl.LINK_STATUS)) throw new Error(`hall3d beams: ${gl.getProgramInfoLog(bprog)}`);
+  const bu = { mvp: gl.getUniformLocation(bprog, 'mvp'), beamC: gl.getUniformLocation(bprog, 'beamC') };
+  const bvao = gl.createVertexArray(), bbuf = gl.createBuffer();
+  gl.bindVertexArray(bvao); gl.bindBuffer(gl.ARRAY_BUFFER, bbuf);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12); gl.bindVertexArray(null);
+  const LU = ['sun', 'skyT', 'night', 'amb', 'fill', 'fig', 'nl', 'lp', 'lc', 'cloud', 'cloudC', 'winBox']; // LIGHT's uniforms, in both programs
   const fu = Object.fromEntries(['lift', 'plates', 'mvp', 'size', ...LU].map(n => [n, gl.getUniformLocation(fprog, n)]));
   const fvao = gl.createVertexArray(), fbuf = gl.createBuffer(), ftex = gl.createTexture(), ptex = gl.createTexture();
   gl.bindVertexArray(fvao); gl.bindBuffer(gl.ARRAY_BUFFER, fbuf);
@@ -763,13 +871,13 @@ export function makeHall3D(canvas) {
     const pc = document.createElement('canvas'); pc.width = W; pc.height = H;
     const q = pc.getContext('2d'); q.setTransform(K, 0, 0, K, 0, -WALL * K);
     const plate = getComputedStyle(document.documentElement).getPropertyValue('--plaque').trim() || '#1a1410';
-    for (const p of P) if (p.room) { // an open cell's name (overlay.js): a plaque half a size up, centred along its top
-      const [zx, zy, zw] = p.at, text = p.text.toUpperCase(), ink = p.color ?? '#8a8f98';
+    for (const p of P) if (p.room) { // an open cell's name (overlay.js): a plaque half a size up, in its bottom inner corner
+      const zw = p.at[2], text = p.text.toUpperCase(), ink = p.color ?? '#8a8f98';
       q.save(); q.textBaseline = 'top'; q.letterSpacing = '1px';
       let sz = 6; q.font = `${sz}px VT323`;
       while (sz > 4 && q.measureText(text).width + 8 > zw - 6) { sz -= 0.5; q.font = `${sz}px VT323`; }
       const w = q.measureText(text).width + 8, h = sz + 3;
-      q.translate(zx + (zw - w) / 2, zy - 2); // over its edge, a tab into the lane above (no wall there now): the band over its first rugs (scene.js ZONE_RUG_TOP) stays clear
+      q.translate(...roomNameAt(p.at, p.east, w, h));
       if (p.dim) q.globalAlpha = 0.45;
       q.fillStyle = plate; q.fillRect(0, 0, w, h);
       q.strokeStyle = ink; q.lineWidth = 1; q.strokeRect(0.5, 0.5, w - 1, h - 1);
@@ -826,10 +934,12 @@ export function makeHall3D(canvas) {
     drop(room);
     for (const m of room ? [...WALLS.map(w => room[w]), ...WALLS.map(w => room.panes[w]), room.slab, room.southLow, room.eastLow] : []) drop(m);
     const R = roomOf(hall), E = edgeOf(hall), W = wallsOf(hall, R, E), plain = colourOf(T.px), up = b => upload(meshOf([{ b }], plain));
+    const { win } = wallArt(), windows = cloudTag(windowsOf(W.panes, W.U, W.V), win[0].length); // before the panes are meshed (panesOf)
     // the walls apart (the cutaway), each with what it carries; the panes on their own (by the hour, panesOf)
     room = { ...up(W.rest), ...Object.fromEntries(WALLS.map(w => [w, up(W[w])])), U: W.U, V: W.V,
       slab: up(E.slab), southLow: up(E.south), eastLow: up(E.east),
-      paneBufs: W.panes, panes: {}, day: null, feet: W.feet, floor: paintFloors(R.b.floors, 2 * hall.w, 2 * (hall.h - WALL), T.px) };
+      paneBufs: W.panes, panes: {}, day: null, feet: W.feet, face: wallFace(R), floor: paintFloors(R.b.floors, 2 * hall.w, 2 * (hall.h - WALL), T.px),
+      windows, fires: R.b.fires, win: [win[0].length, win.length] }; // the room's air (air3d.js)
     roomKey = k;
     return panesOf(room, day);
   }
@@ -853,6 +963,13 @@ export function makeHall3D(canvas) {
       furn.set(kind, m = upload(meshOf([{ b }], colourOf(T.px))));
     }
     return m;
+  }
+  // the mailbox and its shelf, a mesh a frame (and seal), as drawn now (mailboxVox)
+  const mails = new Map();
+  function mailMesh(d) {
+    const k = `${T.id}:${d.frame}:${d.kind}:${+!!d.seal}`;
+    if (!mails.has(k)) { const M = mailboxVox(d); mails.set(k, upload(meshOf([{ b: M.b }], colourOf(T.px)))); }
+    return mails.get(k);
   }
   // the custom rooms' and the break-out room's fences, one mesh a zone (its colour), rebuilt when the zones change
   let fenceKey = '', fenceMeshes = [];
@@ -906,6 +1023,22 @@ export function makeHall3D(canvas) {
     for (const L of runs) cableInto(b, L.segs.map(([a, c]) => [uv(a), uv(c)]), uv(L.segs.at(-1)[1]), art);
     return linksM = upload(meshOf([{ b }], colourOf(T.px)));
   }
+  // a spark (air3d.js sparkSpots): one glowing voxel in the flame's ink; a floor channel's pulse: a glowing disc on the
+  // floor in the channel light's green (ambience.js flowLights), scaled by the pulse's size; flowTint its light's colour
+  let sparkM = null, flowM = null; // dropped with the theme (newTheme)
+  const flowHex = () => '#' + T.light.green.match(/[\d.]+/g).slice(0, 3).map(x => (+x).toString(16).padStart(2, '0')).join('');
+  const flowTint = () => rgb(flowHex()).map(x => x / 255);
+  function sparkMesh() {
+    if (sparkM) return sparkM;
+    const b = new VoxBuf(); b.put(0, 0, 0, 'F', 0, 1, true);
+    return sparkM = upload(meshOf([{ b }], colourOf({ F: T.ink.flame })));
+  }
+  function flowMesh() {
+    if (flowM) return flowM;
+    const b = new VoxBuf();
+    for (let u = -6; u <= 6; u++) for (let v = -6; v <= 6; v++) if (u * u + v * v <= 36) b.put(u, v, 0, 'G', 0, 1, true);
+    return flowM = upload(meshOf([{ b }], colourOf({ G: flowHex() })));
+  }
   // the links' pulse: a phosphor bead 4 art px wide, its glint on top (scene.js drawLinks' 2 and 1 logical px)
   let pulseM = null;
   function pulseMesh() {
@@ -934,6 +1067,7 @@ export function makeHall3D(canvas) {
     if (theme === T.id) return;
     theme = T.id; roomKey = ''; fenceKey = ''; magosKey = '';
     drop(pulseM); pulseM = null; linksKey = '';
+    drop(sparkM); drop(flowM); sparkM = flowM = null;
     for (const m of furn.values()) drop(m);
     for (const m of figs.values()) drop(m);
     furn = new Map(); figs = new Map();
@@ -1017,10 +1151,11 @@ export function makeHall3D(canvas) {
     // a wall in sight (the camera on the hall's side of it) with its dressing, glass and lights; a wall cut away: its
     // parapet and posts (edgeOf)
     const wall = w => { put(r[w], 0, 0, 0); put(r.panes[w], 0, 0, 0); lit(r[w], 0, 0); };
-    if (ez > 0) wall('north');
-    if (ex > 0) wall('west');
-    if (ez < r.V) wall('south'); else put(r.southLow, 0, 0, 0);
-    if (ex < r.U) wall('east'); else put(r.eastLow, 0, 0, 0);
+    const sight = { north: ez > 0, west: ex > 0, south: ez < r.V, east: ex < r.U };
+    if (sight.north) wall('north');
+    if (sight.west) wall('west');
+    if (sight.south) wall('south'); else put(r.southLow, 0, 0, 0);
+    if (sight.east) wall('east'); else put(r.eastLow, 0, 0, 0);
     put(r.slab, 0, 0, 0);
     for (const m of fencesOf(view)) put(m, 0, 0, 0);
     const desks = new Map(), feet = [...r.feet]; // feet: what a figure must not stand in (standOff)
@@ -1038,8 +1173,18 @@ export function makeHall3D(canvas) {
       const hit = L.busy && S.pulseAt(L.segs, now);
       if (hit) put(pulseMesh(), Math.round(2 * hit[0]), 2, Math.round(2 * (hit[1] - WALL)));
     }
+    // the room's air (air3d.js; app.js view.live: the Liveliness setting's amount k, the floor's flow, the time in s):
+    // the sparks over the braziers, the pulses along the open plan's channels (a light too, by night)
+    const live = view.live ?? { k: 0, flow: 0, t: now / 1000 };
+    for (const [u, z, v] of sparkSpots(r.fires, live.t, live.k)) put(sparkMesh(), u, z, v);
+    for (const p of pulseSpots(hall, live.flow, live.k)) {
+      put(flowMesh(), Math.round(p.u), 0, Math.round(p.v), 0, [p.s, 1, p.s]);
+      lights.push(p.u, 3, p.v); tints.push(...flowTint().map(x => 0.6 * p.s * x)); dims.push(true);
+    }
     const mg = magosMesh(hall);
     if (mg) put(mg, mg.u, 0, mg.v, 0, ONE, 1);
+    const mail = mailboxDrawn(hall).map(d => ({ d, foot: mailboxFoot(d), h: MAPS[d.frame].length })); // the mailbox, its shelf (mailboxVox)
+    for (const { d, foot } of mail) { put(mailMesh(d), foot.u0, 0, foot.v0); feet.push(foot); }
     const spots = [];
     for (const a of actors.values()) {
       if (a.leaving) continue;
@@ -1067,11 +1212,14 @@ export function makeHall3D(canvas) {
 
     gl.useProgram(prog);
     const mvp = viewOf(cam.dist, W / H);
-    last = { mvp, W, H, spots };
+    last = { mvp, W, H, spots, north: ez > 0, mail };
     gl.uniformMatrix4fv(u.mvp, false, mvp);
     const { n, lp, lc } = sendLights(lights, tints, dims), L = hallLight();
+    const C = live.k && cloudy() ? cloudInk(day, live.k) : null, w0 = r.windows[0]; // the clouds over the sky glass (LIGHT)
     const light = U => {
       gl.uniform3fv(U.sun, L.sun); gl.uniform3fv(U.skyT, L.skyT); gl.uniform3fv(U.amb, L.amb); gl.uniform3fv(U.fill, L.fill);
+      gl.uniform4f(U.cloud, live.t, C ? C.a : 0, r.win[0], r.win[1]); gl.uniform3fv(U.cloudC, C ? rgb(C.mid).map(x => x / 255) : [0, 0, 0]);
+      gl.uniform4f(U.winBox, w0?.z0 ?? 0, w0?.z1 ?? 1, r.U, r.V);
       gl.uniform1f(U.night, night); gl.uniform1f(U.fig, 0); gl.uniform1i(U.nl, n); if (n) { gl.uniform3fv(U.lp, lp); gl.uniform3fv(U.lc, lc); }
     };
     light(u);
@@ -1089,6 +1237,17 @@ export function makeHall3D(canvas) {
     gl.uniform1f(fu.lift, 0); gl.uniform1i(fu.plates, 0); gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.uniform1f(fu.lift, 1); gl.uniform1i(fu.plates, 1); gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.bindVertexArray(null);
+    if (day) beams(beamTris(r.windows, r.U, r.V, live.t, live.k, w => sight[w]), mvp);
+  }
+  // the day's beams over the hall (BEAM_VS): depth tested, none written, blended
+  function beams(tris, mvp) {
+    if (!tris.length) return;
+    gl.useProgram(bprog); gl.uniformMatrix4fv(bu.mvp, false, mvp);
+    gl.uniform3fv(bu.beamC, T.light.beam.split(',').map(x => x / 255));
+    gl.bindVertexArray(bvao); gl.bindBuffer(gl.ARRAY_BUFFER, bbuf); gl.bufferData(gl.ARRAY_BUFFER, tris, gl.DYNAMIC_DRAW);
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); // the canvas's alpha kept (opaque)
+    gl.drawArrays(gl.TRIANGLES, 0, tris.length / 7);
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
   }
   // A floor point (logical x, y) raised by up logical px (a figure's: FIG x the art's) -> CSS px in the canvas, or null
   // behind the camera.
@@ -1096,6 +1255,27 @@ export function makeHall3D(canvas) {
     if (!last) return null;
     const { mvp, W, H } = last, k = canvas.clientWidth / Math.max(1, W), [cx, cy, w] = clip(mvp, 2 * x, 2 * up * FIG, 2 * (y - WALL));
     return w > 0 ? [(cx + 1) / 2 * W * k, (1 - cy) / 2 * H * k] : null;
+  }
+  // A point of the north wall (flat x, y: WALL at its foot) on the face its plaque hangs at (wallFace) -> CSS px in the
+  // canvas, or null while that wall is cut away (the camera behind it) or the point behind the camera
+  function projectWall(x, y) {
+    if (!last?.north || !room) return null;
+    const { mvp, W, H } = last, k = canvas.clientWidth / Math.max(1, W), [cx, cy, w] = clip(mvp, 2 * x, 2 * (WALL - y), room.face);
+    return w > 0 ? [(cx + 1) / 2 * W * k, (1 - cy) / 2 * H * k] : null;
+  }
+  // A screen point (CSS px in the canvas) on the mailbox or its shelf -> its panel tab (mailbox.js mailboxDrawn), or null:
+  // the screen box of its box's eight corners, the nearest to the camera winning
+  function mailAt(px, py) {
+    if (!last?.mail?.length) return null;
+    const { mvp, W, H } = last, k = canvas.clientWidth / Math.max(1, W);
+    let best = null;
+    for (const { d, foot: f, h } of last.mail) {
+      const P = [f.u0, f.u1].flatMap(u => [f.v0, f.v1].flatMap(v => [0, h].map(z => clip(mvp, u, z, v))));
+      if (P.some(q => q[2] <= 0)) continue;
+      const X = P.map(q => (q[0] + 1) / 2 * W * k), Y = P.map(q => (1 - q[1]) / 2 * H * k), w = Math.min(...P.map(q => q[2]));
+      if (px >= Math.min(...X) && px <= Math.max(...X) && py >= Math.min(...Y) && py <= Math.max(...Y) && (!best || w < best.w)) best = { tab: d.tab, w };
+    }
+    return best?.tab ?? null;
   }
   // A screen point (CSS px in the canvas) on an actor: each actor a column from its feet to its head (FIG x its frame),
   // tested on screen, the nearest to the camera winning.
@@ -1112,5 +1292,5 @@ export function makeHall3D(canvas) {
     return best?.a ?? null;
   }
   // moving: the camera turned, panned or zoomed in the last 300 ms, or a press is held
-  return { draw, actorAt, project, dragged: () => moved, dragging: () => !!drag, moving: () => !!drag || performance.now() - stirred < 300, gl };
+  return { draw, actorAt, mailAt, project, projectWall, dragged: () => moved, dragging: () => !!drag, moving: () => !!drag || performance.now() - stirred < 300, gl };
 }

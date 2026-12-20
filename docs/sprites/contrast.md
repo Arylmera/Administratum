@@ -169,7 +169,7 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="scroll_held"></a>`SCROLL_HELD` | 14×7 | The finished scroll a scribe raises when a long turn is done. Source: `ui/art/petitions.png`, drawn by actors.js | <img src="contrast/SCROLL_HELD.png" height="56"> |
 | <a id="brazier"></a>`BRAZIER` | 10×13 | Brazier at the gate and in the Sanctum; compaction burns here. Source: `ui/art/fire.png`, drawn by props.js, scene.js, scene39.js | <img src="contrast/BRAZIER.png" height="104"> |
 | <a id="candles"></a>`CANDLES` | 12×9 | Candle cluster. Source: `ui/art/fire.png`, drawn by props.js | <img src="contrast/CANDLES.png" height="72"> |
-| <a id="commit_seal"></a>`COMMIT_SEAL` | 4×7.5 | Purity seal hung on the desk for each commit (up to 3). Source: `ui/art/commits.png`, drawn by scene.js, scene39.js | <img src="contrast/COMMIT_SEAL.png" height="60"> |
+| <a id="commit_seal"></a>`COMMIT_SEAL` | 4×7.5 | Purity seal hung on the desk for each commit (up to 3). Source: `ui/art/commits.png`, drawn by hall3d.js, scene.js, scene39.js | <img src="contrast/COMMIT_SEAL.png" height="60"> |
 | <a id="commit_tag"></a>`COMMIT_TAG` | 4×7.5 | The seal's strips before the wax lands. Source: `ui/art/commits.png`, drawn by scene.js | <img src="contrast/COMMIT_TAG.png" height="60"> |
 | <a id="commit_stamp"></a>`COMMIT_STAMP` | 4×6 | The stamp that seals a commit. Source: `ui/art/commits.png`, drawn by scene.js | <img src="contrast/COMMIT_STAMP.png" height="48"> |
 | <a id="breakout_floor"></a>`BREAKOUT_FLOOR` | 8×8 | Break-out room floor tile (temp-folder sessions). Source: `ui/art/contrast/breakout.png`, drawn by scene.js | <img src="contrast/BREAKOUT_FLOOR.png" height="64"> |
@@ -189,7 +189,7 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="candles-fire"></a>`CANDLES.fire` | 12×9.5 | CANDLES: the flame licking, 4 frames (still, CANDLES_FIRE_1 over it, still, CANDLES_FIRE_2). Source: `ui/art/fire.png` | <img src="contrast/CANDLES.fire.png" height="76"> |
 | <a id="doze_z"></a>`DOZE_Z` | 3.5×3.5 | The Z drifting up over a dozing scribe (on the bench, or idle at the desk), drawn twice, fading. Source: `ui/art/refectorium.png`, drawn by actors.js | <img src="contrast/DOZE_Z.png" height="28"> |
 | <a id="shell_cog"></a>`SHELL_COG` | 6×6 | Cog turning on a desk corner while a background shell runs, 16 frames a revolution (~3 s). Source: `ui/art/workstations.png`, drawn by (not referenced by name) | <img src="contrast/SHELL_COG.png" height="48"> |
-| <a id="honours"></a>`HONOURS` | 36×48 | Hall of Honours plaque in the scriptorium's first back-wall alcove (a wide hall): the week's four marks are written over it. Source: `ui/art/honours.png`, drawn by props.js | <img src="contrast/HONOURS.png" height="160"> |
+| <a id="honours"></a>`HONOURS` | 36×48 | Hall of Honours plaque in the scriptorium's first back-wall alcove (a wide hall): the week's four marks are written over it. Source: `ui/art/honours.png`, drawn by hall3d.js, isohall.js, props.js | <img src="contrast/HONOURS.png" height="160"> |
 | <a id="roomcog"></a>`ROOMCOG` | 16×12 | Room computer (rooms plan), one a room on its first computer spot: lit while one of its shells or adepts runs code there. Source: `ui/art/contrast/roomcog.png`, drawn by scene.js, scene39.js | <img src="contrast/ROOMCOG.png" height="96"> |
 | <a id="roomcog-off"></a>`ROOMCOG.off` | 16×12 | Room computer, unlit: nobody runs code in that room. Source: `ui/art/contrast/roomcog.png` | <img src="contrast/ROOMCOG.off.png" height="96"> |
 

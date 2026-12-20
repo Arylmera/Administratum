@@ -286,6 +286,9 @@ const frame = (make, n = 1) => {
 };
 const { makeHall3D } = await import('./hall3d.js');
 const programs = log => log.filter(l => l.startsWith('createProgram')).length;
+// a log without the day's beams' pass (hall3d.js beams: blended, no depth written, after the hall; air3d.test.mjs A5)
+const BEAMS = 'blendFuncSeparate ONE ONE_MINUS_SRC_ALPHA ZERO ONE';
+const noBeams = log => { const out = []; let on = false; log.forEach((l, i) => { if (l === 'enable BLEND' && log[i + 1] === BEAMS) on = true; if (!on) out.push(l); else if (l === 'disable BLEND') on = false; }); return out; };
 
 // G1: Plates, and a theme with no vista under Vista: today's draw path, call for call
 {
@@ -297,8 +300,8 @@ const programs = log => log.filter(l => l.startsWith('createProgram')).length;
       const next = log.indexOf('enable DEPTH_TEST', i);
       assert.deepEqual(log.slice(i + 1, next), [`clearColor ${bg.join(' ')} 1`, `clear ${0x4000 | 0x100}`], `${why}: between the viewport and the hall, the clear colour and the clear alone`);
     }
-    assert.equal(programs(log), 2, `${why}: the voxels' and the floor's programs, no vista one`);
-    for (const bad of ['depthMask', 'disable DEPTH_TEST', 'activeTexture TEXTURE2', 'activeTexture TEXTURE3']) assert.ok(!log.some(l => l.startsWith(bad)), `${why}: no ${bad}`);
+    assert.equal(programs(log), 3, `${why}: the voxels', the floor's and the beams' programs (air3d.js), no vista one`);
+    for (const bad of ['depthMask', 'disable DEPTH_TEST', 'activeTexture TEXTURE2', 'activeTexture TEXTURE3']) assert.ok(!noBeams(log).some(l => l.startsWith(bad)), `${why}: no ${bad}`);
   };
   settings.backdrop = 'plates';
   today(frame(makeHall3D, 2), 'Plates');
@@ -320,7 +323,7 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
 {
   settings.backdrop = 'vista';
   const log = frame(makeHall3D, 3);
-  assert.equal(programs(log), 4, 'two programs for the vista (sky and boxes), made once over three frames');
+  assert.equal(programs(log), 5, 'two programs for the vista (sky and boxes), made once over three frames (and the hall: voxels, floor, beams)');
   const { part, end } = vistaOf(log);
   assert.ok(end > 0, 'the depth cleared after the vista');
   const hall = log.findIndex((l, i) => i > end && l.startsWith('drawArraysInstanced'));
@@ -431,12 +434,12 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
   settings.backdrop = 'vista';
   const log = [], c = canvas3d(log), h = makeHall3D(c), v = { hall, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] };
   let links = 0;
-  const real = c.gl, gl = new Proxy({}, { get: (o, k) => (k === 'getProgramParameter' ? () => ++links <= 2 : real[k]) });
+  const real = c.gl, gl = new Proxy({}, { get: (o, k) => (k === 'getProgramParameter' ? () => ++links <= 3 : real[k]) }); // the hall's three link (voxels, floor, beams), the vista's fail
   const h2 = makeHall3D({ ...c, getContext: () => gl });
   const warn = console.warn; console.warn = () => {};
   h2.draw(v, new Map(), 1); log.length = 0; h2.draw(v, new Map(), 2);
   console.warn = warn;
-  assert.ok(log.some(l => l.startsWith('clearColor')) && !log.some(l => l === 'depthMask false'), 'the vista failed: the clear colour');
+  assert.ok(log.some(l => l.startsWith('clearColor')) && !noBeams(log).some(l => l === 'depthMask false'), 'the vista failed: the clear colour');
   assert.equal(log.filter(l => l.startsWith('createProgram')).length, 0, 'never tried again each frame');
   void h;
 }

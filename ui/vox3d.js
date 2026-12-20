@@ -23,7 +23,7 @@ export const DEPTH = 0.7; // a body's depth over its 39° profile's width (the p
 export const vkey = (u, v, z) => ((u + 4096) * 2048 + (z + 1024)) * 16384 + (v + 8192);
 
 export class VoxBuf {
-  constructor() { this.vox = new Map(); this.lights = []; this.VS = VS39; this.VX = VS39 / 2; }
+  constructor() { this.vox = new Map(); this.lights = []; this.fires = []; this.VS = VS39; this.VX = VS39 / 2; } // fires: a brazier's (air3d.js sparks)
   // kind: true for a flame, 'pane' for a window's glass; id: the builder's (isohall.js ID: the windows' glass recolours)
   put(u, v, z, c, id = 0, face = 1, kind = false) {
     if (c == null || c === '.') return;
@@ -54,6 +54,7 @@ export class VoxBuf {
     const glows = name === undefined || LIT.test(name);
     puff(this, map, u - (map[0].length >> 1), v, z, 2, id, glows);
     if (glows) this.lights.push([u, z + map.length * 0.7, v, map]); // the light in its own pixels' colour (meshOf)
+    if (name === 'fire') this.fires.push([u, z + map.length * 0.7, v]); // a brazier's fire part (faces.json)
   }
   outline() {}
 }
@@ -367,7 +368,7 @@ export function meshOf(bufs, colourOf) {
   const cols = [], colIx = new Map(), byChar = new Map(), grid = new Map(), lights = [], tints = [], dims = [];
   for (const { b, ox = 0, oy = 0, oz = 0 } of bufs) {
     for (const p of b.vox.values()) {
-      const kind = p.kind === 'pane' ? 2 : p.kind ? 1 : 0, chk = `${kind}${p.c}`;
+      const kind = p.kind === 'pane' ? 2 + (p.cloud ?? 0) : p.kind ? 1 : 0, chk = `${kind}${p.c}`; // cloud: its window's (air3d.js cloudTag)
       let i = byChar.get(chk);
       if (i === undefined) {
         const c = colourOf(p);

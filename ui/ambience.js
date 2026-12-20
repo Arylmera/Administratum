@@ -13,7 +13,7 @@ export const AMOUNT = { off: 0, subtle: 0.5, full: 1 };
 // A pulse on each floor channel under a slot row (scene.js drawStatic, staticLights): lights for drawLighting. flow: px
 // run so far (mood.js, so a change of pace never jumps); every other channel runs west. Faded at the walls, where it
 // wraps round. The rooms plan has no channel, the strip no floor.
-const PULSE_R = 10, FADE = 24;
+export const PULSE_R = 10, FADE = 24; // air3d.js too
 export function flowLights(hall, flow, k) {
   if (!k || hall.strip || hall.sanct) return [];
   if (hall.wx) return flowLights(hall.base, flow, k).map(l => ({ ...l, x: l.x + hall.wx }));
@@ -35,7 +35,7 @@ export const sparks = (id, t, n) => Array.from({ length: n }, (_, i) => {
 
 // A brazier's light (scene.js staticLights): a big flickering one, not a desk candle (its own h), nor a burning pile.
 export const isFire = l => !!l.flicker && l.r >= 26 && l.r <= 30 && l.h == null;
-const SPARK_N = 5, RISE = 26;
+export const SPARK_N = 5, RISE = 26; // sparks a fire, their rise (flat px): air3d.js too
 
 // lights: the frame's (flat coords); k: AMOUNT. g in scene coords, after the lighting.
 export function drawAmbience(g, { lights, t, k }) {

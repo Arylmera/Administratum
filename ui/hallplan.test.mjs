@@ -2,11 +2,11 @@
 // space, untouched (every other test runs in it), or 'rooms', the rooms round the Sanctum (the mirror hall): its
 // geometry, places, walks, props, and the behaviour that goes with it (a shell at the room's computer, a nap at the desk).
 import assert from 'node:assert/strict';
-import { layoutDepartments, planLayout, zonesOf, mirrorPlaces, SANCT_W, MIN_H, MAX_W, MAX_BAYS, SLOT_H, COMPUTER_W, HORS_COLOR, hallOf, route, WALL, WALL_DY, SCENE, roomOf } from './layout.js';
+import { layoutDepartments, planLayout, zonesOf, mirrorPlaces, ROOM_NAME_BAND, SANCT_W, MIN_H, MAX_W, MAX_BAYS, SLOT_H, COMPUTER_W, HORS_COLOR, hallOf, route, WALL, WALL_DY, SCENE, roomOf } from './layout.js';
 import { hallPlan, setHallPlan } from './hallplan.js';
 import { propsOf } from './scene.js';
 import { MAPS, RES } from './sprites.js';
-import { Cast, asleep } from './actors.js';
+import { Cast, asleep, SEP } from './actors.js';
 import { stripOf } from './strip.js';
 import { settings, questions } from './settings.js';
 import { t, setTheme } from './theme.js';
@@ -79,7 +79,10 @@ for (const S of [SCENE, { w: 700, h: 500 }, { w: MAX_W, h: SCENE.h }, { w: 960, 
       for (const W of Zs) if (W !== Z) assert.ok(!overlap(Z, W), `${tag}: ${Z.id} and ${W.id} overlap`);
       for (const b of P.blocks.filter(b => (b.room ?? 'hors') === Z.id && !b.temp)) assert.ok(inside(b, Z), `${tag}: ${b.name} inside ${Z.id}`);
       const C = P.computers.get(Z.id), left = Z.x < H.entry.x;
-      assert.equal(C?.length, 3, `${tag}: ${Z.id} has its computer`);
+      assert.ok(C?.length >= 3, `${tag}: ${Z.id} has its computer`);
+      assert.ok(C.every((c, k) => !k || (c.x === C[0].x && c.y === C[k - 1].y + 14)), `${tag}: ${Z.id} its queue a line under it, 14 px apart`);
+      const foot = Z.y + Z.h - ROOM_NAME_BAND; // the room's name lies under it (3D)
+      assert.ok(C.length === 3 || (C.at(-1).y <= foot && C.at(-1).y + 14 > foot), `${tag}: ${Z.id} its queue down to its name's band, never into it (${C.at(-1).y}, ${foot})`);
       // the room computer's art (scene.js computerAt: 16 x 12 over its first spot, foot 1 px above it) inside the room, 2 px in
       const cog = { x: C[0].x - 8, y: C[0].y - 13, w: 16, h: 12 };
       assert.ok(cog.x >= Z.x + 1 && cog.x + cog.w <= Z.x + Z.w - 1 && cog.y >= Z.y + 2, `${tag}: ${Z.id} computer art inside its room`);
@@ -219,6 +222,67 @@ assert.deepEqual([dest('h-0').x, dest('h-0').y, dest('h-0').pose], [P.seats.get(
 // a Hors zones shell goes to Hors zones' computer
 c.sync(roster.map(s => (s.id === 'h-0' ? { ...s, status: 'shell' } : s)), P.seats, () => '#fff', P.consoleSeats, P.blocks, H, P.computers);
 assert.deepEqual([dest('h-0').x, dest('h-0').y], [P.computers.get('hors')[0].x, P.computers.get('hors')[0].y]);
+// six shells of one room: each on its own spot of the room's line (the computer, then its queue), none on another
+{
+  const six = [{ name: 'Ad', color: '#fff', ids: ids('Ad', 6), room: 'rA' }], P6 = planLayout(null, six, 0, {}, SCENE, layoutDepartments, [R[0]]), c6 = new Cast();
+  const C = P6.computers.get('rA');
+  assert.ok(C.length >= 6, `a tall room's line holds six (${C.length})`);
+  c6.sync(ids('Ad', 6).map(id => sess(id, 'Ad', 'shell')), P6.seats, () => '#fff', P6.consoleSeats, P6.blocks, hallOf(P6.bays), P6.computers);
+  const at = ids('Ad', 6).map(id => c6.actors.get(id).target).map(d => `${d.x},${d.y}`);
+  assert.equal(new Set(at).size, 6, `six shells, six spots (${at.join(' ')})`);
+  assert.deepEqual(at, C.slice(0, 6).map(q => `${q.x},${q.y}`), "in the line's order");
+}
+// the rooms plan's rows: a department's plaque (its block's bottom 11 px, overlay.js) lies under its seated scribes, never over them
+{
+  const many = [{ name: 'Ad', color: '#fff', ids: ids('Ad', 9), room: 'rA' }, { name: 'h', color: '#fff', ids: ids('h', 6) }];
+  const P9 = planLayout(null, many, 0, {}, SCENE, layoutDepartments, [R[0]]);
+  for (const b of P9.blocks.filter(b => !b.empty)) for (const [id, s] of P9.seats) {
+    if (s.x < b.x || s.x > b.x + b.w || s.y < b.y || s.y > b.y + b.h) continue;
+    const row = Math.floor((s.y - b.y) / P9.blocks[0].rowH);
+    if (row === Math.floor((b.h - 1) / P9.blocks[0].rowH)) assert.ok(s.y <= b.y + b.h - 11, `${b.name}: ${id} seated over its plaque (${s.y} > ${b.y + b.h - 11})`);
+  }
+}
+// walkers side by side, never inside one another (actors.js spread): two set off from one spot on one way
+{
+  const w = new Cast();
+  w.hall = hallOf(0);
+  const end = { a: 156, b: 164 }, way = id => [{ x: 160, y: 200 }, { x: 160, y: 130 }, { x: end[id], y: 120 }]; // one way, two desks
+  for (const id of ['a', 'b']) w.actors.set(id, { id, x: 60, y: 200, path: way(id), target: { x: end[id], y: 120, pose: 'desk' }, destKey: '', dir: 'right', t: 0, pose: 'walk', leaving: false });
+  const A = w.actors.get('a'), B = w.actors.get('b');
+  let near = Infinity, frames = 0;
+  for (let k = 0; k < 400 && (A.path.length || B.path.length); k++) {
+    w.update(1 / 60); frames++;
+    if (A.path.length && B.path.length && k > 30) near = Math.min(near, Math.hypot(A.x - B.x, A.y - B.y));
+  }
+  assert.ok(near >= SEP - 1.5, `two walkers on one way keep about SEP apart once under way, a corner too (${near.toFixed(2)})`);
+  assert.deepEqual([A.x, A.y, B.x, B.y], [156, 120, 164, 120], 'each still ends on its own spot');
+  assert.ok(frames < 400, 'and both get there');
+}
+// six walkers leaving one spot together: apart once under way, none twitching back and forth; none pushed in the strip
+{
+  const w = new Cast();
+  w.hall = hallOf(0);
+  const ids6 = ['a', 'b', 'c', 'd', 'e', 'f'], end = id => 130 + 8 * ids6.indexOf(id);
+  for (const id of ids6) w.actors.set(id, { id, x: 60, y: 200, path: [{ x: 160, y: 200 }, { x: 160, y: 130 }, { x: end(id), y: 120 }], target: { x: end(id), y: 120, pose: 'desk' }, destKey: '', dir: 'right', t: 0, pose: 'walk', leaving: false });
+  const all = () => ids6.map(id => w.actors.get(id));
+  let near = Infinity, corner = Infinity, turns = 0;
+  const prev = new Map();
+  for (let k = 0; k < 120; k++) {
+    w.update(1 / 60);
+    const A = all(), straight = (k >= 20 && k <= 45) || k >= 100; // along a leg; nearing, rounding and leaving the corner (k 46..99) apart
+    if (k >= 20) for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) { const d = Math.hypot(A[i].x - A[j].x, A[i].y - A[j].y); if (straight) near = Math.min(near, d); else corner = Math.min(corner, d); }
+    // twitching: a walker's sideways step (y on the east leg, x on the north one) changing direction from one frame to the next
+    for (const a of A) { const q = k <= 45 ? a.y : a.x, p = prev.get(a.id), d = p ? q - p.q : 0; if (straight && p && d * p.d < -1e-9 && Math.abs(d) > 0.05) turns++; prev.set(a.id, { q, d }); }
+  }
+  assert.ok(near >= SEP - 1.5, `six walkers along a leg keep apart (${near.toFixed(2)})`);
+  assert.ok(corner >= 3, `and round a corner never more than half inside one another (${corner.toFixed(2)})`);
+  assert.ok(turns <= 6, `and walk on without twitching (${turns} reversals)`);
+  const st = new Cast();
+  st.hall = stripOf(800);
+  for (const id of ['a', 'b']) st.actors.set(id, { id, x: 60, y: st.hall.h - 10, path: [{ x: 300, y: st.hall.h - 10 }], target: { x: 300, y: st.hall.h - 10, pose: 'desk' }, destKey: '', dir: 'right', t: 0, pose: 'walk', leaving: false });
+  st.update(1 / 60);
+  assert.ok([...st.actors.values()].every(a => a.y === st.hall.h - 10), 'the strip: walkers keep their floor line');
+}
 // the strip keeps its benches
 assert.deepEqual([...new Cast().napping([sess('n', 'a', 'idle', { sinceMs: napped })], stripOf(800).refectory, now)], ['n'], 'strip: napping still on a bench');
 

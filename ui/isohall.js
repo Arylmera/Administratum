@@ -291,13 +291,81 @@ export function buildHallInto(buf, hall, adapt = s => s, adaptProps = ps => ps) 
   return { plan, ids, feet, placed };
 }
 
+// The north wall's dressing laid again on another wall (hall3d.js wallsOf: the 3D view's west, south and east walls;
+// westInto: the 39° view's west wall), the same rhythm in both views.
+// wallGroups: its pieces (placed: on the wall, or standing against it, v0 <= NEAR), grouped where their columns overlap,
+// along u: [{ a0, a1, pieces: [{ p, u0, u1, stands, only }] }]; only: the north wall's alone (ONLY_NORTH: the Hall of
+// Honours plaque, behind the Magos)
+export const NEAR = 4, UNIT_GAP = 16, WALL_END = 5, ONLY_NORTH = new Set(['HONOURS']); // WALL_END: a wall's end margin
+export function wallGroups(placed) {
+  const pieces = placed.filter(p => p.on === 'wall' || p.v0 <= NEAR).map(p => ({ p, u0: p.foot.u0, u1: p.foot.u1, stands: p.on !== 'wall', only: ONLY_NORTH.has(p.name) })).sort((a, c) => a.u0 - c.u0);
+  const groups = [];
+  for (const q of pieces) {
+    const g = groups.at(-1);
+    if (g && q.u0 < g.a1) { g.a1 = Math.max(g.a1, q.u1); g.pieces.push(q); }
+    else groups.push({ a0: q.u0, a1: q.u1, pieces: [q] });
+  }
+  return groups;
+}
+// The windows' units: a window group with the hanging group just after it (nothing standing in it, within UNIT_GAP), as
+// the north wall pairs them; pitch: the median spacing of the units (0: fewer than two). -> { units: [{ a0, a1, parts }], pitch }
+const isWin = g => g.pieces.some(q => q.p.name === 'window');
+const hangs = g => !isWin(g) && !g.pieces.some(q => q.stands) && g.pieces.some(q => !q.only);
+export function windowUnits(groups) {
+  const units = groups.filter(isWin).map(g => {
+    const n = groups[groups.indexOf(g) + 1], h = n && hangs(n) && n.a0 - g.a1 <= UNIT_GAP ? n : null;
+    return { a0: g.a0, a1: (h ?? g).a1, parts: h ? [g, h] : [g] };
+  });
+  const a = units.map(x => x.a0), pitch = a.length > 1 ? a.slice(1).map((x, i) => x - a[i]).sort((x, y) => x - y)[(a.length - 1) >> 1] : 0;
+  return { units, pitch };
+}
+// The units along a wall L long, from its left end seen from inside: one every pitch over [end, L - end], centred, the
+// north's units by turns (a north wall of one unit: that one, centred); skip(a0, a1): a span left bare (the gate).
+// -> [{ x: the unit, at, d: at - x.a0 }]
+export function unitsAlong({ units, pitch }, L, end, skip = () => false) {
+  if (!units.length) return [];
+  const w = Math.max(...units.map(x => x.a1 - x.a0)), n = pitch > 0 ? Math.max(1, Math.floor((L - 2 * end - w) / pitch) + 1) : 1;
+  const a0 = end + Math.floor((L - 2 * end - w - (n - 1) * pitch) / 2), out = [];
+  for (let k = 0; k < n; k++) {
+    const x = units[k % units.length], at = a0 + k * pitch;
+    if (at < end || at + x.a1 - x.a0 > L - end || skip(at, at + x.a1 - x.a0)) continue;
+    out.push({ x, at, d: at - x.a0 });
+  }
+  return out;
+}
+
+// The 39° view's west wall dressed (renderHall39; the 3D view dresses its own, hall3d.js wallsOf): the north wall's
+// windows and the hangings paired with them, at the 3D west wall's places (unitsAlong over its length V, a from its
+// south end as seen from inside), its window centred where the 3D view centres it, painted on the wall's plane (u 0) as
+// the north's are on theirs: a column VX deep (two units), so the hanging beside it stands twice as far off as on the
+// north wall. Only what is painted (a window, a decal): a hanging built from a face sheet stays on the north wall.
+export function westInto(buf, hall, placed, plan) {
+  const west = plan.surfaces.find(s => s.kind === 'wall' && s.name === 'west'); if (!west) return [];
+  const V = west.v1, art = wallArt(), deep = Math.ceil(buf.VX), out = [];
+  for (const { x, d } of unitsAlong(windowUnits(wallGroups(placed)), V, WALL_END)) {
+    const pane = x.parts[0].pieces.find(q => q.p.name === 'window'), wc = (pane.u0 + pane.u1) / 2, unit = [];
+    for (const g of x.parts) for (const q of g.pieces) {
+      if (q.stands || q.only) continue;
+      const win = q.p.name === 'window', map = win ? art.win : !q.p.sheet && q.p.map;
+      if (!map) continue;
+      const w = map[0].length, vc = V - (wc + d + ((q.u0 + q.u1) / 2 - wc) * deep), from = Math.round(vc - w * deep / 2);
+      unit.push({ map, from, ztop: win ? 2 * (WALL - WIN_Y) - 1 : q.p.z1 - 1, id: win ? ID.window : ID.decal, name: q.p.name, v0: from, v1: from + w * deep });
+    }
+    if (unit.some(o => o.v0 < WALL_END || o.v1 > V - WALL_END)) continue; // twice as deep, it would pass the wall's end: left bare
+    for (const o of unit) { buf.decal(o.map, 'u', 0, o.from, o.ztop, o.id); out.push({ name: o.name, v0: o.v0, v1: o.v1 }); }
+  }
+  return out;
+}
+
 // The z-buffer of the hall (pure: no DOM) and its shading per pixel (0..0.8, the shadow colour's alpha).
 export function renderHall39(hall, day = true) {
   const { w, h, ox: bx, oy: by } = bounds(hall);
   const buf = new IsoBuf(2 * w, 2 * h, bx, by, P39, { VS: VS39, asym: true });
-  const { plan, ids, feet } = buildHallInto(buf, hall);
+  const { plan, ids, feet, placed } = buildHallInto(buf, hall);
+  const west = westInto(buf, hall, placed, plan).filter(o => o.name === 'window'); // the west wall dressed as the north one
   // the grand gate moves (its leaves slide between its arch and the void): the dynamic layer draws it (gateOf)
-  const anchors = { doors: plan.surfaces.filter(s => s.kind === 'door') };
+  // west: its windows' spans along v (westInto), for their clouds, beams and night light (scene39.js, lighting.js)
+  const anchors = { doors: plan.surfaces.filter(s => s.kind === 'door'), west: west.map(({ v0, v1 }) => ({ v0, v1 })) };
   // the Magos and the servo-skulls move: the dynamic layer (scene39.js) draws them
 
   buf.outline(ids);

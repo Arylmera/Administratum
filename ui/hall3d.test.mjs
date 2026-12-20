@@ -310,4 +310,54 @@ setHallPlan('open');
   setHallPlan('open');
 }
 
+
+// ---- a room's name (rooms plan, 3D): in its cell's bottom corner on the Sanctum's side, inside the cell ----
+{
+  const Z = [100, 80, 120, 60], [w, h] = [40, 9];
+  const [ex, ey] = H3.roomNameAt(Z, true, w, h), [wx, wy] = H3.roomNameAt(Z, false, w, h);
+  assert.deepEqual([ex + w, ey + h], [100 + 120 - H3.ROOM_NAME_IN, 80 + 60 - H3.ROOM_NAME_IN], 'a room west of the Sanctum: its name in the bottom right corner');
+  assert.deepEqual([wx, wy + h], [100 + H3.ROOM_NAME_IN, 80 + 60 - H3.ROOM_NAME_IN], 'a room east of it: the bottom left');
+  // the tallest name plaque (6 px type + 3, hall3d.js floorDecal) and its margin within the band the room's queue keeps clear
+  const { ROOM_NAME_BAND } = await import('./layout.js');
+  assert.ok(H3.ROOM_NAME_IN + 6 + 3 <= ROOM_NAME_BAND, 'the room name inside the band its computer queue stops over');
+}
+
+// ---- the Hall of Honours' face (3D: overlay.js writes the week's marks there): just in front of the plaque's relief ----
+for (const th of ['tier2', 'cyber', 'darwin']) {
+  setTheme(th);
+  const R = H3.roomOf(hallOf(0, { w: 640, h: 400 })), P = R.placed.find(p => p.name === 'HONOURS');
+  const front = Math.max(...[...R.b.vox.values()].filter(p => p.u >= P.foot.u0 && p.u < P.foot.u1 && p.z >= P.z0 && p.z < P.z1 && p.v < 12 && p.id).map(p => p.v)) + 1;
+  const f = H3.wallFace(R);
+  assert.ok(f > front && f - front < 0.2, `${th}: the plaque's face ${f} just over its relief's front ${front}`);
+}
+
+// ---- the mailbox and its shelf in 3D (mailboxVox): on their 39° foot, the frame's height, the pillar round, the seal
+// proud of its front only while yours wait ----
+{
+  const { mailboxDrawn } = await import('./mailbox.js');
+  const { mailboxFoot } = await import('./scene39.js');
+  const { setHallMailbox } = await import('./hallplan.js');
+  const { MAPS } = await import('./sprites.js');
+  setTheme('tier2'); setHallMailbox(true);
+  const hall = hallOf(0, { w: 640, h: 400 }), snap = s => ({ conversations: Array.from({ length: s }, (_, i) => ({ turn: 'yours', lastAt: `2026-12-0${i + 1}` })), archive: [1, 2, 3] });
+  for (const seal of [0, 2]) {
+    const D = mailboxDrawn(hall, snap(seal));
+    assert.deepEqual(D.map(d => d.kind), ['mailbox', 'shelf'], 'the mailbox and its shelf drawn');
+    for (const d of D) {
+      const M = H3.mailboxVox(d), f = mailboxFoot(d), V = [...M.b.vox.values()], h = MAPS[d.frame].length, w = MAPS[d.frame][0].length;
+      assert.deepEqual([M.u0, M.v0], [f.u0, f.v0], `${d.kind}: on its 39° foot`);
+      const body = V.filter(p => p.v < f.v1 - f.v0);
+      assert.ok(body.every(p => p.u >= 0 && p.u < w && p.v >= 0 && p.z >= 0 && p.z < h), `${d.kind}: within its foot, the frame's height`);
+      assert.equal(Math.max(...V.map(p => p.z)) + 1, h - MAPS[d.frame].findIndex(r => /[^.]/.test(r)), `${d.kind}: as tall as its frame's ink`);
+      const depth = u => { const vs = body.filter(p => p.u === u && p.z === 4).map(p => p.v); return vs.length ? Math.max(...vs) - Math.min(...vs) + 1 : 0; };
+      if (d.kind === 'mailbox') assert.ok(depth(w >> 1) > depth(1) + 4, `the pillar round: deeper at its middle (${depth(w >> 1)}) than at its edge (${depth(1)})`);
+      else assert.equal(depth(w >> 1), f.v1 - f.v0, 'the bookcase its foot deep');
+      const proud = V.filter(p => p.v >= f.v1 - f.v0);
+      assert.equal(proud.length > 0, d.kind === 'mailbox' && seal > 0, `${d.kind}, ${seal} waiting: the seal on its front ${seal && d.kind === 'mailbox' ? '' : 'not '}shown`);
+    }
+  }
+  assert.deepEqual(mailboxDrawn(hall, null), [], 'the feature off: nothing');
+  setHallMailbox(false);
+}
+
 console.log('hall3d: ok');
