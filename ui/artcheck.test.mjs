@@ -1,7 +1,7 @@
 // The shape of a theme's sheets (artcheck.js): small hand-built sheets, one problem each, then every shipped theme's
 // sheets and faces. Run: node ui/artcheck.test.mjs
 import assert from 'node:assert/strict';
-import { checkSheet, checkFaces, checkVista, checkVista39, knownFrames, knownVista, rankWarnings } from './artcheck.js';
+import { checkSheet, checkFaces, checkVista, checkVista39, terrainBad, RELIEF_SEAM, knownFrames, knownVista, rankWarnings } from './artcheck.js';
 import { ART, MAPS } from './sprites.js';
 import { FACES } from './faces.js';
 import { THEMES, setTheme, resolve } from './theme.js';
@@ -192,6 +192,21 @@ assert.ok(checkFaces(objs, null, null, null).length, 'no base objects');
   vone(vs({ mid: cut }), 'seam');
   assert.deepEqual(checkVista(vs({ mid: cut.map((r, y) => (y === 5 ? '11111111' : r)) }), inks), [], 'the row filled: no seam');
   assert.deepEqual(checkVista(vs({ mid: layer.map((r, y) => (y === 1 ? '1.......' : r)) }), inks), [], 'above the horizon the edges are free');
+  // terrainBad (the relief a vista3d "terrain" world extrudes): rows 0-2 sky, horizon 4, ridge rows 2-3 over a solid base
+  const hills = ['..........', '...22.....', '..2222....', '1111111111', '1111111111', '1111111111'];
+  const ter = (rowsOf, hz = 4) => terrainBad({ mid: rowsOf, far: rowsOf, near: rowsOf }, { mid: { horizon: hz }, far: { horizon: hz }, near: { horizon: hz } });
+  assert.deepEqual(ter(hills), [], 'a joined ridge');
+  assert.deepEqual(terrainBad({ mid: hills }, { mid: { horizon: 4 } }), [], 'an absent layer is skipped');
+  assert.deepEqual(terrainBad({ mid: hills }, { mid: { horizon: 'x' } }), [], 'no integer horizon: checkVista names it');
+  assert.deepEqual(terrainBad({ mid: hills.map(r => r.replace(/2/g, 's')) }, { mid: { horizon: 4 } }), [], 'smoke is clear, not floating');
+  const float = ter(hills.map((r, y) => (y === 0 ? '.......2..' : r)));
+  assert.equal(float.length, 3, JSON.stringify(float)); assert.ok(float[0].includes('1 floating texels') && float[0].includes('7,0'), float[0]);
+  // the seam: column 0 is 4 rows high above the horizon, column W-1 none: past RELIEF_SEAM
+  assert.equal(RELIEF_SEAM, 3);
+  const gap = ['1.........', '1..22.....', '1.2222....', '1111111...', '1111111111', '1111111111']; // column 0: 4 rows above the horizon, column 9: 0
+  const seamBad = terrainBad({ mid: gap }, { mid: { horizon: 4 } });
+  assert.equal(seamBad.length, 1, JSON.stringify(seamBad)); assert.ok(seamBad[0].includes('relief seam'), seamBad[0]);
+  assert.deepEqual(terrainBad({ mid: gap.map((r, y) => (y === 0 ? '.' + r.slice(1) : r)) }, { mid: { horizon: 4 } }), [], 'a seam gap of exactly RELIEF_SEAM');
   // knownVista: a pack's unknown layer is left out, the rest kept
   const k = knownVista(vs({ mid: layer, sky: layer }));
   assert.deepEqual(k.unknown, ['sky']); assert.deepEqual(Object.keys(k.sheet.frames), ['mid']);
