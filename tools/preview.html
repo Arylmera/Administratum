@@ -5,7 +5,7 @@
 // The real ui/ in a browser, without the backend: a fake window.__TAURI__ (settings from localStorage, every other
 // command refused) and a fixed roster sent every second, for screenshots of the hall.
 // Serve the repo root (python -m http.server 8123) and open /tools/preview.html?mode=candles&theme=vault
-// (mode: auto|full|candles, theme: a theme id, n: scribes, 1..40, view: flat|39, 39 being 2.5D,
+// (mode: auto|full|candles, theme: a theme id, n: scribes, 1..40, view: flat|39|3d, 39 being 2.5D,
 // temp=1: the Noosphere scribes are temp sessions, in the break-out room; orca=1: every session in an Orca terminal, so
 // its petitions get Approve / Deny and a click goes the Orca way, the terminal's opening refused).
 const q = new URLSearchParams(location.search);
@@ -23,7 +23,7 @@ const fake = `
   window.__TAURI__ = {
     core: { invoke: name => (name === 'settings_load' ? Promise.resolve({}) : Promise.reject('preview: no backend')) },
     event: { listen: (name, cb) => { (H[name] ??= []).push(cb); return Promise.resolve(() => {}); } },
-    window: { getCurrentWindow: () => ({ setAlwaysOnTop: async () => {} }) },
+    window: { getCurrentWindow: () => ({ setAlwaysOnTop: async () => {}, setSkipTaskbar: async () => {} }) },
     app: { getVersion: async () => 'preview' },
   };
   const t0 = Date.now() - 60_000, DEPTS = ['Terra', 'Geneseed', 'Hololith', 'Noosphere'], MODELS = ['claude-opus-5-5', 'claude-sonnet-5', 'claude-haiku-4-5-20251001'];
