@@ -156,6 +156,13 @@ assert.deepEqual(p.result('c3', { ok: false }), { id: 'c3', ok: false, error: 'f
   assert.deepEqual([odd.vigil, odd.quiet], [{ armed: false, deadline: 9 }, false], 'only a real true counts');
   assert.equal(s.theme, 'tier2');
   assert.deepEqual(['../x', 'Tier2', 3, 'a'.repeat(33)].map((theme) => p.summaryOf({ ...raw, theme }).theme), [null, null, null, null], 'a theme is a plain id or nothing');
+  // The acts' fields (actions spec D27, D31, D32): an unknown act, a bad session id or lamp state are dropped or nulled.
+  const acts = p.summaryOf({ ...raw, actions: ['ci', 'answer', 'vigil', 'vigil'], outside: [{ ...raw.outside[1], id: '../x' }, { ...raw.outside[1], id: 'a'.repeat(p.MAX_SESSION + 1) }], ci: [{ dept: 'D', state: 'exploded', failed: 3 }, { state: 'pass' }], silencedUntil: 'soon' });
+  assert.deepEqual(acts.actions, ['vigil', 'ci'], 'known acts only, once each, in ACTS order');
+  assert.deepEqual(acts.outside.map((o) => o.id), [null, null]);
+  assert.deepEqual(acts.ci, [{ dept: 'D', state: null, failed: null }], 'a lamp with no department is dropped');
+  assert.equal(acts.silencedUntil, null);
+  assert.deepEqual(p.summaryOf({ ...raw, actions: undefined, ci: undefined }).actions, [], 'an older app: no acts');
   assert.equal(p.terminalOf(raw.petitions[0].terminalId), raw.petitions[0].terminalId);
   assert.equal(p.terminalOf('term_x; rm'), null);
 }
@@ -185,6 +192,20 @@ assert.deepEqual(p.result('c3', { ok: false }), { id: 'c3', ok: false, error: 'f
   // Only the keys Administratum sends (F96): look.rs PALETTE, one list, a Rust test reads this one.
   assert.equal(p.PALETTE.length, 36);
   assert.deepEqual(p.summaryOf({ ...raw, palette: { '--bg': '#000', '--card': '#fff', '--orca-x': '#fff' } }).palette, { '--bg': '#000' });
+}
+
+// The panel's acts (actions spec D26): the shared fixtures pass as themselves; every bad body the Rust side refuses is
+// refused here too.
+{
+  for (const f of ['act-vigil', 'act-silence', 'act-open', 'act-ci']) assert.deepEqual(p.act(wire(f)), wire(f), f);
+  const bad = wire('act-bad');
+  assert.ok(bad.length >= 6, 'the bad bodies are all read');
+  for (const b of bad) assert.equal(p.act(b), null, JSON.stringify(b));
+  assert.equal(p.act(null), null);
+  assert.equal(p.act([]), null);
+  assert.equal(p.act({ act: 'ci', dept: 'x'.repeat(p.MAX_ID + 1) }), null, 'a department past MAX_ID');
+  assert.deepEqual(p.act({ act: 'ci', dept: 'x'.repeat(p.MAX_ID) }), { act: 'ci', dept: 'x'.repeat(p.MAX_ID) });
+  assert.equal(p.act({ act: 'toString' }), null);
 }
 
 // Trojan Source (F68): no plugin source carries a direction-override character.

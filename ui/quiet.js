@@ -8,3 +8,13 @@ export const minutesOf = hhmm => {
 export const pad2 = n => String(n).padStart(2, '0');
 export const hhmmOf = min => `${pad2(Math.floor(min / 60))}:${pad2(min % 60)}`;
 export const quietAt = (q, date) => q.on && inWindow(date.getHours() * 60 + date.getMinutes(), q.from, q.to);
+// A silence from the Orca panel (quiet.rs silence, the `silence` event: its end in ms, or null) beside the window: the
+// window's title first, else the silence's. { on, title }; the title is empty when neither holds.
+export function quietState(q, date, silencedUntil) {
+  if (quietAt(q, date)) return { on: true, title: `Quiet until ${hhmmOf(q.to)}` };
+  if (Number.isFinite(silencedUntil) && date.getTime() < silencedUntil) {
+    const end = new Date(silencedUntil);
+    return { on: true, title: `Silenced until ${pad2(end.getHours())}:${pad2(end.getMinutes())}` };
+  }
+  return { on: false, title: '' };
+}

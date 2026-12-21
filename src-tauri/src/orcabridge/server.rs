@@ -4,7 +4,7 @@
 //! The decision is `route` (pure, tested); the I/O around it is `handle`. Request parsing is the remote view's.
 
 use super::commands::{Commands, Reply};
-use super::protocol::{Events, Hello};
+use super::protocol::{Act, Events, Hello, MAX_ACT_BODY};
 use super::state::Bridge;
 use crate::remote::{ct_eq, header, read_body, read_head};
 use std::{
@@ -34,6 +34,16 @@ pub enum Route {
     Next,
     Result,
     Summary,
+    Act,
+}
+
+/// Why an act was not done (D26): the switch is off (403), the session or department is unknown (404), or it failed
+/// (409, with a short reason that names no path).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ActError {
+    Off,
+    NotFound,
+    Failed(String),
 }
 
 /// 127.0.0.0/8 or ::1, an IPv4-mapped address judged as its v4.
@@ -61,6 +71,7 @@ pub fn route(method: &str, target: &str, headers: &[(String, String)], peer: Opt
         ("GET", "/orca/next") => Route::Next,
         ("POST", "/orca/result") => Route::Result,
         ("GET", "/orca/summary") => Route::Summary,
+        ("POST", "/orca/act") => Route::Act,
         _ => Route::Status(404),
     }
 }
@@ -70,6 +81,8 @@ pub struct Config {
     pub secret: String,
     pub long_poll: Duration,
     pub clock: fn() -> i64,
+    /// Runs one act from the panel (D28): the app's dispatcher, which also holds the switch (D27).
+    pub act: fn(Act) -> Result<(), ActError>,
 }
 
 struct Shared {
@@ -196,6 +209,16 @@ fn serve(stream: TcpStream, peer: Option<IpAddr>, s: &Shared) {
                 None => respond(&mut w, 204, None),
             }
         }
+        // An act from the panel (D26): a small body, checked, then the app's dispatcher.
+        Route::Act => match read_body(&mut r, header(&head.headers, "content-length"), MAX_ACT_BODY).and_then(|b| parse::<Act>(&b)).and_then(|a| a.check().map(|_| a).map_err(|_| 400)) {
+            Ok(act) => match (s.config.act)(act) {
+                Ok(()) => respond(&mut w, 204, None),
+                Err(ActError::Off) => respond(&mut w, 403, None),
+                Err(ActError::NotFound) => respond(&mut w, 404, None),
+                Err(ActError::Failed(why)) => respond(&mut w, 409, Some(&serde_json::json!({ "error": crate::registry::clip_to(&crate::mask::mask(&why), super::protocol::MAX_TITLE) }).to_string())),
+            },
+            Err(code) => respond(&mut w, code, None),
+        },
         Route::Result => match body(&mut r).and_then(|b| parse::<Reply>(&b)).and_then(|x| x.check().map(|_| x).map_err(|_| 400)) {
             Ok(reply) => {
                 s.commands.reply(reply); // a result nobody waits for any more is dropped
@@ -226,6 +249,7 @@ fn reason(code: u16) -> &'static str {
         401 => "Unauthorized",
         403 => "Forbidden",
         404 => "Not Found",
+        409 => "Conflict",
         411 => "Length Required",
         413 => "Payload Too Large",
         431 => "Request Header Fields Too Large",
@@ -239,6 +263,20 @@ mod tests {
     use std::time::Instant;
 
     const SECRET: &str = "0123456789abcdef0123456789abcdef";
+
+    /// The acts the test dispatcher ran, in order.
+    static ACTED: Mutex<Vec<Act>> = Mutex::new(Vec::new());
+
+    /// A dispatcher with one answer per kind: Vigil arm ok, cancel off, Open not found, Ci failed, Silence ok.
+    fn test_act(a: Act) -> Result<(), ActError> {
+        ACTED.lock().unwrap().push(a.clone());
+        match a {
+            Act::Vigil { arm: true } | Act::Silence { .. } => Ok(()),
+            Act::Vigil { arm: false } => Err(ActError::Off),
+            Act::Open { .. } => Err(ActError::NotFound),
+            Act::Ci { .. } => Err(ActError::Failed("could not open the checks page".into())),
+        }
+    }
 
     fn headers(list: &[(&str, &str)]) -> Vec<(String, String)> {
         list.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
@@ -256,6 +294,11 @@ mod tests {
         assert_eq!(route("GET", "/orca/next", &ok, lo(), 7771, SECRET), Route::Next);
         assert_eq!(route("POST", "/orca/result", &ok, lo(), 7771, SECRET), Route::Result);
         assert_eq!(route("GET", "/orca/summary", &ok, lo(), 7771, SECRET), Route::Summary);
+        assert_eq!(route("POST", "/orca/act", &ok, lo(), 7771, SECRET), Route::Act);
+        assert_eq!(route("GET", "/orca/act", &ok, lo(), 7771, SECRET), Route::Status(404), "an act is a POST");
+        assert_eq!(route("POST", "/orca/act", &headers(&[("host", "127.0.0.1:7771")]), lo(), 7771, SECRET), Route::Status(401), "an act needs the secret");
+        assert_eq!(route("POST", "/orca/act", &[ok.clone(), headers(&[("origin", "null")])].concat(), lo(), 7771, SECRET), Route::Status(403), "never from a web page");
+        assert_eq!(route("POST", "/orca/act", &ok, Some("192.168.1.20".parse().unwrap()), 7771, SECRET), Route::Status(403), "never from the LAN");
         assert_eq!(route("GET", "/orca/summary", &headers(&[("host", "127.0.0.1:7771")]), lo(), 7771, SECRET), Route::Status(401), "the summary needs the secret too");
         assert_eq!(route("GET", "/orca/summary", &ok, Some("192.168.1.20".parse().unwrap()), 7771, SECRET), Route::Status(403));
         assert_eq!(route("GET", "/orca/hello", &ok, lo(), 7771, SECRET), Route::Status(404), "wrong method");
@@ -282,7 +325,7 @@ mod tests {
     fn server(long_poll: Duration) -> (Server, Arc<Mutex<Bridge>>, Arc<Commands>) {
         let state = Arc::new(Mutex::new(Bridge::default()));
         let commands = Arc::new(Commands::default());
-        let config = Config { port: 0, secret: SECRET.into(), long_poll, clock: || 1_000 };
+        let config = Config { port: 0, secret: SECRET.into(), long_poll, clock: || 1_000, act: test_act };
         (Server::start(config, state.clone(), commands.clone()).unwrap(), state, commands)
     }
 
@@ -325,6 +368,25 @@ mod tests {
         assert!(!state.lock().unwrap().connected(1_000), "no poll yet");
         assert_eq!(send(p, "GET", "/orca/next", Some(SECRET), "").0, 204);
         assert!(state.lock().unwrap().connected(1_000), "a poll ended just now");
+    }
+
+    #[test]
+    fn an_act_is_checked_then_dispatched_and_answered() {
+        let (srv, _, _) = server(Duration::from_millis(50));
+        let p = srv.port();
+        let ran = |a: &Act| ACTED.lock().unwrap().iter().filter(|x| *x == a).count();
+        let arm = Act::Vigil { arm: true };
+        let before = ran(&arm);
+        assert_eq!(send(p, "POST", "/orca/act", Some(SECRET), &fixture("act-vigil.json")), (204, String::new()));
+        assert_eq!(ran(&arm), before + 1, "dispatched once");
+        assert_eq!(send(p, "POST", "/orca/act", Some(SECRET), r#"{"act":"vigil","arm":false}"#).0, 403, "the switch is off");
+        assert_eq!(send(p, "POST", "/orca/act", Some(SECRET), &fixture("act-open.json")).0, 404);
+        assert_eq!(send(p, "POST", "/orca/act", Some(SECRET), &fixture("act-ci.json")), (409, r#"{"error":"could not open the checks page"}"#.to_string()));
+        let bad = Act::Open { session: "../x".into() };
+        assert_eq!(send(p, "POST", "/orca/act", Some(SECRET), r#"{"act":"open","session":"../x"}"#).0, 400, "checked before the dispatcher");
+        assert_eq!(ran(&bad), 0, "a refused body never reaches the dispatcher");
+        assert_eq!(send(p, "POST", "/orca/act", Some(SECRET), &format!(r#"{{"act":"ci","dept":"{}"}}"#, "a".repeat(MAX_ACT_BODY))).0, 413, "1 KiB at most");
+        assert_eq!(send(p, "POST", "/orca/act", None, &fixture("act-vigil.json")).0, 401);
     }
 
     #[test]
@@ -385,7 +447,7 @@ Content-Length: {}
     fn a_taken_port_is_an_error_naming_it() {
         let taken = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = taken.local_addr().unwrap().port();
-        let config = Config { port, secret: SECRET.into(), long_poll: LONG_POLL, clock: || 0 };
+        let config = Config { port, secret: SECRET.into(), long_poll: LONG_POLL, clock: || 0, act: test_act };
         let err = Server::start(config, Arc::new(Mutex::new(Bridge::default())), Arc::default()).err().unwrap();
         assert!(err.contains(&format!("127.0.0.1:{port}")), "{err}");
         assert!(!err.contains(SECRET));

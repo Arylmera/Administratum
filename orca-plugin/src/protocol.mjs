@@ -21,6 +21,11 @@ export const MAX_BODY = 65536;
 /** A screen read sends at most this many lines, each at most MAX_LINE code points. */
 export const MAX_LINES = 200;
 export const MAX_LINE = 1000;
+/** The panel's acts (POST /orca/act, spec 2026-12-06-orca-panel-actions-design.md D26): the names, the body at most, a
+ *  session id at most. The Rust side's test reads each line. */
+export const ACTS = ['vigil', 'silence', 'open', 'ci'];
+export const MAX_ACT_BODY = 1024;
+export const MAX_SESSION = 64;
 
 const utf8 = new TextEncoder();
 
@@ -146,6 +151,27 @@ export function result(id, outcome) {
   return { id, ok: true, lines };
 }
 
+/** A session id the panel may send back (D31): the Rust side's `valid_session`. */
+const SESSION = /^[A-Za-z0-9_.:-]+$/;
+/** A session id, checked, else null. */
+export const sessionOf = (v) => (typeof v === 'string' && v.length <= MAX_SESSION && SESSION.test(v) ? v : null);
+/** The body of `POST /orca/act` (D26), checked as the Rust side's `Act` checks it: one of ACTS, exactly its fields, a
+ *  session id of the checked shape, a department 1-MAX_ID characters with no control character. Else null. */
+export function act(a) {
+  if (!a || typeof a !== 'object' || Array.isArray(a)) return null;
+  const keys = Object.keys(a).sort().join(',');
+  switch (a.act) {
+    case 'vigil': return keys === 'act,arm' && typeof a.arm === 'boolean' ? { act: 'vigil', arm: a.arm } : null;
+    case 'silence': return keys === 'act,on' && typeof a.on === 'boolean' ? { act: 'silence', on: a.on } : null;
+    case 'open': return keys === 'act,session' && sessionOf(a.session) ? { act: 'open', session: a.session } : null;
+    case 'ci': return keys === 'act,dept' && typeof a.dept === 'string' && a.dept.length > 0 && Array.from(a.dept).length <= MAX_ID && !/[\u0000-\u001f\u007f-\u009f]/.test(a.dept) ? { act: 'ci', dept: a.dept } : null;
+    default: return null;
+  }
+}
+
+/** The CI lamp states (registry::CiStatus). */
+export const CI_STATES = ['running', 'pass', 'fail', 'timeout', 'error', 'none'];
+
 /** The agents the panel names; another one shows no agent label (F56). */
 export const AGENTS = new Set(['claude', 'opencode', 'antigravity']);
 const THEME = /^[a-z0-9_-]{1,32}$/;
@@ -162,6 +188,8 @@ const time = (v) => (Number.isFinite(v) && v > 0 && v <= 8.64e15 ? v : null);
 // white space fold; trimmed, then capped; blank is null.
 const CONTROL = /\u001b\[[0-9;?]*[ -\/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 const shown = (v, max) => (typeof v === 'string' ? str(v.replace(CONTROL, '').replace(/\s+/g, ' ').trim(), max) : null);
+/** The reason of a refused act (`{"error": ...}` of a 409, D26), cleaned like shown text; null for none. */
+export const reasonOf = (raw) => shown(raw?.error, MAX_TITLE);
 
 /** A palette as the summary carries it: the keys of PALETTE only (F96), each a colour or, for --display, a shipped font. */
 function paletteOf(v) {
@@ -178,6 +206,7 @@ export function summaryOf(raw) {
     app: shown(raw.app, MAX_ID),
     at: time(raw.at),
     outside: list(raw.outside).filter((o) => shown(o?.name, MAX_ID)).map((o) => ({
+      id: sessionOf(o.id), // only a session the panel can open carries one (D31)
       name: shown(o.name, MAX_ID), dept: shown(o.dept, MAX_ID), agent: agent(o.agent), status: shown(o.status, MAX_ID),
       sinceMs: time(o.sinceMs), title: shown(o.title, MAX_TITLE),
     })),
@@ -187,6 +216,11 @@ export function summaryOf(raw) {
     })),
     vigil: { armed: raw.vigil?.armed === true, deadline: time(raw.vigil?.deadline) },
     quiet: raw.quiet === true,
+    actions: ACTS.filter((a) => list(raw.actions).includes(a)), // the acts the app takes now, in ACTS's order (D27)
+    silencedUntil: time(raw.silencedUntil), // a silence from the panel, apart from the window (D30)
+    ci: list(raw.ci).filter((l) => shown(l?.dept, MAX_ID)).map((l) => ({ // the departments' main lamps (D32)
+      dept: shown(l.dept, MAX_ID), state: CI_STATES.includes(l.state) ? l.state : null, failed: shown(l.failed, MAX_ID),
+    })),
     theme: typeof raw.theme === 'string' && THEME.test(raw.theme) ? raw.theme : null,
     palette: paletteOf(raw.palette),
   };

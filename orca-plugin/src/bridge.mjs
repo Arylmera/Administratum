@@ -5,7 +5,7 @@
 import * as P from './protocol.mjs';
 
 /** This plugin's version (D11). `orca-plugin.json` holds the same value; a test keeps them equal. */
-export const PLUGIN_VERSION = '0.2.0';
+export const PLUGIN_VERSION = '0.3.0';
 /** The listener's port when settings.json does not name one; the Rust side's `server::DEFAULT_PORT`. */
 export const DEFAULT_PORT = 7771;
 /** The header that carries the secret. */
@@ -20,6 +20,8 @@ export const MAX_QUEUE = 500;
 export const POLL_TIMEOUT_MS = 40000;
 /** The panel's summary request gives up after this long (the panel asks again 2 s later). */
 export const PANEL_TIMEOUT_MS = 3000;
+/** A button's act gives up after this long (opening a page starts a program). */
+export const ACT_TIMEOUT_MS = 5000;
 /** Bytes kept free in a batch for `{"events":[]}`. */
 const BODY_SLACK = 64;
 const utf8 = new TextEncoder();
@@ -317,6 +319,41 @@ export function createBridge(deps) {
     }
   }
 
+  /** A button's act (actions spec D26): checked first (protocol.mjs `act`), sent with the secret, never through a
+   *  redirect. { ok: true } once done (204), else { ok: false, error, reason? }: `bad` (refused here, nothing sent),
+   *  `off` (403: the switch in Administratum is off), `gone` (404: no such session or department now), `failed` (409,
+   *  with the app's reason), `offline` (not reachable, no settings, the secret refused, or any other answer). */
+  async function panelAct(input) {
+    const body = P.act(input);
+    if (!body) return { ok: false, error: 'bad' };
+    if (!panelConf) {
+      try { panelConf = readConf(deps.readSettings()); } catch { panelConf = null; }
+    }
+    const c = panelConf;
+    if (!c) return { ok: false, error: 'offline' };
+    let r;
+    try {
+      r = await deps.fetch(`http://127.0.0.1:${c.port}/orca/act`, { method: 'POST', headers: { [HEADER]: c.secret, 'Content-Type': 'application/json' }, body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(ACT_TIMEOUT_MS) });
+    } catch (e) {
+      drop(c);
+      deps.log(`panel: ${body.act} not sent (${e?.name ?? 'error'})`); // each click the person made (F98)
+      return { ok: false, error: 'offline' };
+    }
+    if (r.status === 204) return { ok: true };
+    if (r.status === 409) {
+      let raw = null;
+      try { raw = await r.json(); } catch { raw = null; }
+      deps.log(`panel: ${body.act} failed`);
+      return { ok: false, error: 'failed', reason: P.reasonOf(raw) };
+    }
+    void r.body?.cancel?.().catch?.(() => {});
+    if (r.status === 403) return { ok: false, error: 'off' };
+    if (r.status === 404) return { ok: false, error: 'gone' };
+    drop(c); // a refused secret or any other answer: the settings are read again next time (F90)
+    deps.log(`panel: ${body.act} HTTP ${r.status}`);
+    return { ok: false, error: 'offline' };
+  }
+
   /** One connection: hello, then queued events and a snapshot, then long-polls until something breaks.
    *  Returns 'auth' (re-read settings), 'protocol' (refused) or 'down'. */
   async function session() {
@@ -392,6 +429,7 @@ export function createBridge(deps) {
     onAgent,
     panelSummary,
     panelFocus,
+    panelAct,
     onWorkspaceCreated,
     onWorkspaceRemoved,
     onWorkspaceChanged,

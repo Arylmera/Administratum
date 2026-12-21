@@ -56,6 +56,7 @@
       "../orca-plugin/assets/fonts/OFL-PirataOne.txt": "orca-plugin/assets/fonts/OFL-PirataOne.txt",
       "../orca-plugin/src/panelview.mjs": "orca-plugin/src/panelview.mjs",
       "../orca-plugin/src/panelpoll.mjs": "orca-plugin/src/panelpoll.mjs",
+      "../orca-plugin/src/panelacts.mjs": "orca-plugin/src/panelacts.mjs",
       "../orca-plugin/assets/banners/tier2.png": "orca-plugin/assets/banners/tier2.png",
       "../orca-plugin/assets/banners/forge.png": "orca-plugin/assets/banners/forge.png",
       "../orca-plugin/assets/banners/xenos.png": "orca-plugin/assets/banners/xenos.png",

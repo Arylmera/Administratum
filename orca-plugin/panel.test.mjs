@@ -39,7 +39,7 @@ const NOW = summary.at + 60_000;
 {
   const doc = fakeDoc(), root = doc.createElement('main'), focused = [], live = doc.createElement('div');
   const render = createRender(doc, root, { focus: (t) => focused.push(t), live });
-  render(view({ state: 'ok', summary: { ...summary, at: NOW } }, NOW));
+  render(view({ state: 'ok', summary: { ...summary, at: NOW, actions: [], silencedUntil: null, ci: [] } }, NOW)); // read only: the buttons have a test of their own
   assert.deepEqual(root.children.map((n) => n.tag), ['img', 'section', 'section', 'section', 'footer']);
   assert.equal(root.children[0].getAttribute('src'), '../assets/banners/tier2.png');
   assert.equal(root.children[0].getAttribute('alt'), '', 'the banner is decoration');
@@ -54,7 +54,7 @@ const NOW = summary.at + 60_000;
   const head = all(root).find((n) => n.getAttribute('id') === 'h-petitions');
   assert.equal(head.textContent, 'Petitions 1 waiting', 'the heading reads with a space and a word (F86)');
   assert.equal(byClass(root, 'seal')[0].getAttribute('aria-label'), null);
-  assert.equal(byClass(root, 'plaque').length, 1);
+  assert.equal(byClass(root, 'plaque').length, 2);
   assert.deepEqual(byClass(root, 'ledger')[0].children.map((n) => n.textContent), ['Night Vigil', 'off', 'Quiet hours', 'off']);
   assert.equal(byClass(root, 'version')[0].textContent, 'Administratum 0.20.0');
   assert.deepEqual([...doc.props], [['--bg', '#060404']]);
@@ -100,8 +100,60 @@ const NOW = summary.at + 60_000;
   assert.equal(doc.activeElement, null);
 }
 
+// The buttons (actions spec): none for a read-only app; with acts, a button beside each line it acts on, a click hands
+// the button to `act`, a busy one ignores clicks and keeps the focus; the Forge sits before the Status; a failed act's
+// line is under its section and is announced.
+{
+  const ro = { ...summary, at: NOW, actions: [], silencedUntil: null, ci: [] };
+  const doc = fakeDoc(), root = doc.createElement('main'), acted = [], live = doc.createElement('div');
+  const render = createRender(doc, root, { focus: () => {}, act: (b) => acted.push(b), live });
+  render(view({ state: 'ok', summary: ro }, NOW));
+  assert.equal(byClass(root, 'act').length, 0, 'read only: no button');
+  assert.deepEqual(root.children.map((n) => n.className), ['banner', 'petitions', 'outside', 'status', 'foot'], 'no lamps: no Forge');
+  render(view({ state: 'ok', summary: { ...summary, at: NOW } }, NOW));
+  assert.deepEqual(root.children.map((n) => n.className), ['banner', 'petitions', 'outside', 'forge', 'status', 'foot']);
+  const buttons = byClass(root, 'act');
+  assert.deepEqual(buttons.map((b) => [b.tag, b.getAttribute('type'), b.getAttribute('data-key'), b.textContent]), [
+    ['button', 'button', 'open:session_01abc', 'Open'],
+    ['button', 'button', 'ci:Administratum', 'Checks'],
+    ['button', 'button', 'vigil', 'Arm…'],
+    ['button', 'button', 'silence', 'Lift the silence'],
+  ]);
+  assert.deepEqual(byClass(root, 'lamp').map((n) => n.className), ['lamp fail']);
+  assert.equal(byClass(root, 'lamp')[0].getAttribute('data-key'), null, 'the lamp leaves the key to its button');
+  buttons[2].click();
+  assert.deepEqual(acted.map((b) => b.key), ['vigil']);
+  // Busy: says so, ignores a click, keeps the focus across the redraw (never disabled).
+  const busy = view({ state: 'ok', summary: { ...summary, at: NOW } }, NOW, { busy: 'silence' });
+  byClass(root, 'act')[3].focus();
+  render(busy);
+  const b = byClass(root, 'act')[3];
+  assert.deepEqual([b.getAttribute('aria-busy'), b.getAttribute('aria-disabled'), b.getAttribute('disabled')], ['true', 'true', null]);
+  assert.equal(doc.activeElement, b, 'the focus stays on the busy button');
+  b.click();
+  assert.equal(acted.length, 1, 'a busy button does nothing');
+  // The Vigil's second click looks like what it does.
+  render(view({ state: 'ok', summary: { ...summary, at: NOW } }, NOW, { confirm: 'vigil' }));
+  assert.deepEqual(byClass(root, 'confirming').map((n) => n.textContent), ['Confirm: shut down after the vigil']);
+  // A failed act: its line under the Forge, said by the live region.
+  render(view({ state: 'ok', summary: { ...summary, at: NOW } }, NOW, { error: { where: 'forge', text: 'It did not work.' } }));
+  const forge = root.children[3];
+  assert.equal(byClass(forge, 'act-err')[0].textContent, 'It did not work.');
+  assert.equal(live.textContent, 'It did not work.');
+}
+
+// Every name the panel asks the worker for has a handler there, and the reverse: a typo on either side would only show
+// in Orca, as "Administratum did not answer" (worker.test.ts runs under `orca plugin test`, not in CI).
+{
+  const names = (f, re) => [...readFileSync(new URL(f, import.meta.url), 'utf8').matchAll(re)].map((m) => m[1]).sort();
+  const asked = [...new Set(names('panel/panel.mjs', /orca\.plugin\.request\('([^']+)'/g))];
+  const handled = names('src/worker.ts', /orca\.panels\.handle\('([^']+)'/g);
+  assert.deepEqual(asked, ['adm.act', 'adm.focus', 'adm.summary'], 'the panel asks for these');
+  assert.deepEqual(handled, asked, 'the worker handles exactly what the panel asks for');
+}
+
 // No markup API in the page's code.
-for (const f of ['panel/panel.mjs', 'src/panelview.mjs', 'src/panelpoll.mjs']) {
+for (const f of ['panel/panel.mjs', 'src/panelview.mjs', 'src/panelpoll.mjs', 'src/panelacts.mjs']) {
   const code = readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '');
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/.test(code), `${f} uses a markup API`);
 }

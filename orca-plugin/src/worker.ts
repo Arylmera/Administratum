@@ -35,6 +35,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   // The panel (panel/index.html): its data and a petition row's click.
   orca.panels.handle('adm.summary', async () => (await bridge?.panelSummary()) ?? { state: 'offline' })
   orca.panels.handle('adm.focus', async (input) => (await bridge?.panelFocus(input)) ?? { focused: false })
+  orca.panels.handle('adm.act', async (input) => (await bridge?.panelAct(input)) ?? { ok: false, error: 'offline' })
   void bridge.run()
 }
 

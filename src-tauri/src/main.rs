@@ -456,6 +456,7 @@ fn settings_save(values: serde_json::Value, app: AppHandle) -> Result<(), String
     monitor::set(monitor::config_from(&saved));
     mailbox::set(mailbox::config_from(&saved));
     rooms::set(rooms::rules_from(&saved));
+    orcabridge::set_actions(orcabridge::actions_from(&saved));
     Ok(())
 }
 
@@ -531,6 +532,38 @@ fn ci_lamps(hub: State<std::sync::Arc<ci::Hub>>) -> Vec<ci::Lamp> {
 fn ci_open(who: String, hub: State<std::sync::Arc<ci::Hub>>) -> Result<(), String> {
     let url = hub.open_url_for(&who)?;
     orca::open_url(&url).map(|_| ()).map_err(|e| format!("could not open the checks page: {e}"))
+}
+
+/// What the Orca panel's buttons run (orcabridge, spec 2026-12-06-orca-panel-actions-design.md, D28): the paths the
+/// tray and the cards take. The listener has checked the body and the switch first.
+fn orca_actor(app: AppHandle) -> orcabridge::Actor {
+    use orcabridge::{protocol::Act, server::ActError};
+    std::sync::Arc::new(move |act| match act {
+        Act::Vigil { arm } => {
+            vigil::app::vigil_set(&app, arm);
+            Ok(())
+        }
+        Act::Silence { on } => {
+            quiet::silence(on, now_ms());
+            Ok(())
+        }
+        // D31: the session by id in the live roster; the target built here, checked again by open_session
+        Act::Open { session } => {
+            let target = {
+                let state = app.state::<Live>();
+                let live = lock(&state);
+                let s = live.iter().find(|s| s.id == session).ok_or(ActError::NotFound)?;
+                let web = s.web.clone().ok_or(ActError::NotFound)?;
+                format!("{}:{web}", if s.app { "app" } else { "web" })
+            };
+            orca::open_session(target).map_err(|_| ActError::Failed("could not open the session".into()))
+        }
+        // D32: the department's checks page, found by the CI watcher, never a URL from the caller
+        Act::Ci { dept } => {
+            let url = app.state::<std::sync::Arc<ci::Hub>>().open_url_for(&dept).map_err(|_| ActError::NotFound)?;
+            orca::open_url(&url).map(|_| ()).map_err(|_| ActError::Failed("could not open the checks page".into()))
+        }
+    })
 }
 
 /// A department plaque was clicked: open `path` (a live session's cwd, nothing else) with the program chosen in Settings.
@@ -664,6 +697,8 @@ fn main() {
             monitor::set(monitor::config_from(&saved));
             mailbox::set(mailbox::config_from(&saved));
             rooms::set(rooms::rules_from(&saved));
+            orcabridge::set_actions(orcabridge::actions_from(&saved));
+            orcabridge::set_actor(orca_actor(app.handle().clone()));
             #[cfg(not(windows))]
             toast::actions::hook(app.handle()); // before the first toast: toasts shown earlier report no click
             if demo && std::env::var_os("ADMINISTRATUM_TEST_TOAST").is_some() {
@@ -752,7 +787,7 @@ fn poll_loop(app: AppHandle, demo: bool) {
     let mut seen_pairs = std::collections::HashSet::new(); // (a, b, path key) already toasted: one toast per pair and path
     let mut last_tick = Instant::now();
     let mut last_t = 0;
-    let mut tip: Option<usize> = None; // the waiting count the tray tooltip shows
+    let mut tip: Option<String> = None; // the tray tooltip's text now
     let hub = app.state::<std::sync::Arc<ci::Hub>>();
     loop {
         // A panic in one tick (transcripts are untrusted input) is logged and skipped; the next
@@ -858,12 +893,19 @@ fn poll_loop(app: AppHandle, demo: bool) {
             orcabridge::tick(now);
             if !demo {
                 let vigil_state = lock(&app.state::<vigil::app::VigilBox>()).state().clone();
-                orcabridge::publish(&roster, &vigil_state, quiet::active(), &app.package_info().version.to_string(), now);
+                orcabridge::publish(&roster, &vigil_state, quiet::active(), &hub.lamps(), &app.package_info().version.to_string(), now);
             }
-            let waiting = window::waiting_count(&roster);
-            if tip != Some(waiting) {
-                tip = Some(waiting);
-                window::set_tray_tooltip(&app, waiting);
+            // the tray tooltip and the `quiet` status entry follow a silence from the Orca panel, and its end (D30)
+            let silenced = quiet::silenced_until(now);
+            // the main window's chime and quiet mark follow it too (ui/quiet.js quietState); every tick, like the roster
+            let _ = app.emit("silence", silenced);
+            if silenced.is_some() || status::entry("quiet").is_some() {
+                status::report_change("quiet", status::State::Ok, quiet::status_line(silenced));
+            }
+            let text = window::tray_tooltip(window::waiting_count(&roster), silenced.map(quiet::clock).as_deref());
+            if tip.as_deref() != Some(text.as_str()) {
+                window::set_tray_tooltip(&app, &text);
+                tip = Some(text);
             }
             prev = roster;
         }));

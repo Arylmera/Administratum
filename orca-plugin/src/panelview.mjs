@@ -44,6 +44,9 @@ export function banner(theme) {
   return `assets/banners/${BANNERS.includes(theme) ? theme : BANNERS[0]}.png`;
 }
 
+/** A CI lamp's state in words (registry::CiStatus; protocol.mjs CI_STATES). */
+export const CI_WORD = { running: 'running', pass: 'passed', fail: 'failed', timeout: 'timed out', error: 'not read', none: 'no CI' };
+
 /** Three or more petitions is urgent: the seal turns to alarm (F49). */
 export const URGENT = 3;
 
@@ -70,16 +73,24 @@ const NOTES = {
 /**
  * answer: what `adm.summary` returned ({ state, summary? }); now: the clock, in ms.
  * Without a summary: { note: { kind, title, text, path? }, banner, palette: {} } (a path never breaks, F75). With one: { note: null, banner, palette,
- * petitions, outside, status, footer }. A list: { title, count, urgent?, rows, more, empty }; a petition row: { key,
- * question, who, agent, ago, terminalId } (a terminal makes it a button that focuses it); an outside row: { key, who,
- * agent, status, title, ago }. status: { title, items: [{ label, value, lit }] }; footer: { version, stale }.
+ * petitions, outside, forge, status, footer }. A list: { title, count, urgent?, rows, more, empty, error? }; a petition
+ * row: { key, question, who, agent, ago, terminalId } (a terminal makes it a button that focuses it); an outside row:
+ * { key, who, agent, status, title, ago, open }. forge: null without lamps, else { title, rows: [{ key, dept, state,
+ * word, failed, open }], more, error }. status: { title, items: [{ label, value, lit, action }], error }; footer:
+ * { version, stale }. A button (open, action): null, or { key, label, act (the body of adm.act; null while it only
+ * asks to confirm), busy, confirm? (the first click asks), confirming? (the second click acts) }.
+ * ui: the panel's own state (panelacts.mjs): { confirm: 'vigil'|null, busy: a button key|null, error: { where, text }|null }.
  */
-export function view(answer, now) {
+export function view(answer, now, ui = {}) {
   if (answer?.state !== 'ok' || !answer.summary) {
     const kind = Object.hasOwn(NOTES, answer?.state) ? answer.state : 'offline';
     return { note: { kind, ...NOTES[kind] }, banner: banner(null), palette: {} };
   }
   const s = answer.summary;
+  // The buttons (actions spec): one only for an act the app takes now (D27); the Vigil's arm asks to confirm (D29);
+  // a button whose act runs is busy (D33); a failed act's line sits under its section.
+  const acts = new Set(s.actions ?? []);
+  const button = (key, label, body, extra = {}) => ({ key, label, act: body, busy: ui.busy === key, ...extra });
   const petitions = keyed(s.petitions.map((p) => ({
     question: question(p.asks) ?? 'Waits on you.',
     who: who(p),
@@ -93,20 +104,40 @@ export function view(answer, now) {
     status: own(STATUS, o.status) ?? o.status,
     title: plain(o.title) || null,
     ago: ago(o.sinceMs, now),
+    open: acts.has('open') && o.id ? button(`open:${o.id}`, 'Open', { act: 'open', session: o.id }) : null, // D31
   })), (r) => `${r.who}|${r.agent}`);
   const deadline = s.vigil.armed ? clock(s.vigil.deadline) : null;
+  const vigilAction = !acts.has('vigil') ? null
+    : s.vigil.armed ? button('vigil', 'Cancel the vigil', { act: 'vigil', arm: false })
+    : ui.confirm === 'vigil' ? button('vigil', 'Confirm: shut down after the vigil', { act: 'vigil', arm: true }, { confirming: true })
+    : button('vigil', 'Arm…', null, { confirm: true });
+  const silenced = clock(s.silencedUntil);
+  const quietAction = !acts.has('silence') ? null
+    : silenced ? button('silence', 'Lift the silence', { act: 'silence', on: false })
+    : button('silence', 'Silence 1 h', { act: 'silence', on: true });
+  const lamps = (s.ci ?? []).map((l) => ({
+    key: `ci:${l.dept}`,
+    dept: l.dept,
+    state: l.state,
+    word: own(CI_WORD, l.state) ?? 'unknown',
+    failed: l.failed,
+    open: acts.has('ci') && l.state && l.state !== 'none' ? button(`ci:${l.dept}`, 'Checks', { act: 'ci', dept: l.dept }) : null,
+  }));
+  const error = (where) => (ui.error?.where === where ? ui.error.text : null);
   return {
     note: null,
     banner: banner(s.theme),
     palette: s.palette ?? {},
     petitions: { title: 'Petitions', count: petitions.length, urgent: petitions.length >= URGENT, rows: petitions.slice(0, CAP), more: Math.max(0, petitions.length - CAP), empty: 'Nothing waits on you.' },
-    outside: { title: 'Outside Orca', count: outside.length, rows: outside.slice(0, CAP), more: Math.max(0, outside.length - CAP), empty: 'Every session runs in Orca.' },
+    outside: { title: 'Outside Orca', count: outside.length, rows: outside.slice(0, CAP), more: Math.max(0, outside.length - CAP), empty: 'Every session runs in Orca.', error: error('outside') },
+    forge: lamps.length ? { title: 'Forge', rows: lamps.slice(0, CAP), more: Math.max(0, lamps.length - CAP), error: error('forge') } : null,
     status: {
       title: 'Status',
       items: [
-        { label: 'Night Vigil', value: s.vigil.armed ? (deadline ? `armed · ${deadline}` : 'armed') : 'off', lit: s.vigil.armed },
-        { label: 'Quiet hours', value: s.quiet ? 'on' : 'off', lit: s.quiet },
+        { label: 'Night Vigil', value: s.vigil.armed ? (deadline ? `armed · ${deadline}` : 'armed') : 'off', lit: s.vigil.armed, action: vigilAction },
+        { label: 'Quiet hours', value: silenced ? `silenced · until ${silenced}` : s.quiet ? 'on' : 'off', lit: s.quiet, action: quietAction },
       ],
+      error: error('status'),
     },
     footer: {
       version: s.app ? `Administratum ${s.app}` : 'Administratum',
