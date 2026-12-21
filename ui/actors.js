@@ -343,7 +343,27 @@ export class Cast {
         this.go(a, this.destination(a, seats, waiting, shell), blocks);
       }
     }
+    if (!H.strip) spread([...this.actors.values()], dt); // the hall's floor only: the strip and the column are side views (a push across would lift a figure off its floor line)
   }
+}
+
+// Walkers never walk inside one another: two walkers closer than SEP px step apart across their way, each half the
+// overlap, at most SPREAD px a second (a nudge, not a jump), the one already on its side keeping it (the first in id
+// order to the left of the way when they stand on one spot). A walk heads to its next waypoint from where it is, so the
+// nudge is undone on its own; it ends on its waypoint exactly. Only walkers: one in a lift, pausing or at rest never moves.
+export const SEP = 7, SPREAD = 60;
+export function spread(all, dt) {
+  const W = all.filter(a => a.path?.length && !a.ride && !(a.wait > 0) && !a.path[0].lift);
+  const max = SPREAD * dt, push = [];
+  for (let i = 0; i < W.length; i++) for (let j = i + 1; j < W.length; j++) {
+    const a = W[i], b = W[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+    if (d >= SEP) continue;
+    const p = a.path[0], wx = p.x - a.x, wy = p.y - a.y, wl = Math.hypot(wx, wy) || 1, nx = -wy / wl, ny = wx / wl; // the way's left
+    const side = Math.abs(dx * nx + dy * ny) > 1e-6 ? Math.sign(dx * nx + dy * ny) : a.id < b.id ? -1 : 1; // b's side of a's way
+    const k = Math.min(max, (SEP - d) / 2);
+    push.push([a, -side * k * nx, -side * k * ny], [b, side * k * nx, side * k * ny]);
+  }
+  for (const [a, x, y] of push) { a.x += x; a.y += y; }
 }
 
 // Scribe palette per (rank, department sash, Antigravity or not), kept so the sprite cache finds it by identity; per

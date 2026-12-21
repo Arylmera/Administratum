@@ -31,7 +31,7 @@ All three agent families appear side by side in the same hall with zero configur
 |---|---|---|---|---|
 | Live scribe, status, task, model, context | Yes | Yes | Yes | Yes (Windows & Linux) |
 | Subagents shown as adepts | Yes | Yes | Not yet | Not yet |
-| Forked child sessions (Suzerain lineage) | Yes | — | — | — |
+| Child sessions (Suzerain lineage) | Yes (desktop forks, Orca workers) | — | — | — |
 | Permission petitions & desktop toasts | Yes | Yes | Yes | Yes |
 | Answer petitions from widget / toast / phone | Yes (in Orca) | Yes (via local service) | Yes (in Orca) | No (answer in the app's window) |
 | **Open in Orca** button & click-to-focus | Yes (in Orca) | No | Yes (in Orca) | No |
@@ -179,10 +179,11 @@ Settings → Appearance → **World** picks the world, and **Look** picks a colo
 
 ## Views
 
-Settings → Appearance → **View** switches live between four views:
+Settings → Appearance → **View** switches live between five views:
 
 - **Flat** (default): the 3/4 pixel-art hall with dynamic contact and cast shadows, ambient occlusion, day/dusk/night lighting (fixed hours or real sun position from your coordinates) and ambient liveliness.
 - **2.5D (39°)**: the same hall turned 39° with real 3D volumes, cutaway inner walls, four diagonal character facings, depth-sorted props and height-aware light pools.
+- **3D**: the 39° hall's volumes as voxels in WebGL2, under a free camera (drag to turn, Shift+drag or right button to pan, wheel to zoom, double click for the first view). Scribes are carved from their four 39° views; the four walls cut away on the camera's side; a sun by day, every flame a light by night. Labels, cards and panels work as in the other views.
 - **Desktop strip**: a thin, transparent, click-through bar docked to the Windows taskbar, above the macOS Dock, or on a Linux Wayland screen edge (`wlr-layer-shell`). Panels open upward above the strip when you click a character or the handle menu.
 - **Desktop column**: the strip stood vertically along the left or right screen edge, with one floor per department and an animated lift carrying scribes between floors.
 
@@ -196,7 +197,7 @@ In Settings → Hall → **Layout**, switch the hall between **Open space** (one
 
 ## What it shows
 
-Each active session is a **scribe** seated in its project's **department** (or a custom room matching its path, or the fenced **break-out room** for temporary folders). Its subagents sit at consoles as **adepts**; a session that forked child sessions sits on a **Suzerain** dais connected to its children by a pulsing floor cable.
+Each active session is a **scribe** seated in its project's **department** (or a custom room matching its path, or the fenced **break-out room** for temporary folders). Its subagents sit at consoles as **adepts**; a session that forked child sessions, or dispatched Orca workers, sits on a **Suzerain** dais connected to its children by a pulsing floor cable.
 
 | In the hall | Meaning |
 |---|---|
@@ -265,7 +266,7 @@ Click the header scroll or Tithe plaque (`⛁ tokens · working time`) to open t
 
 ![The settings panel](docs/img/settings.png)
 
-Open Settings from the header gear to configure **Appearance** (World, Look, Lighting, sun coordinates, View, strip/column options, Liveliness, scale), **Hall** (Open space vs. Rooms layout, custom room rules, scribe timers), **Alerts** (chimes, questions, stale timer, quiet hours, stuck detection, token alerts, Watchful pack), **Work** (CI after a push, Mailbox, Night Vigil deadline and day-report folder, context windows, folder opener), **Themes** (GitHub theme packs), **System** (always on top, start at login, pause when hidden, idle FPS, in-app updater), **Remote view**, and **Status** (live integration health). Every setting and default is documented in [docs/guide.md#settings](docs/guide.md#settings).
+Open Settings from the header gear to configure **Appearance** (World, Look, Lighting, sun coordinates, View, strip/column options, Liveliness, scale), **Hall** (Open space vs. Rooms layout, custom room rules, scribe timers), **Alerts** (chimes, questions, stale timer, quiet hours, stuck detection, token alerts, Watchful pack), **Work** (CI after a push, Mailbox, Night Vigil deadline and day-report folder, context windows, folder opener), **Themes** (GitHub theme packs), **System** (always on top, taskbar button, start at login, pause when hidden, idle FPS, in-app updater), **Remote view**, and **Status** (live integration health). Every setting and default is documented in [docs/guide.md#settings](docs/guide.md#settings).
 
 ---
 

@@ -18,6 +18,7 @@ import { tintOf } from './rooms.js';
 import { COL_W } from './column.js';
 import { carY, doorsOf as liftDoors } from './lift.js';
 import { settings } from './settings.js';
+import { vistaOn, glassMap, glassOver } from './vista.js';
 import { shadowOf, contactShadow, castShadow, casterOf, drawAO, FLY_H } from './depth.js';
 
 const BIN = '0100000101110110011001010010000001001111011011010110111001101001';
@@ -36,7 +37,12 @@ export const STANDING = new Set(['SHELF', 'SHELF_B', 'CRATE', 'BRAZIER', 'THRONE
 // A west wing (layout.js hallOf wx): the hall without it, moved east, then the wing (drawWing).
 // rooms: the custom rooms' open cells (layout.js zonesOf, Z.open): their floor right over the tiles, under everything else.
 export function drawStatic(g, daylight, hall = hallOf(0), rooms = []) {
-  if (hall.wx) { g.save(); g.translate(hall.wx, 0); drawStatic(g, daylight, hall.base, rooms); g.restore(); drawWing(g, hall, daylight); return; }
+  if (!winX) winW = RES * hall.w; // the whole hall's wall (a west wing's base hall keeps it): the sky's width (vista.js)
+  if (hall.wx) {
+    g.save(); g.translate(hall.wx, 0); winX = hall.wx;
+    try { drawStatic(g, daylight, hall.base, rooms); } finally { winX = 0; }
+    g.restore(); drawWing(g, hall, daylight); return;
+  }
   if (hall.sanct) return drawMirror(g, daylight, hall, rooms);
   const { w, h, sw, rx, ox, dx, sd, sb, hy, split, baseH } = hall, ex = sw - 200, D = WALL_DY;
   const { props, windows, channels } = propsOf(hall);
@@ -79,8 +85,8 @@ export function drawStatic(g, daylight, hall = hallOf(0), rooms = []) {
   [[60, 104 + D, 14, 1], [73, 104 + D, 1, 6], [120 + dx, 204 + hy, 1, 12]].forEach(([x, y, cw, ch]) => rect(g, x, y, cw, ch, I.scratch)); // cracks
   [[30, 120 + D, 18, 8], [146 + ex, 186 + hy, 8, 6], [270 + ox, 196 + sb, 14, 6]].forEach(([x, y, cw, ch]) => rect(g, x, y, cw, ch, I.grime));
 
-  const glass = daylight ? I.windowDay : I.windowNight, art = wallArt();
-  windows.forEach(x => blit(g, art.win, x + art.winDx, WIN_Y, glass));
+  const art = wallArt();
+  drawWindows(g, windows, art, daylight, winX);
   [210 + ox, 334 + ox].forEach(x => { // the sanctum's pillars
     tile(g, 'pillar', x, split - 2, 10, baseH - split + 2);
     tile(g, 'pipe v', x + 3, split - 2, 3, baseH - split + 2);
@@ -96,6 +102,17 @@ export function drawStatic(g, daylight, hall = hallOf(0), rooms = []) {
     else blit(g, alt && name === 'HANGING' ? art.hangB : MAPS[name], x, y);
   }
   tile(g, 'wall base', 0, h - 3, sw, 3); // scriptorium's bottom wall, the gate sits in it
+}
+
+// The back wall's windows at slots x (art: wallArt()). With a vista (vista.js) their glass shows the city's
+// silhouette, sampled at the window's x in the wall's plane: dx, the hall x of the drawing's origin (a west wing's
+// base hall is drawn translated by hall.wx: winX, set around that call); a sky body behind them where the whole hall's
+// wall (winW art px) places it.
+let winX = 0, winW = 0;
+function drawWindows(g, windows, art, daylight, dx) {
+  if (!vistaOn()) { const glass = daylight ? I.windowDay : I.windowNight; windows.forEach(x => blit(g, art.win, x + art.winDx, WIN_Y, glass)); return; }
+  const over = glassOver(daylight);
+  windows.forEach(x => blit(g, glassMap(art.win, RES * (x + art.winDx + dx), winW), x + art.winDx, WIN_Y, over));
 }
 
 // The mirror hall's background (hallOf sanct): the scriptorium the window's width, its east wall a dark one; the rooms'
@@ -116,8 +133,8 @@ function drawMirror(g, daylight, hall, rooms) {
   g.fillStyle = I.cant;
   for (const [x, y] of [[2, WALL - 8], [74, WALL - 2]]) for (let i = 0; x + i < sw - 2; i++) g.fillRect(x + i, y, 0.5, BIN[(i + x) % BIN.length] === '1' ? 1 : 0.5);
   [[120 + dx, 204 + hy, 1, 12]].forEach(([x, y, cw, ch]) => rect(g, x, y, cw, ch, I.scratch));
-  const glass = daylight ? I.windowDay : I.windowNight, art = wallArt();
-  windows.forEach(x => blit(g, art.win, x + art.winDx, WIN_Y, glass));
+  const art = wallArt();
+  drawWindows(g, windows, art, daylight, winX);
   rect(g, hall.ox + 254, 163 + hall.sd, 44, 3, I.shadowDeep); // under the Lord's desk
   drawAO(g, hall);
   const named = props.map(([name, x, y, alt]) => [alt && name === 'SHELF' ? art.shelfB : name, x, y, alt]);
@@ -172,7 +189,7 @@ function drawWing(g, { wx, h, rooms }, daylight) {
   if (h > end + WING_DIV) tile(g, 'wall', 0, end + WING_DIV, W, h - end - WING_DIV);
   tile(g, 'wall dark', wx - 8, 0, 8, h); tile(g, 'pipe v', wx - 5, 0, 3, h);
   const { props, windows } = wingFurniture({ rooms }), art = wallArt();
-  windows.forEach(x => blit(g, art.win, x + art.winDx, WIN_Y, daylight ? I.windowDay : I.windowNight));
+  drawWindows(g, windows, art, daylight, 0);
   const named = props.map(([name, x, y, alt]) => [alt && name === 'SHELF' ? art.shelfB : name, x, y, alt]);
   for (const [name, x, y] of named) if (STANDING.has(name)) contactShadow(g, shadowOf(MAPS[name], x, y), daylight ? 0.5 : 0.3);
   for (const [name, x, y] of named) {
@@ -236,9 +253,10 @@ export function beginFrame(layout, now) {
   prunePiles(now, layout);
   return frameDt;
 }
-// The back wall's slow life, over the background (backwall.js; 39°: on the wall's plane).
-export function backWall(g, layout, now) {
-  drawClouds(g, propsOf(H).windows, now / 1000, !!layout.level?.beams, AMOUNT[settings.liveliness]);
+// The back wall's slow life, over the background (backwall.js; 39°: on the wall's plane). windows: the slots (the 39°
+// view's west wall: one window's own, westwin.js westFace)
+export function backWall(g, layout, now, windows = propsOf(H).windows) {
+  drawClouds(g, windows, now / 1000, !!layout.level?.beams, AMOUNT[settings.liveliness]);
 }
 export function drawScene(g, layout, actors, fillOf, now) {
   beginFrame(layout, now);
@@ -351,9 +369,9 @@ export function zoneFloor(g, Z) {
   const F = zoneArt(Z, 'FLOOR'), o = tintOfZone(Z);
   faded(Z, g1 => clipped(g1, Z.x, Z.y, Z.w, Z.h, g2 => { for (let y = Z.y; y < Z.y + Z.h; y += artH(F)) for (let x = Z.x; x < Z.x + Z.w; x += artW(F)) blit(g2, F, x, y, o); }))(g);
 }
-// An open cell's name (Z.name), painted small on its floor in its bottom right corner, in its rule's colour, dim while
-// empty: the plaque font, upper case. In the corner the desks never stand on it (they pack from the cell's top left, the
-// departments' plaques start at their block's left).
+// An open cell's name (Z.name), painted small on its floor centred along its top, in its rule's colour, dim while
+// empty: the plaque font, upper case. In the band over its first desks, the rugs starting under it (drawRugs ZONE_RUG_TOP);
+// the 3D view paints it the same place (hall3d.js)
 const darker = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 export const ZONE_NAME_PX = 8;
 export function zoneName(g, Z) {
@@ -361,10 +379,10 @@ export function zoneName(g, Z) {
   const text = Z.name.toUpperCase();
   g.save();
   g.font = `${ZONE_NAME_PX}px VT323`;
-  g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+  g.textAlign = 'center'; g.textBaseline = 'top';
   const tint = Z.open && settings.roomTint; // on a tinted floor the name is the colour darkened, so it reads on its own tint
   g.fillStyle = tint ? darker(Z.color ?? '#8a8f98', 0.5) : Z.color; g.globalAlpha *= Z.empty ? 0.4 : tint ? 0.75 : 0.85;
-  g.fillText(text, Z.x + Z.w - 4, Z.y + Z.h - 3, Z.w - 8); // never wider than the cell
+  g.fillText(text, Z.x + Z.w / 2, Z.y + 1, Z.w - 8); // never wider than the cell
   g.restore();
 }
 // Its fence, depth sorted with everyone (items: { y, draw }): rails along the top and bottom, sides down the west and
@@ -398,10 +416,12 @@ function stripZone(Z, actors, items) {
   }
 }
 
+// The rooms plan: a block's rug from its desks' backs, so its cell's name (zoneName) has the band over its first row
+export const ZONE_RUG_TOP = 10;
 export function drawRugs(g, blocks) {
   for (const b of blocks) {
     if (b.empty || b.cell) continue; // an empty room's placeholder, a strip room's plaque cell: no department, no rug
-    const [fill, line] = rugOf(b.color), top = b.room && H.wx ? 8 : 0; // a west wing room's: from its desks' top, under its divider
+    const [fill, line] = rugOf(b.color), top = b.zone ? ZONE_RUG_TOP : b.room && H.wx ? 8 : 0; // a west wing room's: from its desks' top, under its divider
     g.fillStyle = fill; g.fillRect(b.x, b.y + top, b.w, b.h - top);
     g.strokeStyle = line; g.lineWidth = 1; g.strokeRect(b.x + 0.5, b.y + top + 0.5, b.w - 1, b.h - top - 1);
   }
@@ -419,30 +439,45 @@ export function drawPlinths(g, desks, actors) {
 
 // The link: down to the lane under the parent's seat, along the slot edges, then up to the child's feet; its tiles
 // (LINK_H / LINK_V, 4 px long, 3 px thick) centred on the path.
-export function drawLinks(g, desks, actors, now) {
-  const at = new Map(desks.filter(d => d.id).map(d => [d.id, d])), { LINK_H: H, LINK_V: V, LINK_END: E } = MAPS;
-  for (const a of actors.values()) {
-    const p = at.get(a.s?.parent), c = at.get(a.id);
-    if (!p || !c || a.leaving) continue;
-    const lane = d => d.y + 37, mid = d => d.x + (d.compact ? 11 : 16), edge = d => d.x - 5;
-    const pts = [[mid(p), p.y + 33], [mid(p), lane(p)]];
-    if (lane(p) !== lane(c)) pts.push([edge(c), lane(p)], [edge(c), lane(c)]);
-    pts.push([mid(c), lane(c)], [mid(c), c.y + 34]);
-    const segs = pts.slice(1).map((q, i) => [pts[i], q, Math.abs(q[0] - pts[i][0]) + Math.abs(q[1] - pts[i][1])]).filter(s => s[2]);
+// pulse: false leaves the pulse out (the 3D view paints the links once on its floor and moves the pulse itself).
+export function drawLinks(g, desks, actors, now, pulse = true) {
+  const { LINK_H: H, LINK_V: V, LINK_END: E } = MAPS;
+  for (const { c, segs, busy } of linkRuns(desks, actors)) {
     for (const [[x0, y0], [x1, y1]] of segs) {
       const x = Math.min(x0, x1) - 1.5, y = Math.min(y0, y1) - 1.5, w = Math.abs(x1 - x0) + 3, h = Math.abs(y1 - y0) + 3, T = y0 === y1 ? H : V;
       clipped(g, x, y, w, h, g2 => { for (let ty = y; ty < y + h; ty += artH(T)) for (let tx = x; tx < x + w; tx += artW(T)) blit(g2, T, tx, ty); });
     }
-    blit(g, E, mid(c) - artW(E) / 2, c.y + 34 - artH(E) / 2);
-    if (actors.get(p.id)?.s?.status !== 'busy') continue;
-    const len = segs.reduce((n, s) => n + s[2], 0);
-    let k = (now / 40) % (len + 12), hit = null;
-    for (const [[x0, y0], [x1, y1], l] of segs) {
-      if (k <= l) { hit = [x0 + Math.sign(x1 - x0) * k, y0 + Math.sign(y1 - y0) * k]; break; }
-      k -= l;
-    }
+    blit(g, E, linkMid(c) - artW(E) / 2, c.y + 34 - artH(E) / 2);
+    const hit = pulse && busy && pulseAt(segs, now);
     if (hit) { rect(g, hit[0] - 1, hit[1] - 1, 2, 2, I.phosphor); rect(g, hit[0] - 0.5, hit[1] - 0.5, 1, 1, I.glint); }
   }
+}
+const linkMid = d => d.x + (d.compact ? 11 : 16);
+// Each live parent -> child link: the two desks, its path's segments ([from, to, length], flat coords) and whether the
+// parent works (its pulse runs).
+export function linkRuns(desks, actors) {
+  const at = new Map(desks.filter(d => d.id).map(d => [d.id, d])), runs = [];
+  for (const a of actors.values()) {
+    const p = at.get(a.s?.parent), c = at.get(a.id);
+    if (!p || !c || a.leaving) continue;
+    const lane = d => d.y + 37, mid = linkMid, edge = d => d.x - 5;
+    const pts = [[mid(p), p.y + 33], [mid(p), lane(p)]];
+    if (lane(p) !== lane(c)) pts.push([edge(c), lane(p)], [edge(c), lane(c)]);
+    pts.push([mid(c), lane(c)], [mid(c), c.y + 34]);
+    const segs = pts.slice(1).map((q, i) => [pts[i], q, Math.abs(q[0] - pts[i][0]) + Math.abs(q[1] - pts[i][1])]).filter(s => s[2]);
+    runs.push({ p, c, segs, busy: actors.get(p.id)?.s?.status === 'busy' });
+  }
+  return runs;
+}
+// The pulse's point on a link at now (flat coords), or null in its gap between two runs.
+export function pulseAt(segs, now) {
+  const len = segs.reduce((n, s) => n + s[2], 0);
+  let k = (now / 40) % (len + 12);
+  for (const [[x0, y0], [x1, y1], l] of segs) {
+    if (k <= l) return [x0 + Math.sign(x1 - x0) * k, y0 + Math.sign(y1 - y0) * k];
+    k -= l;
+  }
+  return null;
 }
 
 // A full desk or, in a crowded hall, a compact lectern (layout.js GRID.compact): sprite, width, and where its

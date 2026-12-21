@@ -20,6 +20,8 @@ export function roomsOf(text) {
 
 // The rules in force, read by app.js (the layout), overlay.js (the plaques) and the scene (the tint).
 export const rooms = { list: [] };
+// A room's shown name (its pattern when it has none), '' for an id with no rule (the Hors zones)
+export const roomName = id => { const r = rooms.list.find(q => q.id === id); return r ? r.name || r.pattern : ''; };
 // Puts `list` in force (cleaned as roomsOf does) and returns the text to save under adm.rooms.
 export function setRooms(list) {
   rooms.list = roomsOf(JSON.stringify(list));

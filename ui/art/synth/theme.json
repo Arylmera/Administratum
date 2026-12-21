@@ -2,15 +2,25 @@
   "format": 1,
   "name": "Sunset Drive",
   "base": "cyber",
+  "vista3d": "terrain",
+  "plinth": "crag",
+  "crown": "pylons",
+  "seaGrid": true,
   "bands": [
     { "hue": [300, 345], "to": 318, "sat": 1, "light": 0.02 },
     { "hue": [260, 300], "to": 285, "sat": 1, "light": 0.02 },
     { "hue": [210, 260], "to": 272, "sat": 1.4, "light": 0.01 },
     { "hue": [165, 210], "to": 28, "sat": 1, "light": 0.02 }
   ],
-  "art": ["breakout", "roomcog", "cimain"],
+  "art": ["breakout", "roomcog", "cimain", "vista", "vista39"],
   "px": { "7": "#32213e", "8": "#362244", "9": "#3e3241", "H": "#38213e", "K": "#453243" },
-  "ink": { "lampDead": "#1c1d20" },
+  "ink": {
+    "lampDead": "#1c1d20",
+    "vistaDay": { "1": "#150e1e", "2": "#1c1428", "3": "#261b34", "4": "#3a2a4a", "5": "#5c2a54", "6": "#d08c5c", "7": "#b85478", "sky": ["#1a1030", "#4a2c48"], "haze": "#45304a", "deep": "#0c0812", "lit": "#d27fc4" },
+    "vistaNight": { "1": "#07050b", "2": "#0a0710", "3": "#0f0a17", "4": "#1c1428", "5": "#26102a", "6": "#6a4232", "7": "#5a2840", "sky": ["#030206", "#110a16"], "haze": "#1a1220", "deep": "#020103", "lit": "#8a5482" },
+    "windowVistaDay": { "u": "#2e1f38", "v": "#2e1f38", "g": "#5a2a52", "x": "#3a2a48" },
+    "windowVistaNight": { "u": "#0c0812", "v": "#0c0812", "g": "#2a1028", "x": "#120c1a" }
+  },
   "ui": {
     "--chart-red": "#d13621",
     "--chart-green": "#218056"

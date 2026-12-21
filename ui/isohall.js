@@ -11,8 +11,10 @@ import { MAPS, PROP_AT, ROOM, RES } from './sprites.js';
 import { sheetOf, build39 } from './faces.js';
 import { aoBands } from './depth.js';
 import { T, rgb, blendInto } from './theme.js';
+import { vistaOn, coverAt, glassOver, skyBodyAt, windowInk, glassOf } from './vista.js';
+import { SKY } from './sprites.js';
 
-const SLAB_Z = 8; // a cutaway inner wall: 4 logical px, walls down (the rooms behind stay in view)
+export const SLAB_Z = 8; // a cutaway inner wall: 4 logical px, walls down (the rooms behind stay in view)
 export const JAMB_UP = (SLAB_Z + 4) / 2; // a doorway jamb's top, logical px over the floor (wingPlan): a room's sign stands on it (overlay.js)
 const FOOT = 8; // the wall foot, art rows (flat: 4 logical px)
 const STRIP = Math.ceil(4 * VS39); // a 4-row floor strip (channel, sill) across v: 4 screen rows
@@ -181,7 +183,7 @@ const sanctumBand = ({ split }) => ({ y0: split, y1: split + 30 });
 const lift = (buf, Z) => ({
   put: (u, v, z, c, id, face, dz) => buf.put(u, v, z + Z, c, id, face, dz),
   box: o => buf.box({ ...o, z0: o.z0 + Z, z1: o.z1 + Z }),
-  bill: (m, u, v, z, id, dz) => buf.bill(m, u, v, z + Z, id, dz),
+  bill: (m, u, v, z, id, dz, name) => buf.bill(m, u, v, z + Z, id, dz, name),
 });
 
 // Where each prop of propsOf(hall) goes, from its flat frame's bottom row yb = y + height (its floor contact):
@@ -215,7 +217,20 @@ export function placeProps(hall) {
   return out;
 }
 
-const ID = { floor: 1, strip: 2, wall: 3, slab: 4, box: 5, window: 6, decal: 7, prop: 10 };
+// The 3D view's props (buildHallInto's adaptProps, hall3d.js): a wax SEAL hangs on the front of the desk it stands
+// before (the flat art overlaps the desk, the 39° view shows it there; in 3D it stood alone on the floor), its back on
+// the desk's front, its top flush with the desk's top.
+export function sealsOnDesk(props) {
+  return props.map(p => {
+    if (p.name !== 'SEAL' || p.on !== 'floor') return p;
+    const mid = (p.foot.u0 + p.foot.u1) / 2, d = props.find(q => q.name === 'LORD_DESK' && q.foot.u0 <= mid && mid < q.foot.u1);
+    if (!d) return p;
+    const v0 = d.foot.v1, z0 = d.z1 - (p.z1 - p.z0);
+    return { ...p, v0, z0, z1: d.z1, foot: { ...p.foot, v0, v1: v0 + (p.foot.v1 - p.foot.v0) } };
+  });
+}
+
+export const ID = { floor: 1, strip: 2, wall: 3, slab: 4, box: 5, window: 6, decal: 7, prop: 10 };
 
 // The grand gate at the scriptorium's bottom edge, from its face sheet (piers, spires, arch, keystone, emblem), its frame
 // column 0 at u0, its back at v0, the flat frame's bottom row on the floor: the dynamic layer (scene39.js) builds it,
@@ -226,11 +241,26 @@ export function gateOf(hall) {
   return { sheet, u0: fx(hall.entry.x - PROP_AT.GATE.entry[0]), v0: fy(hall.h) - depthOf(sheet), leaves: sheet.details.find(p => p.name === 'leaves') };
 }
 
-// The z-buffer of the hall (pure: no DOM) and its shading per pixel (0..0.8, the shadow colour's alpha).
-export function renderHall39(hall, day = true) {
-  const { w, h, ox: bx, oy: by } = bounds(hall);
-  const buf = new IsoBuf(2 * w, 2 * h, bx, by, P39, { VS: VS39, asym: true }), plan = roomPlan(hall), Z = plan.Z;
-  for (const s of plan.surfaces) {
+// The 3D view's two other walls (hall3d.js; the 39° view has none: they would hide the hall): the south wall along the
+// plan's far edge and the east wall along its right one, the north wall's tiles, foot and height. -> { south, east, U, V }
+// as surfaces' boxes for buf.box, U and V the planes they stand on.
+export function outerWalls(hall) {
+  const plan = roomPlan(hall), Z = plan.Z, U = Math.max(...plan.surfaces.map(s => s.u1)), V = Math.max(...plan.surfaces.map(s => s.v1));
+  const tex = wallTex('wall', true, Z);
+  return {
+    U, V,
+    south: { u0: 0, u1: U + 1, v0: V, v1: V + 1, z0: 0, z1: Z, id: ID.wall, top: () => CAP, front: tex },
+    east: { u0: U, u1: U + 1, v0: 0, v1: V, z0: 0, z1: Z, id: ID.wall, top: () => CAP, side: (j, r, J) => tex(J - 1 - j, r) },
+  };
+}
+
+// The hall's static part built into buf (an IsoBuf, or anything with its box, decal, bill and put: the 3D view's
+// voxels, hall3d.js): the room's surfaces, the windows on the north wall, every prop where placeProps puts it.
+// -> { plan, ids: the props' ids (outlined), feet: the standing props' footprints and tops z1 (contact shadows), placed: each
+// window ({ name: 'window', foot }) and prop as placed, with its ids (hall3d.js wallsOf) }
+export function buildHallInto(buf, hall, adapt = s => s, adaptProps = ps => ps) { // adapt, adaptProps: a surface, the props, as this view builds them (hall3d.js)
+  const plan = roomPlan(hall), Z = plan.Z;
+  for (const s of plan.surfaces.map(adapt)) {
     if (s.kind === 'door') continue; // the dynamic layer's
     const box = { u0: s.u0, u1: s.u1, v0: s.v0, v1: s.v1, z0: s.z0, z1: s.z1, id: ID[s.kind] }, tx = s.kind === 'wall' ? null : texOf(s.tex);
     if (s.kind === 'floor' || s.kind === 'strip') buf.box({ ...box, z0: -1, top: (i, j, W, J) => tx(i, j, W, J), tdz: s.kind === 'floor' ? -3 : -2.5 });
@@ -243,18 +273,99 @@ export function renderHall39(hall, day = true) {
   // what hangs on the north wall: the windows (glass recoloured by day/night when painted); then every prop where
   // placeProps puts it: decals or face sheets on a wall plane, face sheets built in 3D or upright frames on the floor
   const art = wallArt();
-  for (const x of propsOf(hall).windows) buf.decal(art.win, 'v', 0, fx(x + art.winDx), 2 * (WALL - WIN_Y) - 1, ID.window);
+  const placed = []; // what was put where, for the 3D view (hall3d.js wallsOf): each window's columns, each prop with its ids
+  for (const x of propsOf(hall).windows) {
+    const u0 = fx(x + art.winDx);
+    buf.decal(art.win, 'v', 0, u0, 2 * (WALL - WIN_Y) - 1, ID.window);
+    placed.push({ name: 'window', on: 'wall', foot: { u0, u1: u0 + art.win[0].length, v0: 0, v1: 1 }, ids: [ID.window] });
+  }
   let id = ID.prop;
   const ids = new Set(), feet = [];
-  for (const p of placeProps(hall)) {
-    if (p.on === 'wall' && !p.sheet) { buf.decal(p.map, 'v', p.v0, p.u0, p.z1 - 1, ID.decal); continue; }
+  for (const p of adaptProps(placeProps(hall))) {
+    if (p.on === 'wall' && !p.sheet) { buf.decal(p.map, 'v', p.v0, p.u0, p.z1 - 1, ID.decal); placed.push({ ...p, ids: [ID.decal] }); continue; }
     const b = p.z0 ? lift(buf, p.z0) : buf;
-    if (p.sheet) { build39(b, p.sheet, p.u0, p.v0, id); ids.add(id).add(id + 1); id += 2; }
-    else { b.bill(p.map, p.u0 + (p.map[0].length >> 1), p.v0, 0, id); ids.add(id++); }
-    if (p.on === 'floor' && !p.z0 && STANDING.has(p.name)) feet.push(p.foot);
+    if (p.sheet) { build39(b, p.sheet, p.u0, p.v0, id); ids.add(id).add(id + 1); placed.push({ ...p, ids: [id, id + 1] }); id += 2; }
+    else { b.bill(p.map, p.u0 + (p.map[0].length >> 1), p.v0, 0, id); ids.add(id); placed.push({ ...p, ids: [id] }); id++; }
+    if (p.on === 'floor' && !p.z0 && STANDING.has(p.name)) feet.push({ ...p.foot, z1: p.z1, name: p.name }); // z1, name: its top, what it is (hall3d.js: a nap on a bench)
   }
+  return { plan, ids, feet, placed };
+}
+
+// The north wall's dressing laid again on another wall (hall3d.js wallsOf: the 3D view's west, south and east walls;
+// westInto: the 39° view's west wall), the same rhythm in both views.
+// wallGroups: its pieces (placed: on the wall, or standing against it, v0 <= NEAR), grouped where their columns overlap,
+// along u: [{ a0, a1, pieces: [{ p, u0, u1, stands, only }] }]; only: the north wall's alone (ONLY_NORTH: the Hall of
+// Honours plaque, behind the Magos)
+export const NEAR = 4, UNIT_GAP = 16, WALL_END = 5, ONLY_NORTH = new Set(['HONOURS']); // WALL_END: a wall's end margin
+export function wallGroups(placed) {
+  const pieces = placed.filter(p => p.on === 'wall' || p.v0 <= NEAR).map(p => ({ p, u0: p.foot.u0, u1: p.foot.u1, stands: p.on !== 'wall', only: ONLY_NORTH.has(p.name) })).sort((a, c) => a.u0 - c.u0);
+  const groups = [];
+  for (const q of pieces) {
+    const g = groups.at(-1);
+    if (g && q.u0 < g.a1) { g.a1 = Math.max(g.a1, q.u1); g.pieces.push(q); }
+    else groups.push({ a0: q.u0, a1: q.u1, pieces: [q] });
+  }
+  return groups;
+}
+// The windows' units: a window group with the hanging group just after it (nothing standing in it, within UNIT_GAP), as
+// the north wall pairs them; pitch: the median spacing of the units (0: fewer than two). -> { units: [{ a0, a1, parts }], pitch }
+const isWin = g => g.pieces.some(q => q.p.name === 'window');
+const hangs = g => !isWin(g) && !g.pieces.some(q => q.stands) && g.pieces.some(q => !q.only);
+export function windowUnits(groups) {
+  const units = groups.filter(isWin).map(g => {
+    const n = groups[groups.indexOf(g) + 1], h = n && hangs(n) && n.a0 - g.a1 <= UNIT_GAP ? n : null;
+    return { a0: g.a0, a1: (h ?? g).a1, parts: h ? [g, h] : [g] };
+  });
+  const a = units.map(x => x.a0), pitch = a.length > 1 ? a.slice(1).map((x, i) => x - a[i]).sort((x, y) => x - y)[(a.length - 1) >> 1] : 0;
+  return { units, pitch };
+}
+// The units along a wall L long, from its left end seen from inside: one every pitch over [end, L - end], centred, the
+// north's units by turns (a north wall of one unit: that one, centred); skip(a0, a1): a span left bare (the gate).
+// -> [{ x: the unit, at, d: at - x.a0 }]
+export function unitsAlong({ units, pitch }, L, end, skip = () => false) {
+  if (!units.length) return [];
+  const w = Math.max(...units.map(x => x.a1 - x.a0)), n = pitch > 0 ? Math.max(1, Math.floor((L - 2 * end - w) / pitch) + 1) : 1;
+  const a0 = end + Math.floor((L - 2 * end - w - (n - 1) * pitch) / 2), out = [];
+  for (let k = 0; k < n; k++) {
+    const x = units[k % units.length], at = a0 + k * pitch;
+    if (at < end || at + x.a1 - x.a0 > L - end || skip(at, at + x.a1 - x.a0)) continue;
+    out.push({ x, at, d: at - x.a0 });
+  }
+  return out;
+}
+
+// The 39° view's west wall dressed (renderHall39; the 3D view dresses its own, hall3d.js wallsOf): the north wall's
+// windows and the hangings paired with them, at the 3D west wall's places (unitsAlong over its length V, a from its
+// south end as seen from inside), its window centred where the 3D view centres it, painted on the wall's plane (u 0) as
+// the north's are on theirs: a column VX deep (two units), so the hanging beside it stands twice as far off as on the
+// north wall. Only what is painted (a window, a decal): a hanging built from a face sheet stays on the north wall.
+export function westInto(buf, hall, placed, plan) {
+  const west = plan.surfaces.find(s => s.kind === 'wall' && s.name === 'west'); if (!west) return [];
+  const V = west.v1, art = wallArt(), deep = Math.ceil(buf.VX), out = [];
+  for (const { x, d } of unitsAlong(windowUnits(wallGroups(placed)), V, WALL_END)) {
+    const pane = x.parts[0].pieces.find(q => q.p.name === 'window'), wc = (pane.u0 + pane.u1) / 2, unit = [];
+    for (const g of x.parts) for (const q of g.pieces) {
+      if (q.stands || q.only) continue;
+      const win = q.p.name === 'window', map = win ? art.win : !q.p.sheet && q.p.map;
+      if (!map) continue;
+      const w = map[0].length, vc = V - (wc + d + ((q.u0 + q.u1) / 2 - wc) * deep), from = Math.round(vc - w * deep / 2);
+      unit.push({ map, from, ztop: win ? 2 * (WALL - WIN_Y) - 1 : q.p.z1 - 1, id: win ? ID.window : ID.decal, name: q.p.name, v0: from, v1: from + w * deep });
+    }
+    if (unit.some(o => o.v0 < WALL_END || o.v1 > V - WALL_END)) continue; // twice as deep, it would pass the wall's end: left bare
+    for (const o of unit) { buf.decal(o.map, 'u', 0, o.from, o.ztop, o.id); out.push({ name: o.name, v0: o.v0, v1: o.v1 }); }
+  }
+  return out;
+}
+
+// The z-buffer of the hall (pure: no DOM) and its shading per pixel (0..0.8, the shadow colour's alpha).
+export function renderHall39(hall, day = true) {
+  const { w, h, ox: bx, oy: by } = bounds(hall);
+  const buf = new IsoBuf(2 * w, 2 * h, bx, by, P39, { VS: VS39, asym: true });
+  const { plan, ids, feet, placed } = buildHallInto(buf, hall);
+  const west = westInto(buf, hall, placed, plan).filter(o => o.name === 'window'); // the west wall dressed as the north one
   // the grand gate moves (its leaves slide between its arch and the void): the dynamic layer draws it (gateOf)
-  const anchors = { doors: plan.surfaces.filter(s => s.kind === 'door') };
+  // west: its windows' spans along v (westInto), for their clouds, beams and night light (scene39.js, lighting.js)
+  const anchors = { doors: plan.surfaces.filter(s => s.kind === 'door'), west: west.map(({ v0, v1 }) => ({ v0, v1 })) };
   // the Magos and the servo-skulls move: the dynamic layer (scene39.js) draws them
 
   buf.outline(ids);
@@ -291,14 +402,38 @@ export function renderHall39(hall, day = true) {
   return { buf, shade, w, h, ox: bx, oy: by, anchors };
 }
 
+// The vista behind the 39° glass (vista.js): 1 on a window's 'u' / 'v' pixel where mid or near is opaque at its point
+// in the wall's plane (px u, py down from the wall top), the plane the flat view samples; all 0 with no vista shown.
+// 2 where no building is and a sky body is (vista.js skyBodyAt, the whole hall's wall W art px wide).
+// glassPasses counts the calls (each allocates the buffer's size): buildHall39 makes none with no vista (the tests).
+export const glassPasses = { n: 0 };
+export function glassIn39(buf, W = 0) {
+  glassPasses.n++;
+  const out = new Uint8Array(buf.ch.length);
+  if (!vistaOn()) return out;
+  const W3 = buf.world, sky = SKY.bodies.length > 0;
+  for (let i = 0; i < out.length; i++) {
+    const c = buf.ch[i];
+    if (buf.id[i] !== ID.window || !glassOf(c)) continue;
+    const px = W3[3 * i], py = 2 * WALL - 1 - W3[3 * i + 2];
+    if (coverAt(px, py)) out[i] = 1;
+    else if (sky && skyBodyAt(px, py, W) >= 0) out[i] = 2;
+  }
+  return out;
+}
+
 // The 39° hall as a canvas (art px, RES per logical px), the art-px offset of the world origin on it, and the anchors
 // of what the dynamic layer draws into it (world coords): doors [{ name, tex, u0, u1, v0, v1, z0, z1 }] (each
 // doorway's leaves). Painted in
-// the theme's px colours, the shading blended in; the windows' glass in the day or night colours (T.ink.window*).
+// the theme's px colours, the shading blended in; the windows' glass in the day or night colours (T.ink.window*), its
+// pixels with a building of the vista behind them (glassIn39) in the darker shade, before a sky body toward its colour
+// (vista.js glassOver).
 export function buildHall39(hall, day = true) {
   const { buf, shade, ox, oy, anchors } = renderHall39(hall, day);
-  const pal = { ...T.px }, win = { ...T.px, ...(day ? T.ink.windowDay : T.ink.windowNight) }, RGB = new Map(), GLASS = new Map();
+  const pal = { ...T.px }, win = { ...T.px, ...windowInk(day) }, RGB = new Map(), GLASS = new Map(), DARK = new Map();
   const colour = (c, glass) => { const m = glass ? GLASS : RGB; let v = m.get(c); if (!v) m.set(c, v = rgb((glass ? win : pal)[c] ?? '#000000')); return v; };
+  const behind = vistaOn() ? glassIn39(buf, RES * hall.w) : null, over = behind?.some(f => f) ? glassOver(day) : null; // no vista: no pass
+  const dark = (c, k) => { const o = k === 2 ? (c === 'u' ? 'Q' : 'R') : c.toUpperCase(); let v = DARK.get(o); if (!v) DARK.set(o, v = rgb(over[o])); return v; };
   const shadow = T.light.shadow.split(',').map(Number);
   const cv = document.createElement('canvas');
   cv.width = buf.w; cv.height = buf.h;
@@ -306,7 +441,7 @@ export function buildHall39(hall, day = true) {
   for (let i = 0; i < buf.ch.length; i++) {
     const c = buf.ch[i];
     if (c === '.' || !pal[c]) continue;
-    blendInto(D, i, colour(c, buf.id[i] === ID.window), shade[i], shadow);
+    blendInto(D, i, over && behind[i] ? dark(glassOf(c), behind[i]) : colour(c, buf.id[i] === ID.window), shade[i], shadow);
   }
   g.putImageData(img, 0, 0);
   return { canvas: cv, ox, oy, anchors, ids: buf.id };

@@ -78,6 +78,11 @@ const inkOf = px => ({
   // lattice-gem red 'a')
   windowDay: { u: '#6a8fb0', v: '#8aa86a', g: '#e0b85a', x: '#b8423a', a: '#ff3a20' },
   windowNight: { u: '#3a2236', v: '#36401f', g: '#7a5a28', x: '#3a0d09', a: '#3a0d09' },
+  // the vista behind the hall by day and night: the layer slots '1'..'4' (far to near), the sky's top and bottom,
+  // the haze, the deep shadow, a lit window (ui/art/vista; themepack.js checkTheme wants each complete, #rrggbb)
+  // the vista is a dark backdrop at every hour (user 2026-12-19): day is a smoggy dusk, night near black
+  vistaDay: { 1: '#1c1a1c', 2: '#262326', 3: '#322d30', 4: '#3e383a', sky: ['#211c20', '#4e3c32'], haze: '#3f342f', deep: '#110f11', lit: '#c4974f' },
+  vistaNight: { 1: '#060709', 2: '#0a0b0f', 3: '#0f1015', 4: '#14161c', sky: ['#030407', '#0b0d13'], haze: '#13151a', deep: '#020203', lit: '#a87c3c' },
   // the riveted iron tile behind the scene (chrome.js)
   backdrop: '#17181b', backdropLit: '#24262a', backdropEdge: '#202226', backdropDark: '#0b0b0c',
   backdropSeam: '#101113', backdropSeamLit: '#1f2124', backdropRivet: '#3a3d42', backdropRivetLit: px.m,
@@ -227,7 +232,7 @@ export function resolve(t) {
   for (const [k, r] of Object.entries((t.world ?? 'w40k') === 'w40k' ? TIER_II.rank : RANK_BASE)) rank[k] = { robe: { ...r.robe, ...t.rank?.[k]?.robe }, adept: { ...r.adept, ...t.rank?.[k]?.adept } };
   const ink = inkOf(px);
   if (t.ink) Object.assign(ink, typeof t.ink === 'function' ? t.ink(px) : t.ink);
-  return { id: t.id, name: t.name, px, sash: t.sash ?? [...TIER_II.sash], rank, ink, light: { ...LIGHT, ...t.light }, ui: { ...t.ui }, text: { ...merge(TEXT, t.text), inRooms: roomsWords(t.text) } };
+  return { id: t.id, name: t.name, px, sash: t.sash ?? [...TIER_II.sash], rank, ink, light: { ...LIGHT, ...t.light }, ui: { ...t.ui }, text: { ...merge(TEXT, t.text), inRooms: roomsWords(t.text) }, vista3d: t.vista3d };
 }
 
 // The active theme, read at draw time (T.ink.brass). T.px, T.ink and T.light are the same objects for the app's
@@ -240,8 +245,10 @@ const listeners = new Set();
 export function setTheme(id) {
   const next = resolve(THEMES[id] ?? TIER_II);
   if (next.id === T.id) return;
-  Object.assign(T.px, next.px); Object.assign(T.ink, next.ink); Object.assign(T.light, next.light);
-  Object.assign(T, { id: next.id, name: next.name, sash: next.sash, rank: next.rank, ui: next.ui, text: next.text, gen: T.gen + 1 });
+  // a key the next theme lacks (an optional one with no base value: ink.windowVistaDay) goes, never left from the last
+  const swap = (o, n) => { for (const k of Object.keys(o)) if (!(k in n)) delete o[k]; Object.assign(o, n); };
+  swap(T.px, next.px); swap(T.ink, next.ink); swap(T.light, next.light);
+  Object.assign(T, { id: next.id, name: next.name, sash: next.sash, rank: next.rank, ui: next.ui, text: next.text, vista3d: next.vista3d, gen: T.gen + 1 });
   for (const f of listeners) f(T);
 }
 // Switches to theme `id` once what it draws with is in: a loader (beforeTheme: sprites.js, its art) returns a promise while

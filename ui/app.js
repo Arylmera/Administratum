@@ -6,6 +6,7 @@ import { drawStatic, drawScene, sceneBusy, propsOf } from './scene.js';
 import { drawLighting } from './lighting.js';
 import { moodOf, makeMood, stepMood, moodLevel } from './mood.js';
 import { AMOUNT, flowLights, drawAmbience } from './ambience.js';
+import { westBeamOf } from './westwin.js';
 import { RES } from './sprites.js';
 import { T, onTheme, switchTheme, t, hexA } from './theme.js';
 import { guarded } from './themes.js'; // registers the themes beyond Tier II
@@ -14,6 +15,8 @@ import { initChronicon } from './chronicon.js';
 import { start as startMailbox, rerender as rerenderMailbox, mailboxDrawn, mailboxHit } from './mailbox.js';
 import { initMailboxPanel, openMailbox } from './mailboxpanel.js';
 import { settings, store, place, perf, quiet, initSettings, renderSettings } from './settings.js';
+import { vistaOn } from './vista.js';
+import { bakeCorners, cutToHall, syncMargins, backdropChanged } from './vistaview.js';
 import { view as viewMode, setView, onView, sceneSize, toScreen, toFloor, hallView, stripKind } from './view.js';
 import { buildHall39, floorMask } from './isohall.js';
 import { drawScene39, actorAt39, spriteOf, feetOf, zoneFloors39, mailboxArt39 } from './scene39.js';
@@ -25,9 +28,10 @@ import { glide, gliding, clearGlides } from './glide.js';
 import { hhmmLocale } from './format.js';
 import { initCard, fillOf, renderCard, answerable, probeActions, pick, closeCard, actionsOn, noActions } from './card.js';
 import { vigil, onVigil, secondsLeft, bellDue } from './vigil.js';
-import { initViewport, scale, size, pan, lag, viewW, viewH, drag, dragged, coarse, fit, stepPan, settleLag, setViewW, setDragged } from './viewport.js';
-import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncTags, syncHover, syncEdges, sealTags, sealText, stuckTags, stuckText, sheetTags, sheetText, sleepTags, sleepText, watchTags, watchText, syncLampKeys, litLamps, lampHit, openLamp, syncMailSeal } from './overlay.js';
+import { initViewport, stage, scale, size, pan, lag, viewW, viewH, drag, dragged, coarse, fit, stepPan, settleLag, setViewW, setDragged } from './viewport.js';
+import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncTags, syncHover, syncEdges, sealTags, sealText, stuckTags, stuckText, sheetTags, sheetText, sleepTags, sleepText, dozeTags, dozeText, watchTags, watchText, plaques3d, syncLampKeys, litLamps, lampHit, openLamp, syncMailSeal } from './overlay.js';
 import { rooms } from './rooms.js';
+import { makeHall3D } from './hall3d.js';
 import { initStripWin, switchStrip, stripHit, setThrough, growStrip, toggleStrip, showMenu, applyColumn, colScale, colHeight } from './stripwin.js';
 
 // The saved theme first: everything below draws in its colours and words (Settings changes it, adm.theme).
@@ -37,6 +41,24 @@ await switchTheme(store.get('adm.theme', 'tier2')); // its art loads first (spri
 const saved = store.get('adm.view', 'flat');
 setView(hallView(stripKind(saved) ? store.get('adm.hallView', 'flat') : saved));
 document.documentElement.classList.toggle('iso', viewMode.mode === '39'); // the 39° view: no frame round the stage (index.html)
+// The 3D view (hall3d.js): its own canvas under the header, the stage hidden; made on first use. No WebGL2, or its
+// shaders fail: hall3d is false for good and the view falls back to 2.5D (saved as adm.view), once, outside the frame.
+const canvas3d = document.getElementById('scene3d');
+let hall3d;
+const drag3d = () => !!hall3d?.dragging?.();
+const three = () => viewMode.three && !!hall3d;
+function make3d() {
+  if (hall3d === undefined) try { hall3d = makeHall3D(canvas3d) ?? false; } catch (e) { console.warn('hall3d', e); hall3d = false; }
+  return hall3d;
+}
+function show3d() {
+  if (viewMode.three && !make3d()) { queueMicrotask(() => { store.set('adm.view', '39'); setView('39'); }); return; } // after the listeners of this switch
+  const on = viewMode.three;
+  document.documentElement.classList.toggle('three', on);
+  canvas3d.hidden = !on;
+  if (on) document.documentElement.style.setProperty('--head3d', `${document.querySelector('header')?.getBoundingClientRect().bottom ?? 44}px`);
+}
+show3d();
 if (stripKind(saved) && !REMOTE) invoke('strip_supported').then(ok => ok && setView(saved), () => {});
 // the page's chrome in the theme's colours, behind the second net as the frames are (themes.js guarded)
 const chrome = guarded(applyChrome);
@@ -72,9 +94,15 @@ const layColumn = (plan, o) => layoutColumn(plan, { ...o, side: settings.stripSi
 let settleNext = false; // entering the column: the cast snaps to its places on the next roster (Cast.settle)
 // Where a floor point (x, y), up logical px above the floor, is drawn: itself in the flat view (up: straight up the
 // screen), projected in the 39° view (view.js). Overlays and hit tests place themselves through it.
-const at = (x, y, up = 0) => (iso() ? toScreen(x, y, up) : [x, y - up]);
+// 3D: the camera's projection (hall3d.js) in the overlay's units (logical px x scale = CSS px), off screen behind it.
+const at = (x, y, up = 0) => {
+  if (viewMode.three && hall3d) { const p = hall3d.project(x, y, up); return p ? [p[0] / scale, p[1] / scale] : [-9999, -9999]; }
+  return iso() ? toScreen(x, y, up) : [x, y - up];
+};
+// 3D: a point of the north wall (flat x, y over the wall foot) as drawn, logical px; null while it is not (hall3d.js projectWall)
+const wallAt = (x, y) => { const p = viewMode.three && hall3d?.project ? hall3d.projectWall(x, y) : null; return p ? [p[0] / scale, p[1] / scale] : null; };
 // Where a character's feet are drawn on the floor: its position, a seated 39° scribe's shifted north (scene39.js).
-const feet = a => (iso() ? feetOf(a, spriteOf(a)) : [a.x, a.y]);
+const feet = a => (iso() && !viewMode.three ? feetOf(a, spriteOf(a)) : [a.x, a.y]);
 function sizeCanvas() {
   const S = scene();
   canvas.width = S.w * RES;
@@ -92,13 +120,13 @@ function background(day) {
   const nameOf = id => { const r = rooms.list.find(q => q.id === id); return id === 'hors' ? t('elsewhere') : r ? r.name || r.pattern : ''; }; // 'hors': the departments in no rule
   const open = layout?.blocks && !strip() ? zonesOf(layout.blocks, hall).filter(Z => Z.open).map(Z => ({ ...Z, name: Z.name ?? nameOf(Z.id) })) : [];
   const cells = open.map(Z => `${Z.id},${Z.x},${Z.y},${Z.w},${Z.h},${Z.color},${+Z.empty},${Z.name}`).join(';');
-  const tag = `:${hall.key ?? `${hall.w}x${hall.h}`}:${+settings.roomTint}:${cells}`, k = `${T.id}:${day ? 'day' : 'night'}${tag}`; // key: the size, bays and west wing (layout.js), the cells
+  const tag = `:${hall.key ?? `${hall.w}x${hall.h}`}:${+settings.roomTint}:${cells}:${+vistaOn()}`, k = `${T.id}:${day ? 'day' : 'night'}${tag}`; // key: the size, bays and west wing (layout.js), the cells, the vista shown (vista.js)
   if (!bg[k]) {
     for (const o in bg) if (!o.endsWith(tag) || !o.startsWith(`${T.id}:`)) delete bg[o]; // only this size and theme's day and night
     const c = document.createElement('canvas'), S = scene();
     c.width = S.w * RES; c.height = S.h * RES;
     const cg = c.getContext('2d');
-    if (iso()) { // the 39° hall (isohall.js), transparent outside it: the page's backdrop shows in its corners (the
+    if (iso()) { // the 39° hall (isohall.js), transparent outside it: the page's backdrop, or the vista's corners (c.vista), shows in its corners (the
       // frame's lighting is cut to the hall's shape too, see frame())
       const h39 = buildHall39(hall, day);
       cg.drawImage(h39.canvas, 0, 0);
@@ -112,6 +140,7 @@ function background(day) {
         cg.drawImage(zc, 0, 0);
       }
       c.anchors = h39.anchors; // where the dynamic layer slides the gate's leaves and the doors
+      c.vista = vistaOn() ? bakeCorners(S, hall, h39, day) : null; // the corners (vistaview.js): laid under the cut hall, see frame()
     } else {
       cg.setTransform(RES, 0, 0, RES, 0, 0);
       cg.imageSmoothingEnabled = false;
@@ -148,6 +177,7 @@ const centreFloor = prev => (viewW ? toFloor((viewW / 2 - pan.x) / scale, (viewH
 // The view changed (adm.view, Settings): drop the cached background like a theme change, and re-fit (the 39°
 // view's canvas is the projected hall's size: the next frame resizes it) on the floor point the old view centred.
 onView((mode, prev) => {
+  show3d(); // first, also into the strip or the column: leaving 3D there must drop html.three (its fixed stage)
   if (stripKind(mode) || stripKind(prev)) { // another world: the cast starts over (walks in from the gate)
     if (stripKind(mode) && !stripKind(prev)) { hallFloor = centreFloor(prev); refloor = false; }
     document.documentElement.classList.toggle('strip', stripKind(mode));
@@ -167,6 +197,7 @@ onView((mode, prev) => {
   document.documentElement.classList.toggle('iso', mode === '39');
   for (const k in bg) delete bg[k];
   fit(c); relayout(); // the 39° view keeps the cogitator's front clear (layIso)
+  margins();
 });
 
 // Auto lighting follows the sun once a location is set: sun times recomputed once a day or when it changes.
@@ -210,6 +241,10 @@ function relayout() {
 
 backdrop();
 onTheme(backdrop);
+// The vista round the stage (vistaview.js, #vista): synced every display frame (nothing drawn while its key holds),
+// and at once on a view, theme or Backdrop change.
+const margins = () => (level ? syncMargins({ stage, pan, scale, day: level.beams, hall }) : false);
+onTheme(() => margins());
 
 // 30 fps while anything moves; at rest (nobody walking, no effect, glide, gate or pan, no petition) the idle
 // rate (settings, 6-30 fps): only the slow ambient loops (flicker, cogitator, Zs) run then. Every animation is
@@ -254,13 +289,36 @@ const draw = guarded(now => {
   last = now;
   stepPan(ms);
   settleLag(ms);
-  const step = 1 / (busy(now) ? FPS : perf.idleFps);
+  margins(); // with the pan: the world moves every display frame (viewport.js setPan), the scene below at its own rate
+  // 3D, the camera moving (hall3d.js moving): every display frame, a turn at 12 or 30 fps judders
+  const step = three() && hall3d.moving() ? 0 : 1 / (busy(now) ? FPS : perf.idleFps);
   // Keep the remainder (a 60 Hz pair of 16.6 ms vsyncs counts as one 1/30 step, not three), backlog capped at a step.
   if (acc < step - 0.004) return;
   acc = Math.min(acc - step, step);
   const dt = Math.min(0.25, (now - drawn) / 1000);
   drawn = now;
   cast.update(dt);
+  const k = AMOUNT[settings.liveliness];
+  stepMood(mood, dt, moodOf(roster), k); // both views: the 3D one's air moves with the same pace (hall3d.js live)
+  if (three()) { // the 3D view: the same layout, its own drawing (hall3d.js); the overlay's labels, tags and tip
+    const view = glide(layout, now);
+    view.hall = hall; view.level = level; view.plaques3d = plaques3d;
+    view.live = { k, flow: mood.flow, t: now / 1000 }; // the room's air (ambience.js, backwall.js, lighting.js beams)
+    hall3d.draw(view, cast.actors, now);
+    renderPlaques(view.blocks);
+    syncLabels();
+    syncTags(sealTags, 'sealed', sealText, 0, -18);
+    syncTags(stuckTags, 'stuck', stuckText, 0, -18);
+    syncTags(sheetTags, 'sheets', sheetText, 10, -2);
+    syncTags(sleepTags, 'sleep', sleepText, 0, -22); // over the head, as every tag in 3D
+    syncTags(watchTags, 'petition', watchText, 0, -22);
+    syncTags(dozeTags, 'doze', dozeText, 4, -22);
+    syncMailSeal(); // the mailbox's seal: the count waiting on you, over its box
+    syncHover();
+    const cur = drag3d() ? 'grabbing' : mouse && (actorAt(mouse) || (!REMOTE && mailAt(mouse))) ? 'pointer' : 'grab';
+    if (canvas3d.style.cursor !== cur) canvas3d.style.cursor = cur;
+    return;
+  }
   const S = scene();
   if (canvas.width !== S.w * RES || canvas.height !== S.h * RES) { sizeCanvas(); fit(); } // a bay came or went, a resize, the view
   const back = strip() ? null : background(level.beams);
@@ -274,8 +332,6 @@ const draw = guarded(now => {
   view.hall = hall;
   view.roster = roster; // the scribe lamps' Session.ci (scene.js, scene39.js)
   view.level = level;
-  const k = AMOUNT[settings.liveliness];
-  stepMood(mood, dt, moodOf(roster), k);
   view.greet = Date.now() - (cast.greetAt ?? 0) < GREET_MS;
   view.magosT = k ? mood.clock : undefined; // the Magos's tempo (scene.js, scene39.js)
   view.mode = viewMode.mode;
@@ -291,10 +347,11 @@ const draw = guarded(now => {
   }
   if (back) {
     const windows = propsOf(hall).windows; // the room's air (ambience.js)
-    drawLighting(g, lights.concat(flowLights(hall, mood.flow, k)), moodLevel(level, mood, k), now / 1000, S.w, S.h, windows, k);
+    const west = iso() ? (back.anchors?.west ?? []).map(westBeamOf) : []; // the 39° view's west wall windows (westwin.js)
+    drawLighting(g, lights.concat(flowLights(hall, mood.flow, k)), moodLevel(level, mood, k), now / 1000, S.w, S.h, windows, k, west);
     drawAmbience(g, { lights, t: now / 1000, k });
   }
-  if (back && iso()) { g.globalCompositeOperation = 'destination-in'; g.drawImage(back, 0, 0, S.w, S.h); g.globalCompositeOperation = 'source-over'; } // keep only the hall's shape
+  if (back && iso()) cutToHall(g, back, S); // keep only the hall's shape, the vista's corners under it (vistaview.js)
   renderPlaques(view.blocks);
   syncLabels();
   syncScribeKeys(); // after the labels: a petitioner's label has its own button
@@ -377,7 +434,7 @@ function consolesOf(dept) {
   return order;
 }
 
-initOverlay({ cast, canvas, overlay, at, feet, strip, hall: () => hall, layout: () => layout, roster: () => roster, mouse: () => mouse, actorAt, lampAt, mailAt, paused, hhmm: hhmmLocale }); // plaques, labels, tags, edges, tip (overlay.js)
+initOverlay({ cast, canvas, overlay, at, wallAt, feet, strip, hall: () => hall, layout: () => layout, roster: () => roster, mouse: () => mouse, actorAt, lampAt, mailAt, paused, hhmm: hhmmLocale }); // plaques, labels, tags, edges, tip (overlay.js)
 
 listen('strip-cursor', ({ payload: p }) => {
   if (!strip()) return;
@@ -392,6 +449,7 @@ let mouse = null; // the last pointer position (pointermove, strip-cursor): over
 // view tests the drawn frame's pixels at its projected place (scene39.js).
 function actorAt(e) {
   const r = canvas.getBoundingClientRect(), px = (e.clientX - r.left) / scale, py = (e.clientY - r.top) / scale;
+  if (viewMode.three && hall3d) { const q = canvas3d.getBoundingClientRect(); return hall3d.actorAt(e.clientX - q.left, e.clientY - q.top); }
   if (iso()) return actorAt39(px, py, cast.actors.values(), coarse.matches ? 4 : 1);
   let best = null;
   for (const a of cast.actors.values()) {
@@ -405,6 +463,7 @@ function actorAt(e) {
 // gets a wider margin.
 const lampPad = () => (coarse.matches ? 5 : 2);
 function lampAt(e) {
+  if (viewMode.three) return null; // 3D: no lamps yet
   const r = canvas.getBoundingClientRect();
   return lampHit(litLamps(), (e.clientX - r.left) / scale, (e.clientY - r.top) / scale, at, lampPad());
 }
@@ -425,6 +484,7 @@ function actorRects() {
 // The mailbox's or its shelf's panel tab under a pointer (mailbox.js mailboxHit: the board, the archive), through `at`
 // as the lamps; nothing while the feature is off.
 function mailAt(e) {
+  if (viewMode.three) { const q = canvas3d.getBoundingClientRect(); return hall3d ? hall3d.mailAt(e.clientX - q.left, e.clientY - q.top) : null; } // 3D: on its box (hall3d.js mailAt)
   const r = canvas.getBoundingClientRect();
   return mailboxHit(mailboxDrawn(hall), (e.clientX - r.left) / scale, (e.clientY - r.top) / scale, at, lampPad(), iso(), mailboxArt39);
 }
@@ -435,8 +495,16 @@ canvas.onclick = e => {
 };
 // Any click outside the card (header, backdrop) closes it; canvas and petition labels handle their own. The event's
 // path, not its target's ancestors: a kin link or "+N more" is removed by its own click (the card re-renders).
-addEventListener('click', e => { const path = e.composedPath(); if (!path.includes(canvas) && !path.some(n => n.matches?.('#card, .lbl, .edge'))) closeCard(); });
+// The 3D view's canvas: a click (not the end of a turn or a pan) picks an actor on its drawn column (hall3d.js).
+canvas3d.onclick = e => {
+  if (!hall3d || hall3d.dragged()) return;
+  const r = canvas3d.getBoundingClientRect(), a = hall3d.actorAt(e.clientX - r.left, e.clientY - r.top), m = !a && !REMOTE && mailAt(e);
+  if (a) pick(a.id); else if (m) { closeCard(); openMailbox(m); } else closeCard(); // the mailbox opens its panel, as in 2.5D
+};
+addEventListener('click', e => { const path = e.composedPath(); if (!path.includes(canvas) && !path.includes(canvas3d) && !path.some(n => n.matches?.('#card, .lbl, .edge'))) closeCard(); });
 canvas.onpointerleave = () => { mouse = null; };
+canvas3d.addEventListener('pointermove', e => { mouse = e; });
+canvas3d.addEventListener('pointerleave', () => { mouse = null; });
 addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
 
 let audio = null;
@@ -476,6 +544,7 @@ let refreshTithe = null;
 initSettings({ mode: () => state.mode, setMode, muted: () => state.muted, setMuted: m => { if (m !== state.muted) toggleMute(); }, placed: () => { sunDay = ''; renderModes(); }, rescaled: () => { fit(); growStrip(); }, quieted: renderQuiet,
   sided: () => { if (!column()) return; resetCast(); settleNext = true; applyColumn(); fit(); relayout(); growStrip(); }, // the column's side: mirrored at once
   roster: () => roster, roomsChanged: () => relayout(),
+  backdropChanged: () => backdropChanged(bg, () => { acc = 1; if (running && !paused()) draw(performance.now()); }), // Vista / Plates / Off: seen at once
   // Settings > Rooms > Hall plan: another hall, so nobody walks across (as a switch into the strip); the wording follows
   planChanged: () => { resetCast(); for (const k in bg) delete bg[k]; chrome(); fit(); relayout(); } }); // Settings > Rooms: its live line, a rule saved
 fit();

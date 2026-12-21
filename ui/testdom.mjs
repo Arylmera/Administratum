@@ -201,7 +201,7 @@ export function install(html = readFileSync(new URL('./index.html', import.meta.
         },
       },
       event: { listen: (name, cb) => { (events[name] ??= []).push(cb); return Promise.resolve(() => {}); } },
-      window: { getCurrentWindow: () => ({ setAlwaysOnTop: on => { calls.push({ name: 'setAlwaysOnTop', args: on }); return Promise.resolve(); } }) },
+      window: { getCurrentWindow: () => ({ setAlwaysOnTop: on => { calls.push({ name: 'setAlwaysOnTop', args: on }); return Promise.resolve(); }, setSkipTaskbar: on => { calls.push({ name: 'setSkipTaskbar', args: on }); return Promise.resolve(); } }) },
       app: { getVersion: () => Promise.resolve('9.9.9') },
     },
   });

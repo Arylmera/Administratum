@@ -18,18 +18,19 @@ const flatOf = l => l.f ?? FLAT[heightOf(l)];
 // without takes this default.
 export const lift39 = { h: 18, d: 10 };
 const FLAT39 = [0.5, 0.5, 1];
-const project = l => {
+export const project = l => { // (exported: westwall.test.mjs)
   const k = heightOf(l);
-  if (k !== 1) { const [x, y] = toScreen(l.x, l.y); return { ...l, x, y, f: FLAT39[k] }; }
+  if (k !== 1) { const [x, y] = toScreen(l.x, l.y, k === 2 ? l.h ?? 0 : 0); return { ...l, x, y, f: FLAT39[k] }; } // h: a light on the west wall (westwin.js)
   const yf = l.y + (l.d ?? lift39.d), [x, y] = toScreen(l.x, yf, l.h ?? lift39.h), [px, py] = toScreen(l.x, yf);
   return { ...l, x, y, px, py, f: FLAT39[k] };
 };
 // A beam's trapezoid for the window slot x: its top spans the glass inside the frame (wallArt), its foot is 7 px
 // wider each side, 76 px out on the floor; c is its centre line.
+// -> as westwin.js westBeamOf: { pts: [x, y, z] x 4, top, foot: [x, y], along: the axis it drifts on, key, fw }
 function beamOf(x) {
   const { win, winDx, winBottom } = wallArt(), gl = x + winDx + 1, gr = x + winDx + win[0].length / RES - 1;
-  const y0 = winBottom - 1, y1 = WALL + 76;
-  return { y0, y1, c: (gl + gr) / 2, pts: [[gl, y0], [gr, y0], [gr + 7, y1], [gl - 7, y1]] };
+  const y0 = winBottom - 1, y1 = WALL + 76, c = (gl + gr) / 2;
+  return { pts: [[gl, y0, 0], [gr, y0, 0], [gr + 7, y1, 0], [gl - 7, y1, 0]], top: [c, y0, 0], foot: [c, y1], along: 'x', key: x, fw: gr - gl + 14 };
 }
 const beams = new Map(); // the beams' gradients, by their projected ends (a window's x, the hall's size, the view)
 
@@ -97,11 +98,13 @@ onTheme(() => beams.clear());
 // glass to the floor, and a brighter patch where it meets the floor, flat as the floor (thinner in 39°, the floor
 // foreshortened). windows: the x of each window slot (scene.js propsOf).
 // The light moves (liveliness.js beamLife; k: the setting's amount, 0: still): it breathes and its foot drifts.
-function drawBeams(g, windows, t, k) {
+// west: the 39° view's west wall windows' beams (westwin.js westBeamOf), drawn the same.
+function drawBeams(g, windows, t, k, west = []) {
   const patch = glowOf(`rgba(${T.light.beam},1)`), ph = view.mode === '39' ? 5 : 10;
-  for (const x of windows) {
-    const b = beamOf(x), M = beamLife(x, t, k), [ax, ay] = toScreen(b.c, b.y0), [ex0, ey0] = toScreen(b.c, b.y1), key = `${ax},${ay},${ex0},${ey0}`;
-    const [ex, ey] = toScreen(b.c + M.dx, b.y1);
+  for (const b of windows.map(beamOf).concat(west)) {
+    const M = beamLife(b.key, t, k), drift = (p, on) => (on ? (b.along === 'x' ? [p[0] + M.dx, p[1]] : [p[0], p[1] + M.dx]) : p);
+    const [ax, ay] = toScreen(...b.top), [ex0, ey0] = toScreen(...b.foot), key = `${ax},${ay},${ex0},${ey0}`;
+    const [ex, ey] = toScreen(...drift(b.foot, true));
     let grad = beams.get(key);
     if (!grad) {
       if (beams.size > 32) beams.clear();
@@ -112,20 +115,19 @@ function drawBeams(g, windows, t, k) {
     }
     g.fillStyle = grad;
     if (k) { g.save(); g.globalAlpha = M.a; }
-    g.beginPath(); b.pts.forEach(([px, py], i) => (i ? g.lineTo : g.moveTo).call(g, ...toScreen(px + (i > 1 ? M.dx : 0), py))); g.closePath(); g.fill();
+    g.beginPath(); b.pts.forEach((p, i) => (i ? g.lineTo : g.moveTo).call(g, ...toScreen(...drift(p, i > 1), p[2]))); g.closePath(); g.fill();
     if (k) g.restore();
-    const fw = b.pts[2][0] - b.pts[3][0]; // the foot's width
     g.save();
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.35 * M.a; g.imageSmoothingEnabled = true;
-    g.drawImage(patch, ex - fw / 2, ey - ph * 0.75, fw, ph);
+    g.drawImage(patch, ex - b.fw / 2, ey - ph * 0.75, b.fw, ph);
     g.restore();
   }
 }
 
 // Darkness with light holes (destination-out), then additive glows, beams by day, vignette. w, h: the scene's
 // logical size (hallOf); windows: the x of each window (scene.js propsOf).
-export function drawLighting(g, lights, level, t, w, h, windows = [], k = 0) {
-  if (level.beams) drawBeams(g, windows, t, k);
+export function drawLighting(g, lights, level, t, w, h, windows = [], k = 0, west = []) { // west: westwin.js westBeamOf's
+  if (level.beams) drawBeams(g, windows, t, k, west);
   if (view.mode === '39') lights = lights.map(project);
   const LW = Math.ceil(w * RES / DARK_DS), LH = Math.ceil(h * RES / DARK_DS);
   if (!layer || layer.width !== LW || layer.height !== LH) {

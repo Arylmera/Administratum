@@ -3,6 +3,7 @@
 //! tails and helpers are re-read only when their file's (len, mtime) changed. The one process listing
 //! is `desktop_running`, at most every DESKTOP_EVERY and only while a session has a claude.ai link.
 use crate::git;
+use crate::orcalineage::{self, Lineage, OrcaIds};
 use crate::registry::{self, FileStat, Helper, Session, Tail};
 use std::{
     collections::{HashMap, HashSet},
@@ -28,8 +29,10 @@ pub struct Poller {
     projects: PathBuf,
     sys: System,
     completions: registry::Completions,
-    /// Orca terminal handle per pid: environ() is only ever read for a pid not seen yet.
-    orca_cache: HashMap<u32, Option<String>>,
+    /// Orca chat and terminal per pid: environ() is only ever read for a pid not seen yet.
+    orca_cache: HashMap<u32, OrcaIds>,
+    /// The sessions Orca's orchestration dispatched, and who dispatched each.
+    lineage: Lineage,
     /// Session id -> transcript found by the all-projects scan when the direct slug path misses (the
     /// cwd changed since the session started), with when it was scanned. A miss, or a hit whose file
     /// went away, is scanned again after RESCAN_EVERY: the transcript may not exist yet.
@@ -54,6 +57,7 @@ impl Poller {
             sys: System::new(),
             completions: registry::Completions::default(),
             orca_cache: HashMap::new(),
+            lineage: Lineage::new(orcalineage::orca_dir().map(|d| d.join("orchestration.db"))),
             found: HashMap::new(),
             tails: HashMap::new(),
             helpers: HashMap::new(),
@@ -65,7 +69,7 @@ impl Poller {
     }
 
     pub fn roster(&mut self, prev: &[Session], now_ms: i64) -> Vec<Session> {
-        let Poller { sessions, projects, sys, completions, orca_cache, found, tails, helpers, forks, branches, desktop, files } = self;
+        let Poller { sessions, projects, sys, completions, orca_cache, lineage, found, tails, helpers, forks, branches, desktop, files } = self;
         files.clear();
         let scanned = registry::scan(
             sessions,
@@ -79,7 +83,7 @@ impl Poller {
                 files.insert(id.to_string(), listing(main, subs));
                 (tail, hs)
             },
-            |pid| orca_handle(sys, orca_cache, pid),
+            |pid| orca_ids(sys, orca_cache, pid).terminal,
         );
         let mut roster = registry::merge(prev, scanned);
         registry::track_compaction(prev, &mut roster, now_ms);
@@ -118,6 +122,13 @@ impl Poller {
                 }
             }
             s.parent = forks.get(&s.id).cloned().flatten();
+        }
+        // A worker Orca's orchestration dispatched is the child of the session that dispatched it (a desktop fork's
+        // parent, read from its transcript, comes first).
+        let live: Vec<(String, OrcaIds)> = roster.iter().map(|s| (s.id.clone(), orca_ids(sys, orca_cache, s.pid))).collect();
+        let dispatched = lineage.parents(&live, Instant::now());
+        for s in roster.iter_mut().filter(|s| s.parent.is_none()) {
+            s.parent = dispatched.get(&s.id).cloned();
         }
         registry::adopt(&mut roster);
         // Everything cached is evicted with its session or file.
@@ -168,14 +179,17 @@ fn memo<T: Clone>(m: &mut Memo<T>, f: &FileStat, read: impl FnOnce() -> T) -> T 
     v
 }
 
-fn orca_handle(sys: &mut System, cache: &mut HashMap<u32, Option<String>>, pid: u32) -> Option<String> {
+/// The Orca terminal (`ORCA_TERMINAL_HANDLE`) and structured chat (`ORCA_AGENT_SESSION_ID`) a process was started in.
+fn orca_ids(sys: &mut System, cache: &mut HashMap<u32, OrcaIds>, pid: u32) -> OrcaIds {
     if let Some(cached) = cache.get(&pid) {
         return cached.clone();
     }
     sys.refresh_processes_specifics(ProcessesToUpdate::Some(&[Pid::from_u32(pid)]), true, ProcessRefreshKind::nothing().with_environ(UpdateKind::Always));
-    let handle = sys.process(Pid::from_u32(pid)).and_then(|p| p.environ().iter().find_map(|e| e.to_str()?.strip_prefix("ORCA_TERMINAL_HANDLE=").map(str::to_string)));
-    cache.insert(pid, handle.clone());
-    handle
+    let env: Vec<String> = sys.process(Pid::from_u32(pid)).map_or_else(Vec::new, |p| p.environ().iter().filter_map(|e| e.to_str().map(str::to_string)).collect());
+    let var = |name: &str| env.iter().find_map(|e| e.strip_prefix(name)?.strip_prefix('=').filter(|v| !v.is_empty()).map(str::to_string));
+    let ids = OrcaIds { session: var("ORCA_AGENT_SESSION_ID"), terminal: var("ORCA_TERMINAL_HANDLE") };
+    cache.insert(pid, ids.clone());
+    ids
 }
 
 /// Whether the Claude desktop app runs on this PC: one process listing, executable paths read once per process.

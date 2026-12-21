@@ -105,28 +105,28 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="console"></a>`CONSOLE` | 14×10 | Adept console, one per subagent. Source: `ui/art/vault/workstations.png`, drawn by scene.js | <img src="vault/CONSOLE.png" height="80"> |
 | <a id="console-unlit"></a>`CONSOLE.unlit` | 14×10 | CONSOLE, unlit. Source: `ui/art/vault/workstations.png` | <img src="vault/CONSOLE.unlit.png" height="80"> |
 | <a id="cogitator"></a>`COGITATOR` | 82×50 | Cogitator bank on the back wall: where shell commands run. Source: `ui/art/vault/cogitator.png`, drawn by props.js, scene.js, scene39.js | <img src="vault/COGITATOR.png" height="160"> |
-| <a id="throne"></a>`THRONE` | 20×20 | The Magos's throne (Sanctum). Source: `ui/art/vault/sanctum.png`, drawn by props.js, scene.js | <img src="vault/THRONE.png" height="160"> |
-| <a id="lord_desk"></a>`LORD_DESK` | 44×13 | The Magos's desk, petitions queue before it. Source: `ui/art/vault/sanctum.png`, drawn by props.js, scene.js | <img src="vault/LORD_DESK.png" height="104"> |
+| <a id="throne"></a>`THRONE` | 20×20 | The Magos's throne (Sanctum). Source: `ui/art/vault/sanctum.png`, drawn by hall3d.js, props.js, scene.js | <img src="vault/THRONE.png" height="160"> |
+| <a id="lord_desk"></a>`LORD_DESK` | 44×13 | The Magos's desk, petitions queue before it. Source: `ui/art/vault/sanctum.png`, drawn by isohall.js, props.js, scene.js | <img src="vault/LORD_DESK.png" height="104"> |
 | <a id="cog_mech"></a>`COG_MECH` | 20×18 | Cog Mechanicus above the throne. Source: `ui/art/vault/sanctum.png`, drawn by props.js, scene.js | <img src="vault/COG_MECH.png" height="144"> |
-| <a id="seal"></a>`SEAL` | 6×10 | Purity seals on the lord desk. Source: `ui/art/vault/sanctum.png`, drawn by props.js | <img src="vault/SEAL.png" height="80"> |
+| <a id="seal"></a>`SEAL` | 6×10 | Purity seals on the lord desk. Source: `ui/art/vault/sanctum.png`, drawn by isohall.js, props.js | <img src="vault/SEAL.png" height="80"> |
 | <a id="gate"></a>`GATE` | 32×30 | Grand gate frame: sessions enter and leave here. Source: `ui/art/vault/gate.png`, drawn by isohall.js, scene.js | <img src="vault/GATE.png" height="160"> |
 | <a id="gate_l"></a>`GATE_L` | 8×22 | Grand gate, left leaf (slides open). Source: `ui/art/vault/gate.png`, drawn by scene.js, scene39.js | <img src="vault/GATE_L.png" height="160"> |
 | <a id="gate_r"></a>`GATE_R` | 8×22 | Grand gate, right leaf (slides open). Source: `ui/art/vault/gate.png`, drawn by scene.js, scene39.js | <img src="vault/GATE_R.png" height="160"> |
 | <a id="gate_void"></a>`GATE_VOID` | 16×22 | Grand gate, the ember-lit void beyond the leaves. Source: `ui/art/vault/gate.png`, drawn by scene.js, scene39.js | <img src="vault/GATE_VOID.png" height="160"> |
 | <a id="recaff"></a>`RECAFF` | 16×18 | Recaff dispenser (Refectorium), first stop of an idle scribe. Source: `ui/art/vault/refectorium.png`, drawn by props.js, scene.js | <img src="vault/RECAFF.png" height="144"> |
 | <a id="table"></a>`TABLE` | 46×8 | Refectorium table. Source: `ui/art/vault/refectorium.png`, drawn by props.js, scene.js | <img src="vault/TABLE.png" height="64"> |
-| <a id="bench"></a>`BENCH` | 46×4 | Refectorium bench: long-idle scribes sleep here. Source: `ui/art/vault/refectorium.png`, drawn by props.js, scene.js | <img src="vault/BENCH.png" height="32"> |
+| <a id="bench"></a>`BENCH` | 46×4 | Refectorium bench: long-idle scribes sleep here. Source: `ui/art/vault/refectorium.png`, drawn by props.js, scene.js, vox3d.js | <img src="vault/BENCH.png" height="32"> |
 | <a id="window"></a>`WINDOW` | 16×17 | Window: day or night glass, casts a beam by day. Source: `ui/art/vault/walls.png`, drawn by backwall.js, scene.js, theme.js, wallart.js | <img src="vault/WINDOW.png" height="136"> |
 | <a id="window-day"></a>`WINDOW.day` | 16×17 | WINDOW, day. Source: `ui/art/vault/walls.png` | <img src="vault/WINDOW.day.png" height="136"> |
 | <a id="window-night"></a>`WINDOW.night` | 16×17 | WINDOW, night. Source: `ui/art/vault/walls.png` | <img src="vault/WINDOW.night.png" height="136"> |
-| <a id="banner"></a>`BANNER` | 12×15 | Wall banner (the Sanctum wall; the back walls of a world without its own hangings). Source: `ui/art/vault/walls.png`, drawn by isohall.js, props.js, scene.js, wallart.js | <img src="vault/BANNER.png" height="120"> |
+| <a id="banner"></a>`BANNER` | 12×15 | Wall banner (the Sanctum wall; the back walls of a world without its own hangings). Source: `ui/art/vault/walls.png`, drawn by hall3d.js, isohall.js, props.js, scene.js, wallart.js | <img src="vault/BANNER.png" height="120"> |
 | <a id="shelf"></a>`SHELF` | 32×21 | Bookshelf on the back wall. Source: `ui/art/vault/walls.png`, drawn by isohall.js, props.js, scene.js, wallart.js | <img src="vault/SHELF.png" height="160"> |
 | <a id="gauge"></a>`GAUGE` | 6×6 | Pressure gauge on the Sanctum pillars. Source: `ui/art/vault/walls.png`, drawn by scene.js | <img src="vault/GAUGE.png" height="48"> |
 | <a id="censer"></a>`CENSER` | 5×10 | Censer. Source: `ui/art/vault/walls.png`, drawn by props.js | <img src="vault/CENSER.png" height="80"> |
 | <a id="window_tall"></a>`WINDOW_TALL` | 18×42 | Tall gothic window on the back walls: day or night glass, casts a beam by day. Source: `ui/art/vault/walls.png`, drawn by wallart.js | <img src="vault/WINDOW_TALL.png" height="160"> |
 | <a id="window_tall-day"></a>`WINDOW_TALL.day` | 18×42 | WINDOW_TALL, day. Source: `ui/art/vault/walls.png` | <img src="vault/WINDOW_TALL.day.png" height="160"> |
 | <a id="window_tall-night"></a>`WINDOW_TALL.night` | 18×42 | WINDOW_TALL, night. Source: `ui/art/vault/walls.png` | <img src="vault/WINDOW_TALL.night.png" height="160"> |
-| <a id="hanging"></a>`HANGING` | 13×50 | Full-height hanging on the back walls. Source: `ui/art/vault/walls.png`, drawn by isohall.js, props.js, scene.js, wallart.js | <img src="vault/HANGING.png" height="160"> |
+| <a id="hanging"></a>`HANGING` | 13×50 | Full-height hanging on the back walls. Source: `ui/art/vault/walls.png`, drawn by hall3d.js, isohall.js, props.js, scene.js, wallart.js | <img src="vault/HANGING.png" height="160"> |
 | <a id="paper_stack"></a>`PAPER_STACK` | 8×12 | Paper tower (decor). Source: `ui/art/vault/clutter.png`, drawn by props.js, scene.js | <img src="vault/PAPER_STACK.png" height="96"> |
 | <a id="scroll_pile"></a>`SCROLL_PILE` | 18×7 | Scroll pile (decor). Source: `ui/art/vault/clutter.png`, drawn by props.js | <img src="vault/SCROLL_PILE.png" height="56"> |
 | <a id="books"></a>`BOOKS` | 10×9 | Book pile (decor). Source: `ui/art/vault/clutter.png`, drawn by props.js, scene.js | <img src="vault/BOOKS.png" height="72"> |
@@ -140,11 +140,11 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="scroll_held"></a>`SCROLL_HELD` | 14×7 | The finished scroll a scribe raises when a long turn is done. Source: `ui/art/vault/petitions.png`, drawn by actors.js | <img src="vault/SCROLL_HELD.png" height="56"> |
 | <a id="brazier"></a>`BRAZIER` | 10×13 | Brazier at the gate and in the Sanctum; compaction burns here. Source: `ui/art/vault/fire.png`, drawn by props.js, scene.js, scene39.js | <img src="vault/BRAZIER.png" height="104"> |
 | <a id="candles"></a>`CANDLES` | 12×9 | Candle cluster. Source: `ui/art/vault/fire.png`, drawn by props.js | <img src="vault/CANDLES.png" height="72"> |
-| <a id="commit_seal"></a>`COMMIT_SEAL` | 4×7.5 | Purity seal hung on the desk for each commit (up to 3). Source: `ui/art/vault/commits.png`, drawn by scene.js, scene39.js | <img src="vault/COMMIT_SEAL.png" height="60"> |
+| <a id="commit_seal"></a>`COMMIT_SEAL` | 4×7.5 | Purity seal hung on the desk for each commit (up to 3). Source: `ui/art/vault/commits.png`, drawn by hall3d.js, scene.js, scene39.js | <img src="vault/COMMIT_SEAL.png" height="60"> |
 | <a id="commit_tag"></a>`COMMIT_TAG` | 4×7.5 | The seal's strips before the wax lands. Source: `ui/art/vault/commits.png`, drawn by scene.js | <img src="vault/COMMIT_TAG.png" height="60"> |
 | <a id="commit_stamp"></a>`COMMIT_STAMP` | 4×6 | The stamp that seals a commit. Source: `ui/art/vault/commits.png`, drawn by scene.js | <img src="vault/COMMIT_STAMP.png" height="48"> |
 | <a id="breakout_floor"></a>`BREAKOUT_FLOOR` | 8×8 | Break-out room floor tile (temp-folder sessions). Source: `ui/art/vault/breakout.png`, drawn by scene.js | <img src="vault/BREAKOUT_FLOOR.png" height="64"> |
-| <a id="breakout_rail"></a>`BREAKOUT_RAIL` | 8×5 | Break-out room rail, front and back edges. Source: `ui/art/vault/breakout.png`, drawn by scene.js, scene39.js | <img src="vault/BREAKOUT_RAIL.png" height="40"> |
+| <a id="breakout_rail"></a>`BREAKOUT_RAIL` | 8×5 | Break-out room rail, front and back edges. Source: `ui/art/vault/breakout.png`, drawn by hall3d.js, scene.js, scene39.js | <img src="vault/BREAKOUT_RAIL.png" height="40"> |
 | <a id="breakout_side"></a>`BREAKOUT_SIDE` | 2×8 | Break-out room side rail, seen from above. Source: `ui/art/vault/breakout.png`, drawn by scene.js | <img src="vault/BREAKOUT_SIDE.png" height="64"> |
 | <a id="breakout_post"></a>`BREAKOUT_POST` | 3×7 | Break-out room post: corners and beside each gate. Source: `ui/art/vault/breakout.png`, drawn by scene.js | <img src="vault/BREAKOUT_POST.png" height="56"> |
 | <a id="breakout_gate"></a>`BREAKOUT_GATE` | 2×8 | Break-out room gate, closed, in the side. Source: `ui/art/vault/breakout.png`, drawn by scene.js | <img src="vault/BREAKOUT_GATE.png" height="64"> |
@@ -153,12 +153,12 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="breakout_gate_front_open"></a>`BREAKOUT_GATE_FRONT_OPEN` | 8×10 | Break-out room gate facing the viewer, open. Source: `ui/art/vault/breakout.png`, drawn by scene.js | <img src="vault/BREAKOUT_GATE_FRONT_OPEN.png" height="80"> |
 | <a id="dais"></a>`DAIS` | 40×27 | Suzerain dais under a desk: a session that forked live child sessions. Source: `ui/art/vault/suzerain.png`, drawn by scene.js | <img src="vault/DAIS.png" height="160"> |
 | <a id="dais_c"></a>`DAIS_C` | 30×27 | Suzerain dais under a lectern (crowded hall). Source: `ui/art/vault/suzerain.png`, drawn by scene.js | <img src="vault/DAIS_C.png" height="160"> |
-| <a id="link_h"></a>`LINK_H` | 4×3 | Suzerain link tile, across: from the dais to a forked child. Source: `ui/art/vault/suzerain.png`, drawn by (not referenced by name) | <img src="vault/LINK_H.png" height="24"> |
-| <a id="link_v"></a>`LINK_V` | 3×4 | Suzerain link tile, down. Source: `ui/art/vault/suzerain.png`, drawn by (not referenced by name) | <img src="vault/LINK_V.png" height="32"> |
-| <a id="link_end"></a>`LINK_END` | 5×4 | Suzerain link end at the child's feet. Source: `ui/art/vault/suzerain.png`, drawn by (not referenced by name) | <img src="vault/LINK_END.png" height="32"> |
+| <a id="link_h"></a>`LINK_H` | 4×3 | Suzerain link tile, across: from the dais to a forked child. Source: `ui/art/vault/suzerain.png`, drawn by hall3d.js | <img src="vault/LINK_H.png" height="24"> |
+| <a id="link_v"></a>`LINK_V` | 3×4 | Suzerain link tile, down. Source: `ui/art/vault/suzerain.png`, drawn by hall3d.js | <img src="vault/LINK_V.png" height="32"> |
+| <a id="link_end"></a>`LINK_END` | 5×4 | Suzerain link end at the child's feet. Source: `ui/art/vault/suzerain.png`, drawn by hall3d.js | <img src="vault/LINK_END.png" height="32"> |
 | <a id="doze_z"></a>`DOZE_Z` | 3.5×3.5 | The Z drifting up over a dozing scribe (on the bench, or idle at the desk), drawn twice, fading. Source: `ui/art/vault/refectorium.png`, drawn by actors.js | <img src="vault/DOZE_Z.png" height="28"> |
 | <a id="shell_cog"></a>`SHELL_COG` | 6×6 | Cog turning on a desk corner while a background shell runs, 16 frames a revolution (~3 s). Source: `ui/art/vault/workstations.png`, drawn by (not referenced by name) | <img src="vault/SHELL_COG.png" height="48"> |
-| <a id="honours"></a>`HONOURS` | 36×48 | Hall of Honours plaque in the scriptorium's first back-wall alcove (a wide hall): the week's four marks are written over it. Source: `ui/art/vault/honours.png`, drawn by props.js | <img src="vault/HONOURS.png" height="160"> |
+| <a id="honours"></a>`HONOURS` | 36×48 | Hall of Honours plaque in the scriptorium's first back-wall alcove (a wide hall): the week's four marks are written over it. Source: `ui/art/vault/honours.png`, drawn by hall3d.js, isohall.js, props.js | <img src="vault/HONOURS.png" height="160"> |
 | <a id="roomcog"></a>`ROOMCOG` | 16×12 | Room computer (rooms plan), one a room on its first computer spot: lit while one of its shells or adepts runs code there. Source: `ui/art/vault/roomcog.png`, drawn by scene.js, scene39.js | <img src="vault/ROOMCOG.png" height="96"> |
 | <a id="roomcog-off"></a>`ROOMCOG.off` | 16×12 | Room computer, unlit: nobody runs code in that room. Source: `ui/art/vault/roomcog.png` | <img src="vault/ROOMCOG.off.png" height="96"> |
 
@@ -279,3 +279,15 @@ To discuss a sprite, open a **Sprite** issue (New issue → Sprite) and paste th
 | <a id="shelf_archive-2"></a>`SHELF_ARCHIVE.2` | 16×32 | Archive shelf, 5 to 14 archived files. Source: `ui/art/mailbox.png` | <img src="vault/SHELF_ARCHIVE.2.png" height="160"> |
 | <a id="shelf_archive-3"></a>`SHELF_ARCHIVE.3` | 16×32 | Archive shelf, 15 archived files or more: full, a sealed scroll laid on top. Source: `ui/art/mailbox.png` | <img src="vault/SHELF_ARCHIVE.3.png" height="160"> |
 | <a id="mailbox-sealed"></a>`MAILBOX.sealed` | 10×16 | Mailbox with its red seal: conversations wait on you (the count rides above it as a tag). Source: `ui/art/mailbox.png` | <img src="vault/MAILBOX.sealed.png" height="128"> |
+
+## Vista (outside the hall)
+
+| Sprite | Logical size | Notes | Image |
+|---|---|---|---|
+| <a id="vista-far"></a>`VISTA.far` | 208×60 | Vista, far layer: by day, then by night (windows shown lit); its row 100 sits on the horizon. Source: `ui/art/vault/vista.png` | <img src="vault/VISTA.far.png" height="160"> |
+| <a id="vista-mid"></a>`VISTA.mid` | 272×70 | Vista, mid layer: by day, then by night (windows shown lit); its row 110 sits on the horizon. Source: `ui/art/vault/vista.png` | <img src="vault/VISTA.mid.png" height="160"> |
+| <a id="vista-near"></a>`VISTA.near` | 336×80 | Vista, near layer: by day, then by night (windows shown lit); its row 124 sits on the horizon. Source: `ui/art/vault/vista.png` | <img src="vault/VISTA.near.png" height="160"> |
+| <a id="vista-low"></a>`VISTA.low` | 272×36 | Vista, low layer: by day, then by night (windows shown lit); its row 0 sits on the horizon. Source: `ui/art/vault/vista.png` | <img src="vault/VISTA.low.png" height="160"> |
+| <a id="vista39-arch"></a>`VISTA39.arch` | 46×38 | Landmark arch (3D only): its views S, E, carved as a visual hull (T: the plan). Source: `ui/art/vault/vista39.png` | <img src="vault/VISTA39.arch.png" height="160"> |
+| <a id="vista39-pylon"></a>`VISTA39.pylon` | 30×75 | Landmark pylon (3D only): its views S, E, carved as a visual hull (T: the plan). Source: `ui/art/vault/vista39.png` | <img src="vault/VISTA39.pylon.png" height="160"> |
+| <a id="vista39-watertower"></a>`VISTA39.watertower` | 22×54 | Landmark watertower (3D only): its views S, E, T, carved as a visual hull (T: the plan). Source: `ui/art/vault/vista39.png` | <img src="vault/VISTA39.watertower.png" height="160"> |

@@ -56,20 +56,25 @@ export const store = {
 const NUM = { staleMin: [5, 1, 120], napMin: [2, 1, 120], cogHoldS: [10, 0, 120], ctxHaiku: [200, 8, 10_000], ctxOther: [1000, 8, 10_000], ctxGemini: [512, 8, 10_000] };
 const STRIP_SIZES = ['S', 'M', 'L']; // the strip's pixel size (stripwin.js stripScale)
 const SIDES = ['left', 'right']; // the desktop column's screen edge (stripwin.js); right by default: desktop icons sit on the left
-const DEFAULTS = { onTop: true, stripSize: 'M', stripSide: 'right', stripBackdrop: false, stripReserve: false, isoBackdrop: true, roomTint: true, cardOnClick: true, hallPlan: 'open', liveliness: 'full', ...Object.fromEntries(Object.entries(NUM).map(([k, [d]]) => [k, d])) };
+const DEFAULTS = { onTop: true, taskbar: false, stripSize: 'M', stripSide: 'right', stripBackdrop: false, stripReserve: false, backdrop: 'vista', roomTint: true, roomWalls: false, cardOnClick: true, hallPlan: 'open', liveliness: 'full', ...Object.fromEntries(Object.entries(NUM).map(([k, [d]]) => [k, d])) };
 const LIVELINESS = ['off', 'subtle', 'full']; // liveliness.js
+const BACKDROPS = ['vista', 'plates', 'off']; // round the hall (vista.js): the theme's vista, the riveted plates, the desktop (39° only)
+// A saved backdrop wins; else the old isoBackdrop checkbox (before the vista): unticked was Off, ticked the default.
+export const backdropOf = saved => (BACKDROPS.includes(saved.backdrop) ? saved.backdrop : saved.isoBackdrop === false ? 'off' : 'vista');
 const clamp = (k, v) => { const [d, lo, hi] = NUM[k]; v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
 function load() {
   let saved = {};
   try { saved = JSON.parse(store.get('adm.settings', '{}')) ?? {}; } catch { /* corrupt: defaults */ }
   const s = { ...DEFAULTS };
   if (typeof saved.onTop === 'boolean') s.onTop = saved.onTop;
+  if (typeof saved.taskbar === 'boolean') s.taskbar = saved.taskbar;
   if (STRIP_SIZES.includes(saved.stripSize)) s.stripSize = saved.stripSize;
   if (SIDES.includes(saved.stripSide)) s.stripSide = saved.stripSide;
   if (typeof saved.stripBackdrop === 'boolean') s.stripBackdrop = saved.stripBackdrop;
   if (typeof saved.stripReserve === 'boolean') s.stripReserve = saved.stripReserve;
-  if (typeof saved.isoBackdrop === 'boolean') s.isoBackdrop = saved.isoBackdrop;
+  s.backdrop = backdropOf(saved);
   if (PLANS.includes(saved.hallPlan)) s.hallPlan = saved.hallPlan; // open space, or rooms round the Sanctum (hallplan.js)
+  if (typeof saved.roomWalls === 'boolean') s.roomWalls = saved.roomWalls; // 3D: the rooms plan's cells walled a third high
   if (typeof saved.roomTint === 'boolean') s.roomTint = saved.roomTint; // a room's floor: a soft tint of its colour (else its tiles)
   if (typeof saved.cardOnClick === 'boolean') s.cardOnClick = saved.cardOnClick; // off: a click only opens the terminal (card.js cardOnPick)
   if (LIVELINESS.includes(saved.liveliness)) s.liveliness = saved.liveliness;
@@ -79,13 +84,17 @@ function load() {
 // Shared, read live by actors.js (thresholds) and card.js (context windows, the card on a click).
 export const settings = load();
 setHallPlan(settings.hallPlan); // in force from the start (layout.js, actors.js, theme.js read it)
-// 2.5D, Backdrop off: no plates round the hall, the transparent window shows the desktop (index.html html.bare).
-const applyBackdrop = () => globalThis.document?.documentElement?.classList.toggle('bare', !settings.isoBackdrop);
+// Backdrop Off: no plates round the hall, the transparent window shows the desktop (html.bare; hall.css html.iso.bare
+// limits it to 39°, elsewhere Off acts as Plates).
+const applyBackdrop = () => globalThis.document?.documentElement?.classList.toggle('bare', settings.backdrop === 'off');
 applyBackdrop();
 
 // Re-applies the saved always-on-top choice to the current window; stripwin.js calls this leaving the
 // strip, whose watcher re-asserts topmost every tick regardless of this setting.
 export const applyTop = () => tauri()?.window?.getCurrentWindow()?.setAlwaysOnTop(settings.onTop).catch(err => console.warn('setAlwaysOnTop', err));
+// The saved taskbar choice: a button on the taskbar, and the window in Alt+Tab and Win+Tab (tauri.conf.json starts it
+// off both, skipTaskbar; ignored on macOS, where the app has no Dock icon).
+const applyTaskbar = () => tauri()?.window?.getCurrentWindow()?.setSkipTaskbar(!settings.taskbar).catch(err => console.warn('setSkipTaskbar', err));
 
 // Where Auto lighting takes its sun (adm.lat / adm.lon, degrees, 4 decimals); NaN = unset: fixed hours.
 const RANGE = { lat: 90, lon: 180 };
@@ -567,6 +576,7 @@ function initCategories(root, form, onCat = () => {}) {
 // The panel's fields from the live values (sync); a field being typed in keeps its text. login: on, off, or null (unknown).
 function syncForm(form, field, hooks, login) {
   field('onTop').checked = settings.onTop;
+  field('taskbar').checked = settings.taskbar;
   const auto = view.scale === 'auto';
   field('scaleAuto').checked = auto; field('scale').disabled = auto;
   for (const b of form.querySelectorAll('.step[data-step]')) b.disabled = auto; // Scale − / + only (the room rows' buttons are .step too)
@@ -585,12 +595,18 @@ function syncForm(form, field, hooks, login) {
   field('stripBackdrop').checked = settings.stripBackdrop;
   if (field('stripReserve')) field('stripReserve').checked = settings.stripReserve;
   for (const e of form.querySelectorAll('.iso-only')) e.hidden = viewMode.mode !== '39';
+  for (const e of form.querySelectorAll('.hall-only')) e.hidden = viewMode.strip; // flat, 39° and 3D (hall3d.js draws the vista too)
   field('liveliness').value = settings.liveliness;
-  field('isoBackdrop').checked = settings.isoBackdrop;
+  // Off is 39°'s alone: not offered in 3D (whose mode stays '39', view.js), shown there and in flat as Plates
+  const iso = viewMode.mode === '39' && !viewMode.three;
+  [...field('backdrop').querySelectorAll('option')].find(o => o.value === 'off').hidden = !iso;
+  field('backdrop').value = settings.backdrop === 'off' && !iso ? 'plates' : settings.backdrop;
   field('cardOnClick').checked = settings.cardOnClick;
   field('hallPlan').value = settings.hallPlan;
   field('roomTint').checked = settings.roomTint;
   field('roomTint').closest('label').hidden = settings.hallPlan !== 'rooms'; // the tint is the rooms plan's
+  field('roomWalls').checked = settings.roomWalls;
+  field('roomWalls').closest('label').hidden = settings.hallPlan !== 'rooms';
   field('chime').checked = !hooks.muted();
   for (const k in NUM) if (document.activeElement !== field(k)) field(k).value = settings[k];
   for (const k in RANGE) if (document.activeElement !== field(k)) field(k).value = Number.isNaN(place[k]) ? '' : place[k];
@@ -638,6 +654,7 @@ function onChange(e, { field, hooks, setPlace, readLogin, applyRemote, readStatu
   const el = e.target, k = el.name;
   if (k.startsWith('remote')) { applyRemote(); return; }
   if (k === 'onTop') { settings.onTop = el.checked; save(); applyTop(); }
+  else if (k === 'taskbar') { settings.taskbar = el.checked; save(); applyTaskbar(); }
   else if (k === 'scaleAuto') { setScale(el.checked ? 'auto' : field('scale').value); hooks.rescaled(); }
   else if (k === 'mode') hooks.setMode(el.value);
   else if (k === 'world') pickTheme(styles(el.value)[0].id);
@@ -647,10 +664,11 @@ function onChange(e, { field, hooks, setPlace, readLogin, applyRemote, readStatu
   else if (k === 'stripSide') { settings.stripSide = SIDES.includes(el.value) ? el.value : 'right'; save(); hooks.sided?.(); }
   else if (k === 'stripBackdrop') { settings.stripBackdrop = el.checked; save(); }
   else if (k === 'stripReserve') { settings.stripReserve = el.checked; save(); invoke('set_strip_reserve', { on: el.checked }).catch(() => {}); }
-  else if (k === 'hallPlan') { settings.hallPlan = PLANS.includes(el.value) ? el.value : 'open'; save(); setHallPlan(settings.hallPlan); hooks.planChanged?.(); field('roomTint').closest('label').hidden = settings.hallPlan !== 'rooms'; }
+  else if (k === 'hallPlan') { settings.hallPlan = PLANS.includes(el.value) ? el.value : 'open'; save(); setHallPlan(settings.hallPlan); hooks.planChanged?.(); for (const n of ['roomTint', 'roomWalls']) field(n).closest('label').hidden = settings.hallPlan !== 'rooms'; }
   else if (k === 'roomTint') { settings.roomTint = el.checked; save(); hooks.roomsChanged?.(); }
+  else if (k === 'roomWalls') { settings.roomWalls = el.checked; save(); }
   else if (k === 'liveliness') { settings.liveliness = LIVELINESS.includes(el.value) ? el.value : 'full'; save(); }
-  else if (k === 'isoBackdrop') { settings.isoBackdrop = el.checked; save(); applyBackdrop(); }
+  else if (k === 'backdrop') { settings.backdrop = BACKDROPS.includes(el.value) ? el.value : 'vista'; save(); applyBackdrop(); hooks.backdropChanged?.(); }
   else if (k === 'cardOnClick') { settings.cardOnClick = el.checked; save(); }
   else if (k === 'chime') hooks.setMuted(!el.checked);
   else if (k === 'idleFps' || k === 'pauseHidden') setPerf(field('idleFps').value, field('pauseHidden').checked);
@@ -702,7 +720,7 @@ function resetAll(hooks, setPlace) {
   for (const e of mb.querySelectorAll('[aria-invalid]')) e.removeAttribute('aria-invalid'); // before sync: it redraws the fields
   mb.querySelector('.mb-err').hidden = true;
   setScale('auto'); hooks.rescaled();
-  save(); applyTop(); pushStale(); pushQuestions(); pushQuiet();
+  save(); applyTop(); applyTaskbar(); pushStale(); pushQuestions(); pushQuiet();
   hooks.setMode('auto'); hooks.setMuted(false);
   pickTheme('tier2');
   pickView('flat');
@@ -710,7 +728,7 @@ function resetAll(hooks, setPlace) {
   hooks.quieted?.();
 }
 
-// hooks: { mode(), setMode(m), muted(), setMuted(b), placed(), rescaled(), quieted(), sided(), roster(), roomsChanged() } from app.js.
+// hooks: { mode(), setMode(m), muted(), setMuted(b), placed(), rescaled(), quieted(), sided(), roster(), roomsChanged(), backdropChanged() } from app.js.
 export function initSettings(hooks) {
   const root = document.getElementById('prefs'), form = root.querySelector('form'), opener = document.getElementById('prefs-open');
   const field = name => form.elements[name];
@@ -724,6 +742,7 @@ export function initSettings(hooks) {
     form.querySelector('.remote-only').hidden = false;
   } else {
     applyTop(); // tauri.conf.json starts on top; restore the saved choice
+    applyTaskbar(); // and off the taskbar
     pushStale(); pushQuestions(); pushQuiet();
     // Desktop strip and column: offered only where the backend can place them (Windows, macOS). Removed elsewhere, not
     // left hidden: WebKitGTK's list (Linux) shows a hidden option.
@@ -739,6 +758,7 @@ export function initSettings(hooks) {
       if (isWin) return;
       for (const e of form.querySelectorAll('.win-only')) e.hidden = true;
       if (os === 'macos') form.querySelector('[name="openWith"] [value="explorer"]').textContent = 'Finder';
+      if (os === 'macos') field('taskbar').closest('label').hidden = true; // no Dock icon there: skipTaskbar does nothing
       field('openCmd').placeholder = '/path/to/app {path}';
     }, () => {});
   }

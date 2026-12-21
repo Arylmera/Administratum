@@ -18,6 +18,7 @@ import { T, onTheme, rgb, blendInto } from './theme.js';
 import { drawActor, drawCarried, CARRIED39, bodyOf, bodyOf39, bobOf, pipe, pipeOf, BURN_S, PUFF_S, FX_S, PICK_S } from './actors.js';
 import { shadowOf, contactShadow, castShadow, casterOf, FLY_H } from './depth.js';
 import * as S from './scene.js';
+import { westFace, westLight } from './westwin.js';
 
 const fl = Math.floor;
 
@@ -203,7 +204,7 @@ export function sitLevel(e, down, now) {
 // A seated scribe, or an adept at its console, at the furniture's front: layout.js seats them 9 / 12 px south of it
 // (the flat frames' height covers that gap), which in the 39° view would leave a scribe far from its desk and an adept
 // against the back of the console south of it. Drawn FRONT_GAP floor px south of the front instead, eased (sitLevel).
-const FRONT_GAP = 2;
+export const FRONT_GAP = 2;
 export const frontShift = (p, a) => Math.max(0, Math.round(a.y) - p.yb - FRONT_GAP);
 
 // The custom rooms' open cells (layout.js zonesOf, Z.open) on the floor, as drawScene39's floor pass projects them: app.js
@@ -336,6 +337,7 @@ export function drawScene39(g, layout, actors, fillOf, now) {
   items.push(...gateItems(all, dt, t), magos(layout.magosT ?? t, dt, layout.greet));
 
   save(g, g2 => onFace(g2, 0, WALL), g2 => S.backWall(g2, layout, now));
+  for (const o of an?.west ?? []) { const F = westFace(o); save(g, g2 => plane(g2, F.p0, F.du, F.dv), g2 => S.backWall(g2, layout, now, [F.x])); } // the west wall's windows (westwin.js)
   save(g, onFloor, g2 => floor.forEach(f => f(g2)));
   cogitator(g, t, all.filter(a => a.pose === 'cog').length);
   flames(g, t); // over the hall's still flames, under everyone (as scene.js)
@@ -348,7 +350,7 @@ export function drawScene39(g, layout, actors, fillOf, now) {
   }
   const sk = PROP_AT.SKULL.centre, sy = Math.round(2 * Math.sin(t * 4)) / 2; // the refectorium's skull (scene.js drawDecorFrame)
   skullAt(g, 244 + H.ox + sk[0], 50 + WALL_DY + sk[1], sy);
-  return room.concat(lights, alarm(g, all, now));
+  return room.concat(lights, (an?.west ?? []).map(westLight), alarm(g, all, now)); // westLight: its west wall windows' (westwin.js)
 }
 
 // The frame an actor shows (39° art, else the flat frame upright), its top-left relative to its feet, and seat: how

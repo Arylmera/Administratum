@@ -42,6 +42,15 @@ one({ ui: { '--display': 'Comic Sans' } }, 'ui.--display');
 one({ ink: { brass: 12 } }, 'ink.brass');
 one({ ink: { windowDay: { u: 'blue' } } }, 'ink.windowDay');
 assert.deepEqual(checkTheme({ ...ok, ink: { windowDay: { u: '#102030' }, lamp: { on: ['#102030', '#ffffff'] } } }, { bases }), [], 'ink: sets of colours');
+// The vista inks: complete objects of #rrggbb (theme.js resolve merges ink shallowly, a partial one loses keys).
+const vista = { 1: '#101112', 2: '#202122', sky: ['#303132', '#404142'], haze: '#505152', deep: '#000000', lit: '#c8964a' };
+assert.deepEqual(checkTheme({ ...ok, ink: { vistaDay: vista, vistaNight: { ...vista, 3: '#303030', 4: '#404040' } } }, { bases }), [], 'ink.vistaDay: complete');
+{ const { haze, ...partial } = vista; one({ ink: { vistaDay: partial } }, 'ink.vistaDay.haze'); }
+one({ ink: { vistaDay: { ...vista, 2: 'rgb(1,2,3)' } } }, 'ink.vistaDay.2');
+one({ ink: { vistaNight: { ...vista, sky: ['#303132'] } } }, 'ink.vistaNight.sky');
+one({ ink: { vistaDay: { ...vista, 12: '#121212' } } }, 'ink.vistaDay.12');
+{ const { 1: s1, ...noSlot } = vista; one({ ink: { vistaDay: noSlot } }, 'ink.vistaDay.1'); }
+one({ ink: { vistaDay: '#101112' } }, 'ink.vistaDay');
 one({ text: { nope: 'x' } }, 'text.nope');
 assert.deepEqual(checkTheme({ ...ok, notes: 'a note' }, { bases }), [], 'notes: a text');
 assert.deepEqual(checkTheme({ ...ok, notes: ['a note', 'px: another'] }, { bases }), [], 'notes: texts');
@@ -142,3 +151,57 @@ assert.equal(sty.ui['--focus'], '#123456');
 assert.equal(sty.ui['--bg'], '#010203');
 assert.equal(themeOf('s', { format: 1, name: 'S', base: 'tier2', bands: [] }, { ...TIER_II, ui: { '--focus': '#abcdef' } }).ui['--focus'], '#abcdef');
 console.log('themepack ok');
+
+// vista3d (spec D17, D21): "towers", "none" or "terrain", nothing else; a style keeps its base's unless it sets its own
+assert.deepEqual(checkTheme({ ...ok, vista3d: 'none' }, { bases }), [], 'vista3d: none');
+assert.deepEqual(checkTheme({ ...ok, vista3d: 'towers' }, { bases }), [], 'vista3d: towers');
+assert.deepEqual(checkTheme({ ...ok, vista3d: 'terrain' }, { bases }), [], 'vista3d: terrain');
+assert.deepEqual(checkTheme({ ...ok, vista3d: 'rings' }, { bases }), ['vista3d: must be "towers", "none" or "terrain"']);
+assert.equal(themeOf('x', { format: 1, name: 'X', world: 'w40k', vista3d: 'none' }).vista3d, 'none', 'a world theme keeps its own');
+const flatBase = { ...TIER_II, vista3d: 'none' };
+assert.equal(themeOf('s', { format: 1, name: 'S', base: 'tier2', bands: [] }, flatBase).vista3d, 'none', 'a style inherits its base\'s');
+assert.equal(themeOf('s', { format: 1, name: 'S', base: 'tier2', bands: [], vista3d: 'towers' }, flatBase).vista3d, 'towers', 'a style may set its own');
+assert.equal(themeOf('s', { format: 1, name: 'S', base: 'tier2', bands: [] }, TIER_II).vista3d, undefined, 'unset: the default (towers) is the reader\'s');
+console.log('themepack vista3d ok');
+
+// The hall's base (spec D23, plan 2026-12-19-vista-r3-base.md): `plinth` one of the four archetypes, `crown` one known
+// name or a list of them, `seaGrid` a boolean; every built-in theme.json names its own; a style keeps its base's
+{
+  const { PLINTHS, CROWNS, DRESS } = await import('./themepack.js');
+  assert.deepEqual(PLINTHS, ['bastion', 'deck', 'crag', 'station']);
+  for (const p of PLINTHS) assert.deepEqual(checkTheme({ ...ok, plinth: p }, { bases }), [], `plinth: ${p}`);
+  assert.deepEqual(checkTheme({ ...ok, plinth: 'spire' }, { bases }), ['plinth: must be "bastion", "deck", "crag" or "station"']);
+  assert.deepEqual(checkTheme({ ...ok, plinth: 3 }, { bases }), ['plinth: must be "bastion", "deck", "crag" or "station"']);
+  assert.deepEqual(checkTheme({ ...ok, crown: CROWNS[0] }, { bases }), [], 'crown: a name');
+  assert.deepEqual(checkTheme({ ...ok, crown: [...CROWNS, ...DRESS] }, { bases }), [], 'crown: a list of every known name');
+  assert.deepEqual(checkTheme({ ...ok, crown: [] }, { bases }), [], 'crown: none');
+  assert.deepEqual(checkTheme({ ...ok, crown: 'halo' }, { bases }), ['crown: unknown crown "halo"']);
+  assert.deepEqual(checkTheme({ ...ok, crown: ['braziers', 'halo', 4] }, { bases }), ['crown: unknown crown "halo"', 'crown: unknown crown 4']);
+  assert.deepEqual(checkTheme({ ...ok, crown: { a: 1 } }, { bases }), ['crown: must be a crown name or a list of them']);
+  assert.deepEqual(checkTheme({ ...ok, seaGrid: true }, { bases }), [], 'seaGrid: true');
+  assert.deepEqual(checkTheme({ ...ok, seaGrid: 'yes' }, { bases }), ['seaGrid: must be true or false']);
+  const w = themeOf('x', { format: 1, name: 'X', world: 'w40k', plinth: 'deck', crown: ['glyphs'], seaGrid: true });
+  assert.deepEqual([w.plinth, w.crown, w.seaGrid], ['deck', ['glyphs'], true], 'a world theme keeps its own');
+  const b = { ...TIER_II, plinth: 'deck', crown: ['blades'], seaGrid: true };
+  const s = themeOf('s', { format: 1, name: 'S', base: 'tier2', bands: [] }, b);
+  assert.deepEqual([s.plinth, s.crown, s.seaGrid], ['deck', ['blades'], true], 'a style inherits its base\'s');
+  const s2 = themeOf('s', { format: 1, name: 'S', base: 'tier2', bands: [], plinth: 'crag', crown: 'roots', seaGrid: false }, b);
+  assert.deepEqual([s2.plinth, s2.crown, s2.seaGrid], ['crag', 'roots', false], 'a style may set its own');
+  const s3 = themeOf('s', { format: 1, name: 'S', base: 'tier2', bands: [] }, TIER_II);
+  assert.ok(!('plinth' in s3) && !('crown' in s3) && !('seaGrid' in s3), 'unset: the defaults are the reader\'s');
+  // every shipped world theme that has a vista3d mode or a vista names its base (no reliance on the defaults), with a
+  // valid check; the shipped themes' folders read from ui/art/themes.json (the live list)
+  const ids = JSON.parse(readFileSync(new URL('./art/themes.json', import.meta.url), 'utf8'));
+  const list = Array.isArray(ids) ? ids : ids.themes ?? Object.keys(ids);
+  let named = 0;
+  for (const id of list) {
+    let json; try { json = JSON.parse(readFileSync(new URL(`./art/${id}/theme.json`, import.meta.url), 'utf8')); } catch { continue; }
+    if (id === 'synth') continue; // worker S's (Sunset Drive's switch to terrain): its keys come with that branch
+    assert.ok(PLINTHS.includes(json.plinth), `${id}: names its plinth`);
+    assert.ok(json.crown !== undefined, `${id}: names its crown`);
+    assert.deepEqual(checkTheme({ ...ok, plinth: json.plinth, crown: json.crown }, { bases }), [], `${id}: its base checks`);
+    named++;
+  }
+  assert.ok(named >= 12, `every shipped world but synth checked (${named})`);
+}
+console.log('themepack base ok');

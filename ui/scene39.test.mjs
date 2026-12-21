@@ -382,3 +382,57 @@ setTheme('tier2');
     }
   } finally { setHallPlan('open'); setView('flat'); if (had) globalThis.document = had; else delete globalThis.document; }
 }
+
+// The Suzerain's links (scene.js linkRuns, pulseAt; the 3D view paints them on its floor and moves the pulse itself):
+// one run a live child at a desk, none for a leaving child or one with no desk; the pulse on the path, then its gap.
+{
+  const { linkRuns, pulseAt } = await import('./scene.js');
+  const desks = [{ id: 'P', x: 40, y: 60 }, { id: 'C', x: 120, y: 120 }, { id: 'L', x: 200, y: 60, compact: true }];
+  const actors = new Map([
+    ['P', { id: 'P', s: { status: 'busy' } }],
+    ['C', { id: 'C', s: { parent: 'P' } }],
+    ['L', { id: 'L', s: { parent: 'P' }, leaving: true }],
+    ['X', { id: 'X', s: { parent: 'P' } }], // no desk
+  ]);
+  const runs = linkRuns(desks, actors);
+  assert.deepEqual(runs.map(r => [r.p.id, r.c.id, r.busy]), [['P', 'C', true]]);
+  const segs = runs[0].segs, len = segs.reduce((n, s) => n + s[2], 0);
+  assert.deepEqual(segs[0][0], [56, 93], 'from under the parent\'s seat');
+  assert.deepEqual(segs.at(-1)[1], [136, 154], 'to the child\'s feet');
+  assert.deepEqual(pulseAt(segs, 0), [56, 93]);
+  assert.deepEqual(pulseAt(segs, 40 * len), segs.at(-1)[1]);
+  assert.equal(pulseAt(segs, 40 * (len + 6)), null, 'the gap between two pulses');
+  actors.get('P').s.status = 'idle';
+  assert.equal(linkRuns(desks, actors)[0].busy, false);
+}
+
+// The west wall's windows (renderHall39 anchors.west, westwin.js) in the 39° frame: a cloud drawn over each one's
+// glass (backwall.js drawClouds, Liveliness on, a sky world), and a light each by night, as the north windows'
+{
+  const { drawScene39 } = await import('./scene39.js');
+  const { westLight } = await import('./westwin.js');
+  const { settings } = await import('./settings.js');
+  const imgs = [];
+  const fakeG = () => new Proxy({ globalAlpha: 1, measureText: t => ({ width: 6 * String(t).length }) }, {
+    get: (t, k) => (k in t ? t[k] : (...a) => { if (k === 'drawImage') imgs.push(a); return k.startsWith('create') ? { addColorStop() {}, data: new Uint8ClampedArray(4096 * 4) } : undefined; }),
+    set: (t, k, v) => { t[k] = v; return true; },
+  });
+  const had = globalThis.document;
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => fakeG() }) };
+  try {
+    setTheme('tier2'); setView('39');
+    const hall = hallOf(0); sceneSize(hall); use(hall);
+    const west = [{ v0: 40, v1: 92 }, { v0: 300, v1: 352 }], live = settings.liveliness;
+    const frame = (an, liveliness = 'full') => {
+      settings.liveliness = liveliness; imgs.length = 0;
+      const lights = drawScene39(fakeG(), { hall, blocks: [], desks: [], consoles: [], computers: new Map(), level: { dark: 0.18, beams: true }, anchors: an, roster: [] }, new Map(), () => 0, 0);
+      return { lights, clouds: imgs.filter(a => a.length === 5 && a[0]?.getContext).length };
+    };
+    const none = frame({ doors: [], west: [] }), two = frame({ doors: [], west }), stillNone = frame({ doors: [], west: [] }, 'off'), still = frame({ doors: [], west }, 'off');
+    settings.liveliness = live;
+    assert.equal(two.clouds - none.clouds, west.length, `39° west windows: a cloud over each (${two.clouds} - ${none.clouds})`);
+    assert.equal(still.clouds - stillNone.clouds, 0, '39° west windows: no cloud with Liveliness off');
+    for (const o of west) assert.ok(two.lights.some(l => JSON.stringify(l) === JSON.stringify(westLight(o))), '39° west windows: a light each');
+    assert.equal(two.lights.length - none.lights.length, west.length, 'one light a west window');
+  } finally { globalThis.document = had; }
+}

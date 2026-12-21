@@ -12,6 +12,10 @@
     "o": "#e0a040",
     "O": "#fff0d0"
   },
+  "ink": {
+    "vistaDay": { "1": "#4a3c30", "2": "#5e4d3e", "3": "#75624f", "4": "#8c7963", "sky": ["#9a958c", "#c4bba8"], "haze": "#b0a690", "deep": "#3a2e24", "lit": "#e6d8b0" },
+    "vistaNight": { "1": "#120e0b", "2": "#1a1510", "3": "#231c16", "4": "#2c241c", "sky": ["#0c0a0a", "#211b16"], "haze": "#1f1914", "deep": "#080605", "lit": "#b88a48" }
+  },
   "text": {
     "subtitle": "Workshop · Benches and sawdust",
     "motto": "Measure twice, cut once",
@@ -19,6 +23,7 @@
   },
   "notes": [
     "A small world: warm wood and lamp light over the base art.",
-    "breakout.png / breakout.json: copied from Ordo Machinum (ui/art/forge/) as a starting point; redraw them in the key palette."
+    "breakout.png / breakout.json: copied from Ordo Machinum (ui/art/forge/) as a starting point; redraw them in the key palette.",
+    "ink.vistaDay / vistaNight: the vista's colours. Workshop has no walls sheet, so its windows are the default's and it shows the default vista in these colours; the night lit stays dimmer than the flame (px.f) and never red."
   ]
 }
