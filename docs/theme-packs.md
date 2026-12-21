@@ -336,8 +336,12 @@ layers, back to front:
 - **The sheet is whole.** Your vista replaces the default one entirely: a layer you leave out is not drawn (no
   default layer is lent to you).
 - **Sizes are yours.** A layer is any size, up to 2048 x 512 art pixels, drawn in any tool. The `tools/vista_art.mjs`
-  kit in the repository is for the shipped worlds only: it holds each layer to a fixed size (the default's), and it
-  writes into the repository's `ui/art`, never into your pack. Do not use it for a pack.
+  kit in the repository is for the shipped worlds only: it reads only the repository's own worlds
+  (`tools/vista_art/<id>.mjs`, `ui/art/<id>/theme.json`), it holds each layer to a fixed size (the default's), and it
+  writes into the repository's `ui/art`, never into your pack. Do not use it for a pack. Instead, draw `vista.png` and
+  `vista.json` in your theme's folder, by hand or with a script of your own that writes there, then run
+  `node tools/theme_pack.mjs check` on the pack (see [Checking a pack](#checking-a-pack)): it holds the sheet to the
+  same rules as the app.
 - **The horizon.** Each layer needs a `horizon` anchor in `meta.anchors`: the row of the frame that the view puts on
   its horizon (the windows' bottom row, the line across the 2.5D corners). Spires may rise above it. Example:
   `"anchors": { "far": { "horizon": 100 }, "mid": { "horizon": 110 } }`. A layer has no other anchor.
