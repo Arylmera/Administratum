@@ -266,7 +266,7 @@ Click the header scroll or Tithe plaque (`⛁ tokens · working time`) to open t
 
 ![The settings panel](docs/img/settings.png)
 
-Open Settings from the header gear to configure **Appearance** (World, Look, Lighting, sun coordinates, View, strip/column options, Liveliness, scale), **Hall** (Open space vs. Rooms layout, custom room rules, scribe timers), **Alerts** (chimes, questions, stale timer, quiet hours, stuck detection, token alerts, Watchful pack), **Work** (CI after a push, Mailbox, Night Vigil deadline and day-report folder, context windows, folder opener), **Themes** (GitHub theme packs), **System** (always on top, start at login, pause when hidden, idle FPS, in-app updater), **Remote view**, and **Status** (live integration health). Every setting and default is documented in [docs/guide.md#settings](docs/guide.md#settings).
+Open Settings from the header gear to configure **Appearance** (World, Look, Lighting, sun coordinates, View, strip/column options, Liveliness, scale), **Hall** (Open space vs. Rooms layout, custom room rules, scribe timers), **Alerts** (chimes, questions, stale timer, quiet hours, stuck detection, token alerts, Watchful pack), **Work** (CI after a push, Mailbox, Night Vigil deadline and day-report folder, context windows, folder opener), **Themes** (GitHub theme packs), **System** (always on top, taskbar button, start at login, pause when hidden, idle FPS, in-app updater), **Remote view**, and **Status** (live integration health). Every setting and default is documented in [docs/guide.md#settings](docs/guide.md#settings).
 
 ---
 

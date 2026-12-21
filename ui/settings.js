@@ -56,7 +56,7 @@ export const store = {
 const NUM = { staleMin: [5, 1, 120], napMin: [2, 1, 120], cogHoldS: [10, 0, 120], ctxHaiku: [200, 8, 10_000], ctxOther: [1000, 8, 10_000], ctxGemini: [512, 8, 10_000] };
 const STRIP_SIZES = ['S', 'M', 'L']; // the strip's pixel size (stripwin.js stripScale)
 const SIDES = ['left', 'right']; // the desktop column's screen edge (stripwin.js); right by default: desktop icons sit on the left
-const DEFAULTS = { onTop: true, stripSize: 'M', stripSide: 'right', stripBackdrop: false, stripReserve: false, backdrop: 'vista', roomTint: true, roomWalls: false, cardOnClick: true, hallPlan: 'open', liveliness: 'full', ...Object.fromEntries(Object.entries(NUM).map(([k, [d]]) => [k, d])) };
+const DEFAULTS = { onTop: true, taskbar: false, stripSize: 'M', stripSide: 'right', stripBackdrop: false, stripReserve: false, backdrop: 'vista', roomTint: true, roomWalls: false, cardOnClick: true, hallPlan: 'open', liveliness: 'full', ...Object.fromEntries(Object.entries(NUM).map(([k, [d]]) => [k, d])) };
 const LIVELINESS = ['off', 'subtle', 'full']; // liveliness.js
 const BACKDROPS = ['vista', 'plates', 'off']; // round the hall (vista.js): the theme's vista, the riveted plates, the desktop (39° only)
 // A saved backdrop wins; else the old isoBackdrop checkbox (before the vista): unticked was Off, ticked the default.
@@ -67,6 +67,7 @@ function load() {
   try { saved = JSON.parse(store.get('adm.settings', '{}')) ?? {}; } catch { /* corrupt: defaults */ }
   const s = { ...DEFAULTS };
   if (typeof saved.onTop === 'boolean') s.onTop = saved.onTop;
+  if (typeof saved.taskbar === 'boolean') s.taskbar = saved.taskbar;
   if (STRIP_SIZES.includes(saved.stripSize)) s.stripSize = saved.stripSize;
   if (SIDES.includes(saved.stripSide)) s.stripSide = saved.stripSide;
   if (typeof saved.stripBackdrop === 'boolean') s.stripBackdrop = saved.stripBackdrop;
@@ -91,6 +92,9 @@ applyBackdrop();
 // Re-applies the saved always-on-top choice to the current window; stripwin.js calls this leaving the
 // strip, whose watcher re-asserts topmost every tick regardless of this setting.
 export const applyTop = () => tauri()?.window?.getCurrentWindow()?.setAlwaysOnTop(settings.onTop).catch(err => console.warn('setAlwaysOnTop', err));
+// The saved taskbar choice: a button on the taskbar, and the window in Alt+Tab and Win+Tab (tauri.conf.json starts it
+// off both, skipTaskbar; ignored on macOS, where the app has no Dock icon).
+const applyTaskbar = () => tauri()?.window?.getCurrentWindow()?.setSkipTaskbar(!settings.taskbar).catch(err => console.warn('setSkipTaskbar', err));
 
 // Where Auto lighting takes its sun (adm.lat / adm.lon, degrees, 4 decimals); NaN = unset: fixed hours.
 const RANGE = { lat: 90, lon: 180 };
@@ -572,6 +576,7 @@ function initCategories(root, form, onCat = () => {}) {
 // The panel's fields from the live values (sync); a field being typed in keeps its text. login: on, off, or null (unknown).
 function syncForm(form, field, hooks, login) {
   field('onTop').checked = settings.onTop;
+  field('taskbar').checked = settings.taskbar;
   const auto = view.scale === 'auto';
   field('scaleAuto').checked = auto; field('scale').disabled = auto;
   for (const b of form.querySelectorAll('.step[data-step]')) b.disabled = auto; // Scale − / + only (the room rows' buttons are .step too)
@@ -648,6 +653,7 @@ function onChange(e, { field, hooks, setPlace, readLogin, applyRemote, readStatu
   const el = e.target, k = el.name;
   if (k.startsWith('remote')) { applyRemote(); return; }
   if (k === 'onTop') { settings.onTop = el.checked; save(); applyTop(); }
+  else if (k === 'taskbar') { settings.taskbar = el.checked; save(); applyTaskbar(); }
   else if (k === 'scaleAuto') { setScale(el.checked ? 'auto' : field('scale').value); hooks.rescaled(); }
   else if (k === 'mode') hooks.setMode(el.value);
   else if (k === 'world') pickTheme(styles(el.value)[0].id);
@@ -712,7 +718,7 @@ function resetAll(hooks, setPlace) {
   for (const e of mb.querySelectorAll('[aria-invalid]')) e.removeAttribute('aria-invalid'); // before sync: it redraws the fields
   mb.querySelector('.mb-err').hidden = true;
   setScale('auto'); hooks.rescaled();
-  save(); applyTop(); pushStale(); pushQuestions(); pushQuiet();
+  save(); applyTop(); applyTaskbar(); pushStale(); pushQuestions(); pushQuiet();
   hooks.setMode('auto'); hooks.setMuted(false);
   pickTheme('tier2');
   pickView('flat');
@@ -734,6 +740,7 @@ export function initSettings(hooks) {
     form.querySelector('.remote-only').hidden = false;
   } else {
     applyTop(); // tauri.conf.json starts on top; restore the saved choice
+    applyTaskbar(); // and off the taskbar
     pushStale(); pushQuestions(); pushQuiet();
     // Desktop strip and column: offered only where the backend can place them (Windows, macOS). Removed elsewhere, not
     // left hidden: WebKitGTK's list (Linux) shows a hidden option.
@@ -749,6 +756,7 @@ export function initSettings(hooks) {
       if (isWin) return;
       for (const e of form.querySelectorAll('.win-only')) e.hidden = true;
       if (os === 'macos') form.querySelector('[name="openWith"] [value="explorer"]').textContent = 'Finder';
+      if (os === 'macos') field('taskbar').closest('label').hidden = true; // no Dock icon there: skipTaskbar does nothing
       field('openCmd').placeholder = '/path/to/app {path}';
     }, () => {});
   }
