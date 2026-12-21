@@ -60,6 +60,7 @@ One per feature, written before it was built. Each describes the intent and the 
 | 2026-11-29 | [Mailbox: GitHub conversations in the hall](superpowers/specs/2026-11-29-mailbox-design.md) |
 | 2026-11-30 | [Antigravity parity and desktop app agents](superpowers/specs/2026-11-30-antigravity-parity-design.md) |
 | 2026-11-30 | [Mailbox in the 2.5D (39°) view](superpowers/specs/2026-11-30-mailbox-39-design.md) |
+| 2026-12-22 | [The HD view](superpowers/specs/2026-12-22-hd-view-design.md): the same hall in fine 3D models (draft) |
 
 ## Implementation plans and notes
 
