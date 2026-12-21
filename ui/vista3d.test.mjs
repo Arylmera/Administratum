@@ -52,6 +52,13 @@ assert.ok(VISTA.far && VISTA.mid && VISTA.near && VISTA.low, 'the base vista has
   VISTA.mid = L;
   const c = codesOf(), at = (x, y) => c.data[y * c.width + x];
   assert.deepEqual([at(0, 0), at(2, 2), at(4, 3), at(3, 3), at(4, 1)], [0, 0, 4, 3, 3], 'smoke 0, fire 4, body 3');
+  // the extra slots 5 to 7 keep their own codes (7 to 9: the shader's s5 to s7), as in the relief and the landmarks
+  VISTA.mid = { horizon: 4, rows: ['.567.', '.234.', '.1w..', '11111'] };
+  const x = codesOf(), ex = i => x.data[i];
+  assert.deepEqual([1, 2, 3].map(i => ex(i)), [7, 8, 9], 'slots 5, 6, 7: codes 7, 8, 9');
+  assert.deepEqual([1, 2, 3].map(i => ex(x.width + i)), [3, 3, 3], 'slots 2, 3, 4: the body');
+  assert.deepEqual([ex(2 * x.width + 1), ex(2 * x.width + 2)], [1, 2], 'trim and window as before');
+  VISTA.mid = L;
   for (const k of Object.keys(VISTA)) delete VISTA[k];
   Object.assign(VISTA, keep);
 }

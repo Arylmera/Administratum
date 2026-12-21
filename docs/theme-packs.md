@@ -113,7 +113,7 @@ Every key but `format`, `name` and one of `world` / `base` is optional: a theme 
 | `light` | The light pools and glows, by name |
 | `ui` | The colours of the panels around the hall, by CSS name (`"--green": "#ffb347"`); `--display` picks one of the bundled fonts, `"'VT323', monospace"` or `"'Pirata One', serif"` |
 | `text` | The wording: `subtitle`, `motto`, the names of rooms and characters, the notifications... |
-| `vista3d` | The 3D view's city: `"towers"` (the default: towers extruded from the vista's layers), `"terrain"` (a world with no city but with land: `far`, `mid` and `near` raised as a voxel relief in three rings round the hall; see *Landmarks*) or `"none"` (a world with no ground: sky and smog only, space below the horizon, its stars all round). A style keeps its base's unless it sets its own |
+| `vista3d` | The 3D view's city: `"towers"` (the default: towers extruded from the vista's layers), `"terrain"` (a world with no city but with land: `far`, `mid` and `near` raised as a voxel relief in three rings round the hall; the check holds the art to a relief rule, see *Landmarks*) or `"none"` (a world with no ground: sky and smog only, space below the horizon, its stars all round). A style keeps its base's unless it sets its own |
 | `plinth` | What the hall stands on in 3D (see [The hall's base](#the-halls-base)): `"bastion"`, `"deck"`, `"crag"` or `"station"`. Without it, the base follows `vista3d` (towers a bastion, terrain a crag, none a station). A style keeps its base's unless it sets its own |
 | `crown` | What dresses the base: one name or a list (see [The hall's base](#the-halls-base)). Without it a bastion has `pinnacles`, a station `thrusters`, a deck and a crag nothing. A style keeps its base's unless it sets its own |
 | `seaGrid` | `true`: lines of a ground grid on the 3D sea, in your vista's slot `5` (see [The hall's base](#the-halls-base)). Default `false` |
@@ -335,12 +335,17 @@ layers, back to front:
   default uses 416, 544, 672 and 544.
 - **The sheet is whole.** Your vista replaces the default one entirely: a layer you leave out is not drawn (no
   default layer is lent to you).
+- **Sizes are yours.** A layer is any size, up to 2048 x 512 art pixels, drawn in any tool. The `tools/vista_art.mjs`
+  kit in the repository is for the shipped worlds only: it holds each layer to a fixed size (the default's), and it
+  writes into the repository's `ui/art`, never into your pack. Do not use it for a pack.
 - **The horizon.** Each layer needs a `horizon` anchor in `meta.anchors`: the row of the frame that the view puts on
   its horizon (the windows' bottom row, the line across the 2.5D corners). Spires may rise above it. Example:
   `"anchors": { "far": { "horizon": 100 }, "mid": { "horizon": 110 } }`. A layer has no other anchor.
 - **The characters.** Draw with these key palette slots only: `1`, `2`, `3`, `4` (four shades of your buildings,
   coloured by `ink.vistaDay` / `ink.vistaNight`, not by `px`), `w` a window (a few are lit, chosen by their place in
-  the world, the others take slot `1`), `f`, `s` and transparency. Any other colour is refused.
+  the world, the others take slot `1`), `f`, `s` and transparency. Any other colour is refused. An extra slot (`5`, `6`,
+  `7`: see *Extra slots* under *Landmarks*) is allowed when both `vistaDay` and `vistaNight` define it: the check
+  refuses a character that is missing from either one, so it never falls back to slot `1`.
   - `f` **always lit**: a fire, a furnace's pour, a glow, a sign. Painted in the ink's own `lit` colour, by day and by
     night, never dimmed by the haze; in 3D a lit face of the tower it is on, in half the fog. Restraint: at most 1.5 %
     of a layer's ink (its pixels that are not transparent) is `f`; more is refused. The vista stays dark.
@@ -361,7 +366,17 @@ layers, back to front:
   night inks, any of them): they are laid over your window's own colours while the vista shows, so the glass can turn
   to dusk and let the vista through. Under *Plates* the window keeps its own colours. If the scene is painted in
   chars other than the glass's `u` and `v` (a city drawn in the pane), list them in `ink.windowVistaGlass`
-  (`"Wncoa"`): under the vista they become glass, coloured and covered by the vista's buildings as `u` is.
+  (`"Wncoa"`): under the vista they become glass, coloured and covered by the vista's buildings as `u` is. Those chars
+  need no entry in `windowVistaDay` / `windowVistaNight`: the app sets their colour to the window's `u` after it merges
+  those inks, so an entry for them is overwritten. To colour the glass under the vista, set `u` there.
+
+**What a style inherits.** A style (a theme with a `base`) takes from its base: the `vista3d`, `plinth`, `crown` and
+`seaGrid` fields (its own value wins), and the base's vista sheet and landmarks (`vista`, `vista39`), as it takes
+the rest of the base's art. It does not merge what it overrides. A style that lists `vista` in its `art` replaces the whole sheet
+(no layer, sky body or anchor is kept), and one that sets `ink.vistaDay` or `ink.vistaNight` replaces that whole object
+(the shallow merge: a missing slot is not lent). A `bands` recolour turns the hues of everything it reaches in the
+theme, the vista inks, the sky and `windowVistaDay` / `windowVistaNight` included, so the vista follows the style's
+colours; greys do not move.
 
 **The colours.** `ink.vistaDay` and `ink.vistaNight` in `theme.json`, each a whole object (a partial one is refused:
 the app does not merge it with the default's):
@@ -375,9 +390,10 @@ the app does not merge it with the default's):
 | `lit` | A lit window |
 
 Every value is `#rrggbb`. Day and night are two palettes for the same drawing, never two drawings. Two art direction
-rules the check does not enforce, but the shipped themes keep: the day sky is a low-saturation overcast, and the
-night `lit` stays dimmer than the theme's flame (`ink.flame`, by default `px.f`) and is never red (red light belongs to the hall's
-beacon and petitions). The template's `workshop/theme.json` has a complete pair.
+rules the pack check does not enforce, but the shipped themes keep (the app's own tests hold them): the day sky is a
+low-saturation overcast, and the night `lit` stays dimmer than the theme's flame (`ink.flame`, by default `px.f`) and
+is never red (red light belongs to the hall's beacon and petitions). What the check does enforce on colour is the sky
+bodies, below. The template's `workshop/theme.json` has a complete pair.
 
 ### The sky
 
@@ -389,7 +405,10 @@ and live in the `vista` sheet; the default vista has neither (the hive's sky is 
   toward the `haze`, day and night, so a body sits in the sky's mist. The building slots `1` to `4` are dark, so a
   body in them is faint; for a moon that reads, give your vista inks an extra slot (`5`, `6`: any one character, in
   both `vistaDay` and `vistaNight`) in a lighter colour and draw the body in it. Each mixed colour must be no
-  brighter than the ink's `lit` and never red; a brighter or red body is refused. The vista stays dark.
+  brighter than the ink's `lit` and never red; a brighter or red body is refused. The test is on the mixed colour:
+  luminance 0.2126 R + 0.7152 G + 0.0722 B on the plain sRGB values (0 to 255, not linearised), day and night each;
+  red is a red channel above 1.6 times each of the others and above 60. The vista stays dark. Only bodies are
+  checked: the layers' own slots are not.
 - **Its anchor.** `meta.anchors["sky <name>"]`: `{ "x": 0.3, "up": 80, "az": 120, "el": 25 }`.
   - `x` and `up` place it in the flat and 2.5D views, `up` art pixels above the horizon (a whole number, 0 to 512).
     In the flat view its centre stands at `x` of the hall's width (-1 to 2; 0 the left edge, 1 the right). In 2.5D
@@ -451,11 +470,18 @@ named `<name> <view>` (a name of `a`-`z`, `0`-`9` and `-`):
   further the coarser), a copy of the layer half a turn on standing lower behind it. The rock takes the art's slots row
   by row from its top (the roofs lighter, the faces shaded by direction), `w` and `f` lit as the towers' windows, `s`
   and holes under a column's top filled by the slot below. The landmarks stand on plateaus cut into the relief. The
-  tower contract (one span a row, gaps between towers) does not apply: draw the ridges joined. The first landmark (the
+  tower contract (one span a row, gaps between towers) does not apply: draw the ridges joined, and the check holds
+  you to it, in the app and in the check, for `far`, `mid` and `near`, the theme's own vista only (smoke `s` counts as clear). Every inked pixel
+  above the horizon must be joined by its four sides, through inked pixels, to the row just above the horizon: a
+  pixel on its own stands as a whole column, a spike. The two end columns of a layer must be within 3 rows of each
+  other in height (the ring meets itself). The app refuses a relief that breaks this, as it refuses any bad vista (the theme is left out, with the reason). A
+  column is as tall as the first inked pixel above the horizon, so a thin thing (a pole, a mast, an antenna, a
+  rope, a banner) becomes a full-height spike: put it in a landmark, not in the layer. The first landmark (the
   one behind the hall from the first view, the first by name) stands closer, about 3 Rh, so it shows in the default
   frame.
-- **Extra slots.** A vista ink may have slots `5`, `6` and `7` (both `vistaDay` and `vistaNight`): the relief and the
-  landmarks draw them in their own colours; without them they show as slot `1`.
+- **Extra slots.** A vista ink may have slots `5`, `6` and `7` (both `vistaDay` and `vistaNight`; the check refuses a
+  character that is in one only). Every view draws a slot in its own colour: the flat and 2.5D views, the towers, the terrain relief and the
+  landmarks. In 3D a tower's face in slot `5`, `6` or `7` is flat (not shaded by its direction like slots `2` to `4`).
 
 ### The hall's base
 
@@ -558,7 +584,9 @@ workshop: workshop/theme.json: px.r: not a #rrggbb colour
 1 theme ok, 1 with problems
 ```
 
-It ends with exit code 0 only when there is none. Lines starting `warning:` name the files the installer would leave
+For a theme with `"vista3d": "terrain"`, the app, and so the check, also holds its own vista to the relief rule (see
+*Landmarks*): a floating pixel or a seam gap is a problem (`workshop: workshop/vista: 'mid': relief: ...`), and the
+theme is left out. It ends with exit code 0 only when there is none. Lines starting `warning:` name the files the installer would leave
 out (a `.js`, a file two folders deep, a file over 2 MiB), a missing `pack.json` or licence, and a frame this version
 of the app does not know (`is not a frame this version of the app knows: ignored`: a frame of a newer version, or a
 typo). They do not fail the check, but those files will not reach anyone who installs the pack, and those frames are

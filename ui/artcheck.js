@@ -245,6 +245,35 @@ export function checkVista(own, { day, night } = {}) {
   return out();
 }
 
+// The relief's contract (vista3d.js terrainOf: a world with vista3d "terrain" extrudes far, mid and near as rings of
+// columns, a column as tall as its first inked row above the horizon). The problems of the layers of a vista sheet, as
+// strings: every inked texel above the horizon 4-connected to the row just above it (a stray texel stands as a whole
+// spike), the two seam columns' heights within RELIEF_SEAM rows (the ring meets itself). The smoke 's' is clear in 3D.
+// A layer that is absent, or whose horizon is not a whole number inside it, is checkVista's to name, not this one's.
+export const RELIEF_SEAM = 3;
+export function terrainBad(frames, anchors) {
+  const bad = [];
+  for (const n of VISTA_LAYERS.filter(l => ['far', 'mid', 'near'].includes(l))) {
+    const f = frames?.[n], hz = anchors?.[n]?.horizon;
+    if (!Array.isArray(f) || !f.length || rowsBad(f) || !Number.isInteger(hz) || hz < 1 || hz >= f.length) continue;
+    const rows = f.map(r => r.replace(/s/g, '.')), W = rows[0].length;
+    const ink = (x, y) => y >= 0 && y < hz && x >= 0 && x < W && rows[y][x] !== '.';
+    const height = x => { let y = 0; while (y < hz && rows[y][x] === '.') y++; return hz - y; };
+    const seam = Math.abs(height(0) - height(W - 1));
+    if (seam > RELIEF_SEAM) bad.push(`'${n}': relief seam: the end columns are ${height(0)} and ${height(W - 1)} rows high, at most ${RELIEF_SEAM} apart (the ring meets itself)`);
+    const seen = new Set(), todo = [];
+    for (let x = 0; x < W; x++) if (ink(x, hz - 1)) { seen.add((hz - 1) * W + x); todo.push([x, hz - 1]); }
+    while (todo.length) {
+      const [x, y] = todo.pop();
+      for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (ink(a, b) && !seen.has(b * W + a)) { seen.add(b * W + a); todo.push([a, b]); }
+    }
+    const loose = [];
+    for (let y = 0; y < hz; y++) for (let x = 0; x < W; x++) if (ink(x, y) && !seen.has(y * W + x)) loose.push(`${x},${y}`);
+    if (loose.length) bad.push(`'${n}': relief: ${loose.length} floating texels, not 4-connected to the row above the horizon (each stands as a spike in 3D), first ${loose.slice(0, 4).join(' ')}: join them to the ridge, or put the thing in a landmark`);
+  }
+  return bad;
+}
+
 // ---- vista39: the vista's landmarks ----------------------------------------------------------------------------------
 // The landmarks (spec D15, plan 2026-12-19-vista-landmarks.md): buildings carved in 3D from small drawn views
 // (vox3d.js hull). Frames `<name> <view>`: S and E required per landmark, N, W and T optional. S, N, E, W one height;

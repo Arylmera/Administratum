@@ -127,8 +127,9 @@ export function boxesOf(HU, HV, field = fieldOf(HU, HV), pool = poolOf(), atlas 
 }
 
 // The layers' texels above their horizon as codes, one layer under the other (`at`: each layer's first row): 0 clear
-// (and the smoke 's'), 1 a dark trim ('1'), 2 a window ('w'), 3 the body (any other slot: the face picks its colour),
-// 4 always lit ('f').
+// (and the smoke 's'), 1 a dark trim ('1'), 2 a window ('w'), 3 the body (slots 2 to 4: the face picks its colour),
+// 4 always lit ('f'), 7 to 9 the extra slots 5 to 7 (their own colours, as the relief's and the landmarks').
+const EXTRA = { 5: 7, 6: 8, 7: 9 };
 export function codesOf() {
   const names = LAYERS.filter(n => VISTA[n]), at = {};
   let H = 0, W = 1;
@@ -138,7 +139,7 @@ export function codesOf() {
     const { rows, horizon } = VISTA[n];
     for (let y = 0; y < Math.min(horizon, rows.length); y++) for (let x = 0; x < rows[y].length; x++) {
       const ch = rows[y][x];
-      data[(at[n] + y) * W + x] = CLEAR.has(ch) ? 0 : ch === '1' ? 1 : ch === 'w' ? 2 : ch === 'f' ? 4 : 3;
+      data[(at[n] + y) * W + x] = CLEAR.has(ch) ? 0 : ch === '1' ? 1 : ch === 'w' ? 2 : ch === 'f' ? 4 : EXTRA[ch] ?? 3;
     }
   }
   return { width: W, height: Math.max(1, H), data, at };
@@ -227,7 +228,7 @@ export const LAND = { start: 0.55 + Math.PI, r: [5.2, 6.6] };
 export const LAND_BY = { none: { r: [3.4, 4.4], margin: 0.1, lift: 1.0 }, terrain: { r: [4.7, 5.9], lift: 1.0, first: 3.0 }, wedge: Math.PI / 3 };
 // The azimuth of landmark i of n: evenly from start for n <= 3, else over the arc outside the camera's wedge.
 export const azimuthOf = (i, n) => (n <= 3 ? LAND.start + (2 * Math.PI * i) / n : LAND.start - (Math.PI - LAND_BY.wedge) + (2 * (Math.PI - LAND_BY.wedge) * i) / (n - 1));
-const CODE = { 1: 1, 2: 2, 3: 3, 4: 4, w: 5, f: 6, 5: 7, 6: 8, 7: 9 }; // 7 to 9: the extra slots 5 to 7
+const CODE = { 1: 1, 2: 2, 3: 3, 4: 4, w: 5, f: 6, ...EXTRA }; // 7 to 9: the extra slots 5 to 7
 const hulls = new WeakMap(); // S rows -> { quads (meshOf, voxel units), U, V, H }
 function carved(views) {
   if (hulls.has(views.S)) return hulls.get(views.S);
