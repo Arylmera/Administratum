@@ -49,6 +49,12 @@ assert.deepEqual(last('set_quiet'), { enabled: false, fromMin: 1320, toMin: 480 
 assert.equal(calls.find(c => c.name === 'setAlwaysOnTop').args, false);
 assert.equal(form.querySelector('[value="strip"]').hidden, false, 'strip offered where supported');
 assert.equal(field('onTop').closest('label').hidden, false, 'always on top offered where supported');
+// The taskbar button (and Alt+Tab, Win+Tab): off by default, the window skips the taskbar; ticked, it shows there, saved.
+assert.equal(settings.taskbar, false);
+assert.equal(calls.filter(c => c.name === 'setSkipTaskbar').at(-1).args, true, 'off the taskbar at start by default');
+change('taskbar', true);
+assert.equal(calls.filter(c => c.name === 'setSkipTaskbar').at(-1).args, false, 'ticked: on the taskbar');
+assert.equal(JSON.parse(store.get('adm.settings')).taskbar, true);
 assert.equal(form.querySelector('[value="vstrip"]').hidden, false, 'column offered where supported');
 // The desktop column's side: right by default (desktop icons sit on the left), saved, the window re-placed (sided).
 assert.equal(settings.stripSide, 'right');
@@ -432,6 +438,8 @@ assert.equal(settings.staleMin, 5);
 assert.equal((await import('./hallplan.js')).hallMailbox.on, false, 'reset: the mailbox off, its corner given back');
 assert.ok(seen.some(e => e[0] === 'plan'), 'and the hall rebuilt');
 assert.equal(settings.onTop, true);
+assert.equal(settings.taskbar, false, 'reset: off the taskbar');
+assert.equal(calls.filter(c => c.name === 'setSkipTaskbar').at(-1).args, true);
 assert.equal(settings.cardOnClick, true);
 assert.equal(field('cardOnClick').checked, true);
 assert.deepEqual(quiet, { on: false, from: 1320, to: 480 });

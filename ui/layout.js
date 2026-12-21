@@ -7,6 +7,7 @@
 // whatever stands below that wall moves down by WALL_DY, and the minimum scene is WALL_DY taller.
 import { hallPlan, hallMailbox } from './hallplan.js';
 import { GAP as STRIP_GAP } from './strip.js';
+import { roomName } from './rooms.js';
 
 export const WALL = 62;
 export const WALL_DY = WALL - 40;
@@ -87,6 +88,9 @@ export const ROOM_CX = 13, ROOM_LAMP_X = 25.5, ROOM_LAMP_STEP = 16;
 // A room's bottom band on its Sanctum side, its name's in 3D (hall3d.js roomNameAt: the plaque and its margin): its
 // computer's queue stops over it
 export const ROOM_NAME_BAND = 12;
+// The 3D name plaque's rect in its cell [x, y, w, h] (hall3d.js: VT323 6 px with 1 px letter spacing, 4 px a char, 4 px
+// padding each side, 9 px high; in the cell's bottom right corner, ROOM_NAME_IN = 3 in from both edges)
+export const roomNameRect = (name, zx, zy, zw, zh) => { const w = 4 * [...name].length + 8; return [zx + zw - w - 3, zy + zh - 12, w, 9]; };
 export const HORS_COLOR = '#8a8f98'; // Hors zones: the departments in no rule
 export const MIN_H = WALL + 18 + 4 * SLOT_H + 30;
 function mirrorHall(bays, size) {
@@ -310,9 +314,18 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
           if (x > bx0 && x + gm.w > bx1 + 1) { x = bx0; y += (rh || R - 8) + 8; rh = 0; }
           at.push([d, gm, x, y]); x += gm.w + 4; rh = Math.max(rh, gm.h);
         }
-        return { at, rows: Math.max(1, Math.round((y + rh + 8 - top) / R)) };
+        return { at, rows: Math.max(1, Math.round((y + rh + 8 - top) / R)), used: y + rh - top };
       };
-      const need = places.map(q => cellOf(q.key, 0).rows);
+      // a room's blocks clear of its name's plaque (roomNameRect) in a cell from top down to bottom
+      const clear = (c, key, top, bottom) => { // c: cellOf(key, 0)
+        const n = roomName(key);
+        if (!n) return true;
+        const [nx, ny, nw, nh] = roomNameRect(n, S.x0 + 2, top, S.x1 - S.x0 - 4, bottom - top);
+        return c.at.every(([, gm, bx, by]) => bx >= nx + nw || bx + gm.w <= nx || by + top >= ny + nh || by + top + gm.h <= ny);
+      };
+      // its rows: its blocks', one more while a block would cover its name (the cell R - 6 a row)
+      const rowsOf = (c, key) => { let k = c.rows; while (!clear(c, key, 0, k * R - 6)) k++; return k; };
+      const cells = places.map(q => cellOf(q.key, 0)), need = cells.map((c, r) => (c.rows = rowsOf(c, places[r].key)));
       let trows = 0;
       if (side === 'R' && temps.length) { // the break-out room's rows, kept under the right side's rooms
         let x = bx0, rh = 0, rows = 1;
@@ -324,7 +337,10 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
       let y = y0, full = false;
       places.forEach((q, r) => {
         const last = r === places.length - 1 && !trows, rows = need[r];
-        const zone = { x: S.x0 + 2, y, w: S.x1 - S.x0 - 4, h: last ? Math.max(rows * R - 6, aisleY - 6 - y) : rows * R - 6 };
+        // its blocks, clear of its name, must fit: the last room down to the bottom aisle, the others in their rows; else
+        // it overflows (the hall grows)
+        const fits = last ? y + cells[r].used <= aisleY - 6 && clear(cells[r], q.key, y, aisleY - 6) : y + cells[r].rows * R - 6 <= aisleY;
+        const zone = { x: S.x0 + 2, y, w: S.x1 - S.x0 - 4, h: last ? (fits ? aisleY - 6 - y : Math.max(rows * R - 6, aisleY - 6 - y)) : rows * R - 6 };
         const cx = side === 'L' ? S.x1 - ROOM_CX : S.x0 + ROOM_CX, lx = side === 'L' ? S.x1 - ROOM_LAMP_X : S.x0 + ROOM_LAMP_X;
         // its spots: the first at the computer, the others its queue down the strip below it, 14 px apart, down to the
         // band its name lies in (3D: hall3d.js roomNameAt, ROOM_NAME_BAND), three at least (a one-row cell, R - 6 high), so
@@ -332,6 +348,7 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
         const room = zone.y + zone.h - ROOM_NAME_BAND - (y + 15);
         computers.set(q.key, Array.from({ length: Math.max(3, Math.floor(room / 14) + 1) }, (_, k) => ({ x: cx, y: y + 15 + 14 * k })));
         const placed = [];
+        if (!fits) full = true;
         for (const [d, gm, bx, by] of cellOf(q.key, y).at) {
           if (full || by + gm.h > y1) { full = true; overflow += d.empty ? 1 : gm.slotsOf.filter(k => k.id).length; continue; }
           place(d, gm, bx, by, cols, R);

@@ -281,6 +281,7 @@ Open Settings with the gear icon in the header. Changes apply immediately. The p
 | Setting | Default | Effect |
 |---|---|---|
 | Always on top *(PC only)* | on | Keeps the window above normal windows (hidden under Wayland, where the compositor controls stacking) |
+| Show in taskbar and Alt+Tab *(PC only)* | off | Gives the window a taskbar button and lists it in Alt+Tab and Win+Tab; off, it lives in the tray alone (hidden on macOS, which has no Dock icon for it) |
 | Start at login *(PC only)* | off | Launches Administratum at user sign-in (synced with the tray menu) |
 | Add desktop icon *(Windows only)* | button | Creates an Administratum shortcut on the Windows desktop |
 | Pause when hidden or covered *(PC only)* | on | Stops canvas redraws while the window is minimised, hidden to the tray or completely covered by other windows (checked every 2 s on Windows); toasts still fire |

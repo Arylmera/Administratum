@@ -18,7 +18,7 @@ import { scale, pan, viewW, viewH, pannable, centreOn, drag, coarse, stage } fro
 import { honoursAt } from './scene.js';
 import { PROP_AT, MAILBOX39_AT } from './sprites.js';
 import { openWeek, fmtDur } from './chronicon.js';
-import { rooms } from './rooms.js';
+import { roomName } from './rooms.js';
 import { mailboxDrawn } from './mailbox.js';
 import { FIG } from './vox3d.js';
 import { mailboxArt39 } from './scene39.js';
@@ -64,12 +64,10 @@ export function plaqueRoom(b, blocks) {
 }
 // 3D: a department's plaque lies on the floor inside its block, along its bottom (under its scribes, as the flat view's),
 // painted by hall3d.js (plaques3d) on its layer a pixel over the floor, so the desks, the cast and the walls hide it.
-// An open cell's name is painted on its floor, in its bottom corner on the Sanctum's side (plaques3d, room: true;
-// east: a room west of the Sanctum, its corner the bottom right). The break-out room's
+// An open cell's name is painted on its floor, in its bottom right corner (plaques3d, room: true). The break-out room's
 // plaque lies on the floor as HTML. floor3d: a floor plaque's key -> [x, y], laid on it by the
 // camera's projection of the floor's x and y axes there (an affine CSS matrix, as FLOOR39 is the 39° view's)
 const floor3d = new Map();
-const innerEast = Z => { const S = hall().sanct; return !S || Z.x + Z.w / 2 < (S.x0 + S.x1) / 2; };
 // 3D: the departments' floor plaques for hall3d.js to paint, their HTML hidden: [{ at, text, branch, color, maxWidth }]
 export const plaques3d = [];
 // 3D: one plaque px along the wall's x and down it, as the camera draws them there (an affine CSS matrix; at3 projects a
@@ -83,12 +81,11 @@ export function renderPlaques(blocks) {
   // the rooms plan: a plaque may run past its block, to the next block on its row or its room's edge (a one-desk block is
   // 50 px wide, most names are longer)
   const depts = blocks.filter(b => !b.empty && !b.cell); // an empty room's placeholder, a strip room's cell: the room's plaque only
-  const nameOf = id => { const r = rooms.list.find(q => q.id === id); return r ? r.name || r.pattern : ''; };
   // a department's plaque: its name and its branch; in a room of its own name (the room's plaque names the folder
   // already) its branch or worktree alone, whatever it is (main too), its name kept when it has none
   const labelOf = b => {
     const head = deptHead(b.name)?.branch;
-    return b.room && head && nameOf(b.room).toLowerCase() === b.name.toLowerCase() ? [head, ''] : [b.name, shownBranch(head)];
+    return b.room && head && roomName(b.room).toLowerCase() === b.name.toLowerCase() ? [head, ''] : [b.name, shownBranch(head)];
   };
   const want = new Map(depts.map(b => { const [text, branch] = labelOf(b); return [`b:${b.name}`, ['plaque', text, ...place(b), b.color, (b.zone ? plaqueRoom(b, blocks) : b.w - 4) + (strip() && !col ? GAP - 4 : 0), branch, undefined, strip() && !col]]; })); // the strip's plaque may run over the gap after it
   if (layout().overflow) want.set('overflow', ['plaque', t('overflow', { n: layout().overflow }), ...(col ? [hall().side === 'right' ? hall().w - 96 : 4, hall().cog.y + 1] : hall().sanct ? at(hall().sanct.x0 + 4, hall().y1 - 10) : at(120 + hall().dx, hall().y1 - 10)), T.ink.overflowPlaque]); // the column's: on the cogitator floor's slab
@@ -99,17 +96,17 @@ export function renderPlaques(blocks) {
   const rooms3d = [];
   for (const Z of strip() ? [] : zonesOf(blocks, hall())) {
     if (Z.kind === 'temp') { floor3d.set('breakout', [Z.x + 2, Z.y + Z.h + 1]); want.set('breakout', ['plaque breakout', t('breakout'), ...at(Z.x + 2, Z.y + Z.h + 1), undefined, Z.w - 4]); }
-    else if (Z.open && view.three) { if (nameOf(Z.id)) rooms3d.push({ room: true, at: [Z.x, Z.y, Z.w, Z.h], east: innerEast(Z), text: nameOf(Z.id), color: Z.color, dim: Z.empty }); } // 3D: on its floor, in its bottom inner corner (hall3d.js roomNameAt)
-    else if (!Z.open) want.set(`r:${Z.id}`, [`plaque room${Z.empty ? ' dim' : ''}`, nameOf(Z.id), ...at(Z.x + 4, Z.y - ROOM_UP), Z.color, Z.w - 8]); // an open cell's name is on its floor (scene.js zoneName)
+    else if (Z.open && view.three) { if (roomName(Z.id)) rooms3d.push({ room: true, at: [Z.x, Z.y, Z.w, Z.h], text: roomName(Z.id), color: Z.color, dim: Z.empty }); } // 3D: on its floor, in its bottom inner corner (hall3d.js roomNameAt)
+    else if (!Z.open) want.set(`r:${Z.id}`, [`plaque room${Z.empty ? ' dim' : ''}`, roomName(Z.id), ...at(Z.x + 4, Z.y - ROOM_UP), Z.color, Z.w - 8]); // an open cell's name is on its floor (scene.js zoneName)
   }
   for (const R of strip() ? [] : wingZones(hall(), blocks)) {
     // 39°: a sign over the room's door on the wall's hall face (centred on the doorway, its foot on the jambs)
     const sign = view.mode === '39' && !view.three, top = sign ? at(hall().wx, R.doorOut.y - 8, JAMB_UP) : at(R.x + 4, R.plaqueY), inside = depts.filter(b => b.room === R.id);
     const fit = (branch = '') => (sign ? [undefined, branch, SIGN_W, false, true] : [R.w - 8, branch]); // maxWidth, branch, width, up, wall
     if (inside.length === 1) want.set(`b:${inside[0].name}`, ['plaque', inside[0].name, ...top, R.color, ...fit(shownBranch(deptHead(inside[0].name)?.branch))]);
-    else want.set(`r:${R.id}`, [`plaque room${R.empty ? ' dim' : ''}`, nameOf(R.id), ...top, R.color, ...fit()]);
+    else want.set(`r:${R.id}`, [`plaque room${R.empty ? ' dim' : ''}`, roomName(R.id), ...top, R.color, ...fit()]);
   }
-  if (strip() && !col) for (const b of blocks.filter(b => b.cell)) want.set(`r:${b.room}`, [`plaque room${b.empty ? ' dim' : ''}`, nameOf(b.room), ...place(b), b.roomColor, b.w - 4 + GAP - 4, '', undefined, true]);
+  if (strip() && !col) for (const b of blocks.filter(b => b.cell)) want.set(`r:${b.room}`, [`plaque room${b.empty ? ' dim' : ''}`, roomName(b.room), ...place(b), b.roomColor, b.w - 4 + GAP - 4, '', undefined, true]);
   const u = strip() && usageText(); // the subscription's usage on a banner over the Magos
   // centred over the Magos, or flush with the strip's right end when that would run off it (its width: last frame's)
   const uw = (plaques.get('usage')?.offsetWidth ?? 0) / scale;

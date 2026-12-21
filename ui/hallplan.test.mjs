@@ -2,8 +2,9 @@
 // space, untouched (every other test runs in it), or 'rooms', the rooms round the Sanctum (the mirror hall): its
 // geometry, places, walks, props, and the behaviour that goes with it (a shell at the room's computer, a nap at the desk).
 import assert from 'node:assert/strict';
-import { layoutDepartments, planLayout, zonesOf, mirrorPlaces, ROOM_NAME_BAND, SANCT_W, MIN_H, MAX_W, MAX_BAYS, SLOT_H, COMPUTER_W, HORS_COLOR, hallOf, route, WALL, WALL_DY, SCENE, roomOf } from './layout.js';
+import { layoutDepartments, planLayout, zonesOf, mirrorPlaces, ROOM_NAME_BAND, roomNameRect, SANCT_W, MIN_H, MAX_W, MAX_BAYS, SLOT_H, COMPUTER_W, HORS_COLOR, hallOf, route, WALL, WALL_DY, SCENE, roomOf } from './layout.js';
 import { hallPlan, setHallPlan } from './hallplan.js';
+import { setRooms, roomName } from './rooms.js';
 import { propsOf } from './scene.js';
 import { MAPS, RES } from './sprites.js';
 import { Cast, asleep, SEP } from './actors.js';
@@ -231,6 +232,36 @@ assert.deepEqual([dest('h-0').x, dest('h-0').y], [P.computers.get('hors')[0].x, 
   const at = ids('Ad', 6).map(id => c6.actors.get(id).target).map(d => `${d.x},${d.y}`);
   assert.equal(new Set(at).size, 6, `six shells, six spots (${at.join(' ')})`);
   assert.deepEqual(at, C.slice(0, 6).map(q => `${q.x},${q.y}`), "in the line's order");
+}
+// a room's name (3D: its cell's bottom right corner, layout.js roomNameRect) clear of its blocks as the room fills, the
+// last room of a side included (it runs down to the bottom aisle): a room grows a row only when a block would cover its
+// name, and one that no longer fits overflows, so planLayout grows the hall
+{
+  const named = ['rA', 'rX', 'rB', 'rY'].map(id => ({ id, name: id === 'rB' ? 'Geneseed' : 'Administratum', pattern: id, color: '#33aa55' })); // rA, rX west of the Sanctum, rB, rY east (after the Hors zones): rA and rB not their side's last
+  setRooms(named);
+  const covered = (L, H) => zonesOf(L.blocks, H).filter(Z => Z.kind === 'room' && roomName(Z.id)).flatMap(Z => {
+    const [nx, ny, nw, nh] = roomNameRect(roomName(Z.id), Z.x, Z.y, Z.w, Z.h);
+    return L.blocks.filter(b => b.room === Z.id && !b.empty && b.x < nx + nw && nx < b.x + b.w && b.y < ny + nh && ny < b.y + b.h).map(b => `${b.name} over ${Z.id}'s name`);
+  });
+  let grew = 0;
+  for (let n = 1; n <= 40; n++) {
+    const s = [{ name: 'Ad', color: '#fff', ids: ids('Ad', n), room: 'rA' }, { name: 'Bc', color: '#fff', ids: ids('Bc', 6), room: 'rA' }, { name: 'Gs', color: '#fff', ids: ids('Gs', n), room: 'rB' }, { name: 'Xx', color: '#fff', ids: ids('Xx', 1), room: 'rX' }, { name: 'Yy', color: '#fff', ids: ids('Yy', 1), room: 'rY' }];
+    const swap = { rA: 'rX', rX: 'rA', rB: 'rY', rY: 'rB' }, last = s.map(d => ({ ...d, room: swap[d.room] })); // the full rooms their side's last
+    for (const [L, H, tag] of [s, last].flatMap((s, k) => [[layoutDepartments(s), hallOf(0), `raw ${k} ${n}`], [layoutDepartments(s, { bays: 1, size: { w: 900, h: 400 } }), hallOf(1, { w: 900, h: 400 }), `900x400 ${k} ${n}`],
+      ...[planLayout(null, s, 0, {}, SCENE, layoutDepartments, named)].map(P => [P, hallOf(P.bays), `plan ${k} ${n}`])])) {
+      if (tag.startsWith('plan') && L.bays) grew++;
+      for (const Z of zonesOf(L.blocks, H).filter(Z => Z.kind === 'room')) assert.ok(Z.y + Z.h <= H.aisleY, `${tag}: ${Z.id} above the bottom aisle (${Z.y + Z.h} > ${H.aisleY})`);
+      assert.deepEqual(covered(L, H), [], tag);
+    }
+  }
+  assert.ok(grew > 0, 'the hall grew for a full room at least once');
+  // never larger than it needs: eight rooms of one scribe each (long names) hold in the smallest hall, no row added
+  const eight = Array.from({ length: 7 }, (_, i) => ({ id: `q${i}`, name: 'Administratum', pattern: `q${i}`, color: '#33aa55' }));
+  setRooms(eight);
+  const P8 = planLayout(null, eight.map((r, i) => ({ name: `D${i}`, color: '#fff', ids: ids(`D${i}`, 1), room: r.id })), 0, {}, SCENE, layoutDepartments, eight);
+  assert.equal(P8.bays ?? 0, 0, 'one-scribe rooms: the hall does not grow');
+  assert.deepEqual(covered(P8, hallOf(0)), [], 'and no name covered');
+  setRooms([]);
 }
 // the rooms plan's rows: a department's plaque (its block's bottom 11 px, overlay.js) lies under its seated scribes, never over them
 {
