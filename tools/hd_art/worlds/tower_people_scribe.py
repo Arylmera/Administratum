@@ -32,11 +32,11 @@ def hat(z, own=None):  # z: the brim's middle; own: (felt, band, edge) colours, 
         for j, back in (() if own else ((0, False), (14, True))):
             M.append(M[-1] @ onto(V, p, 5, j, .14))
             with ext(rank=2):
-                if back: star(1.75, .3, SILVER)
-                else: star(1.35, .3, SILVER)
+                star(1.75 if back else 1.35, .3, BRIGHT, 'smooth')
             with ext(rank=3):
                 with at(tr(0, .22, 0)): star(2.15 if back else 1.65, .3, GOLDEN)
                 if back:
+                    with ext(e=STORM): ball((0, .75, 0), .7, '#ffffff', 'smooth', 8, 6)
                     sweep('metal', [(2.55*math.cos(a), .15, 2.55*math.sin(a)) for a in np.linspace(math.pi*.72, math.pi*2.28, 20)], circ(.24, 6), None, GOLDEN, rad=[.35+.9*math.sin(math.pi*i/19) for i in range(20)])
             M.pop()
         tip = V[0].mean(0); T = (tip[0], -tip[1], tip[2])  # the crystal hung at the tip: the model's colour
@@ -59,7 +59,7 @@ def hair(z):  # brown locks under the brim: a mass behind, strands to the nape, 
         for i, (u, dz) in enumerate(((.35, 0), (1.2, -.15), (2.0, -.4))): lock([(s*u*.35, 2.0, z+7.3), (s*u, 3.15-i*.2, z+6.35), (s*(u+.55), 3.05-i*.3, z+5.6+dz), (s*(u+.85), 2.75-i*.3, z+5.4+dz)], .42, HAIR if (i+s) % 2 else '#6e462a')
 
 def body(sh=31., seat=False):  # the robe, the mantle, the stole, the belt, the shoes. Arms turn at sh
-    bz = 21.; W2 = ((-4.4, -12.4, sh-7.6), (4.4, -12.4, sh-7.6)) if seat else ((-6.6, -3.2, sh-12), (6.6, -3.2, sh-12))
+    bz = 18. if seat else 21.; W2 = ((-4.4, -12.4, sh-7.6), (4.4, -12.4, sh-7.6)) if seat else ((-6.6, -3.2, sh-12), (6.6, -3.2, sh-12))
     o = tailor(W2, sh, .9, seat, bz, 1.2, k=1, cape=6.2, gap=16); p, V = o['skirt'], o['skirtV']; hem = o['hem']; trunk = o['trunk']
     sk, U = thin(p, V, [0, 3, 7, 11, 15, 20, 25, 30, 31, 33, 34, 37, 39], every(p.m, 3) if p.closed is False else list(range(0, p.m, 3)))
     n = sk.n-1
@@ -87,7 +87,7 @@ def body(sh=31., seat=False):  # the robe, the mantle, the stole, the belt, the 
         a = np.arctan2(X[0], -X[1]); r = np.sqrt(X[0]**2+(X[1]-.45)**2); h = X[2]-sh-1.3
         return smax(smax(np.abs(r-2.45-.45*np.maximum(h, 0))-.2, np.maximum(-h-1, h-1-.9*np.clip(-np.cos(a)+.2, 0, 1)), .15), .5-np.abs(a)*(1+.3*h), .15)
     with ext(tint=RO): sdf('cloth', collar, (-4.6, -4.2, sh), (4.6, 5, sh+4), .2, ratio=.16)
-    ball((0, see.front(0, sh-1.6)+.45, sh-1.6), .72, GOLDEN, 'metal', 10, 7)
+    with ext(e=STORM): ball((0, see.front(0, sh-1.6)+.5, sh-1.6), .72, '#ffffff', 'smooth', 10, 7)
     for s in (-1, 1): loop([(s*1.5, see.front(s*1.5, sh+1.4)+.25, sh+1.4), (s*.8, see.front(s*.8, sh-.1)+.3, sh-.1), (0, see.front(0, sh-1.5)+.3, sh-1.5)], .17, GOLDEN, 'metal')
     # the stole: a strip each side from the neck down the breast, two short tails behind
     def strip(u0, u1, z0, z1, back, rows=16, flare=.5):
@@ -129,9 +129,11 @@ def body(sh=31., seat=False):  # the robe, the mantle, the stole, the belt, the 
     # behind, on the mantle: the rank, seen from the back
     z = sh-3.6; y = min(see.back(u, z+q) for u in (-1.8, 0, 1.8) for q in (-1.6, 0, 1.6))-.3
     with at(tr(0, y, z), rot('z', math.pi)):
-        with ext(rank=2): star(1.9, .35, SILVER)
+        with ext(rank=2): star(1.9, .35, BRIGHT, 'smooth')
         with ext(rank=3):
             with at(tr(0, .3, 0)): star(2.4, .35, GOLDEN)
+            with ext(e=STORM): ball((0, 1.15, 0), 1.15, '#ffffff', 'smooth', 12, 8)
+            sweep('metal', [(1.3*math.cos(a), 1.0, 1.3*math.sin(a)) for a in np.linspace(0, 2*math.pi, 17)[:-1]], circ(.2, 5), None, GOLDEN, closed=True)
             sweep('metal', [(3.1*math.cos(a), .2, 3.1*math.sin(a)) for a in np.linspace(math.pi*.68, math.pi*2.32, 24)], circ(.28, 6), None, GOLDEN, rad=[.3+math.sin(math.pi*i/23) for i in range(24)])
             for u, w in ((-3.9, -1.9), (3.9, -1.9), (0, -4.2)):
                 with at(tr(u, .1, w)): star(.75, .3, GOLDEN)

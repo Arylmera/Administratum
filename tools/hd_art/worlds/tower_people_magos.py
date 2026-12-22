@@ -32,7 +32,7 @@ def locks_behind(z):  # long white hair over the collar
         lock([(3.1*s, 3.1*c-.8, z+4), (3.7*s+w, 3.9*c-1.0, z+1), (3.6*s-w, 4.5*c-1.0, z-2.5), (3.9*s+w, 4.7*c-1.0, z-5)], .6, WHITE)
 
 def magos():
-    sh, bz = 33., 21.
+    sh, bz = 33., 18.
     with at(tr(0, -.5, 0)):
         o = tailor(((-10.6, -10.6, 21.4), (13.2, -7.4, 27)), sh, 1.3, True, bz, 1.2, cape=10, gap=26); p, V = o['skirt'], o['skirtV']; hem = o['hem']; trunk = o['trunk']
         sk, U = thin(p, V, [0, 4, 9, 14, 19, 24, 29, 33, 34, 36, 37, 39], list(range(0, p.m, 3))); n = sk.n-1

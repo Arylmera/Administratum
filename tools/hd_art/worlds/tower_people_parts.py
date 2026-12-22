@@ -6,6 +6,7 @@ from figures import RO, MA, TR, SA, shaded, onto, ramp, Seen, tailor, GROUND, sl
 
 SKIN, HAIR, LIP, WOOD = '#d8a684', '#5c3820', '#a8655a', '#4a2f1c'
 GOLDEN, SILVER, BROWN = '#d8a83a', '#c4cad8', '#3a2517'
+BRIGHT = '#e4e8f2'  # a silver star that the dark does not eat
 
 def thin(p, V, rows, cols):  # a fallen panel with fewer corners: what is drawn need not be as fine as what was simulated
     ix = np.ix_(rows, cols); q = C.Panel(2, 2, lambda r, c: (0, 0, 0), p.closed); q.n, q.m, q.V = len(rows), len(cols), p.V[ix]; return q, V[ix]
@@ -22,7 +23,6 @@ def head(z, old=False, col=SKIN, h=.17, ratio=.14):  # its chin at z, 7.6 px to 
         q = smin(q, cap(Y, (.25, -2.6, 4.75), (1.7, -2.25, 4.7), .34, .3), .5)  # the brow
         q = smax(q, -ell(Y, (1.12, -3.15, 4.05), (.72, .72, .46)), .3)  # the sockets
         q = smin(q, cap(Y, (0, -2.8, 4.35), (0, -3.55, 3.05), .22, .36), .3); q = smin(q, ell(Y, (.34, -3.2, 2.95), (.3, .3, .25)), .2)  # the nose, its wings
-        q = smax(q, -cap(Y, (0, -3.05, 1.92), (.95, -2.62, 2.02), .09), .08)  # where the lips meet
         e = ell(Y, (2.88, .55, 3.7), (.34, .68, .95)); e = smax(e, -ell(Y, (3.2, .4, 3.75), (.28, .36, .56)), .1); q = smin(q, e, .2)  # the ears
         return smin(q, cap(Y, (0, .55, 2.0), (0, .75, -2.2), 1.45, 1.6), .7)  # the neck
     def skin(P):
@@ -34,8 +34,8 @@ def head(z, old=False, col=SKIN, h=.17, ratio=.14):  # its chin at z, 7.6 px to 
         u = s*1.12; ball((u, 2.33, z+4.05), .5, '#e6e0d4', seg=10, k=7)
         for r, col_, v in ((.25, '#4a6a78' if old else '#4c3018', 2.82), (.12, '#14100e', 2.9)): cyl('smooth', (u*.985, v, z+4.04), r, .08, 9, 0, col_, 'v', jit=0)
         ball((u*.985-.09, 2.96, z+4.14), .045, '#ffffff', seg=5, k=4)
-        loop([(u-s*.6, 2.66, z+4.14), (u-s*.25, 2.93, z+4.42), (u+s*.2, 2.92, z+4.4), (u+s*.6, 2.58, z+4.14)], .11, '#b8846a', 'smooth')  # the upper lid
-        loop([(u-s*.25, 2.9, z+4.44), (u+s*.22, 2.89, z+4.42)], .055, '#3a2416', 'smooth', 4)  # lashes
+        loop([(u-s*.6, 2.66, z+4.14), (u-s*.25, 2.93, z+4.29), (u+s*.2, 2.92, z+4.27), (u+s*.6, 2.58, z+4.14)], .11, '#b8846a', 'smooth')  # the upper lid
+        loop([(u-s*.25, 2.91, z+4.31), (u+s*.22, 2.9, z+4.29)], .055, '#3a2416', 'smooth', 4)  # lashes
         loop([(u-s*.55, 2.68, z+3.92), (u, 2.84, z+3.7), (u+s*.55, 2.6, z+3.94)], .075, '#c8957a', 'smooth', 4)
         loop([(s*.35, 3.1, z+5.14), (s*1.05, 3.17, z+5.32), (s*1.9, 2.58, z+5.02)], .09, '#e8e4dc' if old else '#6e4628', 'smooth', 5)
     if not old:  # the lips, closed: one bow above, a softer one under
