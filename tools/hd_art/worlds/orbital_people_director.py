@@ -19,26 +19,16 @@ def sleeve_(s, Sh, El, Wr):
         S('cloth', strip(f, lambda u, v, z, A=A, d=d, a=a, b=b: np.maximum(a - al(u, v, z, A, d), al(u, v, z, A, d) - b), g, .6), lo, hi, .2, col, ratio=.05, part=part)
     hand(np.add(Wr, d2*.3), d2, (-s*.3, 1, 0), part=(0, 1, 0, 0) if s < 0 else (0, 0, 1, 0), flat=(s, 0, .25), k=1.02)
 
-def seat():
-    lathe('metal', [(.4, 0), (6.6, .2), (6.8, 1.0), (5.6, 1.8), (2.4, 2.4), (.4, 2.5)], 24, (0, -1, 0), DARK)
-    cyl('metal', (0, -1, 7), 1.9, 10, 16, .4, STEEL); cyl('metal', (0, -1, 5.4), 2.3, 1.2, 16, .3, ORANGE)
-    box('leather', -6.6, 6.6, -6.4, 3.2, 11.8, 14.4, DARK, 1.0, seg=2)
-    box('smooth', -5.6, 5.6, -9.8, -8.2, 13, 27, W_, .8, seg=2); box('leather', -4.4, 4.4, -8.3, -7.6, 15, 26, DARK, .3)
-    box('smooth', -1.2, 1.2, -10.3, -9.6, 14.5, 26, ORANGE, .2)
-    for s in (-1, 1):
-        box('smooth', s*7.9 - 1.2, s*7.9 + 1.2, -6, 2.6, 19.4, 21, W_, .6, seg=2); box('metal', s*7.9 - .55, s*7.9 + .55, -5, -3.8, 13, 19.6, STEEL, .2)
-        box('metal', s*7.2 - 1, s*7.2 + 1, -5.2, -3.6, 12.6, 14, STEEL, .2)
-        with ext(e=.45): box('smooth', s*7.9 - .5, s*7.9 + .5, 2.5, 2.95, 19.8, 20.6, '#5ad8ff', .12)
-
 def body():
-    dz = -2.5; torso = torso_field(dz); legs = [(s, (s*2.3, -.3, 15), (s*3.0, 7.0, 14.8), (s*3.1, 7.7, 4.0)) for s in (-1, 1)]
+    dz = -2.5; torso = torso_field(dz); legs = [(s, (s*2.3, -.3, 13), (s*3.0, 7.0, 13), (s*3.1, 7.7, 4.0)) for s in (-1, 1)]
     f = trousers(legs, dz, True, ratio=.05)   # white, by the field's own paint
     for s, hip, knee, ankle in legs:
         lg = leg_field(s, hip, knee, ankle, True)
-        for z, col in ((8.6, ORANGE), (7.3, BLUE)):
+        for z, col in ((7.6, ORANGE), (6.3, BLUE)):
             S('cloth', strip(lg, lambda u, v, zz, z=z: np.abs(zz - z) - .45, .3, .55), (s*3.1 - 2.6, 4, z - 1), (s*3.1 + 2.6, 11, z + 1), .2, col, ratio=.06)
-        pocket(lg, s, (s*2.9, surf(lg, s*2.9, 10.8), 10.9), 1.1, 1.0)
+        pocket(lg, s, (s*2.9, surf(lg, s*2.9, 9.8), 9.9), 1.1, 1.0)
         boot(s, s*3.1, 7.7, .4, (0, 0, 0, 0))
+    S('cloth', lambda u, v, z: E(u, v, z, (0, -.3, 13.6), (4.4, 3.1, 3.0)), (-5, -4, 10), (5, 3.5, 17.2), .3, W_, ratio=.05)   # the seat of the suit, on the throne's
     lo, hi = (-7.5, -5.6, 14.5), (7.5, 5.6, 31)
     S('cloth', torso, lo, hi, .3, W_, ratio=.06)
     jacket = lambda u, v, z: np.maximum(19.2 - z, z - 29.4)
@@ -95,6 +85,6 @@ def robot():
     cyl('smooth', tuple(h + np.array((0, 0, 1.0))), .95, 1.5, 16, .25, DARK, 'v')
     with ext(e=.45): cyl('smooth', tuple(h + np.array((0, .8, 1.0))), .55, .3, 14, .08, '#5ad8ff', 'v')
 
-def director():
-    seat(); robot()
+def director():       # on the hall's THRONE (its seat at 12): no chair of his own
+    robot()
     with at(sc(K)): body()
