@@ -2,12 +2,14 @@
 <meta charset="utf-8"><title>HD models</title>
 <!-- The HD view's models, each alone and near, in the view's own materials and light: what to look at after a change in
      tools/hd_art/. Serve the repo's root and open tools/hd_models.html?names=scribe,MAGOS&yaw=0.4&pitch=0.15&lod=0&day=1&cols=3
+     theme=<id>: a world's own set (ui/hd/worlds/<id>/) in its colours
      (no names: all of them; art=<path from ui/hd/art, no ending>: another build's; figure=fable,high ...: a figure's model and rank; drag turns them). -->
 <style>html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{width:100%;height:100%;display:block}#names{position:fixed;inset:0;pointer-events:none;font:12px sans-serif;color:#ddd}#names span{position:absolute}</style>
 <canvas id="c"></canvas><div id="names"></div>
 <script type="module">
 import * as THREE from '../ui/hd/three.js';
-import { loadArt } from '../ui/hd/models.js';
+import { loadArt, unpack } from '../ui/hd/models.js';
+import { FIVE, chainOf, readSet, rehued } from '../ui/hd/worlds.js';
 import { hdMaterial, hdDepth, makeShared } from '../ui/hd/material.js';
 import { makeInstances } from '../ui/hd/instances.js';
 import { FIGURES } from '../ui/hd/figures.js';
@@ -18,19 +20,21 @@ import { lookOf } from '../ui/hd/look.js';
 import { linear } from '../ui/hd/boxes.js';
 import { inksOf } from '../ui/livery.js';
 import { robeOf, coatOf } from '../ui/actors.js';
-import { T, setTheme } from '../ui/theme.js';
+import { T, THEMES, setTheme } from '../ui/theme.js';
 import { loadAllArt } from '../ui/sprites.js';
 import '../ui/themes.js';
 
 const q = new URLSearchParams(location.search), num = (k, d) => +(q.get(k) ?? d); await loadAllArt().catch(() => {}); setTheme(q.get('theme') ?? 'tier2');
 const canvas = document.getElementById('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
 renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = true;
-const art = await loadArt(8, q.get('art') ?? undefined), shared = makeShared(art), lights = makeLights(renderer), post = makePost(renderer), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 10, 9000), day = num('day', 1), look = lookOf(), hour = day ? look.sky.day : look.sky.night;
+const art = await loadArt(8, q.get('art') ?? undefined), SHARED = new Set(Object.keys(art.models).filter(n => !n.includes(' '))), shared = makeShared(art), lights = makeLights(renderer), post = makePost(renderer), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 10, 9000), day = num('day', 1), look = lookOf(), hour = day ? look.sky.day : look.sky.night;
 shared.tLight.value = lights.colour; shared.tDir.value = lights.from; shared.uNight.value = 1 - day; shared.uAlive.value = 1; shared.uOwn.value = look.own ? 1 : 0; shared.uPlate.value = look.plate; shared.uRust.value = look.rust;
 for (const [u, c] of [['uRed', look.red], ['uBrass', look.brass], ['uPhos', look.phos], ['uStone', look.stone], ['uFlame', look.flame]]) shared[u].value.setRGB(...c);
 scene.background = new THREE.Color(day ? '#4a4640' : '#15120f'); scene.environment = makeMirrors(renderer, look.light)[day].texture; scene.environmentIntensity = hour.env;
 const sun = new THREE.DirectionalLight(new THREE.Color(...hour.sun), hour.power), sky = new THREE.HemisphereLight(hour.sky, hour.ground, hour.amb * 1.3); sun.castShadow = true; scene.add(sun, sun.target, sky);
-const all = Object.keys(art.models), names = q.get('names')?.split(',') ?? all.filter(n => !n.startsWith('TOWER')), cols = num('cols', Math.ceil(Math.sqrt(names.length * 1.4)));
+const chain = chainOf(T.id).filter(w => !FIVE.includes(w)).reverse(), own = new Map(); // a world with a set of its own: its pieces by their plain names
+for (const w of chain) { const s = await readSet(w, SHARED); if (!s) continue; const moved = w !== T.id && THEMES[T.id].bands; for (const [n, m] of Object.entries(unpack(s.head, s.bin, moved ? rehued(moved) : null))) { art.models[n] = m; own.set(n, n); } }
+const all = chain.length ? [...own.keys()] : Object.keys(art.models), names = q.get('names')?.split(',') ?? all.filter(n => !n.startsWith('TOWER')), cols = num('cols', Math.ceil(Math.sqrt(names.length * 1.4)));
 const models = makeInstances(scene, art, { stone: hdMaterial(shared), figM: hdMaterial(shared, { fig: true }), boxD: hdDepth(shared), figD: hdDepth(shared, { fig: true }) });
 const dye = hex => linear(hex).reduce((n, x) => n * 256 + Math.round(255 * Math.sqrt(Math.min(1, x))), 0), WHO = { opus: 'high', fable: 'high', sonnet: 'standard', haiku: 'novice', unknown: 'standard' };
 const dress = (kind, who) => { const model = who === 'unknown' ? null : `claude-${who}-5`, k = inksOf({ kind, rank: WHO[who], over: kind === 'adept' ? coatOf(WHO[who], model) : robeOf(WHO[who], '#3f74c9', null, model), a: { s: { context: { model } } } }, '#3f74c9'); return { tint: [k.cloth, k.cowl, k.border, k.stole].map(dye), storm: dye(k.storm), level: k.level / 3 }; };
@@ -42,10 +46,10 @@ function draw(now) {
   const w = cols * size, h = rows * size, far = Math.max(h, w * H / W) / 2 / Math.tan(cam.fov * Math.PI / 360) * num('far', 1.02), t = now / 1000; shared.uT.value = t; shared.uHall.value.set(w, 400);
   const target = [w / 2, h / 2, 200]; cam.aspect = W / H; cam.position.set(target[0], target[1] + far * Math.sin(pitch), 200 + far * Math.cos(pitch)); cam.lookAt(...target); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   sun.position.set(w / 2 + hour.dir[0] * 700, h / 2 + hour.dir[1] * 700, 200 + Math.abs(hour.dir[2]) * 700); sun.target.position.set(w / 2, h / 2, 200); const c = sun.shadow.camera, r = Math.max(w, h); Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 10, far: 2600 }); c.updateProjectionMatrix(); sun.shadow.mapSize.set(4096, 4096); sun.shadow.normalBias = 0.6;
-  models.begin(cam.position.toArray(), num('lod', 0) ? 0.001 : 1e6, 1, []); const lit = [];
+  models.begin(cam.position.toArray(), num('lod', 0) ? 0.001 : 1e6, 1, new Map(), look.shoulder); const lit = [];
   cell.forEach((o, i) => { const s = size * 0.86 / o.big, x = (i % cols + 0.5) * size, y = (rows - 1 - Math.floor(i / cols) + 0.07) * size, cu = (o.b[0] + o.b[1]) / 2, cv = (o.b[2] + o.b[3]) / 2, cs = Math.cos(yaw), sn = Math.sin(yaw), at = { u: x - (cu * cs + cv * sn) * s, v: 200 - (cv * cs - cu * sn) * s, y: y - o.b[4] * s };
     models.put(o.name, { ...at, rot: yaw, s, seed: 0.13 * i, on: 1, ...(FIGURES.includes(o.name) && o.name !== 'MAGOS' && dress(o.name, o.who)) });
-    for (const [a, b, d, ink, k] of LIT[o.name.split(' ')[0]] ?? []) lit.push({ u: at.u + (a * cs + d * sn) * s, y: b, v: at.v + (d * cs - a * sn) * s, c: look.light[ink].map(z => z * k * 6), f: 0 }); });
+    for (const [a, b, d, ink, k] of look.lights[o.name] ?? LIT[o.name.split(' ')[0]] ?? []) lit.push({ u: at.u + (a * cs + d * sn) * s, y: b, v: at.v + (d * cs - a * sn) * s, c: look.light[ink].map(z => z * k * 6), f: 0 }); });
   models.send(true); lights.draw(day ? [] : lit, w, 400, t, 1);
   renderer.autoClear = true; renderer.setRenderTarget(post.target(W, H, 4)); renderer.render(scene, cam); post.finish({ glow: 0.12, expo: hour.expo, day });
   document.getElementById('names').innerHTML = cell.map((o, i) => { const p = new THREE.Vector3((i % cols + 0.5) * size, (rows - 1 - Math.floor(i / cols) + 0.02) * size, 200).project(cam); return `<span style="left:${(p.x + 1) * W / 2}px;top:${(1 - p.y) * H / 2 - 8}px;transform:translateX(-50%)">${names[i]}</span>`; }).join('');

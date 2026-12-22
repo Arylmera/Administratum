@@ -1,0 +1,4 @@
+{ "format": 1, "stone": "#ffffff",
+  "hall": { "stone": "#3a3450", "pale": "#5a5278", "dark": "#221e33", "iron": "#2a2f45", "brass": "#e0408a", "wall": { "layer": "metal", "tile": 60 }, "trim": { "layer": "smooth" }, "floor": { "hex": "#2b2a3c", "layer": "smooth", "tile": 60 },
+    "seams": { "u": 24, "at": [40, 80], "hex": "#1a1828" }, "tube": { "hex": "#ff4fa0", "glow": 0.4 }, "pilasters": false, "pattern": { "kind": "grid", "size": 12, "hex": "#2fd0e8", "alpha": 0.25, "glow": 0.12 }, "ring": "ring", "motif": "grid", "font": "mono", "window": { "kind": "plain", "shape": "rect", "w": 26, "y0": 8, "y1": 88 } },
+  "lights": { "desk": [[15, 28, 17, "green", 0.8, 0]] } }

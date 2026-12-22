@@ -9,7 +9,7 @@ import { AMOUNT, flowLights, drawAmbience } from './ambience.js';
 import { westBeamOf } from './westwin.js';
 import { RES } from './sprites.js';
 import { T, onTheme, switchTheme, t, hexA } from './theme.js';
-import { guarded } from './themes.js'; // registers the themes beyond Tier II
+import { guarded, packOf, warnTheme } from './themes.js'; // registers the themes beyond Tier II
 import { Cast, isStale, isQuestion, lanternOf, LAMP_S, FRESH_MS, WATCH_ID, RING_S, GREET_MS } from './actors.js';
 import { initChronicon } from './chronicon.js';
 import { start as startMailbox, rerender as rerenderMailbox, mailboxDrawn, mailboxHit } from './mailbox.js';
@@ -55,12 +55,12 @@ let canvasHD = document.getElementById('scenehd'), hdShown = false;
 const hd = makeSwitch({
   load: lost => { // a canvas of its own each time: a freed one's context is gone
     const c = canvasHD.cloneNode(false); canvasHD.replaceWith(c); canvasHD = c; handlers3d(c);
-    return loadHD(c, { quality: perf.hdQuality, onLost: lost });
+    return loadHD(c, { quality: perf.hdQuality, onLost: lost, onWorld: (id, e) => { console.warn('hd world', id, e); if (packOf(id)) warnTheme(id, `HD: ${e?.message ?? e}`); showHD(); } });
   },
   ready: () => showHD(),
   failed: (to, why) => { console.warn('hd view', why); showHD(); if (viewMode.hd) queueMicrotask(() => { store.set('adm.view', to); setView(to); }); },
 });
-const hdOn = () => viewMode.hd && !!hd.view && hasHD(T.id);
+const hdOn = () => viewMode.hd && !!hd.view && hasHD(T.id) && hd.view.readyFor(T.id); // its world's models read: the 3D view draws until then
 const cur3 = () => (hdOn() ? hd.view : hall3d), cur3canvas = () => (hdOn() ? canvasHD : canvas3d);
 let hdCam = null;
 function showHD() { // the canvas of the view that draws, the camera carried from one to the other

@@ -7,6 +7,7 @@ export const makeShared = art => ({
   layC: { value: art.colour }, layN: { value: art.relief }, tLight: { value: null }, tDir: { value: null },
   uHall: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uPaint: { value: null }, uGlow: { value: null }, uAlive: { value: 1 },
   uSkyTop: { value: new THREE.Color() }, uSkyLow: { value: new THREE.Color() }, uNight: { value: 1 }, uSkyT: { value: 0 },
+  uAir: { value: new THREE.Vector2(1, 1) }, uDisc: { value: new THREE.Vector4(0, 1, 0, 0) }, uDiscInk: { value: new THREE.Color() }, uDiscLow: { value: new THREE.Color() }, uDiscBand: { value: new THREE.Vector2(0, 1) },
   uOwn: { value: 1 }, uPlate: { value: 0 }, uRed: { value: new THREE.Color() }, uBrass: { value: new THREE.Color() }, uPhos: { value: new THREE.Color() }, uFlame: { value: new THREE.Color(0, 0, 0) }, uRust: { value: 1 }, uStone: { value: new THREE.Color(1, 1, 1) }, // look.js
 });
 
@@ -60,14 +61,16 @@ vSeed = 0.; float on = 1.;
 #endif
 if (aExt.x > .9) { transformed *= on; float k = uv.y; transformed.xz += on * vec2(sin(uT * 7. + vSeed * 40. + transformed.y), cos(uT * 5.3 + vSeed * 31. + transformed.y * .7)) * .1 * uAlive; }`;
 // the sky round the hall, its clouds below; the city's feet are lost in the same picture (inject)
-export const SKY_AT = `uniform vec3 uSkyTop, uSkyLow; uniform float uNight, uSkyT;
+export const SKY_AT = `uniform vec3 uSkyTop, uSkyLow; uniform float uNight, uSkyT; uniform vec2 uAir, uDiscBand; uniform vec4 uDisc; uniform vec3 uDiscInk, uDiscLow;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
 float h3(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); }
 vec3 skyAt(vec3 n) {
-  vec3 c = mix(uSkyLow, uSkyTop, smoothstep(-.15, .55, n.y));
-  if (n.y < -.02) { vec2 q = n.xz / -n.y * 2.2 + uSkyT * .004; float m = ns(q) * .55 + ns(q * 2.3 + 7.) * .3 + ns(q * 5.1) * .15; c *= mix(1., .35 + 1.35 * m, smoothstep(-.02, -.3, n.y)); }
-  vec3 g = floor(n * 140.); return c + uNight * step(.9965, h3(g)) * .5 * smoothstep(.1, .5, n.y) * h3(g + 1.);
+  vec3 c = mix(uSkyLow, uSkyTop, smoothstep(-.15, .55, n.y)); float hid = 0.;
+  if (uDisc.w > 0.) { float a = acos(clamp(dot(n, uDisc.xyz), -1., 1.)), w = fwidth(a) + 1e-4, y = (n.y - uDisc.y) / uDisc.w; hid = 1. - smoothstep(uDisc.w - w, uDisc.w + w, a);
+    if (uDiscBand.x > 0. && y < .2) hid *= smoothstep(.0, .06, fract((y + 1.) * uDiscBand.x * .5) - .12 + .35 * (y + .2)); c = mix(c, mix(uDiscLow, uDiscInk, smoothstep(-.8, .8, y)) * uDiscBand.y, hid); c += uDiscInk * uDiscBand.y * .22 * exp(-max(0., a - uDisc.w) * 9.) * (1. - hid); }
+  if (n.y < -.02) { vec2 q = n.xz / -n.y * 2.2 + uSkyT * .004; float m = ns(q) * .55 + ns(q * 2.3 + 7.) * .3 + ns(q * 5.1) * .15; c *= mix(1., .35 + 1.35 * m, smoothstep(-.02, -.3, n.y) * uAir.x); }
+  vec3 g = floor(n * 140.); return c + (1. - hid) * uNight * uAir.y * step(.9965, h3(g)) * .5 * mix(smoothstep(.1, .5, n.y), 1., step(1.5, uAir.y)) * h3(g + 1.);
 }
 `;
 const FRAG = `uniform mediump sampler2DArray layC, layN; uniform sampler2D tLight, tDir, uPaint, uGlow; uniform vec2 uHall; uniform float uT, uPlate, uRust;
