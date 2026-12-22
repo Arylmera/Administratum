@@ -7,6 +7,7 @@ import { recolour } from '../themepack.js';
 
 export const FIVE = ['tier2', 'forge', 'xenos', 'night', 'contrast'];
 export const SHIPPED = ['cyber', 'corpo', 'rain', 'matrix', 'synth', 'orbital', 'vault', 'darwin'];
+export const LOOK_ALONE = ['corpo', 'rain', 'matrix', 'synth']; // styles with no model of their own (the app's server answers a missing file with its page)
 const readers = new Map(SHIPPED.map(id => [id, async name => { if (LOOK_ALONE.includes(id) && name !== 'hd.json') throw Object.assign(new Error('not found'), { code: 'ENOENT' }); const r = await fetch(new URL(`./worlds/${id}/${name}`, import.meta.url)); if (!r.ok) throw new Error(`${id}/${name}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); }]));
 const looks = new Map(); // id -> its hd.json, checked
 // read: name -> its bytes. look: its hd.json when it is known already (a pack's, read at start)
