@@ -84,7 +84,7 @@ Names after it build only these pieces (quick, to try); end with a whole build.
   and a `disc` in the sky: a sun, a moon, a planet, with `bands` a sunset's. What you leave out is the first world's (`SKY` in `ui/hd/look.js`).
 - `hall`: the walls (`stone`, `pale`, `dark`, `iron`, `brass`, `wall`, `trim`, `seams` (one, or a list of up to four), `dado`, `pipes`, `tube`, `pilasters`), the floor (`floor`, `pattern`, `channel`), the windows (`window`: `stained`, `plain` or `sky`, `arch`, `rect` or `round`), the
   master's carpet (`motif`, `ring`, `fringe`), the lettering (`font`), the rails (`rail`), and what is outside (`city`, `mass`, `ground`: a plain to the horizon, with a grid of light).
-- `light`: the colours of what the pieces throw (`fire`, `ember`, `green`: the screens, `flow`: the channels). `lights`: where, piece by piece.
+- `light`: the colours of what the pieces throw (`fire`, `ember`, `green`: the screens, `flow`: the channels). `lights`: where, piece by piece. `brazier`: the colour of the gate's fires, when they do not burn as the model does.
 - `carpet`, `wash`, `mark`, `room`: the floor's paint. `plate`, `rust`: walls and floor of metal plates. `glass`: the stained glass' tint.
 
 ## Looking at it

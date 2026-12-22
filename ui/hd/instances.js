@@ -25,19 +25,19 @@ export function makeInstances(scene, art, { stone, figM, boxD, figD }) {
     };
     b.grow(8); kinds.set(k, b); return b;
   }
-  let shades = 0, shadesWas = 0, tris = 0, near = 1.7, H = 1, eye = [0, 0, 0], own = new Map(), arm = SHOULDER;
-  // a frame's start: nothing stands yet; at: the eye, h: the canvas' height, n: how large an art px must be for the fine model, models: the world's own, piece -> model; shoulder: its figures' arms, where they turn elsewhere
-  const begin = (at, h, n, models, shoulder = SHOULDER) => { eye = at; H = h; near = n; own = models; arm = shoulder; for (const b of kinds.values()) b.n = 0; };
+  let shades = 0, shadesWas = 0, tris = 0, near = 1.7, H = 1, eye = [0, 0, 0], own = new Map(), arm = SHOULDER, fire = 0;
+  // a frame's start: nothing stands yet; at: the eye, h: the canvas' height, n: how large an art px must be for the fine model, models: the world's own, piece -> model; shoulder: its figures' arms, where they turn elsewhere; brazier: the colour of a brazier's fire (0: the model's)
+  const begin = (at, h, n, models, shoulder = SHOULDER, brazier = 0) => { fire = brazier; eye = at; H = h; near = n; own = models; arm = shoulder; for (const b of kinds.values()) b.n = 0; };
   // o: { u, y, v, rot, s, sy, flip, on, seed, tint, A, B }
   function put(name, o) {
     if (o.flip) name = 'LEAF mirrored';
     const key = own.get(name) ?? name, m = art.models[key]; if (!m) return false;
-    const s = o.s ?? 1, d = Math.hypot(o.u - eye[0], (o.y ?? 0) + 15 - eye[1], o.v - eye[2]), big = H / (2 * Math.tan(FOV / 2) * Math.max(1, d)), b = kind(key, big * s > near || !m.lods[1] ? 0 : 1, name);
+    const s = o.s ?? 1, d = Math.hypot(o.u - eye[0], (o.y ?? 0) + 15 - eye[1], o.v - eye[2]), big = H / (2 * Math.tan(FOV / 2) * Math.max(1, d)), b = kind(key, name === 'WINDOW' /* its far model has lost the leading: a blank pane */ || big * s > near || !m.lods[1] ? 0 : 1, name);
     if (b.n === b.cap) b.grow(2 * b.cap);
     const i = b.n++, r = o.rot ?? 0, c = Math.cos(r), z = Math.sin(r), e = b.mesh.instanceMatrix.array;
     e.set([c * s, 0, -z * s, 0, 0, s * (o.sy ?? 1), 0, 0, z * s, 0, c * s, 0, o.u, o.y ?? 0, o.v, 1], 16 * i);
     if (!name.startsWith('TOWER') && (!b.fig || name === 'MAGOS')) for (const x of [b.id, o.u * 8, (o.y ?? 0) * 8, o.v * 8, r * 99]) shades = Math.imul(shades, 31) + (x | 0) | 0; // what casts, where it stands
-    b.a.fx.setXYZW(i, o.on ?? 1, o.seed ?? rnd(o.u + 3.7 * o.v), o.storm ?? 0, o.level ?? 1);
+    b.a.fx.setXYZW(i, o.on ?? 1, o.seed ?? rnd(o.u + 3.7 * o.v), o.storm ?? (name === 'BRAZIER' ? fire : 0), o.level ?? 1);
     if (b.fig) { b.a.tint.setXYZW(i, ...(o.tint ?? [0, 0, 0, 0])); b.a.A.setXYZW(i, ...(o.A ?? [0, 0, 0, 0])); b.a.B.setXYZW(i, ...(o.B ?? [0, 0, 0]), arm[name] ?? SHOULDER[name]); }
     return true;
   }

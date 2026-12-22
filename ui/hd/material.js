@@ -14,7 +14,7 @@ export const makeShared = art => ({
 const VERT = `attribute vec4 aCol, aExt, aPart; attribute float aLayer;
 varying vec4 vAlb; varying float vGlow, vSeed; varying vec2 vTx; varying vec3 vW, vIn; flat varying float vLay; uniform float uT, uAlive;
 #ifdef USE_INSTANCING
-attribute vec4 iFx; // lit (0: its flames and screens out), its own seed, its storm's colour (dye), its rank (0 .. 1)
+attribute vec4 iFx; // lit (0: its flames and screens out), its own seed, its storm's colour (a brazier's: its fire's; dye), its rank (0 .. 1)
 #endif
 #ifdef FIG
 attribute vec4 iTint; attribute vec4 iA, iB; // iA: the walk's phase and strength (below 0 a writing hand's), the head's yaw and pitch; iB: the arms' lift, breath, the shoulders' height
@@ -136,7 +136,11 @@ function inject(s, shared, { fig, floor, depth }) {
   s.vertexShader = s.vertexShader
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${fig ? 'vec3 posed = position; pose(posed, objectNormal);' : ''}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>\n${fig ? 'transformed = posed;' : ''}${MOVE}
-      vAlb = vec4(aExt.z > .5 ? aCol.rgb * aCol.rgb : recolour(aCol.rgb * aCol.rgb, aLayer, aExt.x), aCol.a); vGlow = aExt.x * on; vTx = uv; vLay = aLayer;
+      vAlb = vec4(aExt.z > .5 ? aCol.rgb * aCol.rgb : recolour(aCol.rgb * aCol.rgb, aLayer, aExt.x), aCol.a);
+#if defined(USE_INSTANCING) && !defined(FIG)
+      if (iFx.z > 0. && aExt.x > .01 && aCol.r >= aCol.g && aCol.g >= aCol.b) { vec3 fire = vec3(floor(iFx.z / 65536.), floor(mod(iFx.z / 256., 256.)), mod(iFx.z, 256.)) / 255.; float m = aCol.r * aCol.r, hot = pow(aCol.b / max(aCol.r, .01), 2.); vAlb.rgb = mix(fire * fire, vec3(1.), .7 * hot) * m; } // the world's own fire (look.js brazier), its heart nearer white
+#endif
+      vGlow = aExt.x * on; vTx = uv; vLay = aLayer;
       ${fig ? 'vAlb.rgb *= dyed(aExt.y); vIn = position; if (aExt.x > .65 && aExt.x < .75) vAlb.rgb = undye(iFx.z);' : ''}`)
     .replace('#include <project_vertex>', `#include <project_vertex>\n${PLACE}`);
   s.fragmentShader = (floor ? '#define FLOOR\n' : '') + s.fragmentShader
