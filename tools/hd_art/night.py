@@ -3,7 +3,7 @@
 # SILVER and SILVER on metal show as the world's silver, RED as its slate blue, a warm glow as its violet witch-fire.
 from kit import *
 from furniture import BONE, RED, INK, GREEN, PAPER
-SLATE, DEEP, STONE, ASH = '#56607a', '#262c40', '#9298ae', '#6a7086'
+SLATE, DEEP, STONE, ASH = '#8a95b4', '#262c40', '#9298ae', '#6a7086'
 SILVER = '#dfe6f6'  # polished, the world's brightest matter
 WARD, FIRE = '#b49cff', '#ff8a3a'  # the ward's own light; the censers' (the world turns it violet)
 
@@ -19,6 +19,8 @@ def wax(u, v, z, l, k=1):  # a purity seal: its two strips, its blue wax
     for s, q in ((-.55, .95), (.55, .75)):
         with at(tr(u+s*k, v, z), rot('y', s*.22)): quad('parch', [(-.6*k, .12, -l*q), (.6*k, .12, -l*q), (.6*k, .05, 0), (-.6*k, .05, 0)], ((.52, .1), (.62, .1), (.62, .45), (.52, .45)), PAPER, True)
     prism('smooth', circle(u, z, 1.15*k, 8)[:-1], v+.1, v+.8, 0, RED)
+def anchor():  # kit.model shifts a model's uv by the floor of its least: held at -8, even, so a screen keeps its kind at both distances
+    add('stone', [(2, -2, 1), (2.1, -2, 1), (2, -2, 1.1)], [(0, 1, 2)], [(-8, -8)]*3, DEEP, 0)
 def pane(cx, w, z0, zs, v, k, n=6):  # a pointed screen
     P = arch(w, z0, zs, n, cx)[::-1]; top = zs+w*math.sin(math.pi/3)
     add('screen', [(u, -v, z) for u, z in P], [tuple(range(len(P)))], [(k+.001+.998*(u-cx+w/2)/w, (z-z0)/(top-z0)) for u, z in P], GREEN, 0)
@@ -78,6 +80,7 @@ def candle_(u, v, z, h):  # a slim witch-candle, its flame
     with ext(e=1): lathe('smooth', [(.15, 0), (.6, .9), (.34, 2.2), (.03, 3.6)], 5, (u, v, z+h), '#ffc06a', jit=0)
 
 def engine():  # 164 x 24 x 98: the altar, four pointed glasses, the ward and the hammers over them, the pipes at the flanks
+    anchor()
     box('stone', 0, 164, 0, 22, 0, 2.8, ASH, .6); box('stone', 1.6, 162.4, 0, 19.6, 2.8, 5.2, STONE, .5)
     box('stone', 8, 156, 0, 14.6, 5.2, 27, ASH, .7)
     for u in (22, 62, 102, 142): censer(u, 14.9)
@@ -87,12 +90,12 @@ def engine():  # 164 x 24 x 98: the altar, four pointed glasses, the ward and th
     box('stone', 6, 158, 0, 18.6, 27, 29.6, STONE, .7); box('metal', 6, 158, 18.2, 19.4, 27.5, 28.9, SILVER, 0)  # the altar slab
     # the reliquary: a gabled front
     gab = [(45, 29.4), (119, 29.4), (119, 64), (82, 94), (45, 64)]
-    prism('metal', gab, 1, 10.6, .5, SLATE); mould([(45.4, 29.6), (45.4, 64), (82, 93.6), (118.6, 64), (118.6, 29.6)], 1.3, 11.2)
+    prism('stone', gab, 1, 10.6, .5, SLATE); mould([(45.4, 29.6), (45.4, 64), (82, 93.6), (118.6, 64), (118.6, 29.6)], 1.3, 11.2)
     for i in (1, 2, 3):  # crockets up each rake
         for s in (-1, 1): u = 82+s*37*(1-i/4); z = 64+29.6*i/4; lathe('metal', [(.9, 0), (1.5, 1.2), (.15, 3.4)], 5, (u+s*.7, 11.2, z+.6), SILVER)
     for s in (-1, 1):  # the outer bays, a cornice over each and the pipes on it
         c = 82+s*60
-        box('metal', c-16, c+16, 1, 10.6, 29.4, 72, SLATE, .6); box('metal', c-16.8, c+16.8, 1, 13.4, 72, 74.6, SILVER, .5)
+        box('stone', c-16, c+16, 1, 10.6, 29.4, 72, SLATE, .6); box('metal', c-16.8, c+16.8, 1, 13.4, 72, 74.6, SILVER, .5)
         for j, h in enumerate((81, 85, 90, 94, 88, 83)): pipe(c+s*(j-2.5)*4.9, 7.6, 74.4, h, 2.05)
         box('metal', c-15, c+15, 8.6, 10.4, 76.2, 77.8, DEEP, 0)  # the rail that holds them
         for j, (du, h) in enumerate(((17.6, 72), (19.9, 62))): pipe(c+s*du, 10.4-j*.4+j*3, 5, h, 1.6 if j else 1.9)
@@ -117,13 +120,14 @@ def engine():  # 164 x 24 x 98: the altar, four pointed glasses, the ward and th
         with at(rot('x', -.22)):
             box('metal', -17, 17, -3, 3.4, 0, 1.3, DEEP, .3)
             for i in range(12):
-                for j in range(2): box('smooth', -15.6+i*2.65, -13.9+i*2.65, -2.2+j*2.6, -.3+j*2.6, 1.2, 1.9, BONE if (i*5+j) % 7 else '#7c74b0', 0)
+                for j in range(2): u, v = -15.6+i*2.65, -2.2+j*2.6; quad('smooth', [(u, v+1.9, 1.5), (u+1.7, v+1.9, 1.5), (u+1.7, v, 1.5), (u, v, 1.5)], col=BONE if (i*5+j) % 7 else '#7c74b0')
     box('cloth', 74, 90, 19.4, 19.9, 19.5, 28.6, RED, .15); box('cloth', 74, 90, 18.6, 19.9, 29.4, 29.9, RED, .1); box('metal', 73.8, 90.2, 19.5, 20.2, 19, 20.2, SILVER, .15)  # the altar cloth
     hammer(82, 20.6, 24.2, .8, .42); hammer(82, 20.9, 24.2, -.8, .42)
     for u, h in ((38, 7.5), (48.5, 5), (115.5, 5), (126, 7.5)):  # the witch-candles
         lathe('metal', [(1.7, 0), (.5, .9), (1.6, 2.2)], 5, (u, 16.8, 29.5), SILVER); candle_(u, 16.8, 31.4, h)
 
 def engine_far():  # the same from across the hall: its masses, its glasses, its ward, its fires
+    anchor()
     box('stone', 0, 164, 0, 22, 0, 5, ASH, 0); box('stone', 8, 156, 0, 15, 5, 27, ASH, 0); box('stone', 6, 158, 0, 18.6, 27, 29.6, STONE, 0)
     for u in (22, 62, 102, 142):
         with ext(e=.13): prism('smooth', arch(15, 8, 11, 2, u), 15, 15.4, 0, FIRE)
@@ -131,10 +135,10 @@ def engine_far():  # the same from across the hall: its masses, its glasses, its
         box('metal', u-8.4, u+8.4, 14.8, 16.2, 5.2, 7.6, SILVER)
     for u in (42, 82, 122): box('stone', u-4.4, u+4.4, 12, 17, 5, 27, STONE, 0)
     gab = [(45, 29.4), (119, 29.4), (119, 64), (82, 94), (45, 64)]
-    prism('metal', gab, 1, 10.6, 0, SLATE); box('metal', 77.6, 86.4, 10, 11.6, 31, 55, DEEP); mould([(45.4, 29.6), (45.4, 64), (82, 93.6), (118.6, 64), (118.6, 29.6)], 1.4, 11.2)
+    prism('stone', gab, 1, 10.6, 0, SLATE); box('metal', 77.6, 86.4, 10, 11.6, 31, 55, DEEP); mould([(45.4, 29.6), (45.4, 64), (82, 93.6), (118.6, 64), (118.6, 29.6)], 1.4, 11.2)
     for s in (-1, 1):
         c = 82+s*60
-        box('metal', c-16, c+16, 1, 10.6, 29.4, 72, SLATE, 0); box('metal', c-16.8, c+16.8, 1, 13.4, 72, 74.6, SILVER, 0)
+        box('stone', c-16, c+16, 1, 10.6, 29.4, 72, SLATE, 0); box('metal', c-16.8, c+16.8, 1, 13.4, 72, 74.6, SILVER, 0)
         for j, h in enumerate((81, 85, 90, 94, 88, 83)): box('metal', c+s*(j-2.5)*4.9-1.8, c+s*(j-2.5)*4.9+1.8, 6, 9.4, 74.4, h, SILVER)
         for du, v, h in ((17.6, 10.4, 72), (19.7, 5, 88), (19.9, 13, 62)): box('metal', c+s*du-1.4, c+s*du+1.4, v-1.4, v+1.4, 5, h, SILVER)
         u = 82+s*40; box('stone', u-2.9, u+2.9, 1, 16, 29.4, 66, STONE, 0); lathe('metal', [(3, 0), (.3, 13)], 4, (u, 12.6, 66), SILVER)
@@ -150,20 +154,21 @@ def engine_far():  # the same from across the hall: its masses, its glasses, its
         with ext(e=1): box('smooth', u-.6, u+.6, 16.2, 17.4, 31+h, 34+h, '#ffc06a')
 
 def sigil(u, z, v, r):  # the ward, small
-    prism('metal', circle(u, z, r, 10)[:-1], v-1, v, 0, DEEP); hoop(u, z, r*.82, r*1.08, v-.2, v+.7, n=10)
+    prism('metal', circle(u, z, r, 10)[:-1], v-1, v, 0, DEEP); hoop(u, z, r*.82, r*1.08, v-.2, v+.7, n=8)
     blades(u, z, r*1.12, v-.1, v+.35, .14, .58)
     with ext(e=.22): lathe('smooth', [(r*.18, 0), (.06, r*.2)], 6, (u, v+.5, z), WARD, 'v')
 
 def console():  # a room's computer: 32 x 10 x 24, a reliquary glass, a warded turret with its pipes beside it
+    anchor()
     box('stone', 0, 32, 0, 9.4, 0, 1.8, ASH, .5)
     gab = [(3.6, 1.8), (22.4, 1.8), (22.4, 13), (13, 23.2), (3.6, 13)]
-    prism('metal', gab, .4, 6.6, .3, SLATE); mould([(3.8, 2), (3.8, 13), (13, 23), (22.2, 13), (22.2, 2)], .45, 6.8)
-    pane(13, 13, 7, 10, 7.3, 1, 5); lancet(13, 16.2, 13, 7, 10, 6.4, 8.2, SILVER, 5, 1.6)
+    prism('stone', gab, .4, 6.6, .3, SLATE); mould([(3.8, 2), (3.8, 13), (13, 23), (22.2, 13), (22.2, 2)], .45, 6.8)
+    pane(13, 13, 7, 10, 7.3, 0, 5); lancet(13, 16.2, 13, 7, 10, 6.4, 8.2, SILVER, 5, 1.6)
     lathe('metal', [(.6, 0), (.8, .5), (.08, 1.4)], 5, (13, 7.2, 23), SILVER)
     box('metal', 3.4, 22.6, 6.4, 9.6, 3.4, 4.4, SILVER)  # the ledge of keys
     for i in range(9):
         for j in range(2): quad('smooth', [(4.6+i*1.9, 8.2-j*1.4+.9, 4.5), (6+i*1.9, 8.2-j*1.4+.9, 4.5), (6+i*1.9, 8.2-j*1.4, 4.5), (4.6+i*1.9, 8.2-j*1.4, 4.5)], col=BONE if (i*3+j) % 5 else '#7c74b0')
-    box('metal', 23.4, 31.4, .4, 7.4, 1.8, 17, SLATE, .5); box('metal', 22.9, 31.9, .3, 8.2, 16.6, 17.8, SILVER)
+    box('stone', 23.4, 31.4, .4, 7.4, 1.8, 17, SLATE, .5); box('metal', 22.9, 31.9, .3, 8.2, 16.6, 17.8, SILVER)
     sigil(27.4, 12.4, 7.9, 3.4)
     for x, h in ((25, 21.4), (27.4, 23.8), (29.8, 20.2)): pipe(x, 4.4, 17.8, h, 1.05, 4)
     wax(27.4, 7.5, 7.8, 3.6, .7)
@@ -171,27 +176,25 @@ def console():  # a room's computer: 32 x 10 x 24, a reliquary glass, a warded t
     candle_(1.9, 7.2, 1.8, 6)
 
 def samovar():  # the vigil's urn, 32 x 16 x 36: a silver samovar over its coals, warding bands, its cups
-    box('stone', 0, 32, 0, 15, 0, 1.8, ASH, .5)
+    box('stone', 0, 32, 0, 15, 0, 1.8, ASH)
     c = (10, 8)
-    lathe('metal', [(6.6, 0), (5.9, 1.2), (5.9, 7), (6.8, 8.2), (3.6, 9.4)], 6, (*c, 1.8), SLATE)  # the firebox
+    lathe('metal', [(6.6, 0), (5.9, 1.2), (6.8, 8.2), (3.6, 9.4)], 6, (*c, 1.8), SLATE)  # the firebox
     with ext(e=.3): add('smooth', [(u, -14.3, z) for u, z in arch(5.6, 3.2, 5.4, 4, 10)[::-1]], [tuple(range(13))], [(.1, .1)]*13, FIRE, 0)
-    lancet(10, 7.8, 5.6, 3.2, 5.4, 13.6, 14.8, SILVER, 3, .9)
+    lancet(10, 7.8, 5.6, 3.2, 5.4, 13.6, 14.8, SILVER, 2, .9)
     for x in (-1.2, 1.2): face('metal', 10+x-.25, 10+x+.25, 14.9, 3.2, 9, DEEP)
-    lathe('metal', [(3.4, 0), (3, .9), (5.6, 3), (6.6, 6.8), (6.3, 10.6), (4.6, 14), (4.9, 15), (2, 18), (.9, 19.2), (1.7, 21.2), (.15, 23.4)], 7, (*c, 11), SILVER)
+    lathe('metal', [(3.4, 0), (3, .9), (5.6, 3), (6.6, 6.8), (6.3, 10.6), (4.9, 15), (2, 18), (.9, 19.2), (1.7, 21.2), (.15, 23.4)], 7, (*c, 11), SILVER)
     lathe('metal', [(6.35, 0), (6.8, .45), (6.35, .9)], 7, (*c, 15.2), '#9aa4c0')
     with ext(e=.18): lathe('smooth', [(6.55, 0), (6.8, .35), (6.55, .7)], 7, (*c, 18.6), WARD)
-    tube('metal', [(10, 13.6, 14.4), (10, 15.3, 14.2), (10, 15.4, 12.4)], .5, 4, SILVER, smooth=False); face('metal', 9, 11, 15.3, 14.9, 15.5, SILVER)
+    box('metal', 9.5, 10.5, 13, 15.6, 14, 15, SILVER); box('metal', 9.6, 10.4, 14.8, 15.6, 12.4, 14.1, SILVER); face('metal', 9, 11, 15.3, 14.9, 15.5, SILVER)
     for s in (-1, 1): tube('metal', [(10+s*5.6, 8, 23), (10+s*8.6, 8, 22), (10+s*8.4, 8, 18), (10+s*6.4, 8, 17)], .5, 4, SILVER, smooth=False)
     back = [(18.6, 1.8), (31.4, 1.8), (31.4, 24), (25, 33), (18.6, 24)]
-    prism('metal', back, 0, 2, .3, SLATE); mould([(18.8, 2), (18.8, 24), (25, 32.8), (31.2, 24), (31.2, 2)], .5, 2.2)
-    lathe('metal', [(.6, 0), (.9, .7), (.08, 2)], 5, (25, 1.6, 33), SILVER)
+    prism('stone', back, 0, 2, 0, SLATE); mould([(18.8, 2), (18.8, 24), (25, 32.8), (31.2, 24), (31.2, 2)], .5, 2.2)
     sigil(25, 23, 2.7, 3.6); wax(25, 2.4, 19, 6, .9)
-    box('metal', 19, 31.6, 2, 12.6, 9, 10, SILVER)  # the shelf of cups
+    cube('metal', (25.3, 7.3, 9.5), (12.6, 10.6, 1), 0, SILVER)  # the shelf of cups
     for x in (20.2, 30.4): box('metal', x-.6, x+.6, 2, 9, 1.8, 9, DEEP)
-    for x, v in ((22, 9), (27.8, 7.4)):
+    for x, v in ((24.6, 8.6),):  # one chalice
         lathe('metal', [(1.5, 0), (.4, .7), (.45, 2.2), (1.8, 4.6)], 3, (x, v, 10), SILVER)
-    lathe('metal', [(1.8, 0), (2.8, 2.4), (.9, 4.8), (1.2, 6.4)], 4, (25, 9, 1.8), '#9aa4c0')  # the oil's flask
-    candle_(30, 12.4, 1.8, 4.5)
+    lathe('smooth', [(1.8, 0), (2.8, 2.4), (.9, 4.8), (1.2, 6.4)], 4, (25, 9, 1.8), '#4c5678')  # the oil's flask
 
 PALE, SHADE, WARP = '#9096b4', '#5c607e', '#b4a0ff'
 def keep(k):  # the fortress-monastery beyond the glass, at a fifth of its size (furniture.py tower); seen from above
@@ -251,11 +254,12 @@ def candle_far(u, v, z, h):
     with ext(e=1): box('smooth', u-.55, u+.55, v-.55, v+.55, z+h, z+h+2.6, '#ffc06a')
 
 def console_far():
+    anchor()
     box('stone', 0, 32, 0, 9.4, 0, 1.8, ASH)
-    prism('metal', [(3.6, 1.8), (22.4, 1.8), (22.4, 13), (13, 23.2), (3.6, 13)], .4, 6.6, 0, SLATE)
-    pane(13, 13, 7, 10, 7.3, 1, 2); ring('metal', arch(16.2, 5.6, 10, 2, 13), arch(13, 7, 10, 2, 13), 6.4, 8.2, SILVER)
+    prism('stone', [(3.6, 1.8), (22.4, 1.8), (22.4, 13), (13, 23.2), (3.6, 13)], .4, 6.6, 0, SLATE)
+    pane(13, 13, 7, 10, 7.3, 0, 2); ring('metal', arch(16.2, 5.6, 10, 2, 13), arch(13, 7, 10, 2, 13), 6.4, 8.2, SILVER); box('metal', 4.4, 21.6, 6.5, 8.5, 5.4, 7.1, SILVER)
     box('metal', 3.4, 22.6, 6.4, 9.6, 3.4, 4.4, SILVER)
-    box('metal', 23.4, 31.4, .4, 7.4, 1.8, 17, SLATE); box('metal', 22.9, 31.9, .3, 8.2, 16.6, 17.8, SILVER)
+    box('stone', 23.4, 31.4, .4, 7.4, 1.8, 17, SLATE); box('metal', 22.9, 31.9, .3, 8.2, 16.6, 17.8, SILVER)
     prism('metal', circle(27.4, 12.4, 3.6, 8)[:-1], 7.4, 8.2, 0, SILVER)
     with ext(e=.14): quad('smooth', [(27.4, 8.5, 9.6), (29.2, 8.5, 12.4), (27.4, 8.5, 15.2), (25.6, 8.5, 12.4)], col=WARD)
     for x, h in ((25, 21.4), (27.4, 23.8), (29.8, 20.2)): box('metal', x-1, x+1, 3.4, 5.4, 17.8, h, SILVER)
@@ -266,12 +270,11 @@ def samovar_far():
     lathe('metal', [(6.6, 0), (6.2, 9.4)], 5, (10, 8, 1.8), SLATE)
     with ext(e=.2): quad('smooth', [(7.4, 14.6, 3.2), (12.6, 14.6, 3.2), (12.6, 14.6, 8.4), (7.4, 14.6, 8.4)], col=FIRE)
     lathe('metal', [(3.4, 0), (6.7, 6.8), (4.6, 14), (1, 19), (.2, 23.4)], 5, (10, 8, 11), SILVER)
-    with ext(e=.18): box('smooth', 3.6, 16.4, 13.4, 14.4, 18.6, 19.4, WARD)
+    with ext(e=.18): lathe('smooth', [(6.75, 0), (6.75, .8)], 5, (10, 8, 18.6), WARD)
     prism('metal', [(18.6, 1.8), (31.4, 1.8), (31.4, 24), (25, 33), (18.6, 24)], 0, 2, 0, SLATE)
     box('metal', 19, 31.6, 2, 12.6, 9, 10, SILVER)
     for x, v in ((22, 9), (27.8, 7.4)): box('metal', x-1.4, x+1.4, v-1.4, v+1.4, 10, 14.6, SILVER)
     with ext(e=.14): quad('smooth', [(25, 2.3, 20), (26.8, 2.3, 23), (25, 2.3, 26), (23.2, 2.3, 23)], col=WARD)
-    candle_far(30, 12.4, 1.8, 4.5)
 
 MODELS = {  # build.py's
     'COGITATOR night': (engine, (5800, 1800), (0, 164, 0, 24, 0, 98)), 'roomcog night': (console, (1000, 250), (0, 32, 0, 10, 0, 24)), 'RECAFF night': (samovar, (1000, 250), (0, 32, 0, 16, 0, 36)),
