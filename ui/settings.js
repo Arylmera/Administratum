@@ -436,7 +436,7 @@ function initOrcaPlugin(form) {
     } else if (step?.step === 'installed') {
       line.textContent = t(step.approval === 'kept' ? 'prefs.orcaPlugin.kept' : 'prefs.orcaPlugin.installed', step);
     } else {
-      line.textContent = t('prefs.orcaPlugin.refused', { code: step?.code ?? '?', message: step?.message ?? '' });
+      line.textContent = step?.code === 'runtime_unavailable' ? t('prefs.orcaPlugin.closed') : t('prefs.orcaPlugin.refused', { code: step?.code ?? '?', message: step?.message ?? '' });
     }
   };
   const run = (text, call) => {
