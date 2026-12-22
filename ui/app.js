@@ -422,7 +422,7 @@ const mood = makeMood(); // the hall's pace and light follow the load (mood.js)
 initCard({ cast, roster: () => roster });
 const colorOf = dept => T.sash[deptOrder.indexOf(dept) % T.sash.length];
 
-const layIso = Object.assign((plan, o) => layoutDepartments(plan, { ...o, clearCog: true }), { hall: true });
+const layIso = Object.assign((plan, o) => layoutDepartments(plan, { ...o, clearCog: true, nameLow: viewMode.three }), { hall: true });
 // A department's custom room (Settings > Rooms; each session's `room`, rooms.rs): the earliest rule among its sessions'
 // rooms; none once any of its sessions is a temp one (the break-out room wins).
 function roomOfDept(name) {

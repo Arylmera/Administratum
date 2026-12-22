@@ -2,10 +2,10 @@
 // space, untouched (every other test runs in it), or 'rooms', the rooms round the Sanctum (the mirror hall): its
 // geometry, places, walks, props, and the behaviour that goes with it (a shell at the room's computer, a nap at the desk).
 import assert from 'node:assert/strict';
-import { layoutDepartments, planLayout, zonesOf, mirrorPlaces, ROOM_NAME_BAND, roomNameRect, SANCT_W, MIN_H, MAX_W, MAX_BAYS, SLOT_H, COMPUTER_W, HORS_COLOR, hallOf, route, WALL, WALL_DY, SCENE, roomOf } from './layout.js';
+import { layoutDepartments, planLayout, zonesOf, mirrorPlaces, ROOM_NAME_BAND, NAME_LOW, roomNameRect, SANCT_W, MIN_H, MAX_W, MAX_BAYS, SLOT_H, COMPUTER_W, HORS_COLOR, hallOf, route, WALL, WALL_DY, SCENE, roomOf } from './layout.js';
 import { hallPlan, setHallPlan } from './hallplan.js';
 import { setRooms, roomName } from './rooms.js';
-import { propsOf } from './scene.js';
+import { propsOf, ZONE_RUG_TOP } from './scene.js';
 import { MAPS, RES } from './sprites.js';
 import { Cast, asleep, SEP } from './actors.js';
 import { stripOf } from './strip.js';
@@ -233,14 +233,15 @@ assert.deepEqual([dest('h-0').x, dest('h-0').y], [P.computers.get('hors')[0].x, 
   assert.equal(new Set(at).size, 6, `six shells, six spots (${at.join(' ')})`);
   assert.deepEqual(at, C.slice(0, 6).map(q => `${q.x},${q.y}`), "in the line's order");
 }
-// a room's name (3D: its cell's bottom right corner, layout.js roomNameRect) clear of its blocks as the room fills, the
+// a room's name (3D: its cell's bottom corner on the Sanctum side, layout.js roomNameRect) clear of its blocks as the room fills, the
 // last room of a side included (it runs down to the bottom aisle): a room grows a row only when a block would cover its
 // name, and one that no longer fits overflows, so planLayout grows the hall
 {
   const named = ['rA', 'rX', 'rB', 'rY'].map(id => ({ id, name: id === 'rB' ? 'Geneseed' : 'Administratum', pattern: id, color: '#33aa55' })); // rA, rX west of the Sanctum, rB, rY east (after the Hors zones): rA and rB not their side's last
   setRooms(named);
-  const covered = (L, H) => zonesOf(L.blocks, H).filter(Z => Z.kind === 'room' && roomName(Z.id)).flatMap(Z => {
-    const [nx, ny, nw, nh] = roomNameRect(roomName(Z.id), Z.x, Z.y, Z.w, Z.h);
+  const low = Object.assign((p, o) => layoutDepartments(p, { ...o, nameLow: true }), { hall: true }); // as app.js lays the 3D views out
+  const covered = (L, H, is3d = false) => zonesOf(L.blocks, H).filter(Z => Z.kind === 'room' && roomName(Z.id)).flatMap(Z => {
+    const [nx, ny, nw, nh] = roomNameRect(roomName(Z.id), Z.x, Z.y, Z.w, Z.h, is3d && Z.side === 'R');
     return L.blocks.filter(b => b.room === Z.id && !b.empty && b.x < nx + nw && nx < b.x + b.w && b.y < ny + nh && ny < b.y + b.h).map(b => `${b.name} over ${Z.id}'s name`);
   });
   let grew = 0;
@@ -253,8 +254,20 @@ assert.deepEqual([dest('h-0').x, dest('h-0').y], [P.computers.get('hors')[0].x, 
       for (const Z of zonesOf(L.blocks, H).filter(Z => Z.kind === 'room')) assert.ok(Z.y + Z.h <= H.aisleY, `${tag}: ${Z.id} above the bottom aisle (${Z.y + Z.h} > ${H.aisleY})`);
       assert.deepEqual(covered(L, H), [], tag);
     }
+    for (const d of [s, last]) { const P = planLayout(null, d, 0, {}, SCENE, low, named); assert.deepEqual(covered(P, hallOf(P.bays), true), [], `3D ${n}`); }
   }
   assert.ok(grew > 0, 'the hall grew for a full room at least once');
+  // the 3D views (nameLow): the blocks up by the band the flat views keep over them, so the name lies under them: a one-row
+  // room keeps its one row, its blocks never above its cell's rug line, no walk through a desk
+  {
+    const s = named.map((r, i) => ({ name: `N${i}`, color: '#fff', ids: ids(`N${i}`, 1 + i), room: r.id }));
+    const P = planLayout(null, s, 0, {}, SCENE, low, named), F = planLayout(null, s, 0, {}, SCENE, layoutDepartments, named), H = hallOf(P.bays);
+    assert.deepEqual(P.blocks.map(b => [b.name, b.x, b.y + NAME_LOW]), F.blocks.map(b => [b.name, b.x, b.y]), 'the same places, up by the band');
+    assert.deepEqual(covered(P, H, true), [], 'its name under its blocks'); assert.equal(P.bays, F.bays, 'no larger hall');
+    for (const Z of zonesOf(P.blocks, H).filter(Z => Z.kind === 'room')) for (const b of P.blocks.filter(b => b.room === Z.id)) assert.ok(b.y + ZONE_RUG_TOP >= Z.y, `${b.name}'s rug inside ${Z.id}`);
+    const ends = [...P.seats.values(), H.entry, H.magos];
+    for (const a of ends) for (const b of ends) if (a !== b) { let p = a; for (const q of route(a, b, P.blocks, H)) { if (q.y === p.y) for (const d of P.desks) assert.ok(p.y <= d.y || p.y >= d.y + 16 || Math.max(p.x, q.x) <= d.x || Math.min(p.x, q.x) >= d.x + 32, `a walk along ${q.y} through the desk at ${d.x},${d.y}`); p = q; } }
+  }
   // never larger than it needs: eight rooms of one scribe each (long names) hold in the smallest hall, no row added
   const eight = Array.from({ length: 7 }, (_, i) => ({ id: `q${i}`, name: 'Administratum', pattern: `q${i}`, color: '#33aa55' }));
   setRooms(eight);

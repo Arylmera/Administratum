@@ -89,8 +89,12 @@ export const ROOM_CX = 13, ROOM_LAMP_X = 25.5, ROOM_LAMP_STEP = 16;
 // computer's queue stops over it
 export const ROOM_NAME_BAND = 12;
 // The 3D name plaque's rect in its cell [x, y, w, h] (hall3d.js: VT323 6 px with 1 px letter spacing, 4 px a char, 4 px
-// padding each side, 9 px high; in the cell's bottom right corner, ROOM_NAME_IN = 3 in from both edges)
-export const roomNameRect = (name, zx, zy, zw, zh) => { const w = 4 * [...name].length + 8; return [zx + zw - w - 3, zy + zh - 12, w, 9]; };
+// padding each side, 9 px high; in the cell's bottom corner on the Sanctum side, ROOM_NAME_IN = 3 in from both edges:
+// the right one west of it, the left one (`left`) east of it)
+export const roomNameRect = (name, zx, zy, zw, zh, left = false) => { const w = 4 * [...name].length + 8; return [left ? zx + 3 : zx + zw - w - 3, zy + zh - 12, w, 9]; };
+// How far up its cell a room's block stands when the name lies under it (`nameLow`, the 3D views): the band the flat
+// views keep over the first desks for the name (scene.js ZONE_RUG_TOP) goes under the last ones instead
+export const NAME_LOW = 10;
 export const HORS_COLOR = '#8a8f98'; // Hors zones: the departments in no rule
 export const MIN_H = WALL + 18 + 4 * SLOT_H + 30;
 function mirrorHall(bays, size) {
@@ -193,13 +197,14 @@ const GRID = {
 // d.helpers (optional): helper actor ids, null for a freed console so the others keep their place.
 // d.desks (optional, from planLayout): desk slots { key, id, was, freeSince }, id null for an empty desk; else d.ids.
 // d.cons (optional): console slots to reserve, at least what the helpers need.
+// nameLow: the 3D views lay a room's name under its blocks, not over them (NAME_LOW).
 // clearCog: the 39° view keeps the floor before the cogitator bank (x 116..198 + dx) free of desks in the first row.
 // The break-out room's departments (d.temp) start on a fresh slot row and the row after them is fresh too, so its
 // bounding box (zonesOf) never takes in a neighbour.
 // wing (planLayout: the custom rooms in force, [{ id, color }] in rule order, or null): a custom room's departments
 // (d.room) and an empty room's placeholder (d.empty, zoneSequence) go to its room in the west wing (hallOf), one
 // sub-block each; the result's `wing` lists the rooms drawn, [{ id, color, empty, rows }] (hallOf's wing), null without.
-export function layoutDepartments(depts, { compact = false, bays = 0, size = SCENE, clearCog = false, wing = null } = {}) {
+export function layoutDepartments(depts, { compact = false, bays = 0, size = SCENE, clearCog = false, nameLow = false, wing = null } = {}) {
   const G = compact ? GRID.compact : GRID.normal, SLOT_W = G.w, CONSOLE_CELL = G.cell;
   const { x0, x1, y0, y1, aisleY, corridorX, dx } = hallOf(bays, size, wing && []);
   const blocks = [];
@@ -296,7 +301,7 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
   // a room). The hall's spare rows are shared out among each side's rooms, the last one down to the bottom aisle; the
   // break-out room (temp) keeps its rows at the right side's bottom. Each block carries its cell (zone).
   function packMirror(H) {
-    const R = H.slotH; // its rows: ROOM_SLOT_H
+    const R = H.slotH, up = nameLow ? NAME_LOW : 0; // its rows: ROOM_SLOT_H
     const computers = new Map(), list = depts.map(d => (d.temp || d.room ? d : { ...d, room: 'hors', roomColor: HORS_COLOR }));
     if (!list.some(d => d.room === 'hors' && !d.temp)) list.push({ name: 'room:hors', room: 'hors', roomColor: HORS_COLOR, empty: true, ids: [], desks: [] });
     const ruleIds = [...new Set(list.filter(d => d.room && d.room !== 'hors' && !d.temp).map(d => d.room))];
@@ -308,19 +313,19 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
       const places = mirrorPlaces(ruleIds).filter(q => q.side === side);
       const cellOf = (key, top) => { // its blocks' places from row top, and the rows they take
         const at = [];
-        let x = bx0, y = top, rh = 0;
+        let x = bx0, y = top - up, rh = 0;
         for (const d of list.filter(d => d.room === key && !d.temp)) {
           const gm = geom(d, cols, R);
           if (x > bx0 && x + gm.w > bx1 + 1) { x = bx0; y += (rh || R - 8) + 8; rh = 0; }
           at.push([d, gm, x, y]); x += gm.w + 4; rh = Math.max(rh, gm.h);
         }
-        return { at, rows: Math.max(1, Math.round((y + rh + 8 - top) / R)), used: y + rh - top };
+        return { at, rows: Math.max(1, Math.round((y + up + rh + 8 - top) / R)), used: y + rh - top };
       };
       // a room's blocks clear of its name's plaque (roomNameRect) in a cell from top down to bottom
       const clear = (c, key, top, bottom) => { // c: cellOf(key, 0)
         const n = roomName(key);
         if (!n) return true;
-        const [nx, ny, nw, nh] = roomNameRect(n, S.x0 + 2, top, S.x1 - S.x0 - 4, bottom - top);
+        const [nx, ny, nw, nh] = roomNameRect(n, S.x0 + 2, top, S.x1 - S.x0 - 4, bottom - top, nameLow && side === 'R');
         return c.at.every(([, gm, bx, by]) => bx >= nx + nw || bx + gm.w <= nx || by + top >= ny + nh || by + top + gm.h <= ny);
       };
       // its rows: its blocks', one more while a block would cover its name (the cell R - 6 a row)
@@ -340,7 +345,7 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
         // its blocks, clear of its name, must fit: the last room down to the bottom aisle, the others in their rows; else
         // it overflows (the hall grows)
         const fits = last ? y + cells[r].used <= aisleY - 6 && clear(cells[r], q.key, y, aisleY - 6) : y + cells[r].rows * R - 6 <= aisleY;
-        const zone = { x: S.x0 + 2, y, w: S.x1 - S.x0 - 4, h: last ? (fits ? aisleY - 6 - y : Math.max(rows * R - 6, aisleY - 6 - y)) : rows * R - 6 };
+        const zone = { side, x: S.x0 + 2, y, w: S.x1 - S.x0 - 4, h: last ? (fits ? aisleY - 6 - y : Math.max(rows * R - 6, aisleY - 6 - y)) : rows * R - 6 };
         const cx = side === 'L' ? S.x1 - ROOM_CX : S.x0 + ROOM_CX, lx = side === 'L' ? S.x1 - ROOM_LAMP_X : S.x0 + ROOM_LAMP_X;
         // its spots: the first at the computer, the others its queue down the strip below it, 14 px apart, down to the
         // band its name lies in (3D: hall3d.js roomNameAt, ROOM_NAME_BAND), three at least (a one-row cell, R - 6 high), so
@@ -537,7 +542,7 @@ export function zonesOf(blocks, H) {
   for (const b of blocks) if (!b.temp && b.zone) (cells.get(b.room) ?? cells.set(b.room, []).get(b.room)).push(b);
   for (const [id, bs] of cells) {
     const Z = bs[0].zone;
-    out.push({ kind: 'room', id, color: bs[0].roomColor, empty: bs.every(b => b.empty), open: true, x: Z.x, y: Z.y, w: Z.w, h: Z.h, gates: [] });
+    out.push({ kind: 'room', id, color: bs[0].roomColor, empty: bs.every(b => b.empty), open: true, side: Z.side, x: Z.x, y: Z.y, w: Z.w, h: Z.h, gates: [] });
   }
   return out;
 }

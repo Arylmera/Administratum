@@ -501,10 +501,11 @@ export const SLAB = 10, PARAPET = 6, POST = 10;
 // The north wall's face where the Hall of Honours plaque hangs (art px of v): the front of its relief, a hair over it
 // (overlay.js writes the week's marks there); the wall's own face when the hall has no plaque
 export const wallFace = R => { const P = R.placed.find(p => p.name === 'HONOURS'); return (P ? P.foot.v1 + 1 : 0) + 0.05; }; // its foot's v1: its relief's last row (vox3d.js reliefOf 'board', 2 deep)
-// An open cell's name plaque (w x h, logical px) on its floor: in the cell's bottom right corner, where its blocks' row
-// ends (layout.js packMirror keeps them clear of it, roomNameRect), ROOM_NAME_IN in from both edges -> its top-left [x, y]
+// An open cell's name plaque (w x h, logical px) on its floor: in the cell's bottom corner on the Sanctum side (left:
+// a room east of it), under its blocks (layout.js packMirror keeps them clear of it, roomNameRect), ROOM_NAME_IN in from
+// both edges -> its top-left [x, y]
 export const ROOM_NAME_IN = 3;
-export const roomNameAt = ([zx, zy, zw, zh], w, h) => [zx + zw - w - ROOM_NAME_IN, zy + zh - h - ROOM_NAME_IN];
+export const roomNameAt = ([zx, zy, zw, zh, left], w, h) => [left ? zx + ROOM_NAME_IN : zx + zw - w - ROOM_NAME_IN, zy + zh - h - ROOM_NAME_IN];
 export function edgeOf(hall) {
   const O = outerWalls(hall), U = O.U, V = O.V, Z = WALL_Z(), G = gateOf(hall), gateBuf = new VoxBuf();
   if (G.sheet) build39(gateBuf, G.sheet, G.u0, G.v0, 1);
