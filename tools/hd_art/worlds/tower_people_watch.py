@@ -40,24 +40,35 @@ def hourglass():
 def watch():
     sh, bz = 32., 20.
     o = tailor(((-4.6, -7.4, sh-11), (9.6, -5.6, sh-6)), sh, 1.05, False, bz, 6.5, cape=23.5, gap=44); p, V = o['skirt'], o['skirtV']; hem = o['hem']; trunk = o['trunk']
-    sk, U = thin(p, V, [0, 6, 12, 18, 24, 30, 36, 39], list(range(0, p.m, 4))); n = sk.n-1
+    cols = [j for j in (*range(p.m*18//25, p.m, 4), *range(0, p.m*7//25+1, 4))]  # the tunic's front only: its back is never seen, and would push through the cloak
+    sk, U = thin(p, V, [0, 6, 12, 18, 24, 30, 36, 39], cols); sk.closed = False; n = sk.n-1
     C.sew(sk, U, col=TUNIC, part=hem, shade=shaded(.4), inside=2, thick=.35)
     C.sew(sk, U, col=HIDE, part=hem, rows=(n-1, n), proud=.14, thick=.35, inside=False)
-    sdf('cloth', lambda X: smax(trunk(X)-.15*np.sin(9*np.arctan2(X[0], -X[1]))*np.exp(-((X[2]-bz-1.6)/1.6)**2), np.maximum(bz-1-X[2], X[2]-sh-1.4), .3), (-10, -7, bz-1.2), (10, 7, sh+2), .6, TUNIC, ratio=.06)
+    sdf('cloth', lambda X: smax(trunk(X)-.15*np.sin(9*np.arctan2(X[0], -X[1]))*np.exp(-((X[2]-bz-1.6)/1.6)**2), np.maximum(np.maximum(bz-1-X[2], X[2]-sh-1.4), X[1]-1.5), .3), (-10, -7, bz-1.2), (10, 7, sh+2), .6, TUNIC, ratio=.06)
     for s, q, W_, S, E, Wr, d in o['arms']:
         a, A = thin(q, W_, [0, 4, 9, 14, 18, 22, 25, 27, 29], list(range(0, q.m, 4)))
         C.sew(a, A, col=TUNIC, part=o['sleeve'](s, S), shade=shaded(.25), thick=.32, rows=(0, a.n-2), inside=1); C.sew(a, A, col=HIDE, part=o['sleeve'](s, S), thick=.4, proud=.14, rows=(a.n-2, a.n-1), inside=False)
     cp, CV = thin(o['cape'], o['capeV'], [0, 2, 5, 9, 13, 18, 23, 28, 29, 31], every(o['cape'].m, 3)); n, m = cp.n-1, cp.m-1; lift = o['lift']
     CV = CV.copy()
     for _ in range(4): CV[4:, 1:-1] = (CV[4:, :-2]+2*CV[4:, 1:-1]+CV[4:, 2:])/4  # its folds eased to what the drawn panel can hold
-    CV[:, :, :2] *= 1+.11*ramp(sh-4-CV[:, :, 2:], 0, 9)  # clear of the tunic, whose folds would tear through the coarser panel
+    drop = ramp(sh-3-CV[:, :, 2], 0, 6); z0 = sh-3  # down to the calves, its hem level all round
+    k = np.clip((z0-8.5)/np.maximum(z0-CV[-1:, :, 2], 1), .9, 1.7); CV[:, :, 2] = np.where(CV[:, :, 2] < z0, z0-(z0-CV[:, :, 2])*k, CV[:, :, 2])
+    x, y, z = CV[:, :, 0], CV[:, :, 1], CV[:, :, 2]; b = np.arctan2(x, y); r = np.hypot(x, y)  # b: 0 at the back
+    Z = [8.5, 14, 20, 26, 30, 34]; rx = np.interp(z, Z, [11.6, 11, 10.2, 9.2, 8, 4]); ry = np.interp(z, Z, [9.6, 9, 8.2, 7.2, 6, 3])
+    r = np.maximum(r, 1/np.sqrt((np.sin(b)/rx)**2+(np.cos(b)/ry)**2))*(1+drop*.11*(1+np.cos(11*b)))  # outside the body everywhere, in deep folds that only stand out
+    CV[:, :, 0], CV[:, :, 1] = r*np.sin(b), r*np.cos(b)
+    up = np.stack([0*b[0], 0*b[0], sh+1.6+3*np.clip(np.cos(b[0]), 0, 1)], 1)[None]  # its neck drawn up inside the hood, low at the throat
+    top = lambda A: np.concatenate([A[:1]*(.62, .62, 0)+up, A])
+    CV = top(CV); cp.V = top(cp.V); cp.n += 1; n = cp.n-1
     C.sew(cp, CV, col=CLOAK, part=lift, shade=shaded(.4), thick=.5, inside=5)
     C.sew(cp, CV, col=LINE, part=lift, rows=(n-1, n), proud=.14, thick=.5, inside=False)
     for c in ((0, 1), (m-1, m)): C.sew(cp, CV, col=LINE, part=lift, rows=(0, n-1), cols=c, proud=.14, thick=.5, inside=False)
     with ext(tint=TR, rank=2): C.sew(cp, CV, part=lift, rows=(n-2, n-1), proud=.2, thick=.3, inside=False)
-    see = Seen(*o['on'], C.solid(trunk, (-10, -8, bz-1), (10, 8, sh+3), .5))
+    C.sew(cp, CV, col='#7c5030', part=lift, shade=shaded(.4), rows=(0, 3), proud=.65, thick=.4, inside=False)  # the hood's cloth, fallen on his shoulders
+    loop([(q[0]*1.04, -q[1]*1.04, q[2]+.25) for q in CV[3]], .3, '#5a3820', 'cloth', 4, 1)
+    see = Seen(*o['on'][:-1], C.cloth_as(cp, CV, .15), C.solid(trunk, (-10, -8, bz-1), (10, 8, sh+3), .5))
     # the belt, its buckle, the hourglass hung from it, a pouch
-    th = np.linspace(0, 2*math.pi, 25)[:-1]; sweep('leather', [(1.06*6.7*math.sin(a), .93*6.7*math.cos(a)-.1, bz-.1) for a in th], [(-.3, -.9), (.45, 0), (-.3, .9)], (0, 0, 1), HIDE, closed=True)
+    th = np.linspace(-1.9, 1.9, 17); sweep('leather', [(1.06*6.7*math.sin(a), .93*6.7*math.cos(a)-.1, bz-.1) for a in th], [(-.3, -.9), (.45, 0), (-.3, .9)], (0, 0, 1), HIDE)
     v = .93*6.7+.4
     with at(tr(0, v, bz-.1)): ring('metal', [(-1.2, -1.1), (1.2, -1.1), (1.2, 1.1), (-1.2, 1.1)], [(-.65, -.55), (.65, -.55), (.65, .55), (-.65, .55)], 0, .55, GOLDEN)
     with at(tr(-3.5, v+.9, bz-4)): hourglass()
