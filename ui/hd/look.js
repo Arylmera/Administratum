@@ -42,21 +42,22 @@ export const LOOKS = {
   },
 };
 // The fields: plate 1: walls and floor of metal plates (rust: 0 clean .. 1), 0: of stone; stone: their tint; glass: the windows'
-// tint; flame: a cold fire's colour (left out: the models' own warm one); wash, mark: under the Sanctum's carpet, on it;
+// tint; flame: a cold fire's colour (left out: the models' own warm one); wash, mark: under the Sanctum's carpet, on it; room: under a
+// department's tint;
 // models: the pieces of its own shape; night, day: what differs from SKY
 const norm = c => { const m = Math.max(...c, 1e-4); return c.map(x => x / m); };
-const MARK = 'rgba(200,150,70,.34)', WARM = { fire: [1, 0.5, 0.17], ember: [1, 0.33, 0.08], spark: [4, 1.5, 0.35] }, cold = hex => { const c = norm(linear(hex)); return { fire: c, ember: c.map(x => x ** 1.4), spark: c.map(x => 4 * x ** 1.4) }; };
+const MARK = 'rgba(200,150,70,.34)', ROOM = 'rgba(24,16,14,.72)', WARM = { fire: [1, 0.5, 0.17], ember: [1, 0.33, 0.08], spark: [4, 1.5, 0.35] }, cold = hex => { const c = norm(linear(hex)); return { fire: c, ember: c.map(x => x ** 1.4), spark: c.map(x => 4 * x ** 1.4) }; };
 
 // -> the world's look. red, brass, phosphor, flame: what takes the place of the models' own (null: kept); light: what a flame, an
 // ember, a spark and a screen throw; paint: the carpet, its trim, the channels' two inks
 export function lookOf(theme = T) {
   const L = LOOKS[theme.id] ?? LOOKS.tier2, px = theme.px, sky = { night: { ...SKY.night, ...L.night }, day: { ...SKY.day, ...L.day } };
   const base = { sky, plate: L.plate, stone: linear(L.stone), glass: L.glass, models: L.models, rust: L.rust ?? 1, flame: L.flame ? linear(L.flame) : [0, 0, 0] };
-  if (L.own) return { ...base, own: true, red: [0, 0, 0], brass: [0, 0, 0], phos: [0, 0, 0], light: { ...WARM, green: [0.16, 1, 0.38], flow: [0.16, 1, 0.38] }, paint: { carpet: '#6d120d', deep: '#4a0b09', wash: 'rgba(58,12,10,.5)', trim: '#b98a3a', trim2: '#8a6326', mark: MARK, flow: [40, 150, 78], core: [130, 255, 170] } };
+  if (L.own) return { ...base, own: true, red: [0, 0, 0], brass: [0, 0, 0], phos: [0, 0, 0], light: { ...WARM, green: [0.16, 1, 0.38], flow: [0.16, 1, 0.38] }, paint: { carpet: '#6d120d', deep: '#4a0b09', wash: 'rgba(58,12,10,.5)', trim: '#b98a3a', trim2: '#8a6326', mark: MARK, room: ROOM, flow: [40, 150, 78], core: [130, 255, 170] } };
   const flow = norm(linear(theme.ink.coolant)), phos = norm(linear(px.c)).map((x, i) => (x + flow[i]) / 2), hot = flow.map(x => Math.round(255 * Math.sqrt(x)));
   return {
     ...base, own: false, red: linear(px.R), brass: linear(px.g), phos,
     light: { ...(L.flame ? cold(L.flame) : WARM), green: phos, flow },
-    paint: { carpet: px.r, deep: px.d, wash: L.wash ?? 'rgba(30,14,8,.5)', mark: L.mark ?? MARK, trim: px.g, trim2: px.G, flow: hot.map(x => Math.round(x * 0.9)), core: hot.map(x => Math.round(89 + x * 0.65)) },
+    paint: { carpet: px.r, deep: px.d, wash: L.wash ?? 'rgba(30,14,8,.5)', mark: L.mark ?? MARK, room: L.room ?? ROOM, trim: px.g, trim2: px.G, flow: hot.map(x => Math.round(x * 0.9)), core: hot.map(x => Math.round(89 + x * 0.65)) },
   };
 }

@@ -45,7 +45,7 @@ function draw(now) {
   models.begin(cam.position.toArray(), num('lod', 0) ? 0.001 : 1e6, 1, []); const lit = [];
   cell.forEach((o, i) => { const s = size * 0.86 / o.big, x = (i % cols + 0.5) * size, y = (rows - 1 - Math.floor(i / cols) + 0.07) * size, cu = (o.b[0] + o.b[1]) / 2, cv = (o.b[2] + o.b[3]) / 2, cs = Math.cos(yaw), sn = Math.sin(yaw), at = { u: x - (cu * cs + cv * sn) * s, v: 200 - (cv * cs - cu * sn) * s, y: y - o.b[4] * s };
     models.put(o.name, { ...at, rot: yaw, s, seed: 0.13 * i, on: 1, ...(FIGURES.includes(o.name) && o.name !== 'MAGOS' && dress(o.name, o.who)) });
-    for (const [a, b, d, ink, k] of LIT[o.name] ?? []) lit.push({ u: at.u + (a * cs + d * sn) * s, y: b, v: at.v + (d * cs - a * sn) * s, c: look.light[ink].map(z => z * k * 6), f: 0 }); });
+    for (const [a, b, d, ink, k] of LIT[o.name.split(' ')[0]] ?? []) lit.push({ u: at.u + (a * cs + d * sn) * s, y: b, v: at.v + (d * cs - a * sn) * s, c: look.light[ink].map(z => z * k * 6), f: 0 }); });
   models.send(true); lights.draw(day ? [] : lit, w, 400, t, 1);
   renderer.autoClear = true; renderer.setRenderTarget(post.target(W, H, 4)); renderer.render(scene, cam); post.finish({ glow: 0.12, expo: hour.expo, day });
   document.getElementById('names').innerHTML = cell.map((o, i) => { const p = new THREE.Vector3((i % cols + 0.5) * size, (rows - 1 - Math.floor(i / cols) + 0.02) * size, 200).project(cam); return `<span style="left:${(p.x + 1) * W / 2}px;top:${(1 - p.y) * H / 2 - 8}px;transform:translateX(-50%)">${names[i]}</span>`; }).join('');
