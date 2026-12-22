@@ -58,10 +58,28 @@ def hair(z):  # brown locks under the brim: a mass behind, strands to the nape, 
         lock([(s*2.4, 2.0, z+6.2), (s*2.95, 1.6, z+4.6), (s*2.75, 1.75, z+3.0), (s*3.0, 1.45, z+1.7)], .42, HAIR)
         for i, (u, dz) in enumerate(((.35, 0), (1.2, -.15), (2.0, -.4))): lock([(s*u*.35, 2.0, z+7.3), (s*u, 3.15-i*.2, z+6.35), (s*(u+.55), 3.05-i*.3, z+5.6+dz), (s*(u+.85), 2.75-i*.3, z+5.4+dz)], .42, HAIR if (i+s) % 2 else '#6e462a')
 
+# A seated robe is drawn, not let fall: down from the waist, level along the thighs, over the knees, down to the feet. From
+# the side an L, the stool seen under it. Each row: (y, z) of its middle and its half width and depth; y is to the back.
+LAP = ((0, 18.2, 6.5, 5.6), (-.8, 16.8, 7.0, 5.2), (-3.0, 14.7, 7.3, 3.3), (-6.0, 14.4, 7.3, 3.1), (-9.2, 14.2, 7.3, 3.2), (-11.2, 13.2, 7.3, 3.2),
+       (-11.9, 11.2, 7.2, 2.9), (-11.9, 8.4, 7.4, 2.7), (-12.0, 6.0, 7.8, 2.9), (-12.2, 4.8, 8.1, 3.1), (-12.3, 4.0, 8.35, 3.25), (-12.4, 3.3, 8.6, 3.4), (-12.5, 2.6, 8.9, 3.6))
+
+def lap(o, rows=LAP, m=44):  # the seated skirt in place of the fallen one, for what is laid on it after too
+    def at_(r, c):
+        i = int(round(r*(len(rows)-1))); y, z, rx, ry = rows[i]; t = np.subtract(rows[min(i+1, len(rows)-1)][:2], rows[max(i-1, 0)][:2]); t = t/np.linalg.norm(t)
+        a = 2*math.pi*(1-c); s, f = math.sin(a), math.cos(a); x = math.copysign(abs(s)**.7, s)*rx; d = math.copysign(abs(f)**.7, f)*ry
+        k = 1+.07*math.sin(11*a)*min(1, i/5); d -= .7*math.exp(-(x/1.7)**2)*max(0, f)*(2 <= i <= 5)  # the folds; the dip between the knees
+        return (x*k, y+t[1]*d*k, z-t[0]*d*k)  # the front of a row turns up along the lap
+    p = C.Panel(len(rows), m, at_, True); V = p.V
+    V[:, :, 1:] = np.minimum.accumulate(V[:, :, 1:], 0)  # no fold back on itself in the angle of the lap
+    o['skirt'], o['skirtV'] = p, V; o['on'][1] = C.cloth_as(p, V)
+    o['hem'] = lambda P: np.stack([np.zeros(len(P))]*3+[ramp(-P[:, 2], -10, -.5)], 1)
+
 def body(sh=31., seat=False):  # the robe, the mantle, the stole, the belt, the shoes. Arms turn at sh
     bz = 18. if seat else 21.; W2 = ((-4.4, -12.4, sh-7.6), (4.4, -12.4, sh-7.6)) if seat else ((-6.6, -3.2, sh-12), (6.6, -3.2, sh-12))
-    o = tailor(W2, sh, .9, seat, bz, 1.2, k=1, cape=6.2, gap=16); p, V = o['skirt'], o['skirtV']; hem = o['hem']; trunk = o['trunk']
-    sk, U = thin(p, V, [0, 3, 7, 11, 15, 20, 25, 30, 31, 33, 34, 37, 39], every(p.m, 3) if p.closed is False else list(range(0, p.m, 3)))
+    o = tailor(W2, sh, .9, seat, bz, 1.2, k=1, cape=6.2, gap=16)
+    if seat: lap(o)
+    p, V = o['skirt'], o['skirtV']; hem = o['hem']; trunk = o['trunk']
+    sk, U = (p, V) if seat else thin(p, V, [0, 3, 7, 11, 15, 20, 25, 30, 31, 33, 34, 37, 39], list(range(0, p.m, 3)))
     n = sk.n-1
     with ext(tint=MA):
         C.sew(sk, U, part=hem, shade=shaded(.35), rows=(0, n-1), inside=4, thick=.35)
@@ -137,7 +155,7 @@ def body(sh=31., seat=False):  # the robe, the mantle, the stole, the belt, the 
             sweep('metal', [(3.1*math.cos(a), .2, 3.1*math.sin(a)) for a in np.linspace(math.pi*.68, math.pi*2.32, 24)], circ(.28, 6), None, GOLDEN, rad=[.3+math.sin(math.pi*i/23) for i in range(24)])
             for u, w in ((-3.9, -1.9), (3.9, -1.9), (0, -4.2)):
                 with at(tr(u, .1, w)): star(.75, .3, GOLDEN)
-    if not seat:
+    with at(tr(0, 7.6 if seat else 0, 1.5 if seat else 0)):  # seated: forward, under the hem
         for s in (-1, 1):  # shoes: brown leather, the toes turned up a little
             x = s*2.7
             def shoe(X):

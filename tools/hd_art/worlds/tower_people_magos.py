@@ -1,7 +1,7 @@
 # The master: an old archmage seated, a long white beard, a midnight-blue robe sown with gold stars, a tall hat, a staff whose
 # crystal holds a teal light. He wears his own colours (no livery, no rank). Seat at z 12, back at v -7.
 from tower_people_parts import *
-from tower_people_scribe import hat
+from tower_people_scribe import hat, lap
 
 ROBE, MANTLE, GOLD_, WHITE = '#2c4a96', '#1e3068', '#d8a83a', '#e6e4dc'
 
@@ -31,14 +31,17 @@ def locks_behind(z):  # long white hair over the collar
         s, c = math.sin(a), math.cos(a); w = .4*math.sin(i*1.7)
         lock([(3.1*s, 3.1*c-.8, z+4), (3.7*s+w, 3.9*c-1.0, z+1), (3.6*s-w, 4.5*c-1.0, z-2.5), (3.9*s+w, 4.7*c-1.0, z-5)], .6, WHITE)
 
+MLAP = ((0, 18.2, 9.3, 7.6), (-1.0, 17.0, 9.6, 6.6), (-3.8, 15.8, 9.7, 3.5), (-7.0, 15.6, 9.5, 3.2), (-10.0, 15.4, 9.3, 3.2), (-12.0, 14.3, 9.2, 3.2),
+        (-12.7, 12.0, 9.0, 2.9), (-12.7, 8.5, 9.2, 2.7), (-12.8, 5.6, 9.7, 3.0), (-12.9, 4.2, 10.0, 3.2), (-13.0, 3.1, 10.3, 3.4), (-13.1, 2.2, 10.6, 3.6), (-13.2, 1.3, 10.9, 3.8))
+
 def magos():
     sh, bz = 33., 18.
     with at(tr(0, -.5, 0)):
-        o = tailor(((-10.6, -10.6, 21.4), (13.2, -7.4, 27)), sh, 1.3, True, bz, 1.2, cape=10, gap=26); p, V = o['skirt'], o['skirtV']; hem = o['hem']; trunk = o['trunk']
-        sk, U = thin(p, V, [0, 4, 9, 14, 19, 24, 29, 33, 34, 36, 37, 39], list(range(0, p.m, 3))); n = sk.n-1
+        o = tailor(((-10.6, -10.6, 21.4), (13.2, -7.4, 27)), sh, 1.3, True, bz, 1.2, cape=10, gap=26); lap(o, MLAP); p, V = o['skirt'], o['skirtV']; hem = o['hem']; trunk = o['trunk']
+        sk, U = p, V; n = sk.n-1
         C.sew(sk, U, col=ROBE, part=hem, shade=shaded(.35), inside=4, thick=.4)
         C.sew(sk, U, col=GOLD_, part=hem, rows=(n-2, n), proud=.14, thick=.4, inside=False); C.sew(sk, U, col=GOLD_, part=hem, rows=(n-4, n-3), proud=.16, thick=.25, inside=False)
-        for i, c, r in ((4, 3, .9), (4, -4, .8), (6, 9, 1.0), (6, -9, 1.1), (5, 0, .7), (3, 14, .8), (3, -15, .9), (6, 21, 1.0), (6, -22, .9)):
+        for i, c, r in ((3, 2, .9), (3, -3, .8), (6, 7, 1.0), (6, -7, 1.1), (7, 0, .7), (3, 10, .8), (3, -11, .9), (8, 5, 1.0), (8, -6, .9)):
             M.append(M[-1] @ onto(U, sk, i, c % sk.m, .2)); star(r, .3); M.pop()
         sdf('cloth', lambda X: smax(trunk(X)-.14*np.sin(9*np.arctan2(X[0], -X[1]))*np.exp(-((X[2]-bz-2)/2)**2), np.maximum(bz-1-X[2], X[2]-sh-1.6), .3), (-13, -9, bz-1.2), (13, 9, sh+2.2), .45, ROBE, ratio=.13)
         for s, q, W_, S, E, Wr, d in o['arms']:
@@ -70,5 +73,5 @@ def magos():
                 a = i*math.pi/2+.5; c, s = math.cos(a), math.sin(a); tube('metal', [(X+.6*c, Y+.6*s, 48.6), (X+2.4*c, Y+2.4*s, 51), (X+2.2*c, Y+2.2*s, 54), (X+.9*c, Y+.9*s, 55.6)], .3, 5, GOLD_, 3)
             with ext(e=.45): lathe('smooth', [(.02, -3.2), (1.75, -.6), (1.45, 1.6), (.02, 4.2)], 6, (X, Y, 53.2), '#35d8c4', jit=0)
     for s in (-1, 1):  # slippers, their points curled
-        x = s*4.0; a = (x, -7.6, 1.5); b = (x+s*.6, -12.6, 1.4); e = (x+s*.9, -14, 3.2)
-        sdf('leather', lambda X: smax(smin(cap(X, a, b, 1.9, 1.3), cap(X, b, e, 1.1, .25), .5), .05-X[2], .15), (x-3, -15.5, -.1), (x+3.5, -5, 5), .35, '#8a6418', ratio=.16)
+        x = s*4.0; a = (x, -12.6, 1.5); b = (x+s*.6, -17.4, 1.4); e = (x+s*.9, -18.6, 3.0)
+        sdf('leather', lambda X: smax(smin(cap(X, a, b, 1.9, 1.3), cap(X, b, e, 1.1, .25), .5), .05-X[2], .15), (x-3, -20, -.1), (x+3.5, -10, 5), .35, '#8a6418', ratio=.16)
