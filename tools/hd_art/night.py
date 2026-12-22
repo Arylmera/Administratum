@@ -47,6 +47,10 @@ def rune(k):  # strokes of no tongue
     S = ((-.9, -.5, -1.1, 1.1), (-.5, .9, .65, 1.1), (-.5, .7, -.2, .2), (-.5, .9, -1.1, -.65), (.5, .9, -1.1, .1), (.5, .9, -.1, 1.1))  # a stem and two of these
     for i in (0, 1+(k*3+2) % 5):
         x0, x1, z0, z1 = S[i]; face('smooth', x0, x1, .35, z0, z1, WARD)
+def blades(u, z, r, v0, v1, e, t=.7):  # the vigil's hexagram: two tall triangles interlaced, a blade up, a blade down
+    for j, s in enumerate((1, -1)):
+        P = [(0, .7), (.33, -.21), (-.33, -.21), (0, .7)]
+        with ext(e=e): ring('smooth', [(u+a*r, z+s*b*r) for a, b in P], [(u+a*r*t, z+s*(.06+(b-.06)*t)*r) for a, b in P], v0, v1+j*.3, WARD)
 def ward(u, z, v, r=15):  # the hexagrammic ward: two hoops, twelve spokes and their runes, two triangles crossed
     cyl('metal', (u, v-2.6, z), r, 5, 20, .4, DEEP, 'v')
     hoop(u, z, r*.85, r*1.05, v-.6, v+2, n=20); hoop(u, z, r*.6, r*.67, v-.5, v+1.4, SILVER, 16)
@@ -54,13 +58,9 @@ def ward(u, z, v, r=15):  # the hexagrammic ward: two hoops, twelve spokes and t
         a = math.pi*(j+.5)/6
         with at(tr(u, v+.2, z), rot('y', -a)): face('metal', r*.65, r*.87, 1.1, -.4, .4, SILVER)
         with ext(e=.16), at(tr(u+r*.76*math.cos(a-math.pi/12), v+.3, z+r*.76*math.sin(a-math.pi/12))): rune(j)
-    for j, s in enumerate((0, math.pi)):  # two triangles crossed, their points east and west
-        T = lambda q: [(u+q*math.cos(s+i*2*math.pi/3), z+q*math.sin(s+i*2*math.pi/3)) for i in range(4)]
-        with ext(e=.11): ring('smooth', T(r*.62), T(r*.5), v-.4, v+1+j*.3, WARD)
-    for j in range(6):
-        a = math.pi*j/3
-        with ext(e=.2), at(tr(u+r*.57*math.cos(a), v+1.7, z+r*.57*math.sin(a)), rot('y', math.pi/4)): face('smooth', -.8, .8, 0, -.8, .8, WARD)
-    with ext(e=.13): quad('smooth', [(u, v+1.8, z-r*.58), (u+.8, v+1.8, z), (u, v+1.8, z+r*.58), (u-.8, v+1.8, z)], col=WARD)  # the blade through it
+    blades(u, z, r, v-.4, v+1, .11, .68)
+    for a, b in ((0, .7), (.33, .21), (.33, -.21), (0, -.7), (-.33, -.21), (-.33, .21)):  # a node at every point
+        with ext(e=.2), at(tr(u+a*r, v+1.7, z+b*r), rot('y', math.pi/4)): face('smooth', -.7, .7, 0, -.7, .7, WARD)
     lathe('metal', [(r*.2, 0), (r*.2, 1), (r*.14, 1.8)], 7, (u, v+.4, z), SILVER, 'v')
     with ext(e=.22): lathe('smooth', [(r*.12, 0), (r*.09, .9), (.1, 1.4)], 6, (u, v+2.1, z), WARD, 'v')
     for j in range(6):
@@ -140,9 +140,7 @@ def engine_far():  # the same from across the hall: its masses, its glasses, its
         u = 82+s*40; box('stone', u-2.9, u+2.9, 1, 16, 29.4, 66, STONE, 0); lathe('metal', [(3, 0), (.3, 13)], 4, (u, 12.6, 66), SILVER)
     for i, u in enumerate((22, 62, 102, 142)): pane(u, 20, 35, 47, 11.4, i, 2); ring('metal', arch(27, 33, 47, 2, u), arch(20, 35, 47, 2, u), 10.2, 13, SILVER); box('metal', u-13.5, u+13.5, 10.3, 13.4, 32.6, 35.1, SILVER, 0)
     cyl('metal', (82, 11.6, 71), 15, 5, 16, 0, DEEP, 'v'); hoop(82, 71, 12.7, 15.7, 13.6, 16.2, SILVER, 16); hoop(82, 71, 9, 10.2, 13.8, 15.4, SILVER, 12)
-    for j, s in enumerate((0, math.pi)):
-        T = lambda q: [(82+q*math.cos(s+i*2*math.pi/3), 71+q*math.sin(s+i*2*math.pi/3)) for i in range(4)]
-        with ext(e=.14): ring('smooth', T(9.6), T(6.4), 13.8, 15+j*.3, WARD)
+    blades(82, 71, 15, 13.8, 15, .14, .62)
     with ext(e=.2): cyl('smooth', (82, 15.4, 71), 2.6, 2, 8, 0, WARD, 'v')
     for a in (.92, -.92):
         with at(tr(82, 14.6+a*.6, 91), rot('y', a)): box('metal', -.8, .8, -.8, .8, -7.6, 3, SILVER); box('metal', -3.4, 3.4, -1.4, 1.4, 2.8, 6.8, SILVER, 0)
@@ -151,5 +149,132 @@ def engine_far():  # the same from across the hall: its masses, its glasses, its
         box('smooth', u-.7, u+.7, 16.1, 17.5, 29.4, 31+h, BONE)
         with ext(e=1): box('smooth', u-.6, u+.6, 16.2, 17.4, 31+h, 34+h, '#ffc06a')
 
-MODELS = {'COGITATOR night': (engine, (5800, 1800), (0, 164, 0, 24, 0, 98))}  # build.py's
-FAR = {'COGITATOR night': engine_far}
+def sigil(u, z, v, r):  # the ward, small
+    prism('metal', circle(u, z, r, 10)[:-1], v-1, v, 0, DEEP); hoop(u, z, r*.82, r*1.08, v-.2, v+.7, n=10)
+    blades(u, z, r*1.12, v-.1, v+.35, .14, .58)
+    with ext(e=.22): lathe('smooth', [(r*.18, 0), (.06, r*.2)], 6, (u, v+.5, z), WARD, 'v')
+
+def console():  # a room's computer: 32 x 10 x 24, a reliquary glass, a warded turret with its pipes beside it
+    box('stone', 0, 32, 0, 9.4, 0, 1.8, ASH, .5)
+    gab = [(3.6, 1.8), (22.4, 1.8), (22.4, 13), (13, 23.2), (3.6, 13)]
+    prism('metal', gab, .4, 6.6, .3, SLATE); mould([(3.8, 2), (3.8, 13), (13, 23), (22.2, 13), (22.2, 2)], .45, 6.8)
+    pane(13, 13, 7, 10, 7.3, 1, 5); lancet(13, 16.2, 13, 7, 10, 6.4, 8.2, SILVER, 5, 1.6)
+    lathe('metal', [(.6, 0), (.8, .5), (.08, 1.4)], 5, (13, 7.2, 23), SILVER)
+    box('metal', 3.4, 22.6, 6.4, 9.6, 3.4, 4.4, SILVER)  # the ledge of keys
+    for i in range(9):
+        for j in range(2): quad('smooth', [(4.6+i*1.9, 8.2-j*1.4+.9, 4.5), (6+i*1.9, 8.2-j*1.4+.9, 4.5), (6+i*1.9, 8.2-j*1.4, 4.5), (4.6+i*1.9, 8.2-j*1.4, 4.5)], col=BONE if (i*3+j) % 5 else '#7c74b0')
+    box('metal', 23.4, 31.4, .4, 7.4, 1.8, 17, SLATE, .5); box('metal', 22.9, 31.9, .3, 8.2, 16.6, 17.8, SILVER)
+    sigil(27.4, 12.4, 7.9, 3.4)
+    for x, h in ((25, 21.4), (27.4, 23.8), (29.8, 20.2)): pipe(x, 4.4, 17.8, h, 1.05, 4)
+    wax(27.4, 7.5, 7.8, 3.6, .7)
+    pipe(1.8, 3, 1.8, 17, 1.1, 4)
+    candle_(1.9, 7.2, 1.8, 6)
+
+def samovar():  # the vigil's urn, 32 x 16 x 36: a silver samovar over its coals, warding bands, its cups
+    box('stone', 0, 32, 0, 15, 0, 1.8, ASH, .5)
+    c = (10, 8)
+    lathe('metal', [(6.6, 0), (5.9, 1.2), (5.9, 7), (6.8, 8.2), (3.6, 9.4)], 6, (*c, 1.8), SLATE)  # the firebox
+    with ext(e=.3): add('smooth', [(u, -14.3, z) for u, z in arch(5.6, 3.2, 5.4, 4, 10)[::-1]], [tuple(range(13))], [(.1, .1)]*13, FIRE, 0)
+    lancet(10, 7.8, 5.6, 3.2, 5.4, 13.6, 14.8, SILVER, 3, .9)
+    for x in (-1.2, 1.2): face('metal', 10+x-.25, 10+x+.25, 14.9, 3.2, 9, DEEP)
+    lathe('metal', [(3.4, 0), (3, .9), (5.6, 3), (6.6, 6.8), (6.3, 10.6), (4.6, 14), (4.9, 15), (2, 18), (.9, 19.2), (1.7, 21.2), (.15, 23.4)], 7, (*c, 11), SILVER)
+    lathe('metal', [(6.35, 0), (6.8, .45), (6.35, .9)], 7, (*c, 15.2), '#9aa4c0')
+    with ext(e=.18): lathe('smooth', [(6.55, 0), (6.8, .35), (6.55, .7)], 7, (*c, 18.6), WARD)
+    tube('metal', [(10, 13.6, 14.4), (10, 15.3, 14.2), (10, 15.4, 12.4)], .5, 4, SILVER, smooth=False); face('metal', 9, 11, 15.3, 14.9, 15.5, SILVER)
+    for s in (-1, 1): tube('metal', [(10+s*5.6, 8, 23), (10+s*8.6, 8, 22), (10+s*8.4, 8, 18), (10+s*6.4, 8, 17)], .5, 4, SILVER, smooth=False)
+    back = [(18.6, 1.8), (31.4, 1.8), (31.4, 24), (25, 33), (18.6, 24)]
+    prism('metal', back, 0, 2, .3, SLATE); mould([(18.8, 2), (18.8, 24), (25, 32.8), (31.2, 24), (31.2, 2)], .5, 2.2)
+    lathe('metal', [(.6, 0), (.9, .7), (.08, 2)], 5, (25, 1.6, 33), SILVER)
+    sigil(25, 23, 2.7, 3.6); wax(25, 2.4, 19, 6, .9)
+    box('metal', 19, 31.6, 2, 12.6, 9, 10, SILVER)  # the shelf of cups
+    for x in (20.2, 30.4): box('metal', x-.6, x+.6, 2, 9, 1.8, 9, DEEP)
+    for x, v in ((22, 9), (27.8, 7.4)):
+        lathe('metal', [(1.5, 0), (.4, .7), (.45, 2.2), (1.8, 4.6)], 3, (x, v, 10), SILVER)
+    lathe('metal', [(1.8, 0), (2.8, 2.4), (.9, 4.8), (1.2, 6.4)], 4, (25, 9, 1.8), '#9aa4c0')  # the oil's flask
+    candle_(30, 12.4, 1.8, 4.5)
+
+PALE, SHADE, WARP = '#9096b4', '#5c607e', '#b4a0ff'
+def keep(k):  # the fortress-monastery beyond the glass, at a fifth of its size (furniture.py tower); seen from above
+    with at(np.diag([.2, .2, .2, 1.])): keep_(k)
+def lit(x, z, w, h, d):  # a pointed window, pale violet
+    P = [(x-w, z), (x+w, z), (x+w, z+h), (x, z+h+w*1.5), (x-w, z+h)]
+    with ext(e=.24): add('smooth', [(u, -d, y) for u, y in P], [tuple(range(5))], [(.1, .1)]*5, WARP, 0)
+def stone(a, b, z0, z1, col=PALE, u=0, v=0): box('stone', u-a, u+a, v-b, v+b, z0, z1, col)
+def spike(u, v, z, r, h, col=SHADE, seg=3): lathe('stone', [(r, 0), (r*.55, h*.3), (.6, h)], seg, (u, v, z), col)
+def keep_(k):
+    if k == 0:  # the hammer-headed keep
+        stone(60, 60, 0, 150, SHADE); stone(44, 44, 150, 720); stone(52, 52, 720, 760, SHADE); stone(32, 32, 760, 900)
+        for q in (-1, 1):
+            for s in (-1, 1): stone(9, 9, 150, 600, SHADE, s*46, q*46); spike(s*46, q*46, 600, 12, 90)
+        for side in range(4):
+            with at(rot('z', side*math.pi/2)):
+                for x in (-22, 0, 22):
+                    for h in (240, 400, 560):
+                        if R.random() < .55: lit(x, h+R.randrange(3)*20, 4.5, 24, 45)
+        stone(92, 34, 900, 1040)  # the hammer's head
+        for s in (-1, 1):
+            stone(9, 41, 890, 1050, SHADE, s*98); stone(7, 37, 896, 1044, SHADE, s*52)
+            stone(16, 26, 870, 900, SHADE, s*46)
+        for side in (0, 1):
+            with at(rot('z', side*math.pi)):
+                hoop(0, 970, 30, 40, 33, 39, PALE, 12, 'stone')
+                with ext(e=.18): hoop(0, 970, 12, 18, 33.5, 37, WARP, 8, 'smooth')
+                for x in (-76, -68, 68, 76): lit(x, 945, 2.6, 34, 34.8)
+        for x in (-78, -56, -20, 20, 56, 78): stone(7, 34, 1040, 1058, SHADE, x)
+        stone(20, 20, 1040, 1076, SHADE); spike(0, 0, 1076, 20, 114, PALE)
+    elif k == 1:  # the bell tower and its buttresses
+        stone(52, 52, 0, 110, SHADE); stone(34, 34, 110, 730)
+        for q in (-1, 1):
+            for s in (-1, 1):
+                for a, z0, z1 in ((13, 110, 320), (10, 320, 520), (7, 520, 690)): stone(a, a, z0, z1, SHADE, s*(30+a*1.1), q*(30+a*1.1))
+                spike(s*37.7, q*37.7, 690, 9, 90); stone(9, 9, 750, 910, PALE, s*31, q*31); spike(s*31, q*31, 930, 10, 100)
+        stone(44, 44, 730, 750, SHADE); stone(44, 44, 910, 930, SHADE)
+        for side in range(4):
+            with at(rot('z', side*math.pi/2)):
+                ring('stone', arch(50, 750, 836, 2), arch(34, 750, 836, 2), 28, 36, SHADE)
+                for h in (200, 330, 460, 590):
+                    if R.random() < .6: lit(R.choice((-12, 0, 12)), h, 4.5, 26, 35)
+        lathe('stone', [(20, 0), (14, 34), (5, 76)], 4, (0, 0, 790), '#c2c8dc'); stone(34, 4, 866, 878, SHADE)
+        with ext(e=.2): cyl('smooth', (0, 0, 756), 16, 6, 6, 0, WARP)
+        with at(rot('z', math.pi/4)): spike(0, 0, 930, 46, 230, PALE)
+        spike(0, 0, 1140, 4, 50, SHADE)
+    else:  # the needle and its ward rings
+        lathe('stone', [(50, 0), (34, 130), (26, 150), (17, 690), (24, 716), (12, 740), (4, 1080), (.8, 1190)], 5, (0, 0, 0), PALE)
+        for z, r, e in ((560, 52, 0), (850, 42, .18), (1000, 28, 0)):
+            with ext(e=e): sweep('stone' if not e else 'smooth', [(r*math.cos(2*math.pi*i/10), r*math.sin(2*math.pi*i/10), z) for i in range(10)], [(-4, -5), (5, 0), (-4, 5)], (0, 0, 1), WARP if e else SHADE, closed=True)
+            stone(r-2, 2.5, z-3, z+2, SHADE); stone(2.5, r-2, z-4, z+1, SHADE)
+        for side in range(4):
+            with at(rot('z', side*math.pi/2)): lit(0, 240+side*90, 3.5, 30, 24)
+
+def candle_far(u, v, z, h):
+    box('smooth', u-.6, u+.6, v-.6, v+.6, z, z+h, BONE)
+    with ext(e=1): box('smooth', u-.55, u+.55, v-.55, v+.55, z+h, z+h+2.6, '#ffc06a')
+
+def console_far():
+    box('stone', 0, 32, 0, 9.4, 0, 1.8, ASH)
+    prism('metal', [(3.6, 1.8), (22.4, 1.8), (22.4, 13), (13, 23.2), (3.6, 13)], .4, 6.6, 0, SLATE)
+    pane(13, 13, 7, 10, 7.3, 1, 2); ring('metal', arch(16.2, 5.6, 10, 2, 13), arch(13, 7, 10, 2, 13), 6.4, 8.2, SILVER)
+    box('metal', 3.4, 22.6, 6.4, 9.6, 3.4, 4.4, SILVER)
+    box('metal', 23.4, 31.4, .4, 7.4, 1.8, 17, SLATE); box('metal', 22.9, 31.9, .3, 8.2, 16.6, 17.8, SILVER)
+    prism('metal', circle(27.4, 12.4, 3.6, 8)[:-1], 7.4, 8.2, 0, SILVER)
+    with ext(e=.14): quad('smooth', [(27.4, 8.5, 9.6), (29.2, 8.5, 12.4), (27.4, 8.5, 15.2), (25.6, 8.5, 12.4)], col=WARD)
+    for x, h in ((25, 21.4), (27.4, 23.8), (29.8, 20.2)): box('metal', x-1, x+1, 3.4, 5.4, 17.8, h, SILVER)
+    candle_far(1.9, 7.2, 1.8, 6)
+
+def samovar_far():
+    box('stone', 0, 32, 0, 15, 0, 1.8, ASH)
+    lathe('metal', [(6.6, 0), (6.2, 9.4)], 5, (10, 8, 1.8), SLATE)
+    with ext(e=.2): quad('smooth', [(7.4, 14.6, 3.2), (12.6, 14.6, 3.2), (12.6, 14.6, 8.4), (7.4, 14.6, 8.4)], col=FIRE)
+    lathe('metal', [(3.4, 0), (6.7, 6.8), (4.6, 14), (1, 19), (.2, 23.4)], 5, (10, 8, 11), SILVER)
+    with ext(e=.18): box('smooth', 3.6, 16.4, 13.4, 14.4, 18.6, 19.4, WARD)
+    prism('metal', [(18.6, 1.8), (31.4, 1.8), (31.4, 24), (25, 33), (18.6, 24)], 0, 2, 0, SLATE)
+    box('metal', 19, 31.6, 2, 12.6, 9, 10, SILVER)
+    for x, v in ((22, 9), (27.8, 7.4)): box('metal', x-1.4, x+1.4, v-1.4, v+1.4, 10, 14.6, SILVER)
+    with ext(e=.14): quad('smooth', [(25, 2.3, 20), (26.8, 2.3, 23), (25, 2.3, 26), (23.2, 2.3, 23)], col=WARD)
+    candle_far(30, 12.4, 1.8, 4.5)
+
+MODELS = {  # build.py's
+    'COGITATOR night': (engine, (5800, 1800), (0, 164, 0, 24, 0, 98)), 'roomcog night': (console, (1000, 250), (0, 32, 0, 10, 0, 24)), 'RECAFF night': (samovar, (1000, 250), (0, 32, 0, 16, 0, 36)),
+    'TOWER_0 night': (lambda: keep(0), (900,), None), 'TOWER_1 night': (lambda: keep(1), (900,), None), 'TOWER_2 night': (lambda: keep(2), (500,), None),
+}
+FAR = {'COGITATOR night': engine_far, 'roomcog night': console_far, 'RECAFF night': samovar_far}
