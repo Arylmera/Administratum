@@ -90,11 +90,16 @@ export const ROOM_CX = 13, ROOM_LAMP_X = 25.5, ROOM_LAMP_STEP = 16;
 export const ROOM_NAME_BAND = 12;
 // The 3D name plaque's rect in its cell [x, y, w, h] (hall3d.js: VT323 6 px with 1 px letter spacing, 4 px a char, 4 px
 // padding each side, 9 px high; in the cell's bottom corner on the Sanctum side, ROOM_NAME_IN = 3 in from both edges:
-// the right one west of it, the left one (`left`) east of it)
-export const roomNameRect = (name, zx, zy, zw, zh, left = false) => { const w = 4 * [...name].length + 8; return [left ? zx + 3 : zx + zw - w - 3, zy + zh - 12, w, 9]; };
+// side 'R', a room east of it: the left one; 'L', west of it: the right one, moved in past the computer strip, where the
+// computer of the room below would hide it (ROOM_NAME_PAST; less when the name is long). No side: the right one)
+export const ROOM_NAME_PAST = 17;
+export const roomNameX = (zx, zw, w, side) => (side === 'R' ? zx + 3 : zx + Math.max(3, zw - w - (side === 'L' ? 3 + ROOM_NAME_PAST : 3)));
+export const roomNameRect = (name, zx, zy, zw, zh, side) => { const w = 4 * [...name].length + 8; return [roomNameX(zx, zw, w, side), zy + zh - 12, w, 9]; };
 // How far up its cell a room's block stands when the name lies under it (`nameLow`, the 3D views): the band the flat
 // views keep over the first desks for the name (scene.js ZONE_RUG_TOP) goes under the last ones instead
 export const NAME_LOW = 10;
+// and how much further from the name above it that room's computer stands then (its queue with it)
+export const COMPUTER_LOW = 6;
 export const HORS_COLOR = '#8a8f98'; // Hors zones: the departments in no rule
 export const MIN_H = WALL + 18 + 4 * SLOT_H + 30;
 function mirrorHall(bays, size) {
@@ -325,7 +330,7 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
       const clear = (c, key, top, bottom) => { // c: cellOf(key, 0)
         const n = roomName(key);
         if (!n) return true;
-        const [nx, ny, nw, nh] = roomNameRect(n, S.x0 + 2, top, S.x1 - S.x0 - 4, bottom - top, nameLow && side === 'R');
+        const [nx, ny, nw, nh] = roomNameRect(n, S.x0 + 2, top, S.x1 - S.x0 - 4, bottom - top, nameLow ? side : undefined);
         return c.at.every(([, gm, bx, by]) => bx >= nx + nw || bx + gm.w <= nx || by + top >= ny + nh || by + top + gm.h <= ny);
       };
       // its rows: its blocks', one more while a block would cover its name (the cell R - 6 a row)
@@ -350,8 +355,8 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
         // its spots: the first at the computer, the others its queue down the strip below it, 14 px apart, down to the
         // band its name lies in (3D: hall3d.js roomNameAt, ROOM_NAME_BAND), three at least (a one-row cell, R - 6 high), so
         // its shells stand in line, not on one another (actors.js)
-        const room = zone.y + zone.h - ROOM_NAME_BAND - (y + 15);
-        computers.set(q.key, Array.from({ length: Math.max(3, Math.floor(room / 14) + 1) }, (_, k) => ({ x: cx, y: y + 15 + 14 * k })));
+        const c0 = y + 15 + (nameLow ? COMPUTER_LOW : 0), room = zone.y + zone.h - ROOM_NAME_BAND - c0;
+        computers.set(q.key, Array.from({ length: Math.max(3, Math.floor(room / 14) + 1) }, (_, k) => ({ x: cx, y: c0 + 14 * k })));
         const placed = [];
         if (!fits) full = true;
         for (const [d, gm, bx, by] of cellOf(q.key, y).at) {

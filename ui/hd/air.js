@@ -34,9 +34,12 @@ export function makeAir(scene, shared, glassMap) {
     float inside(vec2 q, float soft) { vec2 s = pane.yw - pane.xz, p = q * s; float w = s.x, r = min(min(p.x, w - p.x), min(p.y, s.y - p.y)), up = p.y - (s.y - w * .866);
       if (shape > 1.5) r = w * .5 - length(p - s * .5); else if (shape > .5 && up > 0.) r = w - max(length(vec2(p.x, up)), length(vec2(w - p.x, up))); return smoothstep(0., soft * w, r); }
     vec3 stained(vec2 q, float blur) { return kind > .5 ? top * .3 : textureLod(t, q, blur).rgb; }`;
-  const patchM = new THREE.ShaderMaterial({ uniforms: { ...lightU, power: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    vertexShader: 'varying vec2 q; void main() { q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `${THROUGH} uniform float power; varying vec2 q; void main() { vec3 c = stained(q, 1.5 + 1.5 * q.y); gl_FragColor = vec4(c * inside(q, .08 + .12 * q.y) * (1. - .35 * q.y) * power, 1.); }` });
+  const NAMES = 32, plates = Array.from({ length: NAMES }, () => new THREE.Vector4()); // the names on the floor (u0, v0, u1, v1): the picture fades over them
+  const patchM = new THREE.ShaderMaterial({ uniforms: { ...lightU, power: { value: 1 }, names: { value: plates }, named: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 q, at; void main() { q = uv; at = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `${THROUGH} uniform float power; uniform vec4 names[${NAMES}]; uniform int named; varying vec2 q, at; void main() { vec3 c = stained(q, 1.5 + 1.5 * q.y); float over = 0.;
+      for (int i = 0; i < ${NAMES}; i++) { if (i >= named) break; vec2 d = max(names[i].xy - at, at - names[i].zw); over = max(over, 1. - smoothstep(0., 5., max(d.x, d.y))); }
+      gl_FragColor = vec4(c * (1. - .88 * over) * inside(q, .08 + .12 * q.y) * (1. - .35 * q.y) * power, 1.); }` });
   // the air it lights: a body from the glass to its picture on the floor, each point in the colour of the glass the sun crossed to
   // reach it, summed along the eye's ray (STEPS points, a little jittered). floor: the hall's floor in the window's axes
   const beamM = new THREE.ShaderMaterial({ uniforms: { ...lightU, ink: { value: new THREE.Vector3() }, time: { value: 0 }, floor_: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -110,5 +113,6 @@ export function makeAir(scene, shared, glassMap) {
     let n = 0; if (day > 0) for (const w of list) if (inSight(w.wall)) shafts.setMatrixAt(n++, stand(w));
     shafts.count = n; shafts.visible = n > 0 && shade > 0; shafts.instanceMatrix.needsUpdate = true; beamM.uniforms.ink.value.set(...warmth).multiplyScalar(day * shade * BEAM); beamM.uniforms.time.value = t;
   }
-  return { room, ground, windows, glow, stain, warm, shades, runs, sparks, beams };
+  const names = list => { const n = patchM.uniforms.named.value = Math.min(NAMES, list.length); for (let i = 0; i < n; i++) plates[i].set(...list[i]); };
+  return { room, names, ground, windows, glow, stain, warm, shades, runs, sparks, beams };
 }

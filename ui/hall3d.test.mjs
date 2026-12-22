@@ -314,14 +314,16 @@ setHallPlan('open');
 // ---- a room's name (rooms plan, 3D): in its cell's bottom corner on the Sanctum side, inside the cell, where layout.js keeps it ----
 {
   const Z = [100, 80, 120, 60], [w, h] = [40, 9];
-  const [ex, ey] = H3.roomNameAt(Z, w, h);
-  assert.deepEqual([ex + w, ey + h], [100 + 120 - H3.ROOM_NAME_IN, 80 + 60 - H3.ROOM_NAME_IN], 'west of the Sanctum: in the bottom right corner');
-  const [lx, ly] = H3.roomNameAt([...Z, true], w, h);
+  const { roomNameRect, ROOM_NAME_PAST } = await import('./layout.js');
+  const [ex, ey] = H3.roomNameAt([...Z, 'L'], w, h);
+  assert.deepEqual([ex + w, ey + h], [100 + 120 - H3.ROOM_NAME_IN - ROOM_NAME_PAST, 80 + 60 - H3.ROOM_NAME_IN], 'west of the Sanctum: in the bottom right corner, past the computers');
+  assert.equal(H3.roomNameAt([...Z, 'L'], 110, h)[0], 103, 'a long name never leaves its cell');
+  const [lx, ly] = H3.roomNameAt([...Z, 'R'], w, h);
   assert.deepEqual([lx, ly + h], [100 + H3.ROOM_NAME_IN, 80 + 60 - H3.ROOM_NAME_IN], 'east of it: in the bottom left corner');
   // the layout's rect of it (layout.js roomNameRect, the blocks kept clear of it) is the drawn plaque at full size
-  const { roomNameRect } = await import('./layout.js'), name = 'ADMINISTRATUM', nw = 4 * name.length + 8;
-  assert.deepEqual(roomNameRect(name, ...Z), [...H3.roomNameAt(Z, nw, 9), nw, 9], 'the layout keeps the drawn plaque clear');
-  assert.deepEqual(roomNameRect(name, ...Z, true), [...H3.roomNameAt([...Z, true], nw, 9), nw, 9], 'and east of the Sanctum');
+  const name = 'ADMINISTRATUM', nw = 4 * name.length + 8;
+  assert.deepEqual(roomNameRect(name, ...Z, 'L'), [...H3.roomNameAt([...Z, 'L'], nw, 9), nw, 9], 'the layout keeps the drawn plaque clear');
+  assert.deepEqual(roomNameRect(name, ...Z, 'R'), [...H3.roomNameAt([...Z, 'R'], nw, 9), nw, 9], 'and east of the Sanctum');
   // the tallest name plaque (6 px type + 3, hall3d.js floorDecal) and its margin within the band the room's queue keeps clear
   const { ROOM_NAME_BAND } = await import('./layout.js');
   assert.ok(H3.ROOM_NAME_IN + 6 + 3 <= ROOM_NAME_BAND, 'the room name inside the band its computer queue stops over');

@@ -79,6 +79,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld }
       const u = i ? shared.uGlow : shared.uPaint; u.value?.dispose(); const t = new THREE.CanvasTexture(c);
       Object.assign(t, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }); u.value = t;
     });
+    air.names(room.names);
   }
 
   let envs = []; const mirrors = () => { envs.forEach(t => t.dispose()); envs = makeMirrors(renderer, look.light); };

@@ -23,6 +23,7 @@ for (const S of [{}, { kind: 'sky', shape: 'rect', w: 26, y0: 8, y1: 88 }, { kin
     for (const q of feet) assert.ok(q[0] > 0 && q[0] < W && q[2] > 0 && q[2] < D, `${tag} ${w.wall}: it falls into the hall`);
     for (const q of top) near([q[1]], [16 + y0 * 0.92], `${tag} ${w.wall}: from the glass's foot`);
   });
+  air.names([[1, 2, 3, 4], [5, 6, 7, 8]]); { const u = floor.material.uniforms; assert.equal(u.named.value, 2); near(u.names.value[1].toArray(), [5, 6, 7, 8], 'the names the light spares'); air.names(Array(99).fill([0, 0, 1, 1])); assert.equal(u.named.value, u.names.value.length, 'no more than it holds'); air.names([]); assert.equal(u.named.value, 0); }
   near([p.getZ(2) - p.getZ(3)], [(y1 - y0) * SLOPE], `${tag}: the picture as long as the sun is low`);
   air.beams(glass, 1, 0, w => w === 'west'); assert.equal(shafts.count, 1, `${tag}: a wall out of sight throws none`);
   air.beams(glass, 0, 0, () => true); assert.ok(!shafts.visible, `${tag}: none by night`);
