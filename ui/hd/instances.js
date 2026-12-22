@@ -38,7 +38,7 @@ export function makeInstances(scene, art, { stone, figM, boxD, figD }) {
     e.set([c * s, 0, -z * s, 0, 0, s * (o.sy ?? 1), 0, 0, z * s, 0, c * s, 0, o.u, o.y ?? 0, o.v, 1], 16 * i);
     if (!name.startsWith('TOWER') && (!b.fig || name === 'MAGOS')) for (const x of [b.id, o.u * 8, (o.y ?? 0) * 8, o.v * 8, r * 99]) shades = Math.imul(shades, 31) + (x | 0) | 0; // what casts, where it stands
     b.a.fx.setXYZW(i, o.on ?? 1, o.seed ?? rnd(o.u + 3.7 * o.v), o.storm ?? (name === 'BRAZIER' ? fire : 0), o.level ?? 1);
-    if (b.fig) { b.a.tint.setXYZW(i, ...(o.tint ?? [0, 0, 0, 0])); b.a.A.setXYZW(i, ...(o.A ?? [0, 0, 0, 0])); b.a.B.setXYZW(i, ...(o.B ?? [0, 0, 0]), arm[name] ?? SHOULDER[name]); }
+    if (b.fig) { b.a.tint.setXYZW(i, ...(o.tint ?? [0, 0, 0, 0])); b.a.A.setXYZW(i, ...(o.A ?? [0, 0, 0, 0])); b.a.B.setXYZW(i, ...(o.B ?? [0, 0, 0]), m.arm ?? arm[name] ?? SHOULDER[name]); }
     return true;
   }
   function send(cast) { // cast: the figures cast shadows. -> whether something that casts one moved (their map is drawn again)

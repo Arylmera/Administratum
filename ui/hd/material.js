@@ -2,6 +2,7 @@
 // a kind is one draw call. Three's physical shading, plus: the layers, the models' baked shade, the candles' light read
 // from a map seen from above (light.js), screens drawn by the shader, flames that flicker, figures posed by their part.
 import * as THREE from './three.js';
+import { STONE } from './stone.js';
 import { OUT, GAUGE, MATTER } from './anime.js';
 
 export const makeShared = art => ({
@@ -110,11 +111,11 @@ vec3 stormAt(vec3 p, vec3 eye, vec3 ink, float facing) {
 // a forge's walls and floor: plates, their joints sunk, a rivet at each corner. q: the slab's own uv (n plates a tile)
 const PLATES = `
 float plateK = 0.;
-if (uPlate > .5 && vLay > 7.5) {
+if (uPlate > .5 && vLay > 7.5 && !(uDrawn > .5 && vLay > 8.5)) { // a drawn floor is stone.js's
   vec2 q = vTx * (vLay > 8.5 ? 3. : 2.), w = fwidth(q), dx = dFdx(vTx) * 1.7, dy = dFdy(vTx) * 1.7; q.x += .5 * mod(floor(q.y), 2.); vec2 id = floor(q), f = fract(q) - .5, e = abs(f); float far = clamp(1.4 - max(w.x, w.y) * 8., 0., 1.);
   vec2 edge = smoothstep(.45, .49, e) * sign(f); vec2 rp = (e - .39) * sign(f); float rd = length(rp), rivet = smoothstep(.034, .026, rd); float tone = .72 + .5 * hs(id + .5);
   vec4 mt = textureGrad(layN, vec3(vTx * 1.7 + id * .37, 2.), dx, dy); vec3 mc = textureGrad(layC, vec3(vTx * 1.7 + id * .37, 2.), dx, dy).rgb; if (uDrawn > .5) mc = textureLod(layC, vec3(.5, .5, 2.), 6.).rgb;
-  float rust = smoothstep(.5, .95, ns(vTx * 9.) * .45 + ns(vTx * 31. + 5.) * .25 + hs(id) * .3 + .25 * smoothstep(.25, .5, max(e.x, e.y))) * uRust; if (uDrawn > .5) { float w = clamp(fwidth(rust), .02, .2); rust = .6 * uRust * smoothstep(.34 - w, .34 + w, rust); } // drawn: one flat patch
+  float rust = smoothstep(.5, .95, ns(vTx * 9.) * .45 + ns(vTx * 31. + 5.) * .25 + hs(id) * .3 + .25 * smoothstep(.25, .5, max(e.x, e.y))) * uRust; if (uDrawn > .5) { float w = clamp(fwidth(rust), .02, .2); rust = .28 * uRust * smoothstep(.34 - w, .34 + w, rust); } // drawn: one flat patch
   diffuseColor.rgb = vAlb.rgb * mc * tone * mix(vec3(1.5, 1.42, 1.36), vec3(1.5, .72, .38), rust * .8) * (1. - .75 * far * max(smoothstep(.472, .492, e.x), smoothstep(.472, .492, e.y)));
   rel.xy = clamp(mix(mt.xy, vec2(.5) + edge * .3 + rivet * rp / .034 * .42, far * max(rivet, max(abs(edge.x), abs(edge.y)))), 0., 1.); rough = mix(.42, .8, rust); plateK = .55 - .4 * rust;
 }`;
@@ -122,7 +123,7 @@ const LIGHT = `{
   vec3 wn = normalize((vec4(normal, 0.) * viewMatrix).xyz); vec2 lq = (vW.xz + wn.xz * 9.) / uHall;
   vec4 lc = texture2D(tLight, lq), ld = texture2D(tDir, lq); float lum = max(ld.w, 1e-4), hh = ld.z / lum, dy = vW.y - hh;
   vec3 d = vec3(ld.xy / lum, clamp(-dy / 26., -1., 1.) + .12).xzy; float len = length(d); d /= max(len, 1e-3);
-  vec3 col = lc.rgb / (1. + dy * dy / 1500.) * step(-1., vW.y); col /= 1. + max(col.r, max(col.g, col.b)) / 9.; // beside a flame: bright, not burnt out
+  vec3 col = lc.rgb / (1. + dy * dy / 1500.) * step(-1., vW.y); if (uDrawn > .5) col *= mix(.16, 1., uNight); /* drawn: the sun outshines a lamp by day */ col /= 1. + max(col.r, max(col.g, col.b)) / 9.; // beside a flame: bright, not burnt out
   IncidentLight cl; cl.color = col; cl.direction = normalize((viewMatrix * vec4(d, 0.)).xyz); cl.visible = true;
   RE_Direct(cl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
   reflectedLight.indirectDiffuse += col * (.2 + .15 * wn.y) * diffuseColor.rgb * (1. - .8 * metalnessFactor) * RECIPROCAL_PI;
@@ -130,13 +131,14 @@ const LIGHT = `{
 `;
 const AO = `reflectedLight.indirectDiffuse *= vAlb.a; reflectedLight.indirectSpecular *= vAlb.a * vAlb.a; reflectedLight.directDiffuse *= mix(1., vAlb.a, .65); reflectedLight.directSpecular *= vAlb.a;`;
 
-function inject(s, shared, { fig, floor, depth }) {
+// drawn: for the 3D Anime view, the figures' flat colours and the stone's washes; sky: what stands for SKY_AT (backdrop.js BEHIND)
+function inject(s, shared, { fig, floor, depth, drawn, sky }) {
   Object.assign(s.uniforms, shared);
   s.vertexShader = (fig ? '#define FIG\n' : '') + s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}${RECOLOUR}`);
   if (depth) { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${fig ? 'vec3 n0 = normal; pose(transformed, n0);' : ''}${MOVE}`); return; }
   s.vertexShader = s.vertexShader
-    .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${fig ? 'vec3 posed = position; pose(posed, objectNormal);' : ''}`)
-    .replace('#include <begin_vertex>', `#include <begin_vertex>\n${fig ? 'transformed = posed;' : ''}${MOVE}
+    .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${fig ? `vec3 posed = position; ${drawn ? 'if (aExt.z > .15 && (aExt.z < .25 || aExt.z > .35) && aPart.x > .9) objectNormal = normalize(vec3(position.x * .13, .12, 1.)); /* a drawn face takes the light as one plane */ ' : ''}pose(posed, objectNormal);` : ''}`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\n${fig ? 'transformed = posed;' : ''}${drawn ? `vUp = ${fig ? 'position.y - iB.w' : '0.'}; vKind = aExt.z; ` : ''}${MOVE}
       vAlb = vec4(aExt.z > .5 ? aCol.rgb * aCol.rgb : recolour(aCol.rgb * aCol.rgb, aLayer, aExt.x), aCol.a);
 #if defined(USE_INSTANCING) && !defined(FIG)
       if (iFx.z > 0. && aExt.x > .01 && aCol.r >= aCol.g && aCol.g >= aCol.b) { vec3 fire = vec3(floor(iFx.z / 65536.), floor(mod(iFx.z / 256., 256.)), mod(iFx.z, 256.)) / 255.; float m = aCol.r * aCol.r, hot = pow(aCol.b / max(aCol.r, .01), 2.); vAlb.rgb = mix(fire * fire, vec3(1.), .7 * hot) * m; } // the world's own fire (look.js brazier), its heart nearer white
@@ -145,10 +147,15 @@ function inject(s, shared, { fig, floor, depth }) {
       ${fig ? 'vAlb.rgb *= dyed(aExt.y); vIn = position; if (aExt.x > .65 && aExt.x < .75) vAlb.rgb = undye(iFx.z);' : ''}`)
     .replace('#include <project_vertex>', `#include <project_vertex>\n${PLACE}`);
   s.fragmentShader = OUT + 'uniform float uDrawn;\n' + (floor ? '#define FLOOR\n' : '') + s.fragmentShader
-    .replace('#include <common>', `#include <common>\n${SKY_AT}${FRAG}`)
+    .replace('#include <common>', `#include <common>\n${sky ?? SKY_AT}${FRAG}`)
     .replace('#include <map_fragment>', `vec4 rel = texture(layN, vec3(vTx, vLay)); float rough = rel.z, wetK = 1.;
       diffuseColor.rgb = vAlb.rgb * texture(layC, vec3(vTx, vLay)).rgb;
       ${MATTER}
+${drawn ? STONE : ''}
+      ${fig && drawn ? `if (uDrawn > .5) { diffuseColor.rgb = vAlb.rgb;
+        if (vKind > .15 && vKind < .25) diffuseColor.rgb *= vUp > 7.5 - .35 * cos(vIn.x * 1.3) && vIn.y > 30. ? vec3(.74, .52, .56) : vec3(1.);
+        else if (vKind > .25 && vKind < .35) { float k = fract(vSeed * 7.31) * 6.; diffuseColor.rgb = k < 1. ? vec3(.055, .05, .075) : k < 2. ? vec3(.20, .085, .035) : k < 3. ? vec3(.62, .40, .13) : k < 4. ? vec3(.55, .56, .62) : k < 5. ? vec3(.33, .06, .04) : vec3(.10, .055, .035); }
+        else if (vKind > .35 && vKind < .45) { float k = fract(vSeed * 5.17) * 4.; vec3 e = k < 1. ? vec3(.05, .42, .55) : k < 2. ? vec3(.60, .26, .05) : k < 3. ? vec3(.10, .45, .20) : vec3(.35, .16, .55); diffuseColor.rgb = e * mix(1.7, .45, smoothstep(5.95, 6.75, vUp)); } }` : ''}
       vec3 glow = vec3(0.);${PLATES}
       #ifdef FLOOR
       vec2 fq = vec2(vW.x / uHall.x, 1. - vW.z / uHall.y); vec4 paint = texture2D(uPaint, fq); vec3 weave = texture(layC, vec3(vW.xz / 40., 3.)).rgb;
@@ -180,12 +187,13 @@ function inject(s, shared, { fig, floor, depth }) {
   // a screen's own switch: its glow byte is 0, so its lit flag comes apart
   s.vertexShader = s.vertexShader.replace('varying vec4 vAlb;', 'varying vec4 vAlb; varying float vSOn;').replace('vTx = uv;', 'vTx = uv; vSOn = on;');
   s.fragmentShader = s.fragmentShader.replace('varying vec4 vAlb;', 'varying vec4 vAlb; varying float vSOn;');
+  if (drawn) { s.vertexShader = s.vertexShader.replace('varying vec4 vAlb;', 'varying float vKind, vUp; varying vec4 vAlb;'); s.fragmentShader = s.fragmentShader.replace('varying vec4 vAlb;', 'varying float vKind, vUp; varying vec4 vAlb;'); }
 }
 
 export function hdMaterial(shared, kind = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 });
   m.onBeforeCompile = s => inject(s, shared, kind);
-  m.customProgramCacheKey = () => `hd ${!!kind.fig} ${!!kind.floor}`;
+  m.customProgramCacheKey = () => `hd ${!!kind.fig} ${!!kind.floor} ${!!kind.drawn}${kind.sky ? ' sky' : ''}`;
   return m;
 }
 export function hdDepth(shared, kind = {}) {

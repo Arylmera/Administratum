@@ -19,10 +19,11 @@ export function geometry(nv, a, index) {
   g.setAttribute('aLayer', new THREE.BufferAttribute(a.l, 1)); g.setIndex(new THREE.BufferAttribute(index, 1));
   return g;
 }
-// paint: changes a mesh's colours in place (worlds.js rehued)
-export function unpack(head, bin, paint) {
+// paint: changes a mesh's colours in place (worlds.js rehued); but: the pieces left out, another set draws them
+export function unpack(head, bin, paint, but = {}) {
   const out = {}, S = head.stride;
   for (const [name, m] of Object.entries(head.models)) {
+    if (Object.hasOwn(but, name)) continue;
     out[name] = { box: m.box, lods: m.lods.map(L => {
       const n = L.nv, i16 = new Int16Array(bin, L.v, n * S / 2), i8 = new Int8Array(bin, L.v, n * S), u8 = new Uint8Array(bin, L.v, n * S);
       const a = { p: new Float32Array(3 * n), n: new Int8Array(3 * n), uv: new Float32Array(2 * n), c: new Uint8Array(4 * n), x: new Uint8Array(4 * n), q: new Uint8Array(4 * n), l: new Float32Array(n) };
@@ -35,12 +36,14 @@ export function unpack(head, bin, paint) {
       }
       paint?.(a.c); return geometry(n, a, new (L.w === 4 ? Uint32Array : Uint16Array)(bin.slice(L.i, L.i + L.ni * L.w)));
     }) };
+    if (Number.isFinite(head.shoulder?.[name])) out[name].arm = head.shoulder[name]; // where its arms turn (instances.js)
   }
   return out;
 }
 
-export async function loadArt(aniso, models = 'models') { // models: another build of them (tools/hd_models.html ?art=)
+export async function loadArt(aniso, models = 'models', anime = false) { // models: another build of them (tools/hd_models.html ?art=); anime: the drawn ones laid over them
   const names = Object.keys(LAYER), pics = names.flatMap(n => (n === 'screen' ? [] : [`${n}_c.jpg`, `${n}_n.jpg`]));
+  const pack = n => Promise.all([get(`${n}.json`, 'json'), get(`${n}.bin`, 'arrayBuffer').then(b => gunzip(b))]), drawn = anime ? pack('../anime/models').catch(e => { console.warn('the 3D Anime models', e); return null; }) : null; // without them: the HD ones, in the anime pen
   const [head, bin, glass, ...imgs] = await Promise.all([get(`${models}.json`, 'json'), get(`${models}.bin`, 'arrayBuffer').then(b => gunzip(b)), image('glass.jpg'), ...pics.map(image)]);
   const c = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }), g = c.getContext('2d', { willReadFrequently: true });
   g.setTransform(1, 0, 0, -1, 0, SIZE); // the first row of a texture is its foot
@@ -52,5 +55,5 @@ export async function loadArt(aniso, models = 'models') { // models: another bui
     return t;
   };
   const gt = new THREE.Texture(glass); gt.colorSpace = THREE.SRGBColorSpace; gt.needsUpdate = true;
-  return { models: unpack(head, bin), colour: stack('c', true), relief: stack('n', false), glass: gt };
+  const over = await drawn; return { models: over ? { ...unpack(head, bin, null, over[0].models), ...unpack(...over) } : unpack(head, bin), colour: stack('c', true), relief: stack('n', false), glass: gt };
 }

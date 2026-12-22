@@ -21,7 +21,7 @@ export { P39 };
 // behaviour (no lighting, outlines, click-through, a puff for a compaction) comes with it.
 // three: the 3D view (hall3d.js), on the 39° view's layout and hall: mode stays '39' under it.
 // hd: the 3D view in fine models (hd/hall.js), three on under it: the same layout, camera and picks.
-// anime: the HD view drawn as an animated film (hd/anime.js), hd on under it: the same models, one more way to colour them.
+// anime: the HD view drawn as an animated film, hd on under it: models, hall and skies of its own (hd/hall.js anime).
 export const view = { mode: 'flat', strip: false, column: false, three: false, hd: false, anime: false };
 export const viewName = () => (view.column ? 'vstrip' : view.strip ? 'strip' : view.anime ? 'anime' : view.hd ? 'hd' : view.three ? '3d' : view.mode);
 export const hallView = name => (name === '39' || name === '3d' || name === 'hd' || name === 'anime' ? name : 'flat');
