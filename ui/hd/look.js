@@ -25,12 +25,12 @@ export const LOOKS = {
     day: {},
   },
 
-  // Ordo Malleus
+  // Ordo Malleus: the vigil's chapel-armoury: slate-blue ashlar, violet witch-fire, the warp low on the sky
   night: {
     plate: 0, stone: '#8d96b4', glass: [0.7, 0.75, 1.2], flame: '#a99aff', wash: 'rgba(12,14,30,.5)', mark: 'rgba(168,176,188,.3)',
-    models: [],
-    night: {},
-    day: {},
+    models: ['COGITATOR'],
+    night: { top: '#070914', low: '#3b2860', fog: '#1c1930', sun: [0.62, 0.66, 1], power: 1.6, sky: '#6a70a8', ground: '#221c38', amb: 1.5, env: 1.0 },
+    day: { top: '#3c4262', low: '#8c78a8', fog: '#6a6286', sun: [0.86, 0.86, 1], power: 2.5, sky: '#c2c6e4', ground: '#4a4460', amb: 1.35, env: 0.95 },
   },
 
   // Ordo Hereticus
