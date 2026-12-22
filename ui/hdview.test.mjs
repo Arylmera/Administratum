@@ -54,7 +54,7 @@ assert.match(lib.slice(0, 400), /MIT/, 'its licence named'); assert.match(read('
 
 // the models: built from the sources beside them, whole, every number in range
 const head = JSON.parse(read('./hd/art/models.json')), bin = read('./hd/art/models.bin'), { models, stride } = head;
-const src = createHash('sha256'); for (const f of ['build.py', 'figures.py', 'furniture.py', 'kit.py']) src.update(Buffer.from(read(`../tools/hd_art/${f}`).toString('latin1').replaceAll('\r', ''), 'latin1'));
+const src = createHash('sha256'); for (const f of ['build.py', 'figures.py', 'forge.py', 'furniture.py', 'kit.py']) src.update(Buffer.from(read(`../tools/hd_art/${f}`).toString('latin1').replaceAll('\r', ''), 'latin1'));
 assert.equal(head.sources, src.digest('hex'), 'the models are older than tools/hd_art: run its build.py');
 assert.equal(JSON.parse(read('./hd/art/textures.json')).sources, createHash('sha256').update(Buffer.from(read('../tools/hd_art/tex.py').toString('latin1').replaceAll('\r', ''), 'latin1')).digest('hex'), 'the textures are older than tools/hd_art/tex.py: run it');
 for (const [name, m] of Object.entries(models)) assert.ok(m.lods[0].ni / 3 <= 16500 && (m.lods.at(-1).ni / 3 <= 4200), `${name}: ${m.lods.map(l => l.ni / 3)} triangles`);
@@ -73,6 +73,13 @@ for (const world of Object.keys(ALL).filter(hasHD)) for (const plan of ['open', 
   setTheme(world); setHallPlan(plan); const room = buildRoom(hallOf(rows)), names = new Set(room.put.map(p => p.name));
   for (const n of ['SHELF', 'GATE', 'LORD_DESK', ...(plan === 'open' ? ['COGITATOR'] : [])]) assert.ok(names.has(n), `${plan} ${rows}: ${n} stands`);
   for (const p of room.put) { assert.ok(models[p.name], `${plan} ${rows}: ${p.name} has no HD model`); assert.ok([p.u, p.v].every(Number.isFinite) && p.u >= -20 && p.u <= room.U + 20 && p.v >= -20 && p.v <= room.V + 20, `${plan} ${rows}: ${p.name} is in the hall`); }
+}
+{
+  const { LOOKS } = await import('./hd/look.js');
+  for (const [id, l] of Object.entries(LOOKS)) for (const n of l.models) { // a world's own shape stands where the first one's does
+    const a = models[n], b = models[`${n} ${id}`]; assert.ok(a && b, `${id}: ${n} has its own model`);
+    if (!n.startsWith('TOWER')) for (const i of [1, 3, 5]) assert.ok(b.box[i] <= a.box[i] + 2, `${id}: ${n} stays in its place`);
+  }
 }
 for (const n of ['desk', 'lectern', 'console', 'roomcog', 'scribe', 'scribe_sit', 'adept', 'watch', 'MAGOS', 'MAILBOX', 'SHELF_ARCHIVE', 'TOWER_0', 'TOWER_1', 'TOWER_2']) assert.ok(models[n], `${n} has its model`);
 console.log('hdview: ok');

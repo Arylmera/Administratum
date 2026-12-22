@@ -63,7 +63,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
   let shades = 0, shadesWas = 0, tris = 0, near = 1.7, H = 1, eye = [0, 0, 0], q = QUALITY[quality] ?? QUALITY.medium;
   // o: { u, y, v, rot, s, sy, flip, on, seed, tint, A, B }
   function put(name, o) {
-    if (o.flip) name = 'LEAF mirrored';
+    if (o.flip) name = 'LEAF mirrored'; else if (look.models.includes(name)) name += ` ${T.id}`;
     const m = art.models[name]; if (!m) return false;
     const s = o.s ?? 1, d = Math.hypot(o.u - eye[0], (o.y ?? 0) + 15 - eye[1], o.v - eye[2]), big = H / (2 * Math.tan(FOV / 2) * Math.max(1, d)), b = kind(name, big * s > near || !m.lods[1] ? 0 : 1);
     if (b.n === b.cap) b.grow(2 * b.cap);
