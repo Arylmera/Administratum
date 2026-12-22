@@ -121,5 +121,5 @@ def roomcog():  # a department's: a specimen cabinet with a brass dial and a cha
     for k in range(4): box('smooth', 11, 17+Rn.random()*4, 3.3, 3.45, 21.6-k*1.4, 21.9-k*1.4, '#d8d8c8', 0)
     jar(4.4, 4.6, 15.4, 7.6, 2.2, '#b08a5a'); gaslamp(16, 7, 15.4, 2.6, .55); jar(28, 4.6, 15.4, 6, 2, '#8aa070', 1)
 
-MODELS = {'desk': (desk, (7600, 400)), 'lectern': (lambda: desk(True), (5600, 360)), 'console': (console, (3300, 260)), 'roomcog': (roomcog, (2600, 280))}
+MODELS = {'desk': (desk, (5600, 400)), 'lectern': (lambda: desk(True), (4000, 360)), 'console': (console, (1900, 240)), 'roomcog': (roomcog, (1700, 240))}
 FAR = {'desk': desk_far, 'lectern': lambda: desk_far(True)}

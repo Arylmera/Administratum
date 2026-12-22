@@ -113,4 +113,4 @@ def bench():  # 92 x 9 x 9
         for v in (2.4, 6.6): turned(u, v, 0, 6.8, 1.2, WAL, 6)
     box('wood', 4, 88, 3.8, 5.2, 2, 3.2, OAKD, .25)
 
-MODELS = {'LORD_DESK': (lord_desk, (3900, 560)), 'THRONE': (throne, (3000, 420)), 'COG_MECH': (cog_mech, (1700, 300)), 'TABLE': (table, (1200, 240)), 'BENCH': (bench, (260, 80))}
+MODELS = {'LORD_DESK': (lord_desk, (3000, 450)), 'THRONE': (throne, (2500, 380)), 'COG_MECH': (cog_mech, (1700, 300)), 'TABLE': (table, (1200, 240)), 'BENCH': (bench, (260, 80))}
