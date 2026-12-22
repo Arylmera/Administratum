@@ -1,4 +1,5 @@
 import { SCRIBE, SCRIBE_AT, ADEPT, ADEPT_AT, SCRIBE39, SCRIBE39_AT, ADEPT39, ADEPT39_AT, WATCH, WATCH_AT, WATCH39, WATCH39_AT, MAPS, RES, rankOf, blit, sprite, marked, half } from './sprites.js';
+import { familyOf, ownOf } from './livery.js';
 import { agyRobe } from './agy.js';
 import { T, onTheme, hexA } from './theme.js';
 import { route, roomOf, hallOf, SLOT_H } from './layout.js';
@@ -370,10 +371,13 @@ export function spread(all, dt) {
 // theme. An Antigravity scribe's robe is recoloured (agy.js), its sash the same.
 const robes = new Map(); // rank -> sash (+ ' agy') -> palette
 onTheme(() => robes.clear());
-const robeOf = (rank, sash, agy = false) => {
-  const by = robes.get(rank) ?? robes.set(rank, new Map()).get(rank), key = agy ? `${sash} agy` : sash;
-  return by.get(key) ?? by.set(key, { ...T.rank[rank].robe, ...(agy && agyRobe({ ...T.px, ...T.rank[rank].robe })), y: sash }).get(key);
+export const robeOf = (rank, sash, agy = false, model = '') => {
+  const by = robes.get(rank) ?? robes.set(rank, new Map()).get(rank), key = `${sash}${agy ? ' agy' : ''} ${familyOf(model) ?? ''}`;
+  return by.get(key) ?? by.set(key, { ...T.rank[rank].robe, ...ownOf(model, 'robe'), ...(agy && agyRobe({ ...T.px, ...T.rank[rank].robe })), y: sash }).get(key);
 };
+// An adept's, by its rank and its model
+const coats = new Map(); onTheme(() => coats.clear());
+export const coatOf = (rank, model) => { const own = ownOf(model, 'adept'), k = `${rank} ${familyOf(model) ?? ''}`; return coats.get(k) ?? coats.set(k, { ...T.rank[rank].adept, ...own }).get(k); };
 // An Antigravity session's scribe (spec 2026-11-30-antigravity-parity-design D8): its recoloured robe, and the Gemini
 // mark laid on the robe (only there: an arm or the sash in front of it hides that part) from behind and from the front.
 const isAgy = a => a.s?.source === 'antigravity';
@@ -434,12 +438,12 @@ export function bodyOf(a) {
     return { map: a.ring > 0 ? WATCH.ring : WATCH[dir][walk ? i : 0], left: a.ring > 0 ? false : dir === 'left', x: Math.round(a.x) - WATCH_AT.feet.x, y: Math.round(a.y) - WATCH_AT.feet.y, step: walk ? i : -1 };
   }
   if (a.h) { // adept: 12x14
-    const r = rankOf(a.h.model ?? a.h.context?.model), i = Math.floor((a.walked ?? 0) / STRIDE) % 3, over = T.rank[r].adept;
+    const r = rankOf(a.h.model ?? a.h.context?.model), i = Math.floor((a.walked ?? 0) / STRIDE) % 3, over = coatOf(r, a.h.model ?? a.h.context?.model);
     const face = walk ? a.dir : a.target.dir, RF = ADEPT.rank?.[r] ?? ADEPT, RA = ADEPT_AT.rank?.[r] ?? ADEPT_AT; // its rank's frames and anchors (rankLayer)
     return { map: marked(RF[face][walk ? i : 0], ADEPT, RA, face, markOf(a.h.kind)), over, x: Math.round(a.x) - RA.feet.x, y: Math.round(a.y) - RA.feet.y, step: walk ? i : -1 };
   }
   const still = a.wait > 0 || a.still || a.ride === 'in'; // paused at the recaff, in the lift's line, riding the car
-  const r = rankOf(a.s.context?.model), i = still ? 0 : Math.floor((a.walked ?? 0) / STRIDE) % 3, agy = isAgy(a), over = robeOf(r, a.sash, agy);
+  const r = rankOf(a.s.context?.model), i = still ? 0 : Math.floor((a.walked ?? 0) / STRIDE) % 3, agy = isAgy(a), over = robeOf(r, a.sash, agy, a.s.context?.model);
   const RF = SCRIBE.rank?.[r] ?? SCRIBE, RA = SCRIBE_AT.rank?.[r] ?? SCRIBE_AT, G = RF.gesture ?? SCRIBE.gesture; // its rank's frames, anchors, gestures (rankLayer)
   const gesture = gestureNow(a, n => !!G?.[n]);
   const front = a.pose === 'burn' || a.ride === 'in', face = front ? 'down' : walk ? a.dir : 'up';

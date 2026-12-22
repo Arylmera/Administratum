@@ -37,6 +37,20 @@ pub fn track_compaction(prev: &[Session], roster: &mut [Session], now_ms: i64) {
     }
 }
 
+/// Keeps the context (its model: the scribe's rank and livery) last read of each session and helper while the tail holds
+/// none: one tool result longer than the tail hides every assistant line before it.
+pub fn keep_context(prev: &[Session], roster: &mut [Session]) {
+    for s in roster.iter_mut() {
+        let Some(p) = prev.iter().find(|p| p.id == s.id) else { continue };
+        if s.context.is_none() {
+            s.context = p.context.clone();
+        }
+        for h in s.helpers.iter_mut().filter(|h| h.context.is_none()) {
+            h.context = p.helpers.iter().find(|q| q.id == h.id).and_then(|q| q.context.clone());
+        }
+    }
+}
+
 pub fn parse_record(text: &str) -> Option<RawRecord> {
     serde_json::from_str(text).ok()
 }
@@ -402,6 +416,20 @@ mod tests {
         let mut r = vec![with_ctx("a", 50_000, Some(990_000))];
         track_compaction(&[with_ctx("a", 500_000, Some(990_000))], &mut r, 1_000_000);
         assert_eq!(r[0].compacted_at, Some(990_000));
+    }
+
+    #[test]
+    fn a_model_once_known_stays_when_a_long_result_pushes_it_out_of_the_tail() {
+        let helper = |ctx: bool| crate::registry::Helper { id: "h".into(), kind: "Explore".into(), task: "t".into(), model: None, context: ctx.then(|| with_ctx("a", 9, None).context.unwrap()) };
+        let known = Session { helpers: vec![helper(true)], ..with_ctx("a", 500_000, None) };
+        let mut r = vec![Session { context: None, helpers: vec![helper(false)], ..known.clone() }, Session { context: None, ..with_ctx("new", 1, None) }];
+        keep_context(std::slice::from_ref(&known), &mut r);
+        assert_eq!((&r[0].context, &r[0].helpers[0].context), (&known.context, &known.helpers[0].context));
+        assert_eq!(r[1].context, None, "another session's is never borrowed");
+        // a newer one always wins
+        let mut r = vec![with_ctx("a", 20, None)];
+        keep_context(&[known], &mut r);
+        assert_eq!(r[0].context.as_ref().unwrap().tokens, 20);
     }
 
     #[test]

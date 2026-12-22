@@ -455,7 +455,7 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
 // SKY_DEG, one scale for every body: a body N art px wide is N / HU of the wall's width in flat (HU its art px) and
 // N * SKY_DEG degrees in 3D; at the first view (the default hall, the test's 800 x 500 canvas) the north wall subtends
 // angW degrees, so the two match where SKY_DEG = angW / HU. Measured on the real draw's camera (its last mvp, the
-// hall's) and the FOV read from hall3d.js's source: within 15 %.
+// hall's) and the FOV read from cam3d.js's source: within 15 %.
 const { SKY } = await import('./sprites.js');
 const { SKY_DEG, STAR_CELL, bodyImage, starRgb } = await import('./vista.js');
 const { SKY_HAZE } = await import('./artcheck.js');
@@ -468,8 +468,8 @@ const angleOf = () => {
   settings.backdrop = 'vista';
   const { vals, c } = capture(), h = makeHall3D(c), H0 = hallOf(0);
   h.draw({ hall: H0, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] }, new Map(), 1000);
-  const M = vals.filter(v => v[0] === 'uniformMatrix4fv').at(-1)[3], fs = await_fs.readFileSync(new URL('./hall3d.js', import.meta.url), 'utf8');
-  const F = +fs.match(/const FOV = ([\d.]+);/)[1], a = 800 / 500, t = Math.tan(F / 2), HU = 2 * H0.w;
+  const M = vals.filter(v => v[0] === 'uniformMatrix4fv').at(-1)[3], cs = await_fs.readFileSync(new URL('./cam3d.js', import.meta.url), 'utf8');
+  const F = +cs.match(/const FOV = ([\d.]+);/)[1], a = 800 / 500, t = Math.tan(F / 2), HU = 2 * H0.w;
   const ray = ([x, y, z]) => { const cl = [0, 1, 3].map(r => M[r] * x + M[4 + r] * y + M[8 + r] * z + M[12 + r]); const d = [(cl[0] / cl[2]) * t * a, (cl[1] / cl[2]) * t, -1], l = Math.hypot(...d); return d.map(v => v / l); };
   const A = ray([0, WALL, 0]), B = ray([HU, WALL, 0]);
   return { deg: (Math.acos(A.reduce((s, v, k) => s + v * B[k], 0)) * 180) / Math.PI, HU, vals };

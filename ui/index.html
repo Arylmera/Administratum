@@ -56,6 +56,8 @@
   </button>
 </header>
 <canvas id="scene3d" hidden></canvas>
+<canvas id="scenehd" hidden></canvas>
+<div id="fps" aria-hidden="true" hidden></div>
 <div id="vista" aria-hidden="true"><canvas></canvas></div>
 <main id="stage">
   <div id="world">
@@ -145,7 +147,10 @@
             <div class="foot"><button type="button" class="clear place-clear">Clear</button></div>
           </fieldset>
           <fieldset><legend>View and size</legend>
-            <label><span>View</span><select name="view"><option value="flat">Flat</option><option value="39">2.5D</option><option value="3d">3D</option><option value="strip" class="host-only" hidden>Desktop strip</option><option value="vstrip" class="host-only" hidden>Desktop column</option></select></label>
+            <label><span>View</span><select name="view"><option value="flat">Flat</option><option value="39">2.5D</option><option value="3d">3D</option><option value="hd">3D HD</option><option value="strip" class="host-only" hidden>Desktop strip</option><option value="vstrip" class="host-only" hidden>Desktop column</option></select></label>
+            <p class="hint hd-none" hidden>This world has no HD art yet: drawn in 3D. The Warhammer 40k worlds have it.</p>
+            <label class="hd-only" hidden><span>HD quality</span><select name="hdQuality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+            <label class="hd-only" hidden><span>HD frame rate</span><select name="hdFps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
             <label class="column-only" hidden><span>Column side</span><select name="stripSide"><option value="left">Left</option><option value="right">Right</option></select></label>
             <label class="strip-only" hidden><span>Strip size</span><select name="stripSize"><option value="S">Small</option><option value="M">Medium</option><option value="L">Large</option></select></label>
             <label class="strip-only" hidden><span>Strip backdrop</span><input type="checkbox" name="stripBackdrop"></label>
@@ -266,6 +271,8 @@
             <p class="hint" data-t="prefs.pauseHint">Near-zero CPU when unseen; petitions still alert.</p>
             <label><span>Idle frame rate</span><select name="idleFps"><option value="6">6 fps</option><option value="8">8 fps</option><option value="12">12 fps</option><option value="30">30 fps</option></select></label>
             <p class="hint">Lower saves CPU when idle; flicker gets choppier.</p>
+            <label><span>Show frame rate</span><input type="checkbox" name="showFps"></label>
+            <p class="hint">Frames drawn a second, in the hall's corner. At rest it shows the idle rate.</p>
           </fieldset>
           <fieldset class="host-only" id="updates"><legend>Updates</legend>
             <p class="desc up-line">Version …</p>

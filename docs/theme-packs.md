@@ -5,7 +5,7 @@ ships, or a world of your own. You need a text editor, and for your own art a pi
 
 **Contents:** [What a pack is](#what-a-pack-is) · [Your first style in five minutes](#your-first-style-in-five-minutes) ·
 [The theme.json keys](#the-themejson-keys) · [A world of your own](#a-world-of-your-own) ·
-[Drawing art](#drawing-art) · [Checking a pack](#checking-a-pack) · [Publishing](#publishing) ·
+[Drawing art](#drawing-art) · [HD art](#hd-art) · [Checking a pack](#checking-a-pack) · [Publishing](#publishing) ·
 [What a pack cannot do](#what-a-pack-cannot-do)
 
 ---
@@ -230,6 +230,26 @@ copy it to start.
 To build on a world the app ships instead, copy its folder from `ui/art/<id>/` (all its art, its `theme.json`) into
 your pack under a new folder name and edit from there. Keep its `world` to add your theme to that world as one more
 style, or give it a new `world` and `worldName` to make it a world of its own.
+
+---
+
+## HD art
+
+In View > 3D HD the hall is drawn in fine models. A **style** of a world that has HD art needs nothing: it wears that
+world's models in its own hues. A **world of your own** is drawn in 3D until it brings its models: its people, its
+furniture, its walls and sky, in three more files beside `theme.json`:
+
+```
+  workshop/
+    theme.json
+    hd.json            the look: walls, floor, windows, sky, lights
+    hd-models.json     the models, built by a Blender script
+    hd-models.bin
+```
+
+The recipe, the names and the limits: [A world in the HD view](hd-worlds.md). The template holds a skill for Claude Code
+(`.claude/skills/hd-world/`) that follows it with you. A broken file never breaks the theme: the app says what is wrong on the
+pack's line and draws the world in 3D. A version of the app older than HD packs ignores the three files.
 
 ---
 
@@ -640,7 +660,7 @@ deletes it: to remove a draft, delete its folder yourself, then restart. *Remove
 ## What a pack cannot do
 
 - **Run code.** A pack is data: JSON parsed, PNG decoded, nothing evaluated. The installer keeps only `pack.json`, a
-  licence, and `.json` and `.png` files one folder deep; the rest of the repository is left behind.
+  licence, and `.json`, `.png` and `hd-models.bin` files one folder deep; the rest of the repository is left behind.
 - **Change behaviour.** A theme changes colours, wording and pixel art. Where characters walk, what the hall shows and
   when, the rooms' layout: those are the app's, the same for every theme.
 - **Reword what keeps you safe.** A pack's `text` may not set `risky` (the warning on a risky command), `rejectAll`
@@ -651,7 +671,7 @@ deletes it: to remove a draft, delete its folder yourself, then restart. *Remove
 - **Apply without a restart.** Install, update, remove, or a change in a local folder: all take effect at the next
   start.
 - **Be larger than** 2000 files, 50 MiB unpacked, 20 MiB as GitHub's archive; a file over 2 MiB is left out. A PNG is
-  at most 2048 px a side, a sheet at most 1024 frames.
+  at most 2048 px a side, a sheet at most 1024 frames. HD models: 2 MiB packed, 260 000 triangles. A style: 36 bands.
 
 A theme that fails its check is left out, with its reason on its pack's line in Settings; the other themes of the
 pack, and the app, carry on. If a theme fails while the hall is drawn, the app goes back to Ordo Administratum and

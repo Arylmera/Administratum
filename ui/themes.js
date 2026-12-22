@@ -6,6 +6,7 @@ import { defineTheme, setTheme, T, THEMES, WORLDS } from './theme.js';
 import { checkTheme, LOCKED, scoped, themeOf } from './themepack.js';
 import { ART, readArt } from './art.js';
 import { invoke, REMOTE } from './bridge.js';
+import { addHD, dropHD, readLook } from './hd/worlds.js';
 
 // The folder of a theme's own files (theme.json, its art): where loadThemes read it from; else ui/art/<id>/, or
 // ui/art/ itself for Ordo Administratum. A pack's theme: its pack's reader over its folder (art.js takes either).
@@ -84,6 +85,7 @@ async function loadPack({ id, dir, themes }, read) {
     else return true;
     return false;
   });
+  const looks = new Map(REMOTE ? [] : ok.map(({ f }) => [f, readLook(root(f)).then(look => ({ look }), e => ({ e }))])); // the phone has no HD view
   const own = new Set(SHIPPED_BASES), worlds = new Set(Object.keys(WORLDS));
   for (const { f, json } of [...ok.filter(x => !x.json.base), ...ok.filter(x => x.json.base)]) {
     const sid = `${id}:${f}`;
@@ -100,6 +102,7 @@ async function loadPack({ id, dir, themes }, read) {
       if (!s.json.base) own.add(s.id);
       if (s.json.worldName && !WORLDS[s.json.world]) { WORLDS[named = s.json.world] = s.json.worldName; worlds.add(named); }
       entry.themes.push({ id: s.id, name: t.name, world: t.world, style: !!s.json.base });
+      const { look, e } = await looks.get(f) ?? {}; if (look) addHD(s.id, root(f), look); else if (e) entry.warnings.push({ theme: f, message: `HD: ${say(e)}` }); // the theme stands without it, in 3D
     } catch (e) {
       if (set) { delete THEMES[sid]; packed.delete(sid); roots.delete(sid); own.delete(sid); entry.themes = entry.themes.filter(t => t.id !== sid); }
       if (named) { delete WORLDS[named]; worlds.delete(named); }
@@ -115,7 +118,7 @@ export function dropTheme(id, message) {
   if (!p) throw new Error(`dropTheme: ${id} is not a pack's theme`);
   if (!THEMES[id]) return;
   const { world } = THEMES[id], entry = PACKS.get(p.pack);
-  delete THEMES[id];
+  delete THEMES[id]; dropHD(id);
   entry.themes = entry.themes.filter(t => t.id !== id);
   entry.problems.push({ theme: p.folder, message: String(message) });
   for (const t of Object.values(THEMES)) if (t.artOf === id && packed.has(t.id)) dropTheme(t.id, `its base ${p.folder} is left out`);

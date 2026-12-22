@@ -12,6 +12,7 @@ Kept in step with the code.
 | [privacy.md](privacy.md) | Privacy and security reference: read-only guarantees, every file read and written across Windows, macOS and Linux, CSP and webview guards, opt-in network calls, and action safeguards |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Developer guide: architecture, backend and UI modules, running, testing, sprites and themes, building and releasing |
 | [theme-packs.md](theme-packs.md) | Making a theme pack: format, key palette, art families, checking and publishing a pack; [a template](theme-pack-template/) to copy |
+| [hd-worlds.md](hd-worlds.md) | Giving a world its HD art: its models, look, walls and sky, for the app or for a theme pack |
 | [orca-plugin.md](orca-plugin.md) | The optional Orca plugin: what it adds and does not change, install and approval, update, removal, privacy, troubleshooting |
 | [remote-api.md](remote-api.md) | The remote view's HTTP API: server limits, pairing and auth, endpoints, SSE events |
 | [backlog.md](backlog.md) | What was done recently, known limits, what is next, unscheduled ideas |
@@ -60,6 +61,7 @@ One per feature, written before it was built. Each describes the intent and the 
 | 2026-11-29 | [Mailbox: GitHub conversations in the hall](superpowers/specs/2026-11-29-mailbox-design.md) |
 | 2026-11-30 | [Antigravity parity and desktop app agents](superpowers/specs/2026-11-30-antigravity-parity-design.md) |
 | 2026-11-30 | [Mailbox in the 2.5D (39°) view](superpowers/specs/2026-11-30-mailbox-39-design.md) |
+| 2026-12-22 | [The HD view](superpowers/specs/2026-12-22-hd-view-design.md): the same hall in fine 3D models (draft) |
 
 ## Implementation plans and notes
 

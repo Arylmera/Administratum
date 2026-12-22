@@ -20,20 +20,22 @@ export { P39 };
 // column: the desktop column ('vstrip', column.js), a strip kind: view.strip is true in it too, so every strip
 // behaviour (no lighting, outlines, click-through, a puff for a compaction) comes with it.
 // three: the 3D view (hall3d.js), on the 39° view's layout and hall: mode stays '39' under it.
-export const view = { mode: 'flat', strip: false, column: false, three: false };
-export const viewName = () => (view.column ? 'vstrip' : view.strip ? 'strip' : view.three ? '3d' : view.mode);
-export const hallView = name => (name === '39' || name === '3d' ? name : 'flat');
+// hd: the 3D view in fine models (hd/hall.js), three on under it: the same layout, camera and picks.
+export const view = { mode: 'flat', strip: false, column: false, three: false, hd: false };
+export const viewName = () => (view.column ? 'vstrip' : view.strip ? 'strip' : view.hd ? 'hd' : view.three ? '3d' : view.mode);
+export const hallView = name => (name === '39' || name === '3d' || name === 'hd' ? name : 'flat');
 export const stripKind = name => name === 'strip' || name === 'vstrip';
 const listeners = new Set();
 export const onView = fn => { listeners.add(fn); return () => listeners.delete(fn); };
-// mode: 'flat' | '39' | '3d' | 'strip' | 'vstrip' (adm.view). The strip and the column are window modes drawn with the flat projection.
+// mode: 'flat' | '39' | '3d' | 'hd' | 'strip' | 'vstrip' (adm.view). The strip and the column are window modes drawn with the flat projection.
 export function setView(mode) {
   const next = stripKind(mode) ? mode : hallView(mode), prev = viewName();
   if (next === prev) return;
   view.strip = stripKind(next);
   view.column = next === 'vstrip';
-  view.three = next === '3d';
-  view.mode = next === '3d' ? '39' : hallView(next);
+  view.hd = next === 'hd';
+  view.three = next === '3d' || view.hd;
+  view.mode = view.three ? '39' : hallView(next);
   for (const f of listeners) f(next, prev);
 }
 
