@@ -43,9 +43,22 @@ jobs:
           git push origin "$tag"
           echo "tagged=true" >> "$GITHUB_OUTPUT"
 
+  # GitHub cancels a job that waits 15 minutes for a machine, and its arm64 Macs run short. This one asks for an arm64
+  # Mac; when none comes, the macOS jobs take an Intel one (the same macOS 15).
+  macos-arm:
+    needs: [tag]
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.tag.outputs.tagged == 'true')
+    runs-on: macos-15
+    continue-on-error: true
+    outputs:
+      ok: ${{ steps.got.outputs.ok }}
+    steps:
+      - id: got
+        run: echo "ok=true" >> "$GITHUB_OUTPUT"
+
   build:
     name: build (${{ matrix.label }})
-    needs: [tag]
+    needs: [tag, macos-arm]
     if: always() && (github.event_name == 'workflow_dispatch' || needs.tag.outputs.tagged == 'true')
     runs-on: ${{ matrix.os }}
     strategy:
@@ -58,8 +71,8 @@ jobs:
               src-tauri/target/release/bundle/nsis/*-setup.exe
               src-tauri/target/release/bundle/nsis/*-setup.exe.sig
           # Both macOS legs build with --target so the DMG names carry the arch (Administratum_<ver>_aarch64.dmg,
-          # Administratum_<ver>_x64.dmg); the x64 leg cross-compiles on the arm64 runner.
-          - os: macos-15
+          # Administratum_<ver>_x64.dmg); the leg of the other processor cross-compiles.
+          - os: ${{ needs.macos-arm.outputs.ok == 'true' && 'macos-15' || 'macos-15-intel' }}
             label: macos-arm64
             rust_target: aarch64-apple-darwin
             arch: aarch64
@@ -67,7 +80,7 @@ jobs:
               src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
               src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app.tar.gz
               src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
-          - os: macos-15
+          - os: ${{ needs.macos-arm.outputs.ok == 'true' && 'macos-15' || 'macos-15-intel' }}
             label: macos-x64
             rust_target: x86_64-apple-darwin
             arch: x64
