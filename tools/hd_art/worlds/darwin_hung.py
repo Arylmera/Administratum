@@ -103,5 +103,5 @@ def honours_far():
     for k in range(4):
         z = 96-(11.5+8.5*k)*2; box('smooth', 19, 68, 2.9, 3.3, z-14.6, z+.6, FIELD, 0); box('metal', 7, 15, 3, 3.6, z-11, z-3, BRASS, 0)
 
-HUNG = {'HANGING': (skeleton, (1500, 260)), 'HANGING_B': (beaks, (1300, 240)), 'BANNER': (banner, (1000, 200)), 'CENSER': (censer, (650, 130)), 'HONOURS': (honours, (1700, 200))}
+HUNG = {'HANGING': (skeleton, (1300, 260)), 'HANGING_B': (beaks, (900, 240)), 'BANNER': (banner, (800, 200)), 'CENSER': (censer, (650, 130)), 'HONOURS': (honours, (1300, 200))}
 HUNG_FAR = {'HONOURS': honours_far}
