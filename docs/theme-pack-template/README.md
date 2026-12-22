@@ -36,6 +36,10 @@ Then pick *Fallout* → *Pink Vault*, or *Workshop*, in Settings → Hall.
 Rename the theme folders, edit their `theme.json`, put your name in `LICENSE`, and rewrite this README. The guide:
 [Making a theme pack](https://github.com/Arylmera/Administratum/blob/main/docs/theme-packs.md).
 
+For the HD view (fine 3D models), ask Claude Code in this folder to "make the HD art of <theme>": the skill
+`.claude/skills/hd-world/` holds the method. The recipe itself:
+[A world in the HD view](https://github.com/Arylmera/Administratum/blob/main/docs/hd-worlds.md).
+
 ## Licence
 
 MIT: see [LICENSE](LICENSE).

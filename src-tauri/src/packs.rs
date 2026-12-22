@@ -1,7 +1,7 @@
 //! Theme packs: folders of themes from outside in `<app data>/themes/` (ui/themes.js `loadPacks`), listed and read
 //! here, never trusted. `list` names each pack and its theme folders; `read` serves one of its files, by a path it
-//! checks in full (the UI is not the guard): `<dir>/pack.json` or `<dir>/<folder>/<name>.json|png`, plain segments
-//! only, a regular file of at most 2 MiB whose canonical path stays inside the themes root at that same shape. A
+//! checks in full (the UI is not the guard): `<dir>/pack.json`, `<dir>/<folder>/<name>.json|png` or a folder's
+//! `hd-models.bin` (its HD models: numbers the UI checks one by one, ui/hd/worlds.js), plain segments only, a regular file of at most 2 MiB whose canonical path stays inside the themes root at that same shape. A
 //! pack's `pack-source.json` (where it was installed from) is read by `list`, never served. No Tauri in here.
 
 use serde::Serialize;
@@ -15,6 +15,8 @@ use std::{
 
 /// The largest file a pack may serve.
 pub const MAX_FILE: u64 = 2 * 1024 * 1024;
+/// The one binary file a theme folder may hold: its models for the HD view.
+const MODELS: &str = "hd-models.bin";
 const SOURCE: &str = "pack-source.json";
 const MAX_SOURCE: u64 = 64 * 1024;
 
@@ -114,13 +116,18 @@ pub fn list(root: &Path) -> Vec<Pack> {
         .collect()
 }
 
-/// A path a pack may serve: `<dir>/pack.json` or `<dir>/<folder>/<name>.json|png`, every segment plain.
+/// A file of a theme folder the app reads: its data, its art, its HD models.
+fn theme_file(name: &str) -> bool {
+    name.ends_with(".json") || name.ends_with(".png") || name == MODELS
+}
+
+/// A path a pack may serve: `<dir>/pack.json` or `<dir>/<folder>/<theme_file>`, every segment plain.
 fn servable(rel: &str) -> bool {
     let s: Vec<&str> = rel.split('/').collect();
     s.iter().all(|x| plain(x))
         && match s.as_slice() {
             [_, file] => *file == "pack.json",
-            [_, _, file] => file.ends_with(".json") || file.ends_with(".png"),
+            [_, _, file] => theme_file(file),
             _ => false,
         }
 }
@@ -142,10 +149,12 @@ pub fn read(root: &Path, rel: &str) -> Option<Vec<u8>> {
     (bytes.len() as u64 <= MAX_FILE).then_some(bytes) // it may have grown since the check
 }
 
-/// The content type a pack file is served with, by its extension (`read` serves only these two).
+/// The content type a pack file is served with, by its extension (`read` serves only these three).
 pub fn mime(rel: &str) -> &'static str {
     if rel.ends_with(".png") {
         "image/png"
+    } else if rel.ends_with(".bin") {
+        "application/octet-stream"
     } else {
         "application/json"
     }
@@ -193,14 +202,14 @@ fn reserved(name: &str) -> bool {
     matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL") || (stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && matches!(stem.as_bytes()[3], b'1'..=b'9'))
 }
 
-/// A path under the archive's top folder that `unpack` keeps: `pack.json`, a licence, or `<folder>/<name>.json|png`
+/// A path under the archive's top folder that `unpack` keeps: `pack.json`, a licence, or `<folder>/<theme_file>`
 /// one level deep, every segment plain (a folder not ending in `.`, which Windows would drop), no device name, no
 /// folder named as a file of the top (`pack-source.json`, which `install` writes there, `pack.json`, a licence).
 fn keepable(rel: &[&str]) -> bool {
     let top_file = |d: &str| d == SOURCE || d == "pack.json" || LICENCES.contains(&d);
     match rel {
         [f] => *f == "pack.json" || LICENCES.contains(f),
-        [d, f] => plain(d) && !d.ends_with('.') && !reserved(d) && !top_file(d) && plain(f) && !reserved(f) && (f.ends_with(".json") || f.ends_with(".png")),
+        [d, f] => plain(d) && !d.ends_with('.') && !reserved(d) && !top_file(d) && plain(f) && !reserved(f) && theme_file(f),
         _ => false,
     }
 }
@@ -671,6 +680,9 @@ mod tests {
         let outside = tmp("read-outside");
         put(&root, "p/pink/theme.json", b"{\"name\":\"Pink\"}");
         put(&root, "p/pink/breakout.png", b"\x89PNG");
+        put(&root, "p/pink/hd-models.bin", b"\x1f\x8b");
+        put(&root, "p/pink/other.bin", b"MZ");
+        put(&root, "p/hd-models.bin", b"MZ");
         put(&root, "p/pack.json", b"{}");
         put(&root, "p/pack-source.json", br#"{"repo": "a/p"}"#);
         put(&root, "p/pink/x.js", b"alert(1)");
@@ -684,6 +696,7 @@ mod tests {
         assert_eq!(read(&root, "p/pink/theme.json").as_deref(), Some(&b"{\"name\":\"Pink\"}"[..]));
         assert_eq!(read(&root, "p/pink/breakout.png").as_deref(), Some(&b"\x89PNG"[..]));
         assert_eq!(read(&root, "p/pack.json").as_deref(), Some(&b"{}"[..]));
+        assert_eq!(read(&root, "p/pink/hd-models.bin").as_deref(), Some(&b"\x1f\x8b"[..]));
         assert_eq!(read(&root, "p/pink/edge.json").map(|b| b.len()), Some(MAX_FILE as usize), "2 MiB exactly is served");
         #[cfg(unix)]
         {
@@ -703,6 +716,9 @@ mod tests {
             "/etc/passwd",
             "../etc/passwd",
             "p/pink/x.js",
+            "p/pink/other.bin",
+            "p/hd-models.bin",
+            "p/pink/HD-models.bin",
             "p/a/b/c.json",
             "p/.git/config",
             "p/.pink/theme.json",
@@ -742,7 +758,8 @@ mod tests {
     }
 
     #[test]
-    fn a_pack_file_is_json_or_png() {
+    fn a_pack_file_is_json_png_or_models() {
+        assert_eq!(mime("p/pink/hd-models.bin"), "application/octet-stream");
         assert_eq!(mime("p/pink/breakout.png"), "image/png");
         assert_eq!(mime("p/pink/theme.json"), "application/json");
         assert_eq!(mime("p/pack.json"), "application/json");
