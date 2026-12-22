@@ -2,6 +2,8 @@
 # Slots: 1 = hbody (yoke, panels), 2 = the flight suit, 3 = borders, 4 = the department's sash.
 from kit import *
 from orbital_people_scribe import scribe, scribe_sit
+from orbital_people_director import director
+from orbital_people_watch import watch
 
 SKIN, HAIR, WHITE, GREY, DARK = '#e0a888', '#141822', '#d8dce2', '#a8aeb8', '#2e3038'
 
@@ -58,12 +60,4 @@ def adept():
         for s, p in ((-1, (0, 1, 0, 0)), (1, (0, 0, 1, 0))):
             with ext(part=p): tube('metal', [(s*6, 0, 20), (s*8.6, 1, 17.6), (s*8, 4, 15)], .7, 8, GREY); cyl('metal', (s*8, 4.4, 14.6), 1, 1.6, 10, .3, DARK)
         with ext(e=.55): lathe('smooth', [(.3, 10.6), (1.8, 12), (2.6, 13.4)], 16, (0, 0, 0), '#5ad8ff')
-def watch(): person(scale=1.14, white=True, lamp=True)
-def magos():
-    cyl('metal', (0, -1, 6), 2.2, 12, 16, .4, GREY); box('smooth', -7, 7, -7, -4, 9, 34, WHITE, 1.6, seg=2); box('leather', -6, 6, -6, 3, 10, 12.4, DARK, .8)
-    person(seat=True, white=True)
-    tube('smooth', [(-19, 4, 0), (-19, 4, 22), (-16, 2, 40), (-10, 6, 48)], 1.8, 12, WHITE, smooth=False); tube('metal', [(-10, 6, 48), (-7, 9, 44)], .7, 8, DARK, smooth=False)
-    for u, v, z in ((-19, 4, 22), (-16, 2, 40), (-10, 6, 48)): cyl('smooth', (u, v, z), 2.6, 4.4, 14, .6, '#ff7a1a', 'v')
-    cyl('metal', (-19, 4, 1), 4.6, 2, 18, .5, DARK)
-
-PEOPLE = {'scribe': (scribe, (11000, 900)), 'scribe_sit': (scribe_sit, (11000, 900)), 'adept': (adept, (4000, 900)), 'watch': (watch, (7000, 1600)), 'MAGOS': (magos, (9000, 2000))}
+PEOPLE = {'scribe': (scribe, (10000, 900)), 'scribe_sit': (scribe_sit, (10000, 900)), 'adept': (adept, (4000, 900)), 'watch': (watch, (9000, 900)), 'MAGOS': (director, (14000, 1200))}
