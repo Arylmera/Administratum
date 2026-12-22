@@ -145,7 +145,7 @@ def bank():  # the specimen analysis bank, 164 x 24 x 98: three stasis tanks, tw
         with ext(e=.4): disc('smooth', u, 12, 84.6, 1.3, 2, 5, TEAL)
     # the centre: the scanned specimen, the aperture over it
     box('metal', 70, 94, 0, 2.4, 4.6, 80, SHADE, .6); box('metal', 71, 93, 0, 10, 4.6, 18, PLATE, .6); box('metal', 71, 93, 0, 12, 71, 80, PLATE, .6); collar(82, 13, 4.6, 16.4, 10.6); tank(82, 13, 21.8, 66, 9, pod)
-    for j in range(3): gauge(77+j*5, 10.4, 21.8, 1.9, .3+j*.22, 5)
+    for j in range(3): gauge(77+j*5, 10.4, 21.6, 1.9, .3+j*.22, 5)
     box('metal', 76, 88, 9, 17, 71, 76.5, PLATE, .6); box('metal', 79, 85, 2, 12, 74, 86, PLATE, .5)
     iris(82, 13, 85, 10.4)
     for s in (-1, 1):
@@ -329,7 +329,7 @@ def keep_(k):
                 with ext(e=.24): quad('smooth', [(x-8, 35, z), (x+8, 35, z), (x+8, 35, z+46), (x-8, 35, z+46)], col=TEAL)
 
 MODELS = {  # build.py's
-    'COGITATOR xenos': (bank, (5800, 1800), (0, 164, 0, 24, 0, 98)), 'roomcog xenos': (scanner, (1900, 320), (0, 32, 0, 10, 0, 24)), 'RECAFF xenos': (dispenser, (2300, 450), (0, 32, 0, 16, 0, 36)),
+    'COGITATOR xenos': (bank, (5250, 1800), (0, 164, 0, 24, 0, 98)), 'roomcog xenos': (scanner, (1900, 320), (0, 32, 0, 10, 0, 24)), 'RECAFF xenos': (dispenser, (2300, 450), (0, 32, 0, 16, 0, 36)),
     'TOWER_0 xenos': (lambda: keep(0), (900,), None), 'TOWER_1 xenos': (lambda: keep(1), (900,), None), 'TOWER_2 xenos': (lambda: keep(2), (500,), None),
 }
 FAR = {'COGITATOR xenos': bank_far, 'roomcog xenos': scanner_far, 'RECAFF xenos': dispenser_far}
