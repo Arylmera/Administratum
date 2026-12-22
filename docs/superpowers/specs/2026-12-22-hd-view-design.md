@@ -163,12 +163,12 @@ Measured by the spike on the user's PC (RX 9070 XT, about 1024 x 768): today's 3
 | | GPU a frame | JavaScript a frame | Triangles |
 |---|---|---|---|
 | Today's 3D, 12 scribes | 0.47 ms | 0.4 ms | 421 000 |
-| HD Low, 12 scribes | 0.32 ms | 0.7 ms | 139 000 |
-| HD Medium, 12 scribes | 0.58 ms | 0.8 ms | 270 000 |
-| HD High, 12 scribes | 0.85 ms | 0.7 ms | 465 000 |
-| HD Medium, 40 scribes | 0.67 ms | 1.1 ms | 340 000 |
-| HD Medium, Rooms, day | 0.57 ms | 0.6 ms | 271 000 |
-| HD Medium, Ordo Machinum | 0.60 ms | 0.7 ms | 270 000 |
+| HD Low, 12 scribes | 0.32 ms | 0.6 ms | 138 000 |
+| HD Medium, 12 scribes | 0.58 ms | 0.7 ms | 268 000 |
+| HD High, 12 scribes | 0.86 ms | 0.8 ms | 462 000 |
+| HD Medium, 40 scribes | 0.68 ms | 1.0 ms | 338 000 |
+| HD Medium, Rooms, day | 0.58 ms | 0.7 ms | 271 000 |
+| HD Medium, Ordo Machinum | 0.50 ms | 0.7 ms | 164 000 |
 
 Close-ups cost more (up to 0.89 ms and 680 000 triangles seen at Medium). A 1.5 pixel ratio and a PC with no graphics card
 are not measured.
