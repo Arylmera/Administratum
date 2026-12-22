@@ -96,7 +96,7 @@ export function renderPlaques(blocks) {
   const rooms3d = [];
   for (const Z of strip() ? [] : zonesOf(blocks, hall())) {
     if (Z.kind === 'temp') { floor3d.set('breakout', [Z.x + 2, Z.y + Z.h + 1]); want.set('breakout', ['plaque breakout', t('breakout'), ...at(Z.x + 2, Z.y + Z.h + 1), undefined, Z.w - 4]); }
-    else if (Z.open && view.three) { if (roomName(Z.id)) rooms3d.push({ room: true, at: [Z.x, Z.y, Z.w, Z.h, Z.side], text: roomName(Z.id), color: Z.color, dim: Z.empty }); } // 3D: on its floor, in its bottom inner corner (hall3d.js roomNameAt)
+    else if (Z.open && view.three) { if (roomName(Z.id)) rooms3d.push({ room: true, at: [Z.x, Z.y, Z.w, Z.h, Z.side === 'R'], text: roomName(Z.id), color: Z.color, dim: Z.empty }); } // 3D: on its floor, in its bottom inner corner (hall3d.js roomNameAt)
     else if (!Z.open) want.set(`r:${Z.id}`, [`plaque room${Z.empty ? ' dim' : ''}`, roomName(Z.id), ...at(Z.x + 4, Z.y - ROOM_UP), Z.color, Z.w - 8]); // an open cell's name is on its floor (scene.js zoneName)
   }
   for (const R of strip() ? [] : wingZones(hall(), blocks)) {

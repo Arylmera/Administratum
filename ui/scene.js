@@ -421,7 +421,7 @@ export const ZONE_RUG_TOP = 10;
 export function drawRugs(g, blocks) {
   for (const b of blocks) {
     if (b.empty || b.cell) continue; // an empty room's placeholder, a strip room's plaque cell: no department, no rug
-    const [fill, line] = rugOf(b.color), top = b.zone ? ZONE_RUG_TOP : b.room && H.wx ? 8 : 0; // a west wing room's: from its desks' top, under its divider
+    const [fill, line] = rugOf(b.color), top = b.rug ?? (b.zone ? ZONE_RUG_TOP : b.room && H.wx ? 8 : 0); // a west wing room's: from its desks' top, under its divider; a 3D room's (rug): all of it
     g.fillStyle = fill; g.fillRect(b.x, b.y + top, b.w, b.h - top);
     g.strokeStyle = line; g.lineWidth = 1; g.strokeRect(b.x + 0.5, b.y + top + 0.5, b.w - 1, b.h - top - 1);
   }
