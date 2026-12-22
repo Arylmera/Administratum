@@ -19,10 +19,10 @@ export const LOOKS = {
   },
   // Ordo Xenos
   xenos: {
-    plate: 1, rust: 0, stone: '#8fa3a6', glass: [0.6, 1, 0.95], flame: '#a8d8ff', wash: 'rgba(8,20,16,.5)', mark: 'rgba(154,190,186,.3)',
-    models: [],
-    night: {},
-    day: {},
+    plate: 1, rust: 0, stone: '#a6c6da', glass: [0.6, 1, 0.95], flame: '#a8d8ff', wash: 'rgba(14,62,42,.55)', mark: 'rgba(66,160,120,.42)',
+    models: ['COGITATOR', 'roomcog', 'RECAFF', 'TOWER_0', 'TOWER_1', 'TOWER_2'], // of its own shape (tools/hd_art/xenos.py)
+    night: { top: '#020708', low: '#1b3836', fog: '#0f2222', sun: [0.6, 0.86, 0.92], power: 1.6, sky: '#4c7678', ground: '#102a26', amb: 1.45, env: 0.9 },
+    day: { top: '#4a666c', low: '#a6beba', fog: '#7c9694', sun: [0.84, 0.95, 1], power: 2.7, sky: '#d4eaf0', ground: '#4c6664', amb: 1.5, env: 1.15, expo: 0.88 },
   },
 
   // Ordo Malleus
