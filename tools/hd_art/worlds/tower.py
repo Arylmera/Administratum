@@ -27,11 +27,19 @@ def star(u, v, z, r, t=.4, col=GOLD, pts=4, e=0, inner=.3, turn=0, mat='metal'):
 def stroke(u0, z0, u1, z1, v, w=.32, col=TEAL, e=.5, t=.35):  # a raised line on a front
     du, dz = u1-u0, z1-z0; d = math.hypot(du, dz) or 1; a, b = -dz/d*w/2, du/d*w/2
     with ext(e=e): prism('smooth', [(u0+a, z0+b), (u0-a, z0-b), (u1-a, z1-b), (u1+a, z1+b)], v, v+t, 0, col, 0)
-def rune(u, v, z, s, col=TEAL, e=.5):  # a sign of three strokes in a cell s wide, 1.5 s high
-    P = [(0, 0), (1, 0), (0, .75), (.5, .75), (1, .75), (0, 1.5), (1, 1.5), (.5, 0), (.5, 1.5)]
-    i = Rn.sample(range(9), 4)
-    for a, b in ((i[0], i[1]), (i[1], i[2]), (i[2], i[3])):
-        stroke(u+(P[a][0]-.5)*s, z+P[a][1]*s, u+(P[b][0]-.5)*s, z+P[b][1]*s, v, s*.2, col, e)
+def rune(u, v, z, s, col=TEAL, e=.5):  # an arcane sigil in a cell s wide, 1.5 s high: shapes no alphabet has
+    y = z+.75*s; w = s*.17
+    def dot(x, z_, r=.17):
+        with ext(e=e): prism('smooth', [(u+x*s, z_+r*s), (u+(x+r)*s, z_), (u+x*s, z_-r*s), (u+(x-r)*s, z_)], v, v+.35, 0, col, 0)
+    def shape(*P):
+        for (x0, z0), (x1, z1) in zip(P, P[1:]+P[:1]): stroke(u+x0*s, y+z0*s, u+x1*s, y+z1*s, v, w, col, e)
+    k = Rn.randrange(4)
+    if k == 0: shape((0, .7), (.48, 0), (0, -.7), (-.48, 0)); dot(0, y)
+    elif k == 1: shape((0, .65), (.5, -.2), (-.5, -.2)); dot(0, y-.58*s, .2); dot(0, y+.08*s, .12)
+    elif k == 2:
+        for x, h in ((0, .5), (-.38, -.45), (.38, -.45)): dot(x, y+h*s, .25)
+        stroke(u-.5*s, y, u+.5*s, y, v, w, col, e)
+    else: shape((-.4, .4), (.4, .4), (-.4, -.4), (.4, -.4)); dot(0, y+.72*s); dot(0, y-.72*s)
 def crystal(u, v, z, h, r, col=TEAL, e=.45, lean=0, turn=0):
     with at(tr(u, v, z), rot('y', lean), rot('z', turn)):
         with ext(e=e): lathe('smooth', [(r*.55, 0), (r, h*.22), (r*.92, h*.66), (.05, h)], 6, col=col, jit=.04)
@@ -184,7 +192,9 @@ def archive():  # the petitions' shelf: scrolls in their pigeonholes, 32 x 6 x 4
         for a in (1.8, 11.8, 21.8):
             for k, (x, h) in enumerate(((1.9, 0), (4.4, 0), (6.9, 0), (3.1, 2.1), (5.6, 2.1))):
                 if k < 3 or Rn.random() < .6:
-                    cyl('parch', (a+x, 3, z+1.25+h), 1.2, 4.6, 7, 0, Rn.choice([PARCH, PARCHD, '#d8c89c']), 'v'); cyl('smooth', (a+x, 5.45, z+1.25+h), .45, .3, 6, 0, Rn.choice([VIO, VIO, TEAL, OAKD]), 'v')
+                    cx, cz = a+x, z+1.25+h
+                    prism('parch', [(cx+1.2*math.sin(j*math.pi/3.5), cz+1.2*math.cos(j*math.pi/3.5)) for j in range(7)], .7, 5.3, 0, Rn.choice([PARCH, PARCHD, '#d8c89c']))
+                    prism('smooth', [(cx-.5, cz), (cx, cz+.5), (cx+.5, cz), (cx, cz-.5)], 5.3, 5.6, 0, Rn.choice([VIO, VIO, TEAL, OAKD]))
 
 # ---- clutter
 def paper_stack():  # grimoires and rune pages, 16 x 14 x 24
@@ -380,7 +390,9 @@ def hanging(b=False):  # a long tapestry, 26 x 100
         for z, x, r in ((78, 0, 3), (45, -4, 2), (37, 4, 2), (29, -3, 1.6)): star(c+x, f(z, x), z, r, .4, GOLD if z > 60 else TEAL, 4)
     else:
         v = max(s.front(c+x, 62+y) for x in range(-6, 7, 2) for y in range(-7, 8, 2))+.4
-        hoop('metal', c, v, 62, 6, .55, GOLD); prism('smooth', [(c-1, 56.6), (c+4.4, 62), (c+1, 67.4), (c+2, 62)], v-.2, v+.6, 0, BONE); star(c-2.6, v, 62, 2.4, .5, BONE, 4)
+        hoop('metal', c, v, 62, 6, .55, GOLD); A = np.linspace(-1.9, 1.9, 13); O = [(c-.4+4.6*math.cos(t), 62+4.6*math.sin(t)) for t in A]; I = [(c-1.9+4.7*math.cos(t)*.82, 62+4.35*math.sin(t)/math.sin(1.9)*.99) for t in A]
+        for k in range(12): prism('smooth', [O[k], O[k+1], I[k+1], I[k]], v-.2, v+.6, 0, BONE)
+        star(c-2.6, v, 62, 2.4, .5, BONE, 4)
         for k, z in enumerate((45, 37, 29)): rune(c, f(z), z-2, 4, TEAL if k != 1 else VIOH, .4)
 def banner():  # the tower's own, on its stand, 24 x 30
     for u in (2, 22):
@@ -590,15 +602,15 @@ def tower(k):  # at a fifth of its size: a coordinate holds 255 at most
     with at(np.diag([.2, .2, .2, 1.])): tower_(k)
 
 MODELS = {  # name: (function, triangles near and far)
-    'desk': (desk, (3200, 500)), 'lectern': (lambda: desk(True), (2600, 420)), 'console': (console, (1300, 220)), 'roomcog': (roomcog, (1700, 260)),
-    'SHELF': (shelf, (3800, 600)), 'SHELF_B': (lambda: shelf(True), (3800, 600)), 'SHELF_ARCHIVE': (archive, (9000, 700)), 'PAPER_STACK': (paper_stack, (600, 120)),
-    'SCROLL_PILE': (scroll_pile, (1500, 240)), 'BOOKS': (books, (600, 120)), 'LOOSE_A': (loose_a, (130, 30)), 'LOOSE_B': (loose_b, (130, 30)), 'CRATE': (crate, (1100, 200)),
-    'CANDLES': (candles, (1500, 260)), 'BRAZIER': (brazier, (1600, 260)), 'RECAFF': (recaff, (2000, 300)), 'BENCH': (bench, (300, 80)), 'TABLE': (table, (1700, 250)),
-    'LORD_DESK': (lord_desk, (4200, 600)), 'SEAL': (sealprop, (220, 60)), 'THRONE': (throne, (3000, 420)), 'COG_MECH': (cog_mech, (2600, 320)),
-    'HANGING': (hanging, (2000, 250)), 'HANGING_B': (lambda: hanging(True), (2000, 250)), 'BANNER': (banner, (1400, 200)), 'CENSER': (censer, (800, 140)),
-    'HONOURS': (honours, (2000, 300)), 'WINDOW': (window, (2000, 350)), 'GATE': (gate, (3000, 450)), 'LEAF': (gate_leaf, (600, 110)), 'COGITATOR': (cogitator, (9500, 1400)),
+    'desk': (desk, (3000, 480)), 'lectern': (lambda: desk(True), (2100, 380)), 'console': (console, (1300, 220)), 'roomcog': (roomcog, (1700, 260)),
+    'SHELF': (shelf, (2900, 500)), 'SHELF_B': (lambda: shelf(True), (2900, 500)), 'SHELF_ARCHIVE': (archive, (3400, 560)), 'PAPER_STACK': (paper_stack, (600, 120)),
+    'SCROLL_PILE': (scroll_pile, (1200, 220)), 'BOOKS': (books, (600, 120)), 'LOOSE_A': (loose_a, (130, 30)), 'LOOSE_B': (loose_b, (130, 30)), 'CRATE': (crate, (900, 180)),
+    'CANDLES': (candles, (1050, 280)), 'BRAZIER': (brazier, (1300, 240)), 'RECAFF': (recaff, (1600, 280)), 'BENCH': (bench, (300, 80)), 'TABLE': (table, (1400, 240)),
+    'LORD_DESK': (lord_desk, (3600, 560)), 'SEAL': (sealprop, (220, 60)), 'THRONE': (throne, (2700, 400)), 'COG_MECH': (cog_mech, (2000, 300)),
+    'HANGING': (hanging, (1500, 250)), 'HANGING_B': (lambda: hanging(True), (1500, 250)), 'BANNER': (banner, (1400, 200)), 'CENSER': (censer, (800, 140)),
+    'HONOURS': (honours, (1600, 280)), 'WINDOW': (window, (2000, 350)), 'GATE': (gate, (3000, 450)), 'LEAF': (gate_leaf, (600, 110)), 'COGITATOR': (cogitator, (6600, 1100)),
     'PILASTER': (pilaster, (900, 160)), 'MAILBOX': (mailbox, (1200, 200)),
-    'TOWER_0': (lambda: tower(0), (900, 300)), 'TOWER_1': (lambda: tower(1), (900, 300)), 'TOWER_2': (lambda: tower(2), (900, 300)),
+    'TOWER_0': (lambda: tower(0), (750, 250)), 'TOWER_1': (lambda: tower(1), (750, 250)), 'TOWER_2': (lambda: tower(2), (750, 250)),
 }
 MODELS.update(PEOPLE)
 def archive_far():  # the case and a block of scrolls in each hole: decimation would tear the near one
