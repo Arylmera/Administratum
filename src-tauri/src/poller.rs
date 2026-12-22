@@ -86,6 +86,7 @@ impl Poller {
             |pid| orca_ids(sys, orca_cache, pid).terminal,
         );
         let mut roster = registry::merge(prev, scanned);
+        registry::keep_context(prev, &mut roster);
         registry::track_compaction(prev, &mut roster, now_ms);
         for s in roster.iter_mut() {
             if s.limit.as_ref().and_then(|l| l.reset_ms).is_some_and(|r| r <= now_ms) {
