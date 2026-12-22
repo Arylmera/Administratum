@@ -1,18 +1,17 @@
-{ "format": 1, "stone": "#ffffff", "rust": 0.12, "plate": 0,
+{ "format": 1, "stone": "#ffffff", "rust": 0.12, "plate": 0.6,
   "night": { "top": "#040403", "low": "#1c1610", "fog": "#17130f", "sun": [0.7, 0.66, 0.6], "power": 0.9, "dir": [-0.42, 0.8, 0.44], "sky": "#8a8478", "ground": "#2a2218", "amb": 1.15, "env": 0.8, "expo": 1.3, "stars": 0 },
   "day": { "top": "#2a241c", "low": "#8c7550", "fog": "#5e4f39", "sun": [1, 0.9, 0.7], "power": 2.6, "dir": [0.45, 0.8, 0.35], "sky": "#e0dccc", "ground": "#6a5c48", "amb": 1.3, "env": 0.85, "expo": 0.95, "cloud": 0.6 },
-  "beam": [1.2, 0.9, 0.5], "carpet": ["#24508e", "#12305e"], "wash": "rgba(8,10,14,.35)", "mark": "rgba(242,194,58,.6)", "room": "rgba(78,88,102,.45)",
+  "beam": [1.2, 0.9, 0.5], "carpet": ["#3b76bc", "#234a86"], "wash": "rgba(8,10,14,.35)", "mark": "rgba(242,194,58,.6)", "room": "rgba(78,88,102,.45)",
   "light": { "fire": "#ffd08a", "ember": "#ff8a2a", "green": "#5aff7a", "flow": "#ffcc40" },
   "hall": {
     "stone": "#67727f", "pale": "#8e98a4", "dark": "#3a424c", "iron": "#4a525c", "brass": "#e0b038",
-    "wall": { "layer": "smooth", "tile": 56 }, "trim": { "layer": "metal" }, "floor": { "hex": "#8d949c", "layer": "metal", "tile": 40 },
-    "seams": [ { "u": 12, "hex": "#8996a5", "wide": 5, "deep": 0.3, "layer": "smooth" }, { "u": 12, "hex": "#aab5c2", "wide": 1.4, "deep": 0.35, "layer": "smooth" }, { "u": 96, "at": [30, 92], "hex": "#4a525c", "wide": 2.4, "deep": 0.35, "layer": "metal" } ],
-    "dado": { "h": 26, "hex": "#4c5560", "layer": "metal", "tile": 40, "cap": "#e0b038" },
+    "wall": { "layer": "smooth", "tile": 56 }, "trim": { "layer": "metal" }, "floor": { "hex": "#b0b6bc", "layer": "smooth", "tile": 40 },
+    "seams": [ { "u": 12, "hex": "#8996a5", "wide": 5, "deep": 0.2, "layer": "smooth" }, { "u": 12, "hex": "#aab5c2", "wide": 1.4, "deep": 0.25, "layer": "smooth" }, { "u": 96, "at": [30, 92], "hex": "#4a525c", "wide": 2.4, "deep": 0.3, "layer": "metal" } ],
     "tube": { "hex": "#e8b62c", "glow": 0.08, "r": 2.6 }, "pipes": true, "pilasters": true,
     "pattern": { "kind": "tiles", "size": 32, "hex": "#4a5058", "wide": 0.7, "alpha": 0.45 },
     "channel": ["#6a7078", "#3a3e44", "#5a4010"], "plate": "#2a2e32", "fringe": false, "ring": "cog", "motif": "grid", "font": "mono", "rail": "panel",
     "city": "towers", "mass": true, "ground": { "hex": "#2e261c", "y": -300 },
-    "window": { "kind": "sky", "shape": "rect", "w": 24, "y0": 20, "y1": 84, "low": "#b8935a", "top": "#4c4030", "light": 0.7 }
+    "window": { "kind": "sky", "shape": "rect", "w": 24, "y0": 20, "y1": 84, "low": "#8a6c42", "top": "#332b20", "light": 0.45 }
   },
   "lights": {
     "desk": [[22, 30, 9, "green", 0.45, 0], [53, 26, 13, "fire", 0.6, 0]],

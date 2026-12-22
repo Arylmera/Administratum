@@ -79,7 +79,7 @@ def brazier(far=False):  # u 2..16, 14 x 26: a fire in a ribbed drum
     for z in () if far else (.9, 7.6, 14.6): lathe('metal', [(6.05, -.5), (6.45, 0), (6.05, .5)], n, (9, 7, z), '#c89a6a')
     lathe('smooth', [(5.2, 12.8), (.2, 13.6)], n, (9, 7, 0), '#3a1c10')
     R.seed(8)
-    for k in range(4 if far else 8):
+    for k in range(4 if far else 7):
         a = k*2.4; r = 3.4*math.sqrt((k+.5)/8); h = 5+R.random()*5-r
         with ext(e=1): lathe('smooth', [(1.5, 0), (1.9, h*.3), (.9, h*.65), (.08, h)], 5 if far else 6, (9+r*math.cos(a), 7+r*math.sin(a), 13.2), '#e8501a' if k % 3 else '#ff9a20')
     if not far:
