@@ -19,6 +19,17 @@ assert.deepEqual([30, '60', 45, null, 'x'].map(hdFpsOf), [30, 60, 30, 30, 30]);
 assert.deepEqual(['low', 'high', 'ultra', undefined].map(hdQualityOf), ['low', 'high', 'medium', 'medium']);
 assert.ok(hasHD('tier2') && !hasHD('vault'), 'a world without HD art is drawn in 3D');
 
+// its worlds: each has its look, every colour a number; the first one is the models' own
+{
+  const { LOOKS, lookOf } = await import('./hd/look.js'), { THEMES, resolve } = await import('./theme.js'); await import('./themes.js');
+  assert.deepEqual(Object.keys(LOOKS), Object.keys(THEMES).filter(hasHD), 'the worlds offered in HD are those with a look');
+  for (const id of Object.keys(LOOKS)) {
+    const l = lookOf(resolve(THEMES[id])); assert.equal(l.own, id === 'tier2');
+    for (const c of [l.red, l.brass, l.phos, l.stone, l.glass, ...Object.values(l.light), l.paint.flow, l.paint.core]) assert.ok(c.length === 3 && c.every(x => Number.isFinite(x) && x >= 0 && x <= 255), `${id}: ${c}`);
+    for (const c of [l.paint.carpet, l.paint.deep, l.paint.trim, l.paint.trim2, ...['top', 'low', 'fog', 'sky', 'ground'].flatMap(k => [l.sky.night[k], l.sky.day[k]])]) assert.match(c, /^#[0-9a-f]{6}$/i, id);
+  }
+}
+
 // its life: made when picked, freed when left, a late load freed as it lands, a failure told once and for good
 {
   const log = [], made = []; let land, lost;
@@ -56,10 +67,10 @@ for (const [name, m] of Object.entries(models)) for (const [i, l] of m.lods.entr
 
 // every piece the hall stands has its model, in both plans, small and grown
 const { setTheme } = await import('./theme.js'); await import('./themes.js');
-const { loadAllArt } = await import('./sprites.js'); await loadAllArt(); setTheme('tier2');
+const { loadAllArt } = await import('./sprites.js'); await loadAllArt(); const { THEMES: ALL } = await import('./theme.js');
 const { setHallPlan } = await import('./hallplan.js'), { hallOf } = await import('./layout.js'), { buildRoom } = await import('./hd/room.js');
-for (const plan of ['open', 'rooms']) for (const rows of [1, 2, 5]) {
-  setHallPlan(plan); const room = buildRoom(hallOf(rows)), names = new Set(room.put.map(p => p.name));
+for (const world of Object.keys(ALL).filter(hasHD)) for (const plan of ['open', 'rooms']) for (const rows of [1, 2, 5]) {
+  setTheme(world); setHallPlan(plan); const room = buildRoom(hallOf(rows)), names = new Set(room.put.map(p => p.name));
   for (const n of ['SHELF', 'GATE', 'LORD_DESK', ...(plan === 'open' ? ['COGITATOR'] : [])]) assert.ok(names.has(n), `${plan} ${rows}: ${n} stands`);
   for (const p of room.put) { assert.ok(models[p.name], `${plan} ${rows}: ${p.name} has no HD model`); assert.ok([p.u, p.v].every(Number.isFinite) && p.u >= -20 && p.u <= room.U + 20 && p.v >= -20 && p.v <= room.V + 20, `${plan} ${rows}: ${p.name} is in the hall`); }
 }

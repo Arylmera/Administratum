@@ -34,7 +34,7 @@ export function makeLights(renderer) {
 }
 
 // what each model gives: [u, y, v (in the piece's space), colour, strength, flicker]
-const FIRE = [1, 0.5, 0.17], EMBER = [1, 0.33, 0.08], GREEN = [0.16, 1, 0.38];
+const FIRE = 'fire', EMBER = 'ember', GREEN = 'green'; // look.js light
 export const LIT = {
   desk: [[51, 34, 12, FIRE, 1, 1], [15, 28, 17, GREEN, 0.3, 0]], lectern: [[31, 34, 12, FIRE, 1, 1], [9, 28, 17, GREEN, 0.3, 0]], console: [[14, 17, 12, GREEN, 0.45, 0]], roomcog: [[13, 15, 14, GREEN, 0.5, 0]],
   CANDLES: [[12, 15, 12, FIRE, 1.7, 1]], BRAZIER: [[9, 24, 7, EMBER, 2.8, 1]], RECAFF: [[10, 6, 18, EMBER, 0.6, 0.5]], CENSER: [[5, 9, 8, EMBER, 0.3, 0.4]], TABLE: [[46, 21, 11, FIRE, 0.9, 1]], LORD_DESK: [[64, 30, 16, FIRE, 0.7, 1]],

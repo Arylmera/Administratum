@@ -115,7 +115,7 @@ export function cablesOf(runs) {
 // What is painted on the flags: the Sanctum's carpet, the rooms' tints, the rugs, the glowing channels, the names, and the
 // shade gathered under what stands there. -> [the paint, what glows], two canvases of the floor
 const FONT = 'Georgia, "Times New Roman", serif';
-export function paintFloor(room, view, stands, lords) {
+export function paintFloor(room, view, stands, lords, ink) { // ink: look.js paint
   const { U, V } = room, K = U * V * 4 <= 12e6 ? 2 : 1, hall = view.hall, blocks = view.blocks ?? [];
   const mk = () => { const c = Object.assign(document.createElement('canvas'), { width: U * K, height: V * K }), g = c.getContext('2d'); g.setTransform(K, 0, 0, K, 0, 0); return [c, g]; };
   const [paint, g] = mk(), [glow, e] = mk(), fy = y => 2 * (y - WALL);
@@ -124,16 +124,16 @@ export function paintFloor(room, view, stands, lords) {
   for (const s of room.floors) {
     const w = s.u1 - s.u0, h = s.v1 - s.v0;
     if (/sanctum/.test(s.name + s.tex)) {
-      if (s.kind === 'floor') { g.fillStyle = 'rgba(58,12,10,.5)'; g.fillRect(s.u0, s.v0, w, h); if (w < 60) continue; }
+      if (s.kind === 'floor') { g.fillStyle = ink.wash; g.fillRect(s.u0, s.v0, w, h); if (w < 60) continue; }
       const m = s.kind === 'floor' ? 34 : 8, x = s.u0 + m, y = s.v0 + (s.kind === 'floor' ? 18 : 0), cw = w - 2 * m, ch = h - (s.kind === 'floor' ? 26 : 4);
-      g.fillStyle = '#6d120d'; g.fillRect(x, y, cw, ch); g.fillStyle = '#4a0b09'; g.fillRect(x + 14, y + 14, cw - 28, ch - 28);
-      frame(x + 3, y + 3, cw - 6, ch - 6, '#b98a3a', 1.6); frame(x + 7, y + 7, cw - 14, ch - 14, '#8a6326', 0.8); frame(x + 13, y + 13, cw - 26, ch - 26, '#b98a3a', 1);
+      g.fillStyle = ink.carpet; g.fillRect(x, y, cw, ch); g.fillStyle = ink.deep; g.fillRect(x + 14, y + 14, cw - 28, ch - 28);
+      frame(x + 3, y + 3, cw - 6, ch - 6, ink.trim, 1.6); frame(x + 7, y + 7, cw - 14, ch - 14, ink.trim2, 0.8); frame(x + 13, y + 13, cw - 26, ch - 26, ink.trim, 1);
       g.strokeStyle = 'rgba(200,150,70,.34)'; g.lineWidth = 0.9;
       for (let k = 0; k * 34 + 30 < ch - 20; k++) for (const du of cw > 120 ? [-cw / 4, 0, cw / 4] : [0]) { const cx = x + cw / 2 + du, cy = y + 32 + k * 34; g.beginPath(); g.moveTo(cx, cy - 13); g.lineTo(cx + 11, cy); g.lineTo(cx, cy + 13); g.lineTo(cx - 11, cy); g.closePath(); g.stroke(); g.beginPath(); g.arc(cx, cy, 4, 0, 7); g.stroke(); }
     } else if (s.name === 'channel') {
       const long = w > h, c = long ? (s.v0 + s.v1) / 2 : (s.u0 + s.u1) / 2, t = long ? 5 : 3.4;
       const bar = (q, d, ink) => { q.fillStyle = ink; long ? q.fillRect(s.u0, c - d, w, 2 * d) : q.fillRect(c - d, s.v0, 2 * d, h); };
-      bar(g, t + 1.6, '#6e5024'); bar(g, t, '#15110d'); bar(e, 1.1, 'rgb(40,150,78)'); bar(e, 0.45, 'rgb(130,255,170)');
+      bar(g, t + 1.6, '#6e5024'); bar(g, t, '#15110d'); bar(e, 1.1, `rgb(${ink.flow})`); bar(e, 0.45, `rgb(${ink.core})`);
       g.fillStyle = '#2b241a'; for (let a = 6; a < (long ? w : h); a += 12) long ? g.fillRect(s.u0 + a, c - t, 1.6, 2 * t) : g.fillRect(c - t, s.v0 + a, 2 * t, 1.6);
     }
   }
@@ -149,8 +149,8 @@ export function paintFloor(room, view, stands, lords) {
     g.strokeStyle = 'rgba(190,170,130,.55)'; g.lineWidth = 0.7; g.beginPath(); for (let u = x + 1; u < x + w; u += 2.4) { g.moveTo(u, y); g.lineTo(u, y - 2.6); g.moveTo(u, y + h); g.lineTo(u, y + h + 2.6); } g.stroke(); // its fringe
   }
   for (const d of view.desks ?? []) if (lords.has(d.id)) { // a Suzerain's place: a brass cog set in the floor
-    const cx = 2 * d.x + (d.compact ? 22 : 32), cy = fy(d.y) + 26, r = d.compact ? 38 : 48; g.save(); g.translate(cx, cy); g.strokeStyle = '#b98a3a'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, r - 5, 0, 7); g.stroke(); g.lineWidth = 1; g.beginPath(); g.arc(0, 0, r - 11, 0, 7); g.stroke();
-    g.fillStyle = '#b98a3a'; for (let k = 0; k < 20; k++) { g.rotate(Math.PI / 10); g.fillRect(-3, r - 5, 6, 5); } g.restore();
+    const cx = 2 * d.x + (d.compact ? 22 : 32), cy = fy(d.y) + 26, r = d.compact ? 38 : 48; g.save(); g.translate(cx, cy); g.strokeStyle = ink.trim; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, r - 5, 0, 7); g.stroke(); g.lineWidth = 1; g.beginPath(); g.arc(0, 0, r - 11, 0, 7); g.stroke();
+    g.fillStyle = ink.trim; for (let k = 0; k < 20; k++) { g.rotate(Math.PI / 10); g.fillRect(-3, r - 5, 6, 5); } g.restore();
   }
   // the shade under each foot: a blurred copy cast from outside the canvas (every engine draws shadowBlur)
   g.save(); g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowOffsetX = 10000 * K; g.fillStyle = '#000';

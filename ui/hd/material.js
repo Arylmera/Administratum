@@ -7,6 +7,7 @@ export const makeShared = art => ({
   layC: { value: art.colour }, layN: { value: art.relief }, tLight: { value: null }, tDir: { value: null },
   uHall: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uPaint: { value: null }, uGlow: { value: null }, uAlive: { value: 1 },
   uSkyTop: { value: new THREE.Color() }, uSkyLow: { value: new THREE.Color() }, uNight: { value: 1 }, uSkyT: { value: 0 },
+  uOwn: { value: 1 }, uPlate: { value: 0 }, uRed: { value: new THREE.Color() }, uBrass: { value: new THREE.Color() }, uPhos: { value: new THREE.Color() }, uStone: { value: new THREE.Color(1, 1, 1) }, // look.js
 });
 
 const VERT = `attribute vec4 aCol, aExt, aPart; attribute float aLayer;
@@ -27,6 +28,17 @@ void pose(inout vec3 p, inout vec3 n) {
   p.xz *= 1. + iB.z * .012 * smoothstep(8., 26., p.y);
 }
 #endif
+`;
+// a world's own colours for the models' red cloth, brass, phosphor and stone (look.js); wood, bone, wax and flame keep theirs
+const RECOLOUR = `uniform float uOwn; uniform vec3 uRed, uBrass, uPhos, uStone;
+vec3 recolour(vec3 c, float lay, float glow) {
+  if (uOwn > .5) return c;
+  float m = max(c.r, max(c.g, c.b)) + 1e-5;
+  if (glow > .01 || lay == 7.) return c.g > c.r * 1.3 && c.g > c.b ? uPhos * m : c;
+  if (lay == 0. || lay > 7.5) c *= uStone;
+  if (lay == 2.) return mix(c, uBrass * m * 1.7, smoothstep(.5, .7, (c.r - c.b) / m));
+  return mix(c, uRed * m * 3.8, smoothstep(.74, .9, (c.r - max(c.g, c.b)) / m));
+}
 `;
 const PLACE = `vec4 wp0 = vec4(transformed, 1.);
 #ifdef USE_INSTANCING
@@ -51,7 +63,7 @@ vec3 skyAt(vec3 n) {
   vec3 g = floor(n * 140.); return c + uNight * step(.9965, h3(g)) * .5 * smoothstep(.1, .5, n.y) * h3(g + 1.);
 }
 `;
-const FRAG = `uniform mediump sampler2DArray layC, layN; uniform sampler2D tLight, tDir, uPaint, uGlow; uniform vec2 uHall; uniform float uT;
+const FRAG = `uniform mediump sampler2DArray layC, layN; uniform sampler2D tLight, tDir, uPaint, uGlow; uniform vec2 uHall; uniform float uT, uPlate;
 varying vec4 vAlb; varying float vGlow, vSeed; varying vec2 vTx; varying vec3 vW; flat varying float vLay;
 float hs(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 // a screen's page: rows of marks rising, a brighter line, a wave on every other one
@@ -65,6 +77,17 @@ vec3 screenAt(vec2 q, vec3 ink) {
   return ink * (.07 + .95 * k) * (.6 + .4 * edge);
 }
 `;
+// a forge's walls and floor: plates, their joints sunk, a rivet at each corner. q: the slab's own uv (n plates a tile)
+const PLATES = `
+float plateK = 0.;
+if (uPlate > .5 && vLay > 7.5) {
+  vec2 q = vTx * (vLay > 8.5 ? 3. : 2.); q.x += .5 * mod(floor(q.y), 2.); vec2 id = floor(q), f = fract(q) - .5, e = abs(f); float far = clamp(1.4 - max(fwidth(q.x), fwidth(q.y)) * 8., 0., 1.);
+  vec2 edge = smoothstep(.45, .49, e) * sign(f); vec2 rp = (e - .39) * sign(f); float rd = length(rp), rivet = smoothstep(.034, .026, rd); float tone = .72 + .5 * hs(id + .5);
+  vec4 mt = texture(layN, vec3(vTx * 1.7 + id * .37, 2.)); vec3 mc = texture(layC, vec3(vTx * 1.7 + id * .37, 2.)).rgb;
+  float rust = smoothstep(.5, .95, ns(vTx * 9.) * .45 + ns(vTx * 31. + 5.) * .25 + hs(id) * .3 + .25 * smoothstep(.25, .5, max(e.x, e.y)));
+  diffuseColor.rgb = vAlb.rgb * mc * tone * mix(vec3(1.5, 1.42, 1.36), vec3(1.5, .72, .38), rust * .8) * (1. - .75 * far * max(smoothstep(.472, .492, e.x), smoothstep(.472, .492, e.y)));
+  rel.xy = clamp(mix(mt.xy, vec2(.5) + edge * .3 + rivet * rp / .034 * .42, far * max(rivet, max(abs(edge.x), abs(edge.y)))), 0., 1.); rough = mix(.42, .8, rust); plateK = .55 - .4 * rust;
+}`;
 const LIGHT = `{
   vec3 wn = normalize((vec4(normal, 0.) * viewMatrix).xyz); vec2 lq = (vW.xz + wn.xz * 9.) / uHall;
   vec4 lc = texture2D(tLight, lq), ld = texture2D(tDir, lq); float lum = max(ld.w, 1e-4), hh = ld.z / lum, dy = vW.y - hh;
@@ -79,18 +102,18 @@ const AO = `reflectedLight.indirectDiffuse *= vAlb.a; reflectedLight.indirectSpe
 
 function inject(s, shared, { fig, floor, depth }) {
   Object.assign(s.uniforms, shared);
-  s.vertexShader = (fig ? '#define FIG\n' : '') + s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}`);
+  s.vertexShader = (fig ? '#define FIG\n' : '') + s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}${RECOLOUR}`);
   if (depth) { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${fig ? 'vec3 n0 = normal; pose(transformed, n0);' : ''}${MOVE}`); return; }
   s.vertexShader = s.vertexShader
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${fig ? 'vec3 posed = position; pose(posed, objectNormal);' : ''}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>\n${fig ? 'transformed = posed;' : ''}${MOVE}
-      vAlb = vec4(aCol.rgb * aCol.rgb, aCol.a); vGlow = aExt.x * on; vTx = uv; vLay = aLayer;
+      vAlb = vec4(recolour(aCol.rgb * aCol.rgb, aLayer, aExt.x), aCol.a); vGlow = aExt.x * on; vTx = uv; vLay = aLayer;
       ${fig ? 'vAlb.rgb *= mix(vec3(1.), iTint, aExt.y);' : ''}`)
     .replace('#include <project_vertex>', `#include <project_vertex>\n${PLACE}`);
   s.fragmentShader = (floor ? '#define FLOOR\n' : '') + s.fragmentShader
     .replace('#include <common>', `#include <common>\n${SKY_AT}${FRAG}`)
     .replace('#include <map_fragment>', `vec4 rel = texture(layN, vec3(vTx, vLay)); float rough = rel.z, wetK = 1.;
-      diffuseColor.rgb = vAlb.rgb * texture(layC, vec3(vTx, vLay)).rgb; vec3 glow = vec3(0.);
+      diffuseColor.rgb = vAlb.rgb * texture(layC, vec3(vTx, vLay)).rgb; vec3 glow = vec3(0.);${PLATES}
       #ifdef FLOOR
       vec2 fq = vec2(vW.x / uHall.x, 1. - vW.z / uHall.y); vec4 paint = texture2D(uPaint, fq); vec3 weave = texture(layC, vec3(vW.xz / 40., 3.)).rgb;
     
@@ -101,7 +124,7 @@ function inject(s, shared, { fig, floor, depth }) {
       else if (vGlow > .9) { float f = .82 + .18 * sin(uT * 11. + vSeed * 50.) * sin(uT * 7.3 + vSeed * 23.); glow = vAlb.rgb * 9. * f; }
       else if (vGlow > .01) glow = vAlb.rgb * vGlow * 6.;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough, .24, 1.);')
-    .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vLay > 1.5 && vLay < 2.5 ? .88 : 0.;')
+    .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vLay > 1.5 && vLay < 2.5 ? .88 : plateK;')
     .replace('#include <normal_fragment_maps>', `{ vec2 m = rel.xy * 2. - 1.;
       #ifdef FLOOR
       m *= mix(.35, 1., wetK);

@@ -158,6 +158,21 @@ Measured by the spike on the user's PC (RX 9070 XT, about 1024 x 768): today's 3
   is raised, or a separate download added, only by the user's decision. Stage 1 reports the size and a forecast.
 - These are targets, not results. GPU time is not watts: no power figure is claimed.
 
+**Measured on the built view** (2026-12-22, `tools/gpu_frame.js`, same PC, 1024 x 726, night, Open space, one run each):
+
+| | GPU a frame | JavaScript a frame | Triangles |
+|---|---|---|---|
+| Today's 3D, 12 scribes | 0.47 ms | 0.4 ms | 421 000 |
+| HD Low, 12 scribes | 0.32 ms | 0.7 ms | 139 000 |
+| HD Medium, 12 scribes | 0.58 ms | 0.8 ms | 270 000 |
+| HD High, 12 scribes | 0.85 ms | 0.7 ms | 465 000 |
+| HD Medium, 40 scribes | 0.67 ms | 1.1 ms | 340 000 |
+| HD Medium, Rooms, day | 0.57 ms | 0.6 ms | 271 000 |
+| HD Medium, Ordo Machinum | 0.60 ms | 0.7 ms | 270 000 |
+
+Close-ups cost more (up to 0.89 ms and 680 000 triangles seen at Medium). A 1.5 pixel ratio and a PC with no graphics card
+are not measured.
+
 ## Stages
 
 Each stage ends with the user looking at the installed app. A stage starts only on their yes. Stage 1 has an earlier look:
