@@ -85,6 +85,7 @@ async function loadPack({ id, dir, themes }, read) {
     else return true;
     return false;
   });
+  const looks = new Map(REMOTE ? [] : ok.map(({ f }) => [f, readLook(root(f)).then(look => ({ look }), e => ({ e }))])); // the phone has no HD view
   const own = new Set(SHIPPED_BASES), worlds = new Set(Object.keys(WORLDS));
   for (const { f, json } of [...ok.filter(x => !x.json.base), ...ok.filter(x => x.json.base)]) {
     const sid = `${id}:${f}`;
@@ -101,7 +102,7 @@ async function loadPack({ id, dir, themes }, read) {
       if (!s.json.base) own.add(s.id);
       if (s.json.worldName && !WORLDS[s.json.world]) { WORLDS[named = s.json.world] = s.json.worldName; worlds.add(named); }
       entry.themes.push({ id: s.id, name: t.name, world: t.world, style: !!s.json.base });
-      try { const look = await readLook(root(f)); if (look) addHD(s.id, root(f), look); } catch (e) { entry.warnings.push({ theme: f, message: `HD: ${say(e)}` }); } // the theme stands without it, in 3D
+      const { look, e } = await looks.get(f) ?? {}; if (look) addHD(s.id, root(f), look); else if (e) entry.warnings.push({ theme: f, message: `HD: ${say(e)}` }); // the theme stands without it, in 3D
     } catch (e) {
       if (set) { delete THEMES[sid]; packed.delete(sid); roots.delete(sid); own.delete(sid); entry.themes = entry.themes.filter(t => t.id !== sid); }
       if (named) { delete WORLDS[named]; worlds.delete(named); }

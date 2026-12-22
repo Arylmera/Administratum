@@ -84,6 +84,8 @@ for (const [name, m] of Object.entries(models)) for (const [i, l] of m.lods.entr
 // the worlds with a set of their own: built whole from their script, checked as a pack's is, each piece in its place, their people drawn
 {
   const { SHIPPED, readSet, chainOf, rehued, checkModels } = await import('./hd/worlds.js'), { THEMES } = await import('./theme.js'), known = new Set(Object.keys(models).filter(n => !n.includes(' ')));
+  assert.deepEqual([...(await import('./hd/worlds.js')).LOOK_ALONE].sort(), SHIPPED.filter(id => !readdirSync(at(`./hd/worlds/${id}/`)).includes('hd-models.json')).sort(), 'the app asks for the models of those that have some, and of no other');
+  assert.deepEqual([...SHIPPED].sort(), readdirSync(at('./hd/worlds/')).sort(), 'every folder is a world the view knows');
   const bare = b => Buffer.from(b.toString('latin1').replaceAll('\r', ''), 'latin1'), kit = ['cloth.py', 'figures.py', 'furniture.py', 'kit.py', 'worlds/build.py'].map(f => bare(read(`../tools/hd_art/${f}`)));
   for (const id of SHIPPED) {
     const files = readdirSync(at(`./hd/worlds/${id}/`)).sort(); if (!files.includes('hd-models.json')) { assert.ok(THEMES[id].artOf, `${id}: models`); continue; }

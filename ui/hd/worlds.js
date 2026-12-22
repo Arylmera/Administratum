@@ -6,8 +6,7 @@ import { THEMES } from '../theme.js';
 import { recolour } from '../themepack.js';
 
 export const FIVE = ['tier2', 'forge', 'xenos', 'night', 'contrast'];
-export const SHIPPED = ['cyber', 'corpo', 'rain', 'matrix', 'synth', 'tower'];
-const LOOK_ALONE = ['corpo', 'rain', 'matrix', 'synth']; // styles with no model of their own (the app's server answers a missing file with its page)
+export const SHIPPED = ['cyber', 'corpo', 'rain', 'matrix', 'synth', 'orbital', 'tower', 'vault', 'darwin'];
 const readers = new Map(SHIPPED.map(id => [id, async name => { if (LOOK_ALONE.includes(id) && name !== 'hd.json') throw Object.assign(new Error('not found'), { code: 'ENOENT' }); const r = await fetch(new URL(`./worlds/${id}/${name}`, import.meta.url)); if (!r.ok) throw new Error(`${id}/${name}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); }]));
 const looks = new Map(); // id -> its hd.json, checked
 // read: name -> its bytes. look: its hd.json when it is known already (a pack's, read at start)
@@ -20,8 +19,9 @@ export function chainOf(id) {
   for (let at = id; at && !chain.includes(at) && chain.length < 4; at = (looks.get(at)?.like ?? THEMES[at]?.artOf)) if (FIVE.includes(at) || readers.has(at)) chain.push(at); else if (!THEMES[at]?.artOf) break;
   return chain;
 }
-// a world of its own needs its own people: with none of them it stays in 3D, never drawn with another's
-export const hasHD = id => chainOf(id).length > 0;
+// a world of its own needs its own people: with none of them it stays in 3D, never drawn with another's; so does a style
+// whose base brings none, or failed
+export const hasHD = id => chainOf(id).some(w => FIVE.includes(w) || !(looks.get(w)?.like ?? THEMES[w]?.artOf));
 export const lookIn = id => looks.get(id);
 
 // ---- hd.json ----
@@ -37,7 +37,7 @@ const tup = (n, of) => v => (Array.isArray(v) && v.length === n ? v.map(of).find
 const obj = (keys, ...need) => v => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return 'must be an object';
   for (const k of need) if (v[k] === undefined) return `${k}: required`;
-  for (const [k, x] of Object.entries(v)) { if (!Object.hasOwn(keys, k)) return `${k.slice(0, 40)}: unknown key`; const e = keys[k](x); if (e) return `${k}: ${e}`; }
+  for (const [k, x] of Object.entries(v)) { if (!Object.hasOwn(keys, k)) return `${k.slice(0, 40)}: unknown key`; const e = keys[k](x); if (e) return `${k.slice(0, 40)}: ${e}`; }
   return '';
 };
 const LIGHTS = ['fire', 'ember', 'green'];
@@ -50,7 +50,7 @@ export const LOOK_KEYS = {
   format: v => (v === 1 ? '' : 'must be 1'), like: v => (FIVE.includes(v) || SHIPPED.includes(v) ? '' : 'must be a world the app ships in HD'), notes: v => (typeof v === 'string' || (Array.isArray(v) && v.every(x => typeof x === 'string')) ? '' : 'must be a text or a list of texts'),
   repaint: bool, stone: hex, plate: num(0, 1), rust: num(0, 1), glass: tup(3, num(0, 3)), flame: hex, wash: rgba, mark: rgba, room: rgba, carpet: tup(2, hex), beam: tup(3, num(0, 3)), night: hour, day: hour,
   light: obj({ fire: hex, ember: hex, green: hex, flow: hex }),
-  lights: v => (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length > 60 ? 'must be an object' : Object.entries(v).map(([k, l]) => { const e = list(8, lamp)(l); return e && `${k}: ${e}`; }).find(Boolean) ?? ''),
+  lights: v => (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length > 60 ? 'must be an object' : Object.entries(v).map(([k, l]) => { const e = list(8, lamp)(l); return e && `${k.slice(0, 40)}: ${e}`; }).find(Boolean) ?? ''),
   shoulder: obj(Object.fromEntries(PEOPLE.map(p => [p, num(8, 60)]))),
   hall: obj({
     stone: hex, pale: hex, dark: hex, iron: hex, brass: hex, // the walls; their caps; their plinth; the bars and bands; the pipes and rails
@@ -81,7 +81,7 @@ export function checkModels(head, bin, known) {
   if (!head || head.stride !== STRIDE || !head.models || typeof head.models !== 'object' || Array.isArray(head.models)) return ['hd-models.json: not a models file of this version'];
   const bad = []; let tris = 0;
   for (const [name, m] of Object.entries(head.models)) {
-    const no = why => bad.push(`${name}: ${why}`);
+    const no = why => bad.push(`${name.slice(0, 40)}: ${why}`);
     if (known && !known.has(name)) { no('not a piece of the hall'); continue; }
     if (!Array.isArray(m?.box) || m.box.length !== 6 || !m.box.every(x => Number.isFinite(x) && Math.abs(x) < 256)) { no('its box'); continue; }
     if (!Array.isArray(m.lods) || !m.lods.length || m.lods.length > 2) { no('one or two details'); continue; }
