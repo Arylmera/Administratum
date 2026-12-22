@@ -125,7 +125,9 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
   function paint(view, st, lords) {
     const k = `${roomKey}|${T.id}|${JSON.stringify(view.plaques3d ?? [])}|${(view.blocks ?? []).map(b => [b.name, b.x, b.y, b.w, b.h, b.color, b.empty, b.zone, b.roomColor])}|${st.pieces.map(p => [p.kind, p.u, p.v])}|${[...lords]}|${st.mail.length}`;
     if (k === paintKey) return; paintKey = k;
-    const feet = [...room.feet, ...st.pieces.map(p => { const [u0, u1, v0, v1] = art.models[p.kind]?.box ?? [0, 0, 0, 0]; return { u0: p.u + Math.max(0, u0), u1: p.u + u1, v0: p.v + Math.max(0, v0), v1: p.v + v1 }; }), ...st.mail.map(m => m.foot)];
+    // what stands on the floor shades it: a piece that goes with its wall leaves no shade behind
+    const foot = (name, u, v, r = 0) => { const [a0, a1, b0, b1] = art.models[name]?.box ?? [0, 0, 0, 0], c = Math.round(Math.cos(r)), s = Math.round(Math.sin(r)), X = [a0 * c + b0 * s, a1 * c + b1 * s], Z = [b0 * c - a0 * s, b1 * c - a1 * s]; return { u0: u + Math.min(...X), u1: u + Math.max(...X), v0: v + Math.min(...Z), v1: v + Math.max(...Z) }; };
+    const feet = [...room.put.filter(p => !p.wall && !(p.y > 2) && !p.name.startsWith('LOOSE')).map(p => foot(p.name, p.u, p.v, p.rot)), ...st.pieces.map(p => foot(p.kind, p.u, p.v)), ...st.mail.map(m => m.foot)];
     paintFloor(room, view, feet, lords).forEach((c, i) => {
       const u = i ? shared.uGlow : shared.uPaint; u.value?.dispose(); const t = new THREE.CanvasTexture(c);
       Object.assign(t, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }); u.value = t;
@@ -179,7 +181,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     built.lowS.visible = !sight.south; built.lowE.visible = !sight.east;
     for (const p of room.put) if (!p.wall || sight[p.wall]) { put(p.name, p); L(p.name, p.u, p.v, p.y, p.rot, p.sy); }
     let n = 0; for (const w of room.glass) if (sight[w.wall]) { const c = Math.cos(w.rot), s = Math.sin(w.rot); M.set(c, 0, s, w.u, 0, w.sy, 0, w.y, -s, 0, c, w.v, 0, 0, 0, 1); glass.setMatrixAt(n++, M); } glass.count = n; glass.instanceMatrix.needsUpdate = true;
-    if (vistaOn()) for (const [name, o] of room.city) { o.on = 1 - dayK; put(name, o); } // its windows out by day
+    if (vistaOn()) for (const [name, o] of q.cast || q.ms ? room.city : room.city.slice(0, 55)) { o.on = 1 - dayK; put(name, o); } // its windows out by day
     // the plan's pieces and people (stage3d.js)
     const st = stageOf(view, actors, now, { feet: room.feet, halves: (F, i, over, face, map, s) => ({ hu: 13 * s / 1.3, hv: 11 * s / 1.3 }) }), lords = new Set([...actors.values()].map(a => a.s?.parent).filter(Boolean));
     for (const p of st.pieces) { put(p.kind, { u: p.u, v: p.v, on: p.on ? 1 : 0, seed: rnd(p.u + p.v * 1.7) }); if (p.on) L(p.kind, p.u, p.v, 0, 0); }

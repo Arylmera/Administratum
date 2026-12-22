@@ -213,7 +213,9 @@ def model(name, fn, tris=(6000, 800), box=None, ao=9, figure=False, ground=True)
         order = np.argsort(ix.min(1), kind='stable'); lods.append((u.tobytes(), ix[order].astype(np.uint32 if len(u) > 65535 else np.uint16)))
     bpy.data.objects.remove(o); OUT.append((name, bb, lods)); print(name, full, [len(l[1]) for l in lods], [round(x, 1) for x in bb], flush=True)
 def write(path):
-    head = {'stride': 28, 'layers': LAYERS, 'models': {}}; blob = b''
+    # the sources this was built from (ui/hdview.test.mjs compares: CI has no Blender)
+    here = os.path.dirname(os.path.abspath(__file__)); src = hashlib.sha256(b''.join(open(os.path.join(here, f), 'rb').read().replace(b'\r', b'') for f in ('build.py', 'figures.py', 'furniture.py', 'kit.py'))).hexdigest()
+    head = {'sources': src, 'stride': 28, 'layers': LAYERS, 'models': {}}; blob = b''
     for name, bb, lods in OUT:
         ls = []
         for v, ix in lods:

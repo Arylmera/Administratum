@@ -22,14 +22,14 @@ export function buildRoom(hall) {
   const wall = { north: new Boxes(), west: new Boxes(), south: new Boxes(), east: new Boxes() }, low = { south: new Boxes(), east: new Boxes() }, always = new Boxes();
   const [d0, d1, dz] = E.door, taken = { north: [], west: [], south: [], east: [] };
   // a piece in its wall's axes, d along it
-  const piece = (w, p, d = 0) => {
+  const piece = (w, p, d = 0, laid = false) => {
     const [rot, ou, ov] = TURN[w](U, V), window = p.name === 'window', u = (window ? p.foot.u0 : p.u0) + d, v = window ? 0 : p.v0 ?? 0, [hu, hv] = toHall(w, U, V, u, v);
     if (v <= 12 && (p.z0 ?? 0) < H) taken[w].push([u, u + p.foot.u1 - p.foot.u0]);
-    const q = { name: window ? 'WINDOW' : p.name, u: hu, y: window ? SILL : p.z0, v: hv, rot, sy: window ? SQUASH : 1, wall: v <= 5 ? w : null };
+    const q = { name: window ? 'WINDOW' : p.name, u: hu, y: window ? SILL : p.z0, v: hv, rot, sy: window ? SQUASH : 1, wall: v <= 5 && (window || laid || p.z0 > 2) ? w : null }; // what stands on the floor stays when the north wall is cut away
     put.push(q); if (window) glass.push(q);
   };
   for (const p of R.placed) piece('north', p); // the floor's own pieces stand in the hall's axes, the north wall's
-  for (const { wall: w, d, p } of W.laid) piece(w, p, d);
+  for (const { wall: w, d, p } of W.laid) piece(w, p, d, true);
 
   // the outer walls: blocks, a plinth, a cornice, the pipe run, a shaft where nothing hangs
   const course = (w, L, holes) => {
