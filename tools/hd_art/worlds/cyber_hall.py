@@ -156,7 +156,7 @@ def gate():  # 64 x 60 x 20: the shutter gate, its opening u 16..48 under z 47
         x = 47.6+.6 if s else 15.4
         neon([(x if not s else 48.8, 11.6, 3.4), (x if not s else 48.8, 11.6, 47)], CYAN, .6, .34)
     box('metal', 3, 12.4, 11, 12.4, 16, 45, BLK, .4); neonloop(rect(3.6, 11.8, 16.6, 44.4), 12.7, PINK, .3, .3)
-    for k in range(4): glyph(7.7, 13, 40-k*6.6, 4.6, 5, k*4+2, PINK if k % 2 == 0 else WHITE, .45)
+    for k in range(4): glyph(7.7, 13, 40-k*6.6, 4.6, 5, k*3+2, PINK if k % 2 == 0 else WHITE, .45)
     box('metal', 53, 60, 11, 13, 18, 30, BODY, .5); screen(54, 59, 25, 28.6, 13.4, 1, CYAN, .5)
     for i in range(3):
         for j in range(3): bx(54+i*1.8, 55.2+i*1.8, 13, 13.6, 19+j*1.7, 20.2+j*1.7, LITE, 'smooth')
@@ -167,7 +167,6 @@ def gate():  # 64 x 60 x 20: the shutter gate, its opening u 16..48 under z 47
     for u in (3, 61): box('metal', u-2, u+2, 13, 15, 56.4, 59.6, BLK, .4); lit(u-1, u+1, 15, 15.6, 57.2, 58.8, RED, .5)
     neon([(17, 13.3, 49), (47, 13.3, 49)], PINK, .45, .32)
     box('metal', 15.6, 48.4, 2, 13, 0, 1.2, MID, .3)
-    for k in range(10): bx(17+k*3.1, 18.4+k*3.1, 6, 9, 1.2, 1.5, BLK)
     neon([(19, 13.3, .7), (45, 13.3, .7)], CYAN, .35, .3)
 
     gate_back()
@@ -179,7 +178,7 @@ def gate_back():  # what is seen from the street side: panels, conduits, two lig
         neon([(a+1.6, .15, 30), (a+10, .15, 30)], PINK, .15, .3); box('metal', a+2, a+9.6, .05, .4, 33, 42, DARK, .1)
         leds(a+3.4, 0, 39, 4, 1.4)
         for u in (a+3, a+8.6): tube('metal', [(u, .8, 44), (u, .8, 48.6)], .7, 6, MID, smooth=False)
-    for k in range(9): box('metal', 2.6+k*6.6, 8.4+k*6.6, .25, 1, 49.4, 56.6, DARK if k % 2 else MID, .3)
+    for k in range(9): box('metal', 2.6+k*6.6, 8.4+k*6.6, .25, 1, 49.4, 56.6, DARK if k % 2 else MID, 0)
     neon([(3, .15, 48.6), (61, .15, 48.6)], CYAN, .15, .3); neon([(3, .15, 57.2), (61, .15, 57.2)], PINK, .15, .3)
 
 def leaf():  # one leaf of the shutter, 16 x 47, hinged at u 0
@@ -352,7 +351,7 @@ def tower_(k):
 PIECES = {  # piece: (function, triangles near, far)
     'SHELF': (shelf, (2300, 450)), 'SHELF_B': (lambda: shelf(True), (2000, 450)), 'SHELF_ARCHIVE': (archive, (1300, 250)), 'SEAL': (seal, (500, 120)),
     'HANGING': (hanging, (2200, 350)), 'HANGING_B': (lambda: hanging(True), (2200, 350)), 'BANNER': (banner, (1400, 250)), 'HONOURS': (honours, (3200, 500)),
-    'CENSER': (censer, (700, 150)), 'WINDOW': (window, (900, 300)), 'PILASTER': (pilaster, (900, 200)), 'GATE': (gate, (2200, 600)), 'LEAF': (leaf, (700, 150)),
+    'CENSER': (censer, (700, 150)), 'WINDOW': (window, (900, 300)), 'PILASTER': (pilaster, (900, 200)), 'GATE': (gate, (2300, 600)), 'LEAF': (leaf, (700, 150)),
     'MAILBOX': (mailbox, (1700, 300)), 'CANDLES': (candles, (1100, 220)), 'BRAZIER': (brazier, (1400, 320)), 'RECAFF': (recaff, (3000, 450)),
     'BENCH': (bench, (500, 100)), 'TABLE': (table, (1700, 350)), 'CRATE': (crate, (1500, 280)), 'PAPER_STACK': (paper_stack, (900, 200)),
     'SCROLL_PILE': (scroll_pile, (1100, 200)), 'BOOKS': (books, (900, 180)), 'LOOSE_A': (loose_a, (160, 48)), 'LOOSE_B': (loose_b, (200, 48)),

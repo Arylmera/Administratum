@@ -240,7 +240,7 @@ def cog_mech():  # the hex chip behind the chair: 36 x 3 x 36
         cyl('metal', (c+15.5*math.cos(a), 2.2, z+15.5*math.sin(a)), 1, .9, 6, .2, LITE, 'v')
 
 MODELS = {  # piece: (function, triangles near, far)
-    'desk': (desk, (3200, 500)), 'lectern': (lambda: desk(True), (2700, 450)), 'console': (console, (1900, 300)), 'roomcog': (roomcog, (2300, 350)),
+    'desk': (desk, (4000, 500)), 'lectern': (lambda: desk(True), (2700, 450)), 'console': (console, (1900, 300)), 'roomcog': (roomcog, (2300, 350)),
     'COGITATOR': (cogitator, (8200, 1900)), 'LORD_DESK': (lord_desk, (2100, 500)), 'THRONE': (throne, (2100, 400)), 'COG_MECH': (cog_mech, (1500, 250)),
     **PIECES, **PEOPLE,
 }
