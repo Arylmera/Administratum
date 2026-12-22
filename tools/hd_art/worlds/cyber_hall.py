@@ -118,7 +118,7 @@ def censer():  # 10 x 10 x 20, hung from the wall: a light capsule on its arm
     tube('metal', [(5, .8, 18.4), (5, 4, 19.6), (5, 5.4, 18)], .45, 6, MID)
     tube('leather', [(5, 5.4, 18), (5, 5.3, 14.4)], .22, 4, BLK, smooth=False)
     lathe('metal', [(.5, 12), (2.2, 12.8), (2.8, 13.6), (2.8, 14.4), (1, 14.8)], 14, (5, 5.3, 0), DARK)
-    with ext(e=.34): cyl('smooth', (5, 5.3, 8.2), 1.9, 7.4, 14, .3, CYAN)
+    with ext(e=.2): cyl('smooth', (5, 5.3, 8.2), 1.9, 7.4, 14, .3, CYAN)
     for k in range(4): a = math.pi/4+k*math.pi/2; tube('metal', [(5+2.4*math.cos(a), 5.3+2.4*math.sin(a), 4.2), (5+2.4*math.cos(a), 5.3+2.4*math.sin(a), 12.6)], .22, 4, MID, smooth=False)
     lathe('metal', [(.3, 2), (1.6, 2.8), (2.8, 3.8), (2.8, 4.6), (1.6, 5)], 14, (5, 5.3, 0), DARK)
     lathe('metal', [(2.9, 14), (3, 14.3)], 14, (5, 5.3, 0), LITE)
@@ -179,7 +179,7 @@ def leaf():  # one leaf of the shutter, 16 x 47, hinged at u 0
 def mailbox():  # 20 x 19 x 32: a drop box, its anchor the middle of its foot
     lathe('metal', [(9.4, 0), (9.4, 1.8), (8, 2.6), (7.8, 4)], 20, (10, 9.5, 0), MID)
     lathe('metal', [(7.6, 4), (7.6, 23), (8.6, 23.6), (8.6, 24.8)], 20, (10, 9.5, 0), BODY)
-    with ext(e=.32): lathe('smooth', [(8.4, 24.8), (8.2, 27), (6, 29.4), (2.4, 30.6)], 20, (10, 9.5, 0), CYAN)
+    with ext(e=.14): lathe('smooth', [(8.4, 24.8), (8.2, 27), (6, 29.4), (2.4, 30.6)], 20, (10, 9.5, 0), CYAN)
     lathe('metal', [(2.6, 30.4), (2, 31), (.2, 32)], 12, (10, 9.5, 0), LITE)
     for z in (6, 21): ring_ = [(10+7.75*math.cos(a), 9.5+7.75*math.sin(a), z) for a in np.linspace(0, 2*math.pi, 21)]; neon(ring_, PINK, .3, .3)
     box('metal', 4.6, 15.4, 15.4, 18, 16.6, 20.4, DARK, .5); bx(5.8, 14.2, 18, 18.3, 18, 19, BLK); lit(6.4, 13.6, 18, 18.4, 17.1, 17.5, AMBER, .4)
@@ -190,7 +190,7 @@ def candles():  # 24 x 24 x 18: three light tubes on their base
     box('metal', 2, 22, 7, 17, 0, 2.4, DARK, .7); neon([(3.4, 17.1, 1.2), (20.6, 17.1, 1.2)], PINK, .25, .3)
     for u, h, c in ((6, 16.4, CYAN), (12, 14.6, PINK), (18, 15.4, CYAN)):
         cyl('metal', (u, 12, 3.4), 2.3, 2.2, 12, .4, MID)
-        with ext(e=.34): cyl('smooth', (u, 12, (4.4+h-1.6)/2), 1.25, h-6, 10, .3, c)
+        with ext(e=.2): cyl('smooth', (u, 12, (4.4+h-1.6)/2), 1.25, h-6, 10, .3, c)
         cyl('metal', (u, 12, h-1.1), 1.7, 1.4, 12, .35, BODY); cyl('metal', (u, 12, h), .7, 1, 8, .2, LITE)
         for k in range(3): a = math.pi/2+k*2.094; tube('metal', [(u+1.9*math.cos(a), 12+1.9*math.sin(a), 4.2), (u+1.9*math.cos(a), 12+1.9*math.sin(a), h-1.6)], .2, 4, MID, smooth=False)
     cable([(8, 12, 2.4), (10, 18, 1), (16, 20, .5), (22, 19, .4)], BLK, .4, 4)
