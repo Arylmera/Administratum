@@ -32,7 +32,8 @@ export const QUALITY = {
 };
 const mix = (a, b, k) => a + (b - a) * k;
 
-export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld } = {}) {
+// anime: drawn as an animated film (anime.js), the 3D Anime view
+export async function makeHallHD(canvas, { quality = 'medium', anime = false, onLost, onWorld } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: false });
@@ -143,13 +144,13 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld }
     cam.aspect = W / H; cam.near = Math.max(0.5, C3.cam.dist / 60); cam.far = C3.cam.dist * 4 + 9000; cam.position.set(...eye); cam.lookAt(...C3.cam.target); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const cast = q.cast ? people.length : 0; // the frame the last one leaves too, or its shadow would stay
     if (dirty || cast || castWas) { castWas = cast; renderer.shadowMap.needsUpdate = true; dirty = false; }
-    renderer.autoClear = true; renderer.setClearColor(0, 1); renderer.setRenderTarget(post.target(W, H, q.ms)); renderer.render(scene, cam);
-    post.finish({ glow: q.glow, expo: mix(A.expo, B.expo, k), day: k });
-    if (refused) { const e = refused; refused = null; throw new Error(`hd shader: ${e}`); }
+    renderer.autoClear = true; renderer.setClearColor(0, anime ? 0 : 1); shared.uDrawn.value = anime ? 1 : 0; renderer.setRenderTarget(post.target(W, H, anime && dpr > 1.5 ? Math.min(2, q.ms) : q.ms, anime)); /* three pictures of a dense screen: half the samples, or their memory doubles */ renderer.render(scene, cam);
+    const hall3 = refused; post.finish({ glow: q.glow, expo: mix(A.expo, B.expo, k), day: k, anime, t: live.k ? t % 600 : 0 });
+    if (refused) { const e = refused; refused = null; throw Object.assign(new Error(`hd shader: ${e}`), { anime: anime && !hall3 }); } // anime: its pen alone was refused, the HD view still draws
     sent++; C3.drawn({ mvp: C3.mvp(W / H), W, H, spots: st.figures, north: sight.north, mail: st.mail, face: room.face + 3.6 });
   }
   const { actorAt, mailAt, project, projectWall, dragged, dragging, moving } = C3;
   // freed whole: every buffer and texture goes with the context
   const dispose = () => { if (gone) return; gone = true; sets.end(); clearTimeout(wait); renderer.dispose(); if (!gl.isContextLost()) renderer.forceContextLoss(); };
-  return { draw, dispose, readyFor: sets.want, refuse: sets.refuse, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3, quality: m => { mode = m; }, stats: () => ({ tris: renderer.info.render.triangles, calls: renderer.info.render.calls, models: models.tris(), frames: sent }) };
+  return { draw, dispose, readyFor: sets.want, refuse: sets.refuse, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3, quality: m => { mode = m; }, style: on => { anime = !!on; }, stats: () => ({ tris: renderer.info.render.triangles, calls: renderer.info.render.calls, models: models.tris(), frames: sent }) };
 }

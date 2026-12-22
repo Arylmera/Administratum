@@ -2,10 +2,11 @@
 // a kind is one draw call. Three's physical shading, plus: the layers, the models' baked shade, the candles' light read
 // from a map seen from above (light.js), screens drawn by the shader, flames that flicker, figures posed by their part.
 import * as THREE from './three.js';
+import { OUT, GAUGE, MATTER } from './anime.js';
 
 export const makeShared = art => ({
   layC: { value: art.colour }, layN: { value: art.relief }, tLight: { value: null }, tDir: { value: null },
-  uHall: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uPaint: { value: null }, uGlow: { value: null }, uAlive: { value: 1 },
+  uHall: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uPaint: { value: null }, uGlow: { value: null }, uAlive: { value: 1 }, uDrawn: { value: 0 },
   uSkyTop: { value: new THREE.Color() }, uSkyLow: { value: new THREE.Color() }, uNight: { value: 1 }, uSkyT: { value: 0 },
   uAir: { value: new THREE.Vector2(1, 1) }, uDisc: { value: new THREE.Vector4(0, 1, 0, 0) }, uDiscInk: { value: new THREE.Color() }, uDiscLow: { value: new THREE.Color() }, uDiscBand: { value: new THREE.Vector2(0, 1) },
   uOwn: { value: 1 }, uPlate: { value: 0 }, uRed: { value: new THREE.Color() }, uBrass: { value: new THREE.Color() }, uPhos: { value: new THREE.Color() }, uFlame: { value: new THREE.Color(0, 0, 0) }, uRust: { value: 1 }, uStone: { value: new THREE.Color(1, 1, 1) }, // look.js
@@ -112,8 +113,8 @@ float plateK = 0.;
 if (uPlate > .5 && vLay > 7.5) {
   vec2 q = vTx * (vLay > 8.5 ? 3. : 2.), w = fwidth(q), dx = dFdx(vTx) * 1.7, dy = dFdy(vTx) * 1.7; q.x += .5 * mod(floor(q.y), 2.); vec2 id = floor(q), f = fract(q) - .5, e = abs(f); float far = clamp(1.4 - max(w.x, w.y) * 8., 0., 1.);
   vec2 edge = smoothstep(.45, .49, e) * sign(f); vec2 rp = (e - .39) * sign(f); float rd = length(rp), rivet = smoothstep(.034, .026, rd); float tone = .72 + .5 * hs(id + .5);
-  vec4 mt = textureGrad(layN, vec3(vTx * 1.7 + id * .37, 2.), dx, dy); vec3 mc = textureGrad(layC, vec3(vTx * 1.7 + id * .37, 2.), dx, dy).rgb;
-  float rust = smoothstep(.5, .95, ns(vTx * 9.) * .45 + ns(vTx * 31. + 5.) * .25 + hs(id) * .3 + .25 * smoothstep(.25, .5, max(e.x, e.y))) * uRust;
+  vec4 mt = textureGrad(layN, vec3(vTx * 1.7 + id * .37, 2.), dx, dy); vec3 mc = textureGrad(layC, vec3(vTx * 1.7 + id * .37, 2.), dx, dy).rgb; if (uDrawn > .5) mc = textureLod(layC, vec3(.5, .5, 2.), 6.).rgb;
+  float rust = smoothstep(.5, .95, ns(vTx * 9.) * .45 + ns(vTx * 31. + 5.) * .25 + hs(id) * .3 + .25 * smoothstep(.25, .5, max(e.x, e.y))) * uRust; if (uDrawn > .5) { float w = clamp(fwidth(rust), .02, .2); rust = .6 * uRust * smoothstep(.34 - w, .34 + w, rust); } // drawn: one flat patch
   diffuseColor.rgb = vAlb.rgb * mc * tone * mix(vec3(1.5, 1.42, 1.36), vec3(1.5, .72, .38), rust * .8) * (1. - .75 * far * max(smoothstep(.472, .492, e.x), smoothstep(.472, .492, e.y)));
   rel.xy = clamp(mix(mt.xy, vec2(.5) + edge * .3 + rivet * rp / .034 * .42, far * max(rivet, max(abs(edge.x), abs(edge.y)))), 0., 1.); rough = mix(.42, .8, rust); plateK = .55 - .4 * rust;
 }`;
@@ -143,10 +144,12 @@ function inject(s, shared, { fig, floor, depth }) {
       vGlow = aExt.x * on; vTx = uv; vLay = aLayer;
       ${fig ? 'vAlb.rgb *= dyed(aExt.y); vIn = position; if (aExt.x > .65 && aExt.x < .75) vAlb.rgb = undye(iFx.z);' : ''}`)
     .replace('#include <project_vertex>', `#include <project_vertex>\n${PLACE}`);
-  s.fragmentShader = (floor ? '#define FLOOR\n' : '') + s.fragmentShader
+  s.fragmentShader = OUT + 'uniform float uDrawn;\n' + (floor ? '#define FLOOR\n' : '') + s.fragmentShader
     .replace('#include <common>', `#include <common>\n${SKY_AT}${FRAG}`)
     .replace('#include <map_fragment>', `vec4 rel = texture(layN, vec3(vTx, vLay)); float rough = rel.z, wetK = 1.;
-      diffuseColor.rgb = vAlb.rgb * texture(layC, vec3(vTx, vLay)).rgb; vec3 glow = vec3(0.);${PLATES}
+      diffuseColor.rgb = vAlb.rgb * texture(layC, vec3(vTx, vLay)).rgb;
+      ${MATTER}
+      vec3 glow = vec3(0.);${PLATES}
       #ifdef FLOOR
       vec2 fq = vec2(vW.x / uHall.x, 1. - vW.z / uHall.y); vec4 paint = texture2D(uPaint, fq); vec3 weave = texture(layC, vec3(vW.xz / 40., 3.)).rgb;
     
@@ -159,7 +162,7 @@ function inject(s, shared, { fig, floor, depth }) {
       else if (vGlow > .01) glow = vAlb.rgb * vGlow * 6.;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough, .24, 1.);')
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vLay > 1.5 && vLay < 2.5 ? .88 : plateK;')
-    .replace('#include <normal_fragment_maps>', `{ vec2 m = rel.xy * 2. - 1.;
+    .replace('#include <normal_fragment_maps>', `{ vec2 m = (rel.xy * 2. - 1.) * (1. - uDrawn);
       #ifdef FLOOR
       m *= mix(.35, 1., wetK);
       #endif
@@ -171,6 +174,7 @@ function inject(s, shared, { fig, floor, depth }) {
     .replace('#include <aomap_fragment>', AO)
     // the mist the city stands in, thicker toward its foot
     .replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, skyAt(normalize(vW - cameraPosition)), vGlow > .01 ? smoothstep(-200., -800., vW.y) : smoothstep(-60., -700., vW.y));')
+    .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${GAUGE(fig)}`)
     // a mirror's glint is bright, never endless: the glow round it would veil the picture
     .replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(10.));\n#include <opaque_fragment>');
   // a screen's own switch: its glow byte is 0, so its lit flag comes apart
