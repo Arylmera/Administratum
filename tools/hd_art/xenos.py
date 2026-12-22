@@ -20,7 +20,7 @@ def screen(u0, u1, z0, z1, v, k=0):  # a clipped-corner silver bezel round a fla
 def gauge(u, z, v, r, turn=.7, seg=5):
     lathe('metal', [(r, -.2), (r*.86, 1)], seg, (u, v, z), SILVER, 'v'); disc('smooth', u, v+1.5, z, r*.66, .5, seg, PALE, 'v')
     with at(tr(u, v+2.1, z), rot('y', -math.pi*turn)): box('metal', -.2, r*.62, -.15, .2, -.18, .18, BLACK, 0)
-def shell(u, v, z0, z1, r, n=9):  # a tank's far side, past the half: the lit wall seen through the open front, its metal back
+def shell(u, v, z0, z1, r, n=9, th=1):  # a tank's far side, past the half: the lit wall seen through the open front, its metal back
     W = .34; T = [math.pi-W+(math.pi+2*W)*i/n for i in range(n+1)]; H = (z0, z0+(z1-z0)*.2, z0+(z1-z0)*.6, z1); B = (1.5, .95, .55, .3)
     V = []; F = []; C = []
     for z, b in zip(H, B):
@@ -29,10 +29,10 @@ def shell(u, v, z0, z1, r, n=9):  # a tank's far side, past the half: the lit wa
     for k in range(len(H)-1):
         for i in range(n): F.append((k*w+i, k*w+i+1, (k+1)*w+i+1, (k+1)*w+i))
     with ext(e=.19): add('smooth', V, F, [(0, 0)]*(4*len(F)), np.array(C), 0)
-    R2 = r+1; V = [(u+R2*math.cos(t), -(v+R2*math.sin(t)), z) for z in (z0, z1) for t in T]
+    R2 = r+th; V = [(u+R2*math.cos(t), -(v+R2*math.sin(t)), z) for z in (z0, z1) for t in T]
     F = [(i, w+i, w+i+1, i+1) for i in range(n)]; add('metal', V, F, [(V[k][0]*TILE, V[k][2]*TILE) for f in F for k in f], SHADE, 0)
     for t in (T[0], T[-1]):  # the cut edges
-        with at(tr(u+(r+.5)*math.cos(t), v+(r+.5)*math.sin(t), 0)): box('metal', -.7, .7, -.7, .7, z0, z1, SILVER, 0)
+        with at(tr(u+(r+th/2)*math.cos(t), v+(r+th/2)*math.sin(t), 0)): box('metal', -.7*th, .7*th, -.7*th, .7*th, z0, z1, SILVER, 0)
 def collar(u, v, z0, z1, r, seg=7):  # the heavy ring a tank's glass is set in
     h = z1-z0; lathe('metal', [(r-1, 0), (r, .9), (r, h-.9), (r-1, h)], seg, (u, v, z0), SILVER)
 def clamp_(u, v, z, a):  # a bolted claw over a collar's face
@@ -192,7 +192,7 @@ def bank_far():  # the same from across the hall: three lit tanks with their sha
 
 def oval(a, ru, rz, u=16, z=12.4): return (u+ru*math.cos(a), z+rz*math.sin(a))
 def scanner():  # a room's specimen scanner, 32 x 10 x 24: a round lens, a specimen in a glass tube each side, fine keys, an antenna fork
-    box('metal', 0, 32, 0, 9.6, 0, 1.6, BLACK, .3); box('metal', .8, 31.2, .4, 5.2, 1.6, 18, PLATE, .8); box('metal', .5, 31.5, .2, 6, 18, 19.4, SILVER, .4)
+    box('metal', 0, 32, 0, 9.6, 0, 1.6, BLACK, .3); box('metal', .8, 31.2, .4, 3.2, 1.6, 18, PLATE, .8); box('metal', 8, 24, 3.2, 5.2, 1.6, 18, PLATE, 0); box('metal', .5, 31.5, .2, 6, 18, 19.4, SILVER, .4)
     N = 20; A = [2*math.pi*i/N for i in range(N+1)]
     quad('screen', [(9.4, 5.5, 7.8), (22.6, 5.5, 7.8), (22.6, 5.5, 17), (9.4, 5.5, 17)], ((1, 0), (2, 0), (2, 1), (1, 1)), TEAL)
     def sq(a): c, s = math.cos(a), math.sin(a); k = max(abs(c), abs(s)); return (16+7.8*c/k, 12.4+5.4*s/k)
@@ -205,7 +205,7 @@ def scanner():  # a room's specimen scanner, 32 x 10 x 24: a round lens, a speci
             for j in range(2): box('smooth', -6.9+i*1.76, -5.6+i*1.76, -1.15+j*1.45, -.1+j*1.45, .2, .6, TEAL if (i+j*4) % 7 == 3 else PALE, 0)
     for u, k in ((4.6, 0), (27.4, 1)):
         for z0, p in ((1.6, [(3, 0), (3, 1.4), (2.6, 2.2)]), (15.4, [(2.6, 0), (3, .8), (3, 2), (1.6, 2.8)])): lathe('metal', p, 7, (u, 6.6, z0), SILVER)
-        shell(u, 6.6, 3.8, 15.4, 2.3, 6)
+        shell(u, 6.6, 3.8, 15.4, 2.3, 6, .35)
         if k:  # a curled grub in one, a budding stalk in the other
             P = [(u+1.1*math.sin(i*.62), 7.4, 12.8-i*.86) for i in range(9)]
             sweep('smooth', P, circ(1, 6), None, '#6f8a6a', rad=[.5, 1, .75, 1.1, .8, 1, .65, .6, .2])
@@ -236,11 +236,11 @@ def dispenser():  # the sterile dispenser, 32 x 16 x 36: a lit niche and its cup
     box('metal', 3, 17, 11.6, 12.4, 9.4, 24, SHADE, 0)  # the niche
     ring('metal', [(2.2, 8.4), (17.8, 8.4), (17.8, 25), (2.2, 25), (2.2, 8.4)], [(4, 10.4), (16, 10.4), (16, 23), (4, 23), (4, 10.4)], 11.8, 15, SILVER)
     with ext(e=.3): box('smooth', 4.4, 15.6, 12.4, 14, 21.8, 22.8, COLD, 0)
-    with ext(e=.12): box('smooth', 4.2, 15.8, 12.3, 12.7, 10.8, 20.4, LIQUID, 0)
-    lathe('metal', [(1.8, 0), (1.8, 1.4), (.8, 2.4), (.6, 3.6)], 6, (10, 13.6, 18.2), SILVER)
+    with ext(e=.12): box('smooth', 4.2, 15.8, 12.4, 12.5, 10.8, 20.4, LIQUID, 0)
+    lathe('metal', [(1.6, 0), (1.6, 1.4), (.8, 2.4), (.6, 3.6)], 6, (10, 14.2, 18.2), SILVER)
     # the cup: a wall with its thickness, a lip, the draught in it
-    lathe('smooth', [(1.3, 0), (1.55, .25), (2.15, 4.4), (2.05, 4.7), (1.75, 4.7), (1.3, 1), (.15, .9)], 8, (10, 13.6, 10.9), PALE)
-    with ext(e=.22): disc('smooth', 10, 13.6, 14.1, 1.58, .3, 8, MARK)
+    lathe('smooth', [(1, 0), (1.2, .25), (1.65, 4.4), (1.57, 4.7), (1.35, 4.7), (1, 1), (.12, .9)], 8, (10, 14.2, 10.9), PALE)
+    with ext(e=.45): disc('smooth', 10, 14.2, 14.3, 1.34, .4, 8, HOT)
     box('metal', 4, 16, 12, 15.8, 9.6, 10.9, SILVER, .3)
     for j in range(4): box('metal', 5.2+j*2.6, 6.4+j*2.6, 12.2, 15.4, 10.8, 11.05, BLACK, 0)
     screen(4.6, 15.4, 26.8, 30.2, 12.4, 1)
@@ -267,7 +267,8 @@ def dispenser_far():
     with ext(e=.12): box('smooth', 4.4, 15.6, 13.5, 13.9, 11, 20.4, LIQUID, 0)
     box('smooth', 8.4, 11.6, 13.9, 15, 10.8, 14.6, PALE, 0); quad('screen', [(4.6, 13, 26.8), (15.4, 13, 26.8), (15.4, 13, 30.2), (4.6, 13, 30.2)], ((1, 0), (2, 0), (2, 1), (1, 1)), TEAL)
     for z in (6, 27): box('metal', 20, 30.4, 6, 11.6, z, z+1.2, SILVER, 0)
-    for j in range(3): box('metal', 21.8, 28.6, 6.4, 11.2, 10+j*6, 13+j*6, PALE, 0)
+    box('metal', 24.2, 26.4, 7.8, 9.8, 7.2, 27, SHADE, 0)  # the coil, coarser
+    tube('metal', [(25.3+3.5*math.cos(i*math.pi/3), 8.8+2.6*math.sin(i*math.pi/3), 8.3+i*16.4/18) for i in range(19)], .9, 3, PALE, smooth=False)
     for j in range(4):
         with ext(e=.3): box('smooth', 20.4+j*2.8, 21.8+j*2.8, 8.7, 10.1, 28.2, 32+(j % 2), (TEAL, LIQUID, TEAL, MARK)[j], 0)
 
@@ -314,8 +315,8 @@ def keep_(k):
             with at(tr(0, 0, z), rot('z', a)):
                 box('stone', -7, 7, 0, 34, -7, 7, DEEP, 0)
                 with at(tr(0, 34, 0), rot('x', 1.15)):
-                    lathe('stone', [(r*.16, -6), (r*.62, 1), (r, 20), (r*.93, 21), (r*.55, 7), (r*.1, 2)], 5, (0, 0, 0), '#6f8688')
-                    sweep('stone', [(r*.965*math.cos(math.pi*i/3), r*.965*math.sin(math.pi*i/3), 22) for i in range(6)], circ(4.5, 3), (0, 0, 1), '#e2eef0', closed=True)
+                    lathe('stone', [(r*.16, -6), (r, 20), (r*.93, 21), (r*.55, 7), (r*.1, 2)], 5, (0, 0, 0), '#6f8688')
+                    sweep('stone', [(r*.965*math.cos(math.pi*i/4), r*.965*math.sin(math.pi*i/4), 22) for i in range(8)], circ(4.5, 3), (0, 0, 1), '#e2eef0', closed=True)
                     for j in range(3):
                         b = 2*math.pi*j/3+math.pi/2; sweep('stone', [(r*.93*math.cos(b), r*.93*math.sin(b), 22), (0, 0, r*.72)], circ(2.6, 3), None, DEEP, caps=False)
                     lathe('metal', [(3, 0), (9, 12)], 4, (0, 0, r*.72-4), SILVER)
