@@ -81,9 +81,9 @@ vec3 screenAt(vec2 q, vec3 ink) {
 const PLATES = `
 float plateK = 0.;
 if (uPlate > .5 && vLay > 7.5) {
-  vec2 q = vTx * (vLay > 8.5 ? 3. : 2.); q.x += .5 * mod(floor(q.y), 2.); vec2 id = floor(q), f = fract(q) - .5, e = abs(f); float far = clamp(1.4 - max(fwidth(q.x), fwidth(q.y)) * 8., 0., 1.);
+  vec2 q = vTx * (vLay > 8.5 ? 3. : 2.), w = fwidth(q), dx = dFdx(vTx) * 1.7, dy = dFdy(vTx) * 1.7; q.x += .5 * mod(floor(q.y), 2.); vec2 id = floor(q), f = fract(q) - .5, e = abs(f); float far = clamp(1.4 - max(w.x, w.y) * 8., 0., 1.);
   vec2 edge = smoothstep(.45, .49, e) * sign(f); vec2 rp = (e - .39) * sign(f); float rd = length(rp), rivet = smoothstep(.034, .026, rd); float tone = .72 + .5 * hs(id + .5);
-  vec4 mt = texture(layN, vec3(vTx * 1.7 + id * .37, 2.)); vec3 mc = texture(layC, vec3(vTx * 1.7 + id * .37, 2.)).rgb;
+  vec4 mt = textureGrad(layN, vec3(vTx * 1.7 + id * .37, 2.), dx, dy); vec3 mc = textureGrad(layC, vec3(vTx * 1.7 + id * .37, 2.), dx, dy).rgb;
   float rust = smoothstep(.5, .95, ns(vTx * 9.) * .45 + ns(vTx * 31. + 5.) * .25 + hs(id) * .3 + .25 * smoothstep(.25, .5, max(e.x, e.y)));
   diffuseColor.rgb = vAlb.rgb * mc * tone * mix(vec3(1.5, 1.42, 1.36), vec3(1.5, .72, .38), rust * .8) * (1. - .75 * far * max(smoothstep(.472, .492, e.x), smoothstep(.472, .492, e.y)));
   rel.xy = clamp(mix(mt.xy, vec2(.5) + edge * .3 + rivet * rp / .034 * .42, far * max(rivet, max(abs(edge.x), abs(edge.y)))), 0., 1.); rough = mix(.42, .8, rust); plateK = .55 - .4 * rust;
@@ -107,7 +107,7 @@ function inject(s, shared, { fig, floor, depth }) {
   s.vertexShader = s.vertexShader
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${fig ? 'vec3 posed = position; pose(posed, objectNormal);' : ''}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>\n${fig ? 'transformed = posed;' : ''}${MOVE}
-      vAlb = vec4(recolour(aCol.rgb * aCol.rgb, aLayer, aExt.x), aCol.a); vGlow = aExt.x * on; vTx = uv; vLay = aLayer;
+      vAlb = vec4(aExt.z > .5 ? aCol.rgb * aCol.rgb : recolour(aCol.rgb * aCol.rgb, aLayer, aExt.x), aCol.a); vGlow = aExt.x * on; vTx = uv; vLay = aLayer;
       ${fig ? 'vAlb.rgb *= mix(vec3(1.), iTint, aExt.y);' : ''}`)
     .replace('#include <project_vertex>', `#include <project_vertex>\n${PLACE}`);
   s.fragmentShader = (floor ? '#define FLOOR\n' : '') + s.fragmentShader
@@ -117,7 +117,7 @@ function inject(s, shared, { fig, floor, depth }) {
       #ifdef FLOOR
       vec2 fq = vec2(vW.x / uHall.x, 1. - vW.z / uHall.y); vec4 paint = texture2D(uPaint, fq); vec3 weave = texture(layC, vec3(vW.xz / 40., 3.)).rgb;
     
-      diffuseColor.rgb = mix(diffuseColor.rgb, paint.rgb * weave, paint.a); rough = mix(rough, .9, paint.a); wetK = 1. - paint.a;
+      diffuseColor.rgb = mix(diffuseColor.rgb, paint.rgb * weave, paint.a); rough = mix(rough, .9, paint.a); plateK *= 1. - paint.a; wetK = 1. - paint.a;
       glow = texture2D(uGlow, fq).rgb; glow *= glow * 3.2 * (.85 + .15 * sin(uT * 1.3 + vW.x * .02 + vW.z * .015));
       #endif
       if (vLay > 6.5 && vLay < 7.5) { glow = screenAt(vTx, vAlb.rgb) * 2.2 * step(.001, vGlow + 1.) * vSOn; diffuseColor.rgb = vec3(.008, .012, .01); rough = .25; }

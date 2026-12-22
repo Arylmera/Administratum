@@ -329,7 +329,7 @@ const draw = guarded(now => {
     const view = glide(layout, now);
     view.hall = hall; view.level = level; view.plaques3d = plaques3d;
     view.live = { k, flow: mood.flow, t: now / 1000 }; // the room's air (ambience.js, backwall.js, lighting.js beams)
-    if (viewMode.hd && hasHD(T.id) !== hdShown) { hd.want(hasHD(T.id)); showHD(); } // the world changed
+    if (viewMode.hd) { hd.want(hasHD(T.id)); if (hdOn() !== hdShown) showHD(); } // the world changed, or a late load landed
     if (hdOn()) { hd.view.quality(perf.hdQuality); try { hd.view.draw(view, cast.actors, now); } catch (e) { hd.fail('3d', e); } }
     if (!hdOn()) hall3d.draw(view, cast.actors, now);
     renderPlaques(view.blocks);

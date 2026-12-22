@@ -19,12 +19,20 @@ assert.deepEqual([30, '60', 45, null, 'x'].map(hdFpsOf), [30, 60, 30, 30, 30]);
 assert.deepEqual(['low', 'high', 'ultra', undefined].map(hdQualityOf), ['low', 'high', 'medium', 'medium']);
 assert.ok(hasHD('tier2') && !hasHD('vault'), 'a world without HD art is drawn in 3D');
 
+// the camera carried over: from a view that drew, never from one that did not
+{
+  globalThis.localStorage ??= { getItem: () => null, setItem() {} }; globalThis.location ??= { search: '' };
+  const { makeCam } = await import('./cam3d.js'), c = makeCam({ addEventListener() {} });
+  c.follow({ yaw: 1, pitch: 0.5, dist: 333, target: [5, 6, 7], hall: 'a' }); assert.deepEqual([c.cam.dist, c.cam.target], [333, [5, 6, 7]]);
+  c.follow({ yaw: 2, pitch: 1, dist: 0, target: [0, 0, 0], hall: '' }); assert.deepEqual([c.cam.dist, c.cam.yaw], [333, 1], 'the 3D view never drew: the saved camera stands');
+}
+
 // its worlds: each has its look, every colour a number; the first one is the models' own
 {
-  const { LOOKS, lookOf } = await import('./hd/look.js'), { THEMES, resolve } = await import('./theme.js'); await import('./themes.js');
+  const { LIT } = await import('./hd/light.js'), { LOOKS, lookOf } = await import('./hd/look.js'), { THEMES, resolve } = await import('./theme.js'); await import('./themes.js');
   assert.deepEqual(Object.keys(LOOKS), Object.keys(THEMES).filter(hasHD), 'the worlds offered in HD are those with a look');
   for (const id of Object.keys(LOOKS)) {
-    const l = lookOf(resolve(THEMES[id])); assert.equal(l.own, id === 'tier2');
+    const l = lookOf(resolve(THEMES[id])), inks = new Set(Object.values(LIT).flat().map(x => x[3])); for (const k of [...inks, 'flow']) assert.ok(l.light[k], `${id}: its ${k} light`); assert.equal(l.own, id === 'tier2');
     for (const c of [l.red, l.brass, l.phos, l.stone, l.glass, ...Object.values(l.light), l.paint.flow, l.paint.core]) assert.ok(c.length === 3 && c.every(x => Number.isFinite(x) && x >= 0 && x <= 255), `${id}: ${c}`);
     for (const c of [l.paint.carpet, l.paint.deep, l.paint.trim, l.paint.trim2, ...['top', 'low', 'fog', 'sky', 'ground'].flatMap(k => [l.sky.night[k], l.sky.day[k]])]) assert.match(c, /^#[0-9a-f]{6}$/i, id);
   }

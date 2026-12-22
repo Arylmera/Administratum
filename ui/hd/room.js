@@ -90,7 +90,7 @@ export function railsOf(view) {
     const hex = Z.color ?? BRASS, run = (axis, at, a0, a1) => {
       if (a1 - a0 < 2) return;
       const P = (a, y) => (axis === 'u' ? [a, y, at] : [at, y, a]), bx = (x0, x1, y0, y1, w, o) => (axis === 'u' ? b.box(x0, x1, y0, y1, at - w, at + w, o) : b.box(at - w, at + w, y0, y1, x0, x1, o));
-      bx(a0, a1, 0, 4, 1.8, { hex: STONE }); b.rod(P(a0, HZ), P(a1, HZ), 1, { hex, tile: 26 }); b.rod(P(a0, 8), P(a1, 8), 0.5, { hex: IRON, n: 6 });
+      bx(a0, a1, 0, 4, 1.8, { hex: STONE }); b.rod(P(a0, HZ), P(a1, HZ), 1, { hex, own: Z.color ? 1 : 0 }); b.rod(P(a0, 8), P(a1, 8), 0.5, { hex: IRON, n: 6 });
       const n = Math.max(1, Math.round((a1 - a0) / 7)); for (let k = 0; k <= n; k++) { const a = a0 + (a1 - a0) * k / n, post = k % 6 === 0 || k === n; if (post) bx(a - 1.3, a + 1.3, 0, HZ + 3, 1.3, { hex: IRON, layer: 'metal' }); else b.rod(P(a, 4), P(a, HZ), 0.4, { hex: IRON, n: 5 }); }
     };
     const x1 = Z.x + Z.w, y1 = Z.y + Z.h;

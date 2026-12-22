@@ -43,7 +43,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
 
   // ---- the kinds: one instanced mesh a model and a level of detail, filled each frame, sent only when it changed ----
   { // the gate's other leaf: its mirror, a mesh of its own (a mirrored instance would show its inside)
-    const m = art.models.LEAF; art.models['LEAF mirrored'] = { box: m.box, lods: m.lods.map(g => { const c = g.clone(), p = c.attributes.position.array, n = c.attributes.normal.array, ix = c.index.array; for (let i = 0; i < p.length; i += 3) { p[i] = -p[i]; n[i] = -n[i]; } for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; return c; }) };
+    const m = art.models.LEAF; art.models['LEAF mirrored'] = { box: [-m.box[1], -m.box[0], ...m.box.slice(2)], lods: m.lods.map(g => { const c = g.clone(), p = c.attributes.position.array, n = c.attributes.normal.array, ix = c.index.array; for (let i = 0; i < p.length; i += 3) { p[i] = -p[i]; n[i] = -n[i]; } for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; return c; }) };
   }
   const kinds = new Map(), M = new THREE.Matrix4(), Q = [new THREE.Vector3(), new THREE.Vector3()];
   function kind(name, lod) {
@@ -60,7 +60,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     };
     b.grow(8); kinds.set(k, b); return b;
   }
-  let shades = 0, shadesWas = 0, tris = 0, near = 1.7, H = 1, eye = [0, 0, 0], q = QUALITY[quality] ?? QUALITY.medium;
+  let castWas = 0, shades = 0, shadesWas = 0, tris = 0, near = 1.7, H = 1, eye = [0, 0, 0], q = QUALITY[quality] ?? QUALITY.medium;
   // o: { u, y, v, rot, s, sy, flip, on, seed, tint, A, B }
   function put(name, o) {
     if (o.flip) name = 'LEAF mirrored'; else if (look.models.includes(name)) name += ` ${T.id}`;
@@ -130,7 +130,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     if (k === paintKey || (paintKey && at - painted < 250)) return; paintKey = k; painted = at; // a glide moves it every frame: four times a second then
     // what stands on the floor shades it: a piece that goes with its wall leaves no shade behind
     const foot = (name, u, v, r = 0) => { const [a0, a1, b0, b1] = art.models[name]?.box ?? [0, 0, 0, 0], c = Math.round(Math.cos(r)), s = Math.round(Math.sin(r)), X = [a0 * c + b0 * s, a1 * c + b1 * s], Z = [b0 * c - a0 * s, b1 * c - a1 * s]; return { u0: u + Math.min(...X), u1: u + Math.max(...X), v0: v + Math.min(...Z), v1: v + Math.max(...Z) }; };
-    const feet = [...room.put.filter(p => !p.wall && !(p.y > 2) && !p.name.startsWith('LOOSE')).map(p => foot(p.name, p.u, p.v, p.rot)), ...st.pieces.map(p => foot(p.kind, p.u, p.v)), ...st.mail.map(m => m.foot)];
+    const feet = [...room.put.filter(p => !p.wall && !(p.y > 2) && !p.name.startsWith('LOOSE')).map(p => foot(p.flip ? 'LEAF mirrored' : p.name, p.u, p.v, p.rot)), ...st.pieces.map(p => foot(p.kind, p.u, p.v)), ...st.mail.map(m => m.foot)];
     paintFloor(room, view, feet, lords, look.paint).forEach((c, i) => {
       const u = i ? shared.uGlow : shared.uPaint; u.value?.dispose(); const t = new THREE.CanvasTexture(c);
       Object.assign(t, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }); u.value = t;
@@ -152,6 +152,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
   // lost once: it comes back, or within 5 s the caller is told; lost twice: told at once
   let lost = 0, gone = false, wait = 0;
   canvas.addEventListener('webglcontextlost', () => { if (gone) return; if (++lost > 1) onLost?.(); else wait = setTimeout(() => onLost?.(), 5000); });
+  if (gl.isContextLost()) { lost = 1; wait = setTimeout(() => onLost?.(), 5000); } // while its art was loading
   canvas.addEventListener('webglcontextrestored', () => { clearTimeout(wait); if (gone) return; mirrors(); dirty = true; for (const b of kinds.values()) b.was = null; });
 
   // ---- the figures: eased where they stand and turn, posed by what they do ----
@@ -222,7 +223,8 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     shared.uT.value = t % 3600; shared.uAlive.value = live.k; renderer.info.reset();
     lights.draw(lit, U, V, t, live.k);
     cam.aspect = W / H; cam.near = Math.max(0.5, C3.cam.dist / 60); cam.far = C3.cam.dist * 4 + 9000; cam.position.set(...eye); cam.lookAt(...C3.cam.target); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    if (dirty || (q.cast && people.length)) { renderer.shadowMap.needsUpdate = true; dirty = false; }
+    const cast = q.cast ? people.length : 0; // the frame the last one leaves too, or its shadow would stay
+    if (dirty || cast || castWas) { castWas = cast; renderer.shadowMap.needsUpdate = true; dirty = false; }
     renderer.autoClear = true; renderer.setClearColor(0, 1); renderer.setRenderTarget(post.target(W, H, q.ms)); renderer.render(scene, cam);
     post.finish({ glow: q.glow, expo: mix(A.expo, B.expo, k), day: k });
     if (refused) { const e = refused; refused = null; throw new Error(`hd shader: ${e}`); }

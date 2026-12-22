@@ -124,6 +124,8 @@ assert.equal(settings.stripSide, 'right');
   assert.deepEqual([store.get('adm.hdFps'), store.get('adm.hdQuality')], ['60', 'high'], 'saved');
   change('hdFps', '30'); change('hdQuality', 'medium');
   for (const v of ['3d', 'hd']) { setView(v); change('view', 'strip'); assert.equal(store.get('adm.hallView'), v, `${v}: the strip's way back to it`); }
+  const { toggleStrip } = await import('./stripwin.js'), { viewName } = await import('./view.js'); // the tray's own way in and out
+  for (const v of ['3d', 'hd']) { setView(v); toggleStrip(); assert.equal(store.get('adm.hallView'), v); toggleStrip(); assert.equal(viewName(), v, `${v}: the tray's strip comes back to it`); }
   setView('hd');
   setView('strip');
   assert.equal(row.hidden, true, 'strip: no Backdrop row');
