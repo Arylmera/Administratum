@@ -13,18 +13,17 @@ export async function loadHD(canvas, opts) {
   } catch (e) { console.warn('hd view', e); return null; }
 }
 
-// When the view is made and freed. want(true): loaded once, `ready` when it can draw; want(false): freed, a load still
+// When the view is made and freed. want(style), 'hd' or 'anime': loaded once in that style (the other one's is freed first), `ready` when it can draw; want(false): freed, a load still
 // under way freed as it lands. A failed load, a draw that throws (fail('3d')) or a graphics context lost for good
 // (fail('39')) end it until the app restarts: `failed` names the view to go to, once.
 export function makeSwitch({ load, ready, failed }) {
-  let view = null, state = 'off', turn = 0;
+  let view = null, state = 'off', turn = 0; // state: 'off', 'dead' or the style asked for
   const free = () => { turn++; const v = view; view = null; v?.dispose(); };
   const self = {
     get view() { return view; }, get dead() { return state === 'dead'; },
     want(on) {
-      if (state === 'dead' || on === (state !== 'off')) return;
-      if (!on) { state = 'off'; free(); return; }
-      state = 'on'; const mine = ++turn;
+      const to = on || 'off'; if (state === 'dead' || to === state) return;
+      if (state !== 'off') free(); state = to; if (!on) return; const mine = ++turn;
       load(() => { if (mine === turn) self.fail('39', 'its graphics context was lost'); }).then(v => {
         if (mine !== turn) { v?.dispose(); return; }
         if (v) { view = v; ready(); } else self.fail('3d', 'not loaded');

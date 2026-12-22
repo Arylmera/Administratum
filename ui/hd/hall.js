@@ -10,7 +10,7 @@ import { T, THEMES } from '../theme.js';
 import { settings } from '../settings.js';
 import { vistaOn } from '../vista.js';
 import { loadArt, unpack } from './models.js';
-import { rehued } from './worlds.js';
+import { rehued, readSet } from './worlds.js';
 import { makeSets } from './sets.js';
 import { hdMaterial, hdDepth, makeShared } from './material.js';
 import { makeLights, LIT } from './light.js';
@@ -22,6 +22,7 @@ import { makeFigures, rnd } from './figures.js';
 import { makeAir, RUN } from './air.js';
 import { makeMirrors } from './mirrors.js';
 import { lookOf } from './look.js';
+import { vistaFor } from './vista.js';
 
 // dpr: the most screen pixels a CSS px; ms: the edges' samples; shadow: the sun's map; near: how large an art px must be
 // on screen for a piece's fine model; cast: the figures cast real shadows (else a soft one under each)
@@ -32,7 +33,8 @@ export const QUALITY = {
 };
 const mix = (a, b, k) => a + (b - a) * k;
 
-// anime: drawn as an animated film (anime.js), the 3D Anime view
+// anime: the 3D Anime view: models, masonry and skies of its own (docs/superpowers/specs/2026-12-22-anime-cast-design.md), drawn as
+// an animated film (anime.js). Fixed for the life of the view: the other style is another one (app.js).
 export async function makeHallHD(canvas, { quality = 'medium', anime = false, onLost, onWorld } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
@@ -40,19 +42,20 @@ export async function makeHallHD(canvas, { quality = 'medium', anime = false, on
   renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // post.js does both
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
   let refused = null; renderer.debug.onShaderError = (g, p, v, f) => { refused = `${g.getProgramInfoLog(p)} ${g.getShaderInfoLog(v)} ${g.getShaderInfoLog(f)}`; };
-  const art = await loadArt(Math.min(8, renderer.capabilities.getMaxAnisotropy())).catch(e => { renderer.dispose(); renderer.forceContextLoss(); throw e; }), shared = makeShared(art), lights = makeLights(renderer), post = makePost(renderer), C3 = makeCam(canvas);
-  shared.tLight.value = lights.colour; shared.tDir.value = lights.from;
+  const art = await loadArt(Math.min(8, renderer.capabilities.getMaxAnisotropy()), undefined, anime).catch(e => { renderer.dispose(); renderer.forceContextLoss(); throw e; }), shared = makeShared(art), lights = makeLights(renderer), post = makePost(renderer), C3 = makeCam(canvas);
+  shared.uDrawn.value = anime ? 1 : 0; shared.tLight.value = lights.colour; shared.tDir.value = lights.from;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(FOV * 180 / Math.PI, 1, 1, 9000); scene.fog = new THREE.FogExp2(0, 0.0002);
   const sun = new THREE.DirectionalLight(0xffffff, 1), sky = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); sun.castShadow = true; scene.add(sun, sun.target, sky);
-  const stone = hdMaterial(shared), floorM = hdMaterial(shared, { floor: true }), figM = hdMaterial(shared, { fig: true }), figD = hdDepth(shared, { fig: true }), boxD = hdDepth(shared);
+  const sees = { id: '' }, style = { drawn: anime, sky: sees }, stone = hdMaterial(shared, style), floorM = hdMaterial(shared, { floor: true, ...style }), figM = hdMaterial(shared, { fig: true, ...style }), figD = hdDepth(shared, { fig: true }), boxD = hdDepth(shared);
   const add = (scn, o) => { o.frustumCulled = false; scn.add(o); return o; };
 
-  const models = makeInstances(scene, art, { stone, figM, boxD, figD }), put = models.put, figures = makeFigures(put), air = makeAir(scene, shared, art.glass);
+  const models = makeInstances(scene, art, { stone, figM, boxD, figD }), put = models.put, figures = makeFigures(put), air = makeAir(scene, shared, art.glass, anime);
   let H = 1, eye = [0, 0, 0], q = QUALITY[quality] ?? QUALITY.medium, castWas = 0, lastT = 0;
 
   // ---- the world's own models (sets.js) ----
   const tinted = bands => { const f = bands.map(rehued); return f.length ? c => { for (const g of f) g(c); } : null; };
-  const sets = makeSets({ known: new Set(Object.keys(art.models).filter(n => !n.includes(' '))), make: (set, bands) => unpack(set.head, set.bin, tinted(bands)), bring: models.bring, leave: models.leave,
+  const sets = makeSets({ known: new Set(Object.keys(art.models).filter(n => !n.includes(' '))), read: (id, known) => readSet(id, known, anime),
+    make: ({ head, bin, drawn }, bands) => { const ink = tinted(bands); return { ...unpack(head, bin, ink, drawn?.head.models), ...(drawn && unpack(drawn.head, drawn.bin, ink)) }; }, bring: models.bring, leave: models.leave,
     ready: () => { look = null; roomKey = ''; dirty = true; }, failed: (id, e) => onWorld?.(id, e) });
   const modelOf = name => art.models[sets.own.get(name) ?? name];
 
@@ -62,13 +65,13 @@ export async function makeHallHD(canvas, { quality = 'medium', anime = false, on
   const drop = o => { if (o) { scene.remove(o); o.geometry.dispose(); o.dispose?.(); } };
   function newRoom(hall) {
     for (const o of Object.values(built)) drop(o);
-    room = buildRoom(hall, look.hall); built = { always: mason(room.always), ...Object.fromEntries(Object.entries(room.wall).map(([w, b]) => [w, mason(b)])), lowS: mason(room.low.south), lowE: mason(room.low.east) };
+    room = buildRoom(hall, look.hall, anime); built = { always: mason(room.always), ...Object.fromEntries(Object.entries(room.wall).map(([w, b]) => [w, mason(b)])), lowS: mason(room.low.south), lowE: mason(room.low.east) };
     const f = new Boxes(); f.box(0, room.U, -1, 0, 0, room.V, { ...look.hall.floor, faces: 't' }); built.floor = mason(f, floorM); built.floor.castShadow = false;
-    air.room(room, look.hall.window); air.ground(look.hall.ground, room.U, room.V);
+    air.room(room, look.hall.window); air.ground(sees.paints?.('ground') ? null : look.hall.ground, room.U, room.V);
     room.magos = masterAt(room.put); shared.uHall.value.set(room.U, room.V); dirty = true; paintKey = railKey = '';
     // the city: towers standing in the fog all round, far lower than the floor
     const R = Math.hypot(room.U, room.V) / 2, city = room.city = [];
-    if (look.hall.city === 'towers') for (let k = 0; k < 110; k++) { const a = 2.39996 * k + rnd(k) * 0.5, r = R * (1.75 + 6 * Math.sqrt((k + 1) / 110)), wide = 1 + rnd(k + 9) * 1.1, sy = 0.95 + 0.5 * rnd(k + 7), top = -260 + 620 * rnd(k + 5) + 40 * r / R; city.push(['TOWER_' + k % 3, { u: room.U / 2 + r * Math.cos(a), y: top - 1194 * wide * sy, v: room.V / 2 + r * Math.sin(a), rot: Math.floor(4 * rnd(k + 2)) * Math.PI / 2 + 0.2 * rnd(k), s: 5 * wide, sy }]); }
+    if (look.hall.city === 'towers' && !sees.paints?.('city')) for (let k = 0; k < 110; k++) { const a = 2.39996 * k + rnd(k) * 0.5, r = R * (1.75 + 6 * Math.sqrt((k + 1) / 110)), wide = 1 + rnd(k + 9) * 1.1, sy = 0.95 + 0.5 * rnd(k + 7), top = -260 + 620 * rnd(k + 5) + 40 * r / R; city.push(['TOWER_' + k % 3, { u: room.U / 2 + r * Math.cos(a), y: top - 1194 * wide * sy, v: room.V / 2 + r * Math.sin(a), rot: Math.floor(4 * rnd(k + 2)) * Math.PI / 2 + 0.2 * rnd(k), s: 5 * wide, sy }]); }
   }
   function paint(view, st, lords, at) {
     const k = `${roomKey}|${T.id}|${JSON.stringify(view.plaques3d ?? [])}|${(view.blocks ?? []).map(b => [b.name, b.x, b.y, b.w, b.h, b.color, b.empty, !!b.zone, b.roomColor])}|${st.pieces.map(p => [p.kind, p.u, p.v])}|${[...lords]}|${st.mail.length}`;
@@ -100,7 +103,8 @@ export async function makeHallHD(canvas, { quality = 'medium', anime = false, on
     const dpr = Math.min(q.dpr, devicePixelRatio || 1), W = Math.max(1, canvas.clientWidth * dpr | 0); H = Math.max(1, canvas.clientHeight * dpr | 0);
     if (canvas.width !== W || canvas.height !== H) renderer.setSize(W, H, false);
     C3.step(view, W, H, now); eye = C3.eye();
-    if (T.gen !== look?.gen) { look = Object.assign(lookOf(), { gen: T.gen }); /* T.px is one object for good: its gen tells a new world */ shared.uOwn.value = look.own ? 1 : 0; shared.uPlate.value = look.plate; shared.uRust.value = look.rust; for (const [u, c] of [['uRed', look.red], ['uBrass', look.brass], ['uPhos', look.phos], ['uStone', look.stone], ['uFlame', look.flame]]) shared[u].value.setRGB(...c); air.stain(look.glass); air.warm(look.beam); mirrors(); }
+    if (T.gen !== look?.gen) { look = Object.assign(lookOf(T, anime), { gen: T.gen }); /* T.px is one object for good: its gen tells a new world */ shared.uOwn.value = look.own ? 1 : 0; shared.uPlate.value = look.plate; shared.uRust.value = look.rust; for (const [u, c] of [['uRed', look.red], ['uBrass', look.brass], ['uPhos', look.phos], ['uStone', look.stone], ['uFlame', look.flame]]) shared[u].value.setRGB(...c); air.stain(look.glass); air.warm(look.beam); mirrors();
+      if (anime) { const v = vistaFor(T.id), other = v.id !== sees.id; Object.assign(sees, v); if (other) { for (const m of [stone, floorM, figM]) m.needsUpdate = true; air.sky(v.glsl); } } }
     const G = look.light.flow, rk = `${T.id}:${hall.key ?? ''}:${hall.w}x${hall.h}:${settings.hallPlan}`; if (rk !== roomKey) { roomKey = rk; newRoom(hall); }
     const U = room.U, V = room.V, sight = C3.sight(U, V), lit = [], L = (name, u, v, y, rot, sy = 1, k = 1) => { for (const [a, b, c, ink, s, f] of look.lights[name] ?? LIT[name] ?? []) { const cs = Math.cos(rot), sn = Math.sin(rot); lit.push({ u: u + a * cs + c * sn, y: y + b * sy, v: v + c * cs - a * sn, c: look.light[name === 'BRAZIER' && look.light.brazier ? 'brazier' : ink].map(x => x * s * k * 12), f }); } };
     models.begin(eye, H, q.near, sets.own, look.shoulder, look.brazier);
@@ -144,13 +148,13 @@ export async function makeHallHD(canvas, { quality = 'medium', anime = false, on
     cam.aspect = W / H; cam.near = Math.max(0.5, C3.cam.dist / 60); cam.far = C3.cam.dist * 4 + 9000; cam.position.set(...eye); cam.lookAt(...C3.cam.target); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const cast = q.cast ? people.length : 0; // the frame the last one leaves too, or its shadow would stay
     if (dirty || cast || castWas) { castWas = cast; renderer.shadowMap.needsUpdate = true; dirty = false; }
-    renderer.autoClear = true; renderer.setClearColor(0, anime ? 0 : 1); shared.uDrawn.value = anime ? 1 : 0; renderer.setRenderTarget(post.target(W, H, anime && dpr > 1.5 ? Math.min(2, q.ms) : q.ms, anime)); /* three pictures of a dense screen: half the samples, or their memory doubles */ renderer.render(scene, cam);
-    const hall3 = refused; post.finish({ glow: q.glow, expo: mix(A.expo, B.expo, k), day: k, anime, t: live.k ? t % 600 : 0 });
-    if (refused) { const e = refused; refused = null; throw Object.assign(new Error(`hd shader: ${e}`), { anime: anime && !hall3 }); } // anime: its pen alone was refused, the HD view still draws
+    renderer.autoClear = true; renderer.setClearColor(0, anime ? 0 : 1); renderer.setRenderTarget(post.target(W, H, anime && dpr > 1.5 ? Math.min(2, q.ms) : q.ms, anime)); /* three pictures of a dense screen: half the samples, or their memory doubles */ renderer.render(scene, cam);
+    post.finish({ glow: q.glow, expo: mix(A.expo, B.expo, k), day: k, anime, t: live.k ? t % 600 : 0 });
+    if (refused) { const e = refused; refused = null; throw Object.assign(new Error(`hd shader: ${e}`), { anime }); } // anime: its own shaders may be what was refused: the HD view is tried
     sent++; C3.drawn({ mvp: C3.mvp(W / H), W, H, spots: st.figures, north: sight.north, mail: st.mail, face: room.face + 3.6 });
   }
   const { actorAt, mailAt, project, projectWall, dragged, dragging, moving } = C3;
   // freed whole: every buffer and texture goes with the context
   const dispose = () => { if (gone) return; gone = true; sets.end(); clearTimeout(wait); renderer.dispose(); if (!gl.isContextLost()) renderer.forceContextLoss(); };
-  return { draw, dispose, readyFor: sets.want, refuse: sets.refuse, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3, quality: m => { mode = m; }, style: on => { anime = !!on; }, stats: () => ({ tris: renderer.info.render.triangles, calls: renderer.info.render.calls, models: models.tris(), frames: sent }) };
+  return { draw, dispose, readyFor: sets.want, refuse: sets.refuse, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3, quality: m => { mode = m; }, stats: () => ({ tris: renderer.info.render.triangles, calls: renderer.info.render.calls, models: models.tris(), frames: sent }) };
 }

@@ -4,11 +4,12 @@ import { roomOf, edgeOf, wallsOf, wallFace, roomNameAt } from '../hall3d.js';
 import { WALL, zonesOf, wingZones } from '../layout.js';
 import { gateOf } from '../isohall.js';
 import { windowsOf } from '../air3d.js';
-import { hexA } from '../theme.js';
+import { T, hexA } from '../theme.js';
 import { settings } from '../settings.js';
 import { Boxes } from './boxes.js';
 import { HALL } from './look.js';
 import { rnd } from './figures.js';
+import { isGothic, grade, drawnWall, drawnMass, wornPaths } from './drawnhall.js';
 
 const H = 2 * WALL, THICK = 9;
 const inks = S => ({ STONE: S.stone, PALE: S.pale, DARK: S.dark, IRON: S.iron, BRASS: S.brass }); // look.js hall
@@ -23,16 +24,17 @@ const meets = (a, b) => a.u0 < b.u1 && b.u0 < a.u1 && a.v0 < b.v1 && b.v0 < a.v1
 export const masterAt = put => { const t = put.find(p => p.name === 'THRONE'); return t ? { u: t.u + 20, v: t.v + 10 } : null; };
 
 // -> { U, V, face, feet, fires, always: Boxes, wall: { north.. : Boxes }, low: { south, east }, put: [{ name, u, y, v, rot, sy, wall }],
-//      floors, glass: [{ wall, u, y, v, rot }], gate }
-export function buildRoom(hall, S = HALL) {
+//      floors, glass: [{ wall, u, y, v, rot }], gate }. drawn: the 3D Anime view's masonry (drawnhall.js), on the same plan
+export function buildRoom(hall, S = HALL, drawn = false) {
   const { STONE, PALE, DARK, IRON, BRASS } = inks(S), WALLS = { hex: STONE, ...S.wall }, TRIM = S.trim;
   const R = roomOf(hall), E = edgeOf(hall), G = gateOf(hall), W = wallsOf(hall, R, E), { U, V } = W, put = [], glass = [];
   const wall = { north: new Boxes(), west: new Boxes(), south: new Boxes(), east: new Boxes() }, low = { south: new Boxes(), east: new Boxes() }, always = new Boxes();
-  const [d0, d1, dz] = E.door, taken = { north: [], west: [], south: [], east: [] };
+  const [d0, d1, dz] = E.door, taken = { north: [], west: [], south: [], east: [] }, tall = { north: [], west: [], south: [], east: [] }, gothic = drawn && isGothic(T.id);
+  if (drawn) always.grade = grade;
   // a piece in its wall's axes, d along it
   const piece = (w, p, d = 0, laid = false) => {
     const [rot, ou, ov] = TURN[w](U, V), window = p.name === 'window', u = (window ? p.foot.u0 : p.u0) + d, v = window ? 0 : p.v0 ?? 0, [hu, hv] = toHall(w, U, V, u, v);
-    if (v <= 12 && (p.z0 ?? 0) < H) taken[w].push([u, u + p.foot.u1 - p.foot.u0]);
+    if (v <= 12 && (p.z0 ?? 0) < H) { const span = [u, u + p.foot.u1 - p.foot.u0]; taken[w].push(span); if (window || /HANGING|HONOURS|COGITATOR|BANNER|LIFT|CLOCK/i.test(p.name)) tall[w].push(window ? [u, u + 36] : span); }
     const q = { name: window ? 'WINDOW' : p.name, u: hu, y: window ? SILL : p.z0, v: hv, rot, sy: window ? SQUASH : 1, wall: v <= 5 && (window || laid || p.z0 > 2) ? w : null }; // what stands on the floor stays when the north wall is cut away
     put.push(q); if (window) glass.push(q);
   };
@@ -41,6 +43,7 @@ export function buildRoom(hall, S = HALL) {
 
   // the outer walls: blocks, a plinth, a cornice, the pipe run, a shaft where nothing hangs
   const course = (w, L, holes) => {
+    if (drawn) { wall[w] = drawnWall(S, gothic, { U, V, H, THICK, TURN, toHall, meets, feet: W.feet, put, taken, tall }, w, L, holes); return; }
     const [rot, ou, ov] = TURN[w](U, V), b = new Boxes(), solid = [];
     let a = 0; for (const [h0, h1, hz] of holes) { solid.push([a, h0]); b.box(h0, h1, hz, H, -THICK, 0.5, WALLS); a = h1; } solid.push([a, L]);
     for (const [x0, x1] of solid) {
@@ -74,9 +77,10 @@ export function buildRoom(hall, S = HALL) {
 
   // the floor's ground: the hall is a platform on a buttressed mass over the city
   always.box(-THICK - 3, U + THICK + 3, -12, -0.3, -THICK - 3, V + THICK + 3, { hex: PALE, layer: S.wall.layer, foot: 1, faces: 'nsewt' });
-  if (S.mass) always.box(-THICK, U + THICK, -420, -12, -THICK, V + THICK, { hex: DARK, foot: 1, layer: S.wall.layer, faces: 'nsew' });
-  if (S.mass) for (let u = 40; u < U; u += 120) for (const [v0, v1] of [[V + THICK, V + THICK + 10], [-THICK - 10, -THICK]]) always.box(u, u + 22, -420, -12, v0, v1, { ...WALLS, foot: 1 });
-  if (S.mass) for (let v = 40; v < V; v += 120) for (const [u0, u1] of [[U + THICK, U + THICK + 10], [-THICK - 10, -THICK]]) always.box(u0, u1, -420, -12, v, v + 22, { ...WALLS, foot: 1 });
+  if (S.mass && drawn) drawnMass(always, S, gothic, { U, V, THICK });
+  if (S.mass && !drawn) always.box(-THICK, U + THICK, -420, -12, -THICK, V + THICK, { hex: DARK, foot: 1, layer: S.wall.layer, faces: 'nsew' });
+  if (S.mass && !drawn) for (let u = 40; u < U; u += 120) for (const [v0, v1] of [[V + THICK, V + THICK + 10], [-THICK - 10, -THICK]]) always.box(u, u + 22, -420, -12, v0, v1, { ...WALLS, foot: 1 });
+  if (S.mass && !drawn) for (let v = 40; v < V; v += 120) for (const [u0, u1] of [[U + THICK, U + THICK + 10], [-THICK - 10, -THICK]]) always.box(u0, u1, -420, -12, v, v + 22, { ...WALLS, foot: 1 });
   // the low inner walls and jambs the plan sets on the floor
   for (const s of R.plan.surfaces) {
     if (s.kind !== 'slab' && s.name !== 'jamb') continue;
@@ -89,7 +93,7 @@ export function buildRoom(hall, S = HALL) {
   const g0 = G.u0 ?? E.gate[0], mid = (d0 + d1 + 1) / 2;
   put.push({ name: 'GATE', u: mid + 32, y: 0, v: V + 1, rot: Math.PI, sy: 1, wall: null });
   put.push({ name: 'LEAF', u: mid + 16, y: 0, v: V - 6, rot: Math.PI, sy: 1, wall: null }, { name: 'LEAF', u: mid - 16, y: 0, v: V - 6, rot: Math.PI, sy: 1, wall: null, flip: true });
-  return { U, V, face: wallFace(R), feet: W.feet, fires: R.b.fires, always, wall, low, put, floors: R.plan.surfaces.filter(s => s.kind === 'floor' || s.kind === 'strip'), glass, gate: g0, windows: windowsOf(W.panes, U, V) };
+  return { U, V, drawn, face: wallFace(R), feet: W.feet, fires: R.b.fires, always, wall, low, put, floors: R.plan.surfaces.filter(s => s.kind === 'floor' || s.kind === 'strip'), glass, gate: g0, windows: windowsOf(W.panes, U, V) };
 }
 
 // The rooms' low rails (hall3d.js fencesOf's plan: the same zones, gaps and gates): ironwork on a kerb, its top rail in
@@ -157,6 +161,7 @@ export function paintFloor(room, view, stands, lords, ink, S = HALL) { // ink: l
       for (const [q, a] of [[g, k], ...(P.glow ? [[e, P.glow]] : [])]) { q.globalAlpha = a; q.fillStyle = P.hex ?? '#444a52'; for (let v = z; v < V; v += z) q.fillRect(0, v - line / 2, U, line); if (P.kind === 'planks') for (let v = 0, j = 0; v < V; v += z, j++) for (let u = 90 * rnd(j); u < U; u += 90) q.fillRect(u, v, line, z); else for (let u = z; u < U; u += z) q.fillRect(u - line / 2, 0, line, V); } }
     g.globalAlpha = e.globalAlpha = 1;
   }
+  if (room.drawn) wornPaths(g, U, V, room.gate);
   for (const s of room.floors) {
     const w = s.u1 - s.u0, h = s.v1 - s.v0;
     if (/sanctum/.test(s.name + s.tex)) {

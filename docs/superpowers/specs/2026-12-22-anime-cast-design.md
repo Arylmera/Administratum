@@ -14,7 +14,7 @@ characters of a show. Approved on a trial (`notebook/anime-cast/`, not in the re
 | **AN4** | **Files:** `ui/hd/anime/models.{bin,json}` (what the worlds share) and `ui/hd/worlds/<id>/hd-anime.{bin,json}` for the five worlds with models of their own. Laid over the HD set: a piece not redrawn stays the HD one. | A world is read when it is picked, as in HD. |
 | **AN5** | **The sky is painted in GLSL, one file a world** (`ui/hd/vista/<id>.js`), and follows the theme. A style takes its base's; a world without one gets the shared sea of clouds. | A picture would weigh more and would not move. |
 | **AN6** | **Theme packs:** a pack's world keeps its own HD models under the anime pen, in the drawn hall, under its base's sky. No GLSL and no anime set from a pack. | A shader is code: a pack brings none. |
-| **AN7** | **Weight:** the near models are thinned where it does not show, then the ceiling of `ui/hd/` goes from 22 MB to 30 MB (shared: 10 to 15). | Lossless re-encoding gains 16 % for a second file format: not worth it. A download on first use adds a network path and a signature: not worth it yet. |
+| **AN7** | **Weight:** the near models are thinned where it does not show, then the ceiling of `ui/hd/` goes from 22 MB to 32 MB (shared: 10 to 14). It weighs 30.6 MB: about 11 MB more in the installer and in each update. | Lossless re-encoding gains 16 % for a second file format: not worth it. A download on first use adds a network path and a signature: not worth it yet. |
 | **AN8** | **Sources** in `tools/hd_art/anime/`, built by its `build.py` in Blender; a hash in each file tells when it is older than its script (CI has no Blender). | As for the HD models. |
 
 ## Not in this change
@@ -23,6 +23,6 @@ New walk or gesture animations, the 2.5D and 3D views, anime art from theme pack
 
 ## Proof
 
-- `ui/hdview.test.mjs` and `ui/hdsets.test.mjs`: the sets are whole, in range, in place, as new as their scripts; the weight; each world's sky is found and follows the theme.
+- `ui/hdanime.test.mjs` and `ui/hdview.test.mjs`: the sets are whole, in range, in place, as new as their scripts; the weight; each world's sky is found and follows the theme.
 - 3D HD drawn before and after: same picture.
 - 14 worlds looked at, day and night. Frame time against the view it replaces.

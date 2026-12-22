@@ -8,6 +8,7 @@ import { recolour } from '../themepack.js';
 export const FIVE = ['tier2', 'forge', 'xenos', 'night', 'contrast'];
 export const SHIPPED = ['cyber', 'corpo', 'rain', 'matrix', 'synth', 'orbital', 'tower', 'vault', 'darwin'];
 export const LOOK_ALONE = ['corpo', 'rain', 'matrix', 'synth']; // styles with no model of their own (the app's server answers a missing file with its page)
+export const DRAWN = ['cyber', 'orbital', 'tower', 'vault', 'darwin']; // and an own set for the 3D Anime view, laid over it: hd-anime.json, hd-anime.bin (tools/hd_art/anime/build.py). A pack brings none.
 const readers = new Map(SHIPPED.map(id => [id, async name => { if (LOOK_ALONE.includes(id) && name !== 'hd.json') throw Object.assign(new Error('not found'), { code: 'ENOENT' }); const r = await fetch(new URL(`./worlds/${id}/${name}`, import.meta.url)); if (!r.ok) throw new Error(`${id}/${name}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); }]));
 const looks = new Map(); // id -> its hd.json, checked
 // read: name -> its bytes. look: its hd.json when it is known already (a pack's, read at start)
@@ -109,15 +110,18 @@ export async function readLook(read) { // -> hd.json, or null when the theme has
   let b; try { b = await read('hd.json'); } catch (e) { if (absent(e)) return null; throw e; }
   const json = text(b), bad = checkLook(json); if (bad.length) throw new Error(`hd.json: ${bad.join('; ')}`); const { notes, ...look } = json; return look;
 }
-// One world's own set, whole or not at all. -> { head, bin } (none: a look alone)
-export async function readSet(id, known) {
+// One world's own set, whole or not at all. -> { head, bin, drawn: the same of its 3D Anime set } (none: a look alone)
+export async function readSet(id, known, anime = false) {
   const read = readers.get(id); if (!read) return null;
   if (!looks.has(id)) { const l = await readLook(read); if (!l) throw new Error(`${id}: no hd.json`); looks.set(id, l); }
   let h; try { h = await read('hd-models.json'); } catch (e) { if (absent(e)) h = null; else throw e; }
   const head = h && text(h), bin = h && await gunzip(await read('hd-models.bin'), RAW_MAX), bad = h ? checkModels(head, bin, known) : [];
   if (!looks.get(id).like && !THEMES[id]?.artOf) for (const p of PEOPLE) if (!head?.models?.[p]) bad.push(`${p}: a world of its own brings its people`);
   if (bad.length) throw new Error(`${id}: ${bad.slice(0, 6).join('; ')}`);
-  return h ? { head, bin } : null;
+  if (!h || !anime || !DRAWN.includes(id)) return h ? { head, bin } : null;
+  const drawn = { head: text(await read('hd-anime.json')), bin: await gunzip(await read('hd-anime.bin'), RAW_MAX) }, wrong = checkModels(drawn.head, drawn.bin, known);
+  if (wrong.length) throw new Error(`${id}, 3D Anime: ${wrong.slice(0, 6).join('; ')}`);
+  return { head, bin, drawn };
 }
 // A style's colours over its base's models: the same hue ranges its palette moved by (theme.json bands). Colours are stored as
 // the square roots of their linear parts.

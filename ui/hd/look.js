@@ -10,6 +10,8 @@ const SKY = {
   night: { top: '#0b1020', low: '#4a3a3e', fog: '#2c2529', sun: [0.55, 0.68, 1], power: 1.5, dir: [-0.42, 0.8, 0.44], sky: '#4a5a86', ground: '#2a1c12', amb: 0.95, env: 0.6, expo: 1.35 },
   day: { top: '#5c6a7c', low: '#c0a988', fog: '#a4957f', sun: [1, 0.86, 0.66], power: 3.0, dir: [0.45, 0.8, 0.35], sky: '#c5cede', ground: '#6d5a44', amb: 1.15, env: 0.75, expo: 0.82 },
 };
+// the first world's day in the 3D Anime view: a low strong sun, so that every form throws a clean shade
+const DRAWN_DAY = { power: 6, dir: [0.72, 0.55, -0.22], amb: 0.8, env: 0.5 };
 export const LOOKS = {
   tier2: { own: true, plate: 0, stone: '#ffffff', glass: [1, 1, 1], models: [], night: {}, day: {} },
   // the forge-archive: riveted plate for stone, molten orange in the floor, amber screens, a sky of smoke and furnaces
@@ -74,8 +76,8 @@ export function written(id) {
 
 // -> the world's look. red, brass, phosphor, flame: what takes the place of the models' own (null: kept); light: what a flame, an
 // ember, a spark and a screen throw; paint: the carpet, its trim, the channels' two inks
-export function lookOf(theme = T) {
-  const L = chainOf(theme.id).length ? written(theme.id) : LOOKS.tier2, px = theme.px, sky = { night: { ...SKY.night, ...L.night }, day: { ...SKY.day, ...L.day } }, own = L.own ?? !L.repaint;
+export function lookOf(theme = T, drawn = false) { // drawn: for the 3D Anime view
+  const chain = chainOf(theme.id), L = chain.length ? written(theme.id) : LOOKS.tier2, first = drawn && (chain.at(-1) ?? 'tier2') === 'tier2' ? DRAWN_DAY : {}, px = theme.px, sky = { night: { ...SKY.night, ...L.night }, day: { ...SKY.day, ...first, ...L.day } }, own = L.own ?? !L.repaint;
   const base = { sky, plate: L.plate ?? 0, stone: linear(L.stone ?? '#ffffff'), glass: L.glass ?? [1, 1, 1], models: L.models ?? [], rust: L.rust ?? 1, flame: L.flame ? linear(L.flame) : [0, 0, 0], brazier: L.brazier ? parseInt(L.brazier.slice(1), 16) : 0, hall: over(HALL, L.hall), lights: L.lights ?? {}, shoulder: L.shoulder ?? {}, beam: L.beam ?? [1.1, 0.9, 0.62] };
   if (theme.id === 'tier2' || !theme.ink) return { ...base, own: true, red: [0, 0, 0], brass: [0, 0, 0], phos: [0, 0, 0], light: { ...WARM, green: [0.16, 1, 0.38], flow: [0.16, 1, 0.38] }, paint: { carpet: '#6d120d', deep: '#4a0b09', wash: 'rgba(58,12,10,.5)', trim: '#b98a3a', trim2: '#8a6326', mark: MARK, room: ROOM, flow: [40, 150, 78], core: [130, 255, 170] } };
   const said = Object.fromEntries(Object.entries(L.light ?? {}).map(([k, h]) => [k, norm(linear(h))])), flow = said.flow ?? norm(linear(inkOf(theme.ink.coolant, px.c))), phos = said.green ?? norm(linear(px.c)).map((x, i) => (x + flow[i]) / 2), hot = flow.map(x => Math.round(255 * Math.sqrt(x)));

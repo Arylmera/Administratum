@@ -1,6 +1,6 @@
 # A world in the HD view
 
-The HD view (View > 3D HD) draws the same hall as the 3D view, in fine models. The 3D Anime view draws these same models with an ink line and flat colours (`ui/hd/anime.js`): a world needs nothing more for it. This is the recipe for giving one more
+The HD view (View > 3D HD) draws the same hall as the 3D view, in fine models. The 3D Anime view has drawn models, a drawn hall and a painted sky of its own; a world without them (every theme pack) is drawn with its HD models in the anime pen, under the sky of the world it is a style of, or a sea of clouds: it needs nothing more ([below](#the-3d-anime-view)). This is the recipe for giving one more
 world its HD art, whether the app ships the world or a [theme pack](theme-packs.md) brings it. You need Blender 5.2 or
 later and a clone of this repository; the models are Python scripts, nothing is modelled by hand.
 
@@ -91,3 +91,25 @@ Names after it build only these pieces (quick, to try); end with a whole build.
 
 Serve the repository's root (`python -m http.server 8123`), then open `tools/hd_models.html?theme=<id>` for the models alone (`&names=scribe@fable,scribe@haiku`: a figure as a model; `&pose=walk` or `raise`: in a stride, a hand up) and
 `tools/preview.html?view=hd&theme=<id>` for the hall. Look near and far, by day and by night, from every side, beside the 3D view of the same world. Then `node ui/hdview.test.mjs`.
+
+## The 3D Anime view
+
+Only the worlds the app ships have anime art of their own. Three things, each left out falls back:
+
+| What | Where | Without it |
+|---|---|---|
+| Drawn models | `tools/hd_art/anime/<id>_{people,things,wall}.py`, built into `ui/hd/worlds/<id>/hd-anime.{bin,json}`; what the worlds share: `people`, `magos`, `seat`, `watch`, `desk`, `shelf`, `papers`, `wall` into `ui/hd/anime/models.{bin,json}` | the HD model, in the anime pen |
+| A painted sky | `ui/hd/vista/<id>.js`: `sky`, GLSL that defines `vec3 skyAt(vec3 n)`; add it to `ui/hd/vista.js` | its base world's, or the clouds |
+| The masonry | `ui/hd/drawnhall.js`: gothic for the Ordo worlds and Arcane Tower, panelled for the others | (every world has it) |
+
+Build one set (about half a minute), then look at it:
+
+```
+blender -b --factory-startup --python-exit-code 1 --python tools/hd_art/anime/build.py -- <shared or id> [names]
+tools/hd_models.html?anime=1&theme=<id>&names=scribe@opus,MAGOS
+```
+
+- Draw a garment as a few large folds: a simulated cloth breaks the two-tone shade into stains.
+- Same places and same boxes as the HD piece. Where the arms turn is `SHOULDER` in `build.py`.
+- A figure of 8 000 to 15 000 triangles near and 1 000 to 2 400 far is enough. 2 MiB packed for a world.
+- `ui/hdanime.test.mjs` checks all of it, and that the 3D HD view gets none of it.

@@ -185,7 +185,8 @@ Settings → Appearance → **View** switches live between these views:
 - **2.5D (39°)**: the same hall turned 39° with real 3D volumes, cutaway inner walls, four diagonal character facings, depth-sorted props and height-aware light pools.
 - **3D**: the 39° hall's volumes as voxels in WebGL2, under a free camera (drag to turn, Shift+drag or right button to pan, wheel to zoom, double click for the first view). Scribes are carved from their four 39° views; the four walls cut away on the camera's side; a sun by day, every flame a light by night. Labels, cards and panels work as in the other views.
 - **3D HD** (every built-in world, and the theme packs that bring it): the same hall in fine models, each world with its own machines, people and skyline, drawn with [three.js](https://threejs.org) (MIT); quality and 30 / 60 fps in the settings.
-- **3D Anime**: the same hall and models drawn as in a Japanese animated film: flat colours, clean shadows, an ink line.
+- **3D Anime**: the same hall drawn as a Japanese animated film: slim figures in large folds, clean two-tone shadows, a
+  painted hall, and a painted landscape outside, one for each world.
 - **Desktop strip**: a thin, transparent, click-through bar docked to the Windows taskbar, above the macOS Dock, or on a Linux Wayland screen edge (`wlr-layer-shell`). Panels open upward above the strip when you click a character or the handle menu.
 - **Desktop column**: the strip stood vertically along the left or right screen edge, with one floor per department and an animated lift carrying scribes between floors.
 

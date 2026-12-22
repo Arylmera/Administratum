@@ -14,7 +14,7 @@ export const SLOPE = 1.1;
 // a window's glass in its own axes: left, right, foot, top, and its shape (look.js hall.window; the arch: tools/hd_art furniture.py window)
 export const paneBox = (S = {}) => { if (!S.shape || S.shape === 'arch') return [3.2, 32.8, 7, 91.63, 1]; const w = S.w ?? 26, y0 = S.y0 ?? 8, y1 = S.y1 ?? 88, c = (y0 + y1) / 2; return S.shape === 'round' ? [18 - w / 2, 18 + w / 2, c - w / 2, c + w / 2, 2] : [18 - w / 2, 18 + w / 2, y0, y1, 0]; };
 
-export function makeAir(scene, shared, glassMap) {
+export function makeAir(scene, shared, glassMap, drawn = false) { // drawn: for the 3D Anime view
   const add = o => { o.frustumCulled = false; scene.add(o); return o; }, drop = o => { if (o) { scene.remove(o); o.geometry.dispose(); o.dispose?.(); } }, M = new THREE.Matrix4();
   const glassM = new THREE.ShaderMaterial({ uniforms: { ...shared, t: { value: glassMap }, power: { value: 1 }, ink: { value: new THREE.Color(1, 1, 1) }, kind: { value: 0 }, dim: { value: 1 }, low: { value: new THREE.Color() }, top: { value: new THREE.Color() } }, transparent: false,
     vertexShader: 'varying vec2 q; varying vec3 at; void main() { q = uv; vec4 w = vec4(position, 1.);\n#ifdef USE_INSTANCING\nw = instanceMatrix * w;\n#endif\nat = w.xyz; gl_Position = projectionMatrix * modelViewMatrix * w; }',
@@ -103,7 +103,10 @@ export function makeAir(scene, shared, glassMap) {
   let warmth = [1.1, 0.9, 0.62]; const warm = ink => { warmth = ink; };
   function beams(list, day, t, inSight) {
     let n = 0; if (day > 0) for (const w of list) if (inSight(w.wall)) shafts.setMatrixAt(n++, stand(w));
-    shafts.count = n; shafts.visible = n > 0 && shade > 0; shafts.instanceMatrix.needsUpdate = true; beamM.uniforms.ink.value.set(...warmth).multiplyScalar(day * shade * BEAM); beamM.uniforms.time.value = t;
+    shafts.count = n; shafts.visible = n > 0 && shade > 0; shafts.instanceMatrix.needsUpdate = true; beamM.uniforms.ink.value.set(...warmth).multiplyScalar(day * shade * BEAM * (drawn ? 2.2 : 1)); beamM.uniforms.time.value = t;
   }
-  return { room, ground, windows, glow, stain, warm, shades, runs, sparks, beams };
+  // the world's own sky (vista.js), in each shader that shows it
+  const under = [glassM, dome.material, plain.material].map(m => [m, m.fragmentShader]);
+  function sky(glsl) { for (const [m, was] of under) { m.fragmentShader = was.replace(SKY_AT, () => glsl); m.needsUpdate = true; } }
+  return { room, sky, ground, windows, glow, stain, warm, shades, runs, sparks, beams };
 }
