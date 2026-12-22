@@ -58,13 +58,13 @@ def gate():  # 64 x 20 x 60: a walnut doorcase; its opening 32 wide (u 16..48), 
     c = 32
     for s in (-1, 1):
         x = c+s*21
-        box('wood', x-5.6, x+5.6, 0, 9, 0, 5, WALD, .7); box('wood', x-4.6, x+4.6, 0, 7, 5, 43, WAL, .5)
+        box('wood', x-5.6, x+5.6, 0, 9, 0, 5, WALD, .7); box('wood', x-5.05, x+5.05, 0, 7, 5, 43, WAL, .15)
         panel(x-3.4, x+3.4, 8, 24, 7, WAL); panel(x-3.4, x+3.4, 26, 41, 7, WAL)
         box('wood', x-5.6, x+5.6, 0, 9, 43, 47, WALL, .7)
         # a gas bracket on each jamb
         disc('metal', x, 7.4, 33.6, 1.7, .6, BRASS, 8, .1); tube('metal', [(x, 8, 33.6), (x, 11.4, 33.4), (x, 11.8, 35.4)], .4, 5, BRASS, n=3)
         with ext(e=.55): lathe('smooth', [(.8, 0), (1.7, 1.2), (1.5, 2.4), (.5, 3.2)], 8, (x, 11.8, 35.8), '#f8d8a0', jit=0)
-    box('wood', 14.4, 49.6, 0, 6.6, 46.9, 48.6, WALL, .5)  # the transom
+    box('wood', 14.4, 49.6, 0, 6.6, 46.3, 48.6, WALL, .15)  # the transom
     # the fanlight: its glass, the white spokes, the arched head
     prism('smooth', arc(c, 47.6, 14.4, 8.4), 1, 2.4, 0, '#5a7a82')
     for k in range(1, 6):
