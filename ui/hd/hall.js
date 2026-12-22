@@ -73,12 +73,12 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     });
   }
 
-  let envs = makeMirrors(renderer); const mirrors = () => { envs.forEach(t => t.dispose()); envs = makeMirrors(renderer); };
+  let envs = []; const mirrors = () => { envs.forEach(t => t.dispose()); envs = makeMirrors(renderer, look.light); };
   // lost once: it comes back, or within 5 s the caller is told; lost twice: told at once
   let lost = 0, gone = false, wait = 0;
   canvas.addEventListener('webglcontextlost', () => { if (gone) return; if (++lost > 1) onLost?.(); else wait = setTimeout(() => onLost?.(), 5000); });
   if (gl.isContextLost()) { lost = 1; wait = setTimeout(() => onLost?.(), 5000); } // while its art was loading
-  canvas.addEventListener('webglcontextrestored', () => { clearTimeout(wait); if (gone) return; mirrors(); dirty = true; models.forget(); });
+  canvas.addEventListener('webglcontextrestored', () => { clearTimeout(wait); if (gone) return; if (look) mirrors(); dirty = true; models.forget(); });
 
   let mode = quality, dayK = null, sent = 0;
   function draw(view, actors, now = performance.now()) {
@@ -87,7 +87,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     const dpr = Math.min(q.dpr, devicePixelRatio || 1), W = Math.max(1, canvas.clientWidth * dpr | 0); H = Math.max(1, canvas.clientHeight * dpr | 0);
     if (canvas.width !== W || canvas.height !== H) renderer.setSize(W, H, false);
     C3.step(view, W, H, now); eye = C3.eye();
-    if (T.gen !== look?.gen) { look = Object.assign(lookOf(), { gen: T.gen }); /* T.px is one object for good: its gen tells a new world */ shared.uOwn.value = look.own ? 1 : 0; shared.uPlate.value = look.plate; shared.uRust.value = look.rust; for (const [u, c] of [['uRed', look.red], ['uBrass', look.brass], ['uPhos', look.phos], ['uStone', look.stone], ['uFlame', look.flame]]) shared[u].value.setRGB(...c); air.stain(look.glass); }
+    if (T.gen !== look?.gen) { look = Object.assign(lookOf(), { gen: T.gen }); /* T.px is one object for good: its gen tells a new world */ shared.uOwn.value = look.own ? 1 : 0; shared.uPlate.value = look.plate; shared.uRust.value = look.rust; for (const [u, c] of [['uRed', look.red], ['uBrass', look.brass], ['uPhos', look.phos], ['uStone', look.stone], ['uFlame', look.flame]]) shared[u].value.setRGB(...c); air.stain(look.glass); mirrors(); }
     const G = look.light.flow, rk = `${T.id}:${hall.key ?? ''}:${hall.w}x${hall.h}:${settings.hallPlan}`; if (rk !== roomKey) { roomKey = rk; newRoom(hall); }
     const U = room.U, V = room.V, sight = C3.sight(U, V), lit = [], L = (name, u, v, y, rot, sy = 1, k = 1) => { for (const [a, b, c, ink, s, f] of LIT[name] ?? []) { const cs = Math.cos(rot), sn = Math.sin(rot); lit.push({ u: u + a * cs + c * sn, y: y + b * sy, v: v + c * cs - a * sn, c: look.light[ink].map(x => x * s * k * 12), f }); } };
     models.begin(eye, H, q.near, look.models);
