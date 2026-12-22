@@ -98,8 +98,9 @@ def watch():
             E, Wr = (s*7.1, 1.0, 24.0), (s*7.4, -.9, 18.4)
             arm((s*5.2, .35, 29.3), E, Wr, .8, s, 1.5, (2.3, 1.8, 1.4))
         # the baton in his right hand, the work lantern hung from his left
-        tube('leather', [(8.0, 1.4, 19.0), (8.1, 1.7, 16.6)], .5, 8, '#241a12', smooth=False)
-        tube('metal', [(8.1, 1.7, 16.6), (8.6, 3.6, 7.6)], .58, 8, DARK, smooth=False)
+        with ext(part=(0, 0, .8, 0)):
+            tube('leather', [(7.5, -.1, 19.2), (7.6, .5, 16.0)], .5, 8, '#241a12', smooth=False)
+            tube('metal', [(7.6, .5, 16.0), (8.0, 2.4, 7.4)], .62, 8, DARK, smooth=False)
         u, v = -7.7, 1.6
         with ext(part=(0, .8, 0, 0)):
             tube('metal', [(u-1.3, v, 13.6), (u-1.0, v, 15.6), (u, v, 16.6), (u+1.0, v, 15.6), (u+1.3, v, 13.6)], .22, 6, CHROME, 5)

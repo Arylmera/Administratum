@@ -85,5 +85,5 @@ Names after it build only these pieces (quick, to try); end with a whole build.
 
 ## Looking at it
 
-Serve the repository's root (`python -m http.server 8123`), then open `tools/hd_models.html?theme=<id>` for the models alone (`&names=scribe@fable,scribe@haiku`: a figure as a model) and
+Serve the repository's root (`python -m http.server 8123`), then open `tools/hd_models.html?theme=<id>` for the models alone (`&names=scribe@fable,scribe@haiku`: a figure as a model; `&pose=walk` or `raise`: in a stride, a hand up) and
 `tools/preview.html?view=hd&theme=<id>` for the hall. Look near and far, by day and by night, from every side, beside the 3D view of the same world. Then `node ui/hdview.test.mjs`.
