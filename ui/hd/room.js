@@ -118,9 +118,9 @@ export function railsOf(view, S = HALL) {
 }
 // the links between a session and those it summoned (scene.js linkRuns): a cable on the floor -> Boxes
 export function cablesOf(runs, S = HALL) {
-  const { BRASS } = inks(S);
+  const { BRASS, IRON } = inks(S), own = IRON !== HALL.iron; // a world with ironwork of its own: its cable is of it
   const b = new Boxes(), P = ([x, y]) => [2 * x, 0.9, 2 * (y - WALL)];
-  for (const L of runs) for (const [a, c] of L.segs) { b.rod(P(a), P(c), 1.1, { hex: '#1d1a18', layer: 'leather' }); const m = P(a).map((x, i) => (x + P(c)[i]) / 2); b.box(m[0] - 1.6, m[0] + 1.6, 0, 2.4, m[2] - 1.6, m[2] + 1.6, { hex: BRASS, layer: 'metal' }); }
+  for (const L of runs) for (const [a, c] of L.segs) { b.rod(P(a), P(c), 1.1, own ? { hex: IRON, layer: 'metal' } : { hex: '#1d1a18', layer: 'leather' }); const A = P(a), C = P(c), m = Math.hypot(C[0] - A[0], C[2] - A[2]) < 24 ? A : A.map((x, i) => (x + C[i]) / 2); /* a clip in the middle, a short end's over its bend */ b.box(m[0] - 1.4, m[0] + 1.4, 0, 2.2, m[2] - 1.4, m[2] + 1.4, { hex: BRASS, layer: 'metal' }); }
   return b;
 }
 
@@ -137,11 +137,15 @@ export function legible(ink, plate) {
   for (let k = 1; k <= 20 && contrastOf(out, plate) < NAME_READS; k++) out = '#' + c.map(x => Math.round(x + (to - x) * k / 20).toString(16).padStart(2, '0')).join('');
   return out;
 }
+const PAINT_PX = 12e6; // the painted floor's pixels at most: up to 4 for each art px, so a line and a name stay sharp from close by
+// a department's or a room's colour as laid on the floor: a loud one (a neon) quieter, half way to its grey at most
+export const dyed = hex => { if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex; const c = rgbOf(hex), most = Math.max(...c), loud = (most - Math.min(...c)) / 255, k = Math.min(0.5, Math.max(0, 1.4 * (loud - 0.5))), grey = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; return '#' + c.map(x => Math.round(x + (grey - x) * k).toString(16).padStart(2, '0')).join(''); };
 export function paintFloor(room, view, stands, lords, ink, S = HALL) { // ink: look.js paint; S: its hall
   const FONT = FONTS[S.font];
-  const { U, V } = room, K = U * V * 4 <= 12e6 ? 2 : 1, hall = view.hall, blocks = view.blocks ?? [];
-  const mk = () => { const c = Object.assign(document.createElement('canvas'), { width: U * K, height: V * K }), g = c.getContext('2d'); g.setTransform(K, 0, 0, K, 0, 0); return [c, g]; };
-  const [paint, g] = mk(), [glow, e] = mk(), fy = y => 2 * (y - WALL);
+  const { U, V } = room, sharp = most => { let k = 4; while (k > 1 && U * V * k * k > most) k--; return k; }, K = sharp(PAINT_PX), hall = view.hall, blocks = view.blocks ?? [];
+  const mk = K => { const c = Object.assign(document.createElement('canvas'), { width: U * K, height: V * K }), g = c.getContext('2d'); g.setTransform(K, 0, 0, K, 0, 0); return [c, g]; };
+  const [paint, g] = mk(K), [glow, e] = mk(Math.min(2, K)), // what glows is soft: fewer pixels do
+    fy = y => 2 * (y - WALL);
   e.fillStyle = '#000'; e.fillRect(0, 0, U, V);
   const frame = (x, y, w, h, c, lw) => { g.strokeStyle = c; g.lineWidth = lw; g.strokeRect(x, y, w, h); };
   if (S.pattern) { // laid over the whole floor: a lit grid, a checker, tiles, planks
@@ -173,12 +177,12 @@ export function paintFloor(room, view, stands, lords, ink, S = HALL) { // ink: l
   }
   for (const Z of wingZones(hall, blocks).concat(zonesOf(blocks, hall))) {
     const c = Z.color ?? '#8a8f98', x = 2 * Z.x, y = fy(Z.y), w = 2 * Z.w, h = 2 * Z.h; g.globalAlpha = Z.empty ? 0.45 : 1;
-    g.fillStyle = hexA(c, 0.2); g.fillRect(x, y, w, h); frame(x + 4, y + 4, w - 8, h - 8, hexA(c, 0.75), 1.6); frame(x + 8, y + 8, w - 16, h - 16, hexA(c, 0.35), 0.8); g.globalAlpha = 1;
+    g.fillStyle = hexA(dyed(c), 0.2); g.fillRect(x, y, w, h); frame(x + 1.6, y + 1.6, w - 3.2, h - 3.2, hexA(c, 0.7), 1.2); // one line at its edge: the rugs inside have their own g.globalAlpha = 1;
   }
   for (const b of blocks) {
     if (b.empty || b.cell) continue;
     const top = b.rug ?? (b.zone ? 11 : b.room && hall.wx ? 8 : 0), x = 2 * b.x + 2, y = fy(b.y + top) + 2, w = 2 * b.w - 4, h = 2 * (b.h - top) - 4; if (w < 20 || h < 20) continue;
-    g.fillStyle = ink.room; g.fillRect(x, y, w, h); g.fillStyle = hexA(b.color, 0.26); g.fillRect(x, y, w, h);
+    g.fillStyle = ink.room; g.fillRect(x, y, w, h); g.fillStyle = hexA(dyed(b.color), 0.26); g.fillRect(x, y, w, h);
     frame(x + 3, y + 3, w - 6, h - 6, hexA(b.color, 0.85), 1.8); frame(x + 7, y + 7, w - 14, h - 14, hexA(b.color, 0.4), 0.8);
     if (!S.fringe) continue; g.strokeStyle = 'rgba(190,170,130,.55)'; g.lineWidth = 0.7; g.beginPath(); for (let u = x + 1; u < x + w; u += 2.4) { g.moveTo(u, y); g.lineTo(u, y - 2.6); g.moveTo(u, y + h); g.lineTo(u, y + h + 2.6); } g.stroke(); // its fringe
   }
