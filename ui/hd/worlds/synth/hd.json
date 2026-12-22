@@ -1,0 +1,4 @@
+{ "format": 1, "notes": "Neon Grid's den on a hill above a grid of light, the striped sun low behind it",
+  "night": { "top": "#0a0620", "low": "#4a1440", "fog": "#2a1030", "cloud": 0, "stars": 2, "disc": { "dir": [-0.62, 0.1, -0.77], "size": 0.2, "hex": "#ffc25a", "low": "#ff2f8e", "bands": 7, "glow": 1.1 } },
+  "day": { "top": "#2a1650", "low": "#d8607a", "fog": "#8a4668", "cloud": 0, "stars": 0.5, "disc": { "dir": [-0.62, 0.12, -0.77], "size": 0.22, "hex": "#ffd27a", "low": "#ff4a8c", "bands": 7, "glow": 1.4 } },
+  "hall": { "city": "none", "ground": { "hex": "#0c0618", "line": "#ff3fc8", "size": 90, "glow": 0.9, "y": -200 }, "window": { "kind": "sky" } } }

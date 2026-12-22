@@ -1,5 +1,6 @@
 // The HD view's art, read once: the models (tools/hd_art/kit.py write) and the texture layers (tools/hd_art/tex.py).
 import * as THREE from './three.js';
+import { gunzip } from './worlds.js';
 
 const ART = new URL('./art/', import.meta.url);
 const get = async (name, as) => { const r = await fetch(new URL(name, ART)); if (!r.ok) throw new Error(`${name}: ${r.status}`); return r[as](); };
@@ -18,7 +19,8 @@ export function geometry(nv, a, index) {
   g.setAttribute('aLayer', new THREE.BufferAttribute(a.l, 1)); g.setIndex(new THREE.BufferAttribute(index, 1));
   return g;
 }
-export function unpack(head, bin) {
+// paint: changes a mesh's colours in place (worlds.js rehued)
+export function unpack(head, bin, paint) {
   const out = {}, S = head.stride;
   for (const [name, m] of Object.entries(head.models)) {
     out[name] = { box: m.box, lods: m.lods.map(L => {
@@ -31,18 +33,15 @@ export function unpack(head, bin) {
         for (let j = 0; j < 2; j++) a.uv[2 * k + j] = i16[h + 6 + j] / 1024;
         for (let j = 0; j < 4; j++) { a.c[4 * k + j] = u8[b + 16 + j]; a.x[4 * k + j] = u8[b + 20 + j]; a.q[4 * k + j] = u8[b + 24 + j]; }
       }
-      return geometry(n, a, new (L.w === 4 ? Uint32Array : Uint16Array)(bin.slice(L.i, L.i + L.ni * L.w)));
+      paint?.(a.c); return geometry(n, a, new (L.w === 4 ? Uint32Array : Uint16Array)(bin.slice(L.i, L.i + L.ni * L.w)));
     }) };
   }
   return out;
 }
 
-// models.bin is gzip: under half its size, read by the browser's own decoder
-const gunzip = packed => new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-
 export async function loadArt(aniso, models = 'models') { // models: another build of them (tools/hd_models.html ?art=)
   const names = Object.keys(LAYER), pics = names.flatMap(n => (n === 'screen' ? [] : [`${n}_c.jpg`, `${n}_n.jpg`]));
-  const [head, bin, glass, ...imgs] = await Promise.all([get(`${models}.json`, 'json'), get(`${models}.bin`, 'arrayBuffer').then(gunzip), image('glass.jpg'), ...pics.map(image)]);
+  const [head, bin, glass, ...imgs] = await Promise.all([get(`${models}.json`, 'json'), get(`${models}.bin`, 'arrayBuffer').then(b => gunzip(b)), image('glass.jpg'), ...pics.map(image)]);
   const c = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }), g = c.getContext('2d', { willReadFrequently: true });
   g.setTransform(1, 0, 0, -1, 0, SIZE); // the first row of a texture is its foot
   const stack = (sfx, srgb) => {

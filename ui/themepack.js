@@ -71,6 +71,7 @@ export function checkTheme(json, { bases = new Set(), worlds = new Set(Object.ke
   if (json.bands !== undefined) {
     if (!json.base) bad.push('bands: only a style (with a base) has bands');
     else if (!Array.isArray(json.bands)) bad.push('bands: must be an array');
+    else if (json.bands.length > 36) bad.push('bands: 36 at most');
     else json.bands.forEach((b, i) => {
       const n = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi;
       if (!isObj(b) || !Array.isArray(b.hue) || b.hue.length !== 2 || !b.hue.every(h => n(h, 0, 360))) bad.push(`bands[${i}].hue: must be [from, to], degrees`);
@@ -159,7 +160,7 @@ export function themeOf(id, json, base) {
   const over = (a, b) => ({ ...a, ...b });
   const rank = {};
   for (const k of Object.keys(c.rank)) rank[k] = { robe: over(c.rank[k].robe, json.rank?.[k]?.robe), adept: over(c.rank[k].adept, json.rank?.[k]?.adept) };
-  return { id, name: json.name, world: base.world, artOf: base.artOf ?? base.id, sash: json.sash ?? base.sash, art: json.art, ...((json.vista3d ?? base.vista3d) && { vista3d: json.vista3d ?? base.vista3d }),
+  return { id, name: json.name, world: base.world, artOf: base.artOf ?? base.id, ...(json.bands && { bands: json.bands }), sash: json.sash ?? base.sash, art: json.art, ...((json.vista3d ?? base.vista3d) && { vista3d: json.vista3d ?? base.vista3d }),
     ...Object.fromEntries(['plinth', 'crown', 'seaGrid'].filter(k => (json[k] ?? base[k]) !== undefined).map(k => [k, json[k] ?? base[k]])),
     px: { ...c.px, ':': skin, ';': shade, ...json.px }, rank, ink: over(c.ink, json.ink), light: over(c.light, json.light),
     ui: over(c.ui, json.ui), text: { ...base.text, ...json.text } };

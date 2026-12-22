@@ -1,20 +1,20 @@
 // The HD view's models, instanced: one mesh a model and a level of detail, filled each frame, sent only when it changed.
 import * as THREE from './three.js';
 import { FOV } from '../cam3d.js';
-import { T } from '../theme.js';
 import { FIGURES, SHOULDER, rnd } from './figures.js';
 
 // scene; art: models.js loadArt; stone, figM: the materials of a thing and of a figure; boxD, figD: the same in the shadow map
 export function makeInstances(scene, art, { stone, figM, boxD, figD }) {
   const add = o => { o.frustumCulled = false; scene.add(o); return o; };
-  if (art.models.LEAF) { // the gate's other leaf: its mirror, a mesh of its own (a mirrored instance would show its inside)
-    const m = art.models.LEAF; art.models['LEAF mirrored'] = { box: [-m.box[1], -m.box[0], ...m.box.slice(2)], lods: m.lods.map(g => { const c = g.clone(), p = c.attributes.position.array, n = c.attributes.normal.array, ix = c.index.array; for (let i = 0; i < p.length; i += 3) { p[i] = -p[i]; n[i] = -n[i]; } for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; return c; }) };
-  }
+  // the gate's other leaf: its mirror, a mesh of its own (a mirrored instance would show its inside)
+  const mirrored = m => ({ box: [-m.box[1], -m.box[0], ...m.box.slice(2)], lods: m.lods.map(g => { const c = g.clone(), p = c.attributes.position.array, n = c.attributes.normal.array, ix = c.index.array; for (let i = 0; i < p.length; i += 3) { p[i] = -p[i]; n[i] = -n[i]; } for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; return c; }) });
+  if (art.models.LEAF) art.models['LEAF mirrored'] = mirrored(art.models.LEAF);
   const kinds = new Map(), M = new THREE.Matrix4(), Q = [new THREE.Vector3(), new THREE.Vector3()];
-  function kind(name, lod) {
-    const k = `${name} ${lod}`; let b = kinds.get(k); if (b) return b;
-    const m = art.models[name]; if (!m) return null;
-    const fig = FIGURES.includes(name), base = m.lods[lod]; b = { fig, id: name.length * 131 + name.charCodeAt(0) * 7 + name.charCodeAt(name.length - 1), n: 0, cap: 0, mesh: null, was: null, name };
+  // name: the piece the hall asks for; key: the model that stands for it in this world
+  function kind(key, lod, name) {
+    const k = `${key} ${lod}`; let b = kinds.get(k); if (b) return b;
+    const m = art.models[key]; if (!m) return null;
+    const fig = FIGURES.includes(name), base = m.lods[lod]; b = { fig, key, id: key.length * 131 + key.charCodeAt(0) * 7 + key.charCodeAt(key.length - 1), n: 0, cap: 0, mesh: null, was: null, name };
     b.grow = cap => {
       const g = base.clone(); g.setIndex(base.index); for (const a of Object.keys(base.attributes)) g.setAttribute(a, base.attributes[a]); // the vertices shared
       const inst = (key, w) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * w), w).setUsage(THREE.DynamicDrawUsage); g.setAttribute(key, a); return a; };
@@ -25,20 +25,20 @@ export function makeInstances(scene, art, { stone, figM, boxD, figD }) {
     };
     b.grow(8); kinds.set(k, b); return b;
   }
-  let shades = 0, shadesWas = 0, tris = 0, near = 1.7, H = 1, eye = [0, 0, 0], own = [];
-  // a frame's start: nothing stands yet; at: the eye, h: the canvas' height, n: how large an art px must be for the fine model, models: the world's own
-  const begin = (at, h, n, models) => { eye = at; H = h; near = n; own = models; for (const b of kinds.values()) b.n = 0; };
+  let shades = 0, shadesWas = 0, tris = 0, near = 1.7, H = 1, eye = [0, 0, 0], own = new Map(), arm = SHOULDER;
+  // a frame's start: nothing stands yet; at: the eye, h: the canvas' height, n: how large an art px must be for the fine model, models: the world's own, piece -> model; shoulder: its figures' arms, where they turn elsewhere
+  const begin = (at, h, n, models, shoulder = SHOULDER) => { eye = at; H = h; near = n; own = models; arm = shoulder; for (const b of kinds.values()) b.n = 0; };
   // o: { u, y, v, rot, s, sy, flip, on, seed, tint, A, B }
   function put(name, o) {
-    if (o.flip) name = 'LEAF mirrored'; else if (own.includes(name)) name += ` ${T.id}`;
-    const m = art.models[name]; if (!m) return false;
-    const s = o.s ?? 1, d = Math.hypot(o.u - eye[0], (o.y ?? 0) + 15 - eye[1], o.v - eye[2]), big = H / (2 * Math.tan(FOV / 2) * Math.max(1, d)), b = kind(name, big * s > near || !m.lods[1] ? 0 : 1);
+    if (o.flip) name = 'LEAF mirrored';
+    const key = own.get(name) ?? name, m = art.models[key]; if (!m) return false;
+    const s = o.s ?? 1, d = Math.hypot(o.u - eye[0], (o.y ?? 0) + 15 - eye[1], o.v - eye[2]), big = H / (2 * Math.tan(FOV / 2) * Math.max(1, d)), b = kind(key, big * s > near || !m.lods[1] ? 0 : 1, name);
     if (b.n === b.cap) b.grow(2 * b.cap);
     const i = b.n++, r = o.rot ?? 0, c = Math.cos(r), z = Math.sin(r), e = b.mesh.instanceMatrix.array;
     e.set([c * s, 0, -z * s, 0, 0, s * (o.sy ?? 1), 0, 0, z * s, 0, c * s, 0, o.u, o.y ?? 0, o.v, 1], 16 * i);
     if (!name.startsWith('TOWER') && (!b.fig || name === 'MAGOS')) for (const x of [b.id, o.u * 8, (o.y ?? 0) * 8, o.v * 8, r * 99]) shades = Math.imul(shades, 31) + (x | 0) | 0; // what casts, where it stands
     b.a.fx.setXYZW(i, o.on ?? 1, o.seed ?? rnd(o.u + 3.7 * o.v), o.storm ?? 0, o.level ?? 1);
-    if (b.fig) { b.a.tint.setXYZW(i, ...(o.tint ?? [0, 0, 0, 0])); b.a.A.setXYZW(i, ...(o.A ?? [0, 0, 0, 0])); b.a.B.setXYZW(i, ...(o.B ?? [0, 0, 0]), SHOULDER[name]); }
+    if (b.fig) { b.a.tint.setXYZW(i, ...(o.tint ?? [0, 0, 0, 0])); b.a.A.setXYZW(i, ...(o.A ?? [0, 0, 0, 0])); b.a.B.setXYZW(i, ...(o.B ?? [0, 0, 0]), arm[name] ?? SHOULDER[name]); }
     return true;
   }
   function send(cast) { // cast: the figures cast shadows. -> whether something that casts one moved (their map is drawn again)
@@ -52,5 +52,11 @@ export function makeInstances(scene, art, { stone, figM, boxD, figD }) {
     }
     return moved;
   }
-  return { begin, put, send, forget: () => { for (const b of kinds.values()) b.was = null; }, tris: () => tris };
+  // a world's set in (models: name -> unpack's, kept as '<name> <world>') or out: what drew it is freed
+  function bring(models, world) { for (const [n, m] of Object.entries(models)) art.models[`${n} ${world}`] = m; if (models.LEAF) art.models[`LEAF mirrored ${world}`] = mirrored(models.LEAF); }
+  function leave(world) {
+    for (const key of Object.keys(art.models)) if (key.endsWith(` ${world}`)) { for (const g of art.models[key].lods) g.dispose(); delete art.models[key]; }
+    for (const [k, b] of kinds) if (b.key.endsWith(` ${world}`)) { scene.remove(b.mesh); b.mesh.geometry.dispose(); b.mesh.dispose(); kinds.delete(k); }
+  }
+  return { begin, put, send, bring, leave, forget: () => { for (const b of kinds.values()) b.was = null; }, tris: () => tris };
 }

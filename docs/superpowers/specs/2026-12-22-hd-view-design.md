@@ -33,7 +33,7 @@ too heavy to leave open; copied Games Workshop designs.
 | **HD5** | **Three qualities**, setting **HD quality**: Low / Medium / High (`adm.hdQuality`), default Medium. Table below. No automatic change of quality: the user's choice holds. |
 | **HD6** | **three.js, vendored, loaded on demand.** Version pinned (0.187.0, MIT). `ui/` has no bundler and the CSP allows no inline import map, so a tool builds one ES module with only what HD uses, committed with its licence. Nothing of HD is loaded until the view is picked. |
 | **HD7** | **Original models, made by script** in Blender (`tools/hd_art/`), committed with their output. No Games Workshop file, emblem or traced design. |
-| **HD8** | **The art ships in the app**, at most **10 MB** (the 0.28.0 Windows installer is 5.4 MB: it would grow to about 15 MB, and each update downloads it). *Alternative*: a separate download on first use; it keeps the installer small but adds a network call, a failure mode and a signature to check. |
+| **HD8** | **The art ships in the app**, at most **10 MB** (the 0.28.0 Windows installer is 5.4 MB: it would grow to about 15 MB, and each update downloads it). *Alternative*: a separate download on first use; it keeps the installer small but adds a network call, a failure mode and a signature to check. *Since, with every world in HD*: 22 MB at most, 10 of them shared by every world, 2 MiB a file for a world of its own (`ui/hdview.test.mjs`). |
 | **HD9** | **Host only.** Not offered in the remote view, as the strip is not. |
 | **HD10** | **Same camera and gestures** as 3D, and the same saved position (`adm.cam3d`): switching between 3D and HD keeps the point of view, a direct before / after. |
 
@@ -153,6 +153,7 @@ Measured by the spike on the user's PC (RX 9070 XT, about 1024 x 768): today's 3
   60 % of each budget, the rest being kept for stage 2. The whole scene is held to the full budget from stage 2.
 - JavaScript: at most 4 ms a frame at Medium. With 40 scribes, at most twice the 12-scribe figures.
 - First picture within 3 s of picking the view, from disk. Shipped files at most 10 MB, library included.
+- **Amended 2026-12-22 (every world in HD)**: 10 MB for what all worlds share, 2 MiB of models for each world with a set of its own, 22 MB in all. A world's set is read when it is picked and freed when it is left.
 - **If the art outgrows 10 MB**: smaller textures first, then lighter models, then fewer variants. The spike's one corner
   is about 12 MB with compression HD cannot use, so pieces must be instanced and textures shared from the start. The cap
   is raised, or a separate download added, only by the user's decision. Stage 1 reports the size and a forecast.
