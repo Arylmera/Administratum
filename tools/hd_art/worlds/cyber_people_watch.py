@@ -62,7 +62,7 @@ def body():
         tube('leather', [(s*3.1, front(trunk, s*3.1, 31.6)+.8, 31.6), (s*3.6, .8, 34.3), (s*3.2, -front(trunk, s*3.2, 31.6, True)-.6, 31.4)], .75, 6, VEST, 5)
         v = front(trunk, s*2.3, 25.4)
         box('leather', s*2.3-1.35, s*2.3+1.35, v+.4, v+1.8, 24.1, 26.7, VEST, .35); box('leather', s*2.3-1.45, s*2.3+1.45, v+.5, v+1.95, 26.0, 26.9, '#32343f', .2)
-    with ext(e=.3):  # the reflective band, all round
+    with ext(e=.17):  # the reflective band, all round
         sdf('smooth', strip(trunk, lambda X: np.abs(X[2]-28.4)-.55+0*X[0], 1.2, .5), lo, hi, .26, CYAN, ratio=.07)
     v = front(trunk, 0, 30.6)
     tube('metal', [(0, v+.95, 24), (0, front(trunk, 0, 27)+1.0, 27), (0, v+.95, 32.4)], .14, 4, LITE, 3)
