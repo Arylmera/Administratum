@@ -3,7 +3,7 @@ from orbital_people_head import *
 
 SUIT, VEST, TRIM, DEPT = 2/4, 1/4, 3/4, 4/4
 
-def arm(side, sh, Sh, El, Wr, patch=True):
+def arm(side, sh, Sh, El, Wr, patch=True, seat=False):
     s = side; part = ramp_arm(s, sh)
     d1 = np.subtract(El, Sh) / np.linalg.norm(np.subtract(El, Sh)); d2 = np.subtract(Wr, El) / np.linalg.norm(np.subtract(Wr, El))
     def along(u, v, z, A, d): return (u - A[0])*d[0] + (v - A[1])*d[1] + (z - A[2])*d[2]
@@ -25,7 +25,9 @@ def arm(side, sh, Sh, El, Wr, patch=True):
     if patch: band(4.3, 5.7, Sh, d1, .3, DEPT)
     with ext(tint=TRIM, rank=2): band(5.95, 6.5, Sh, d1, .34, TRIM, SILVER)
     Wd = d2
-    hand(np.add(Wr, Wd*.15), Wd, (-s*.3, 1, 0), part=(0, 1, 0, 0) if s < 0 else (0, 0, 1, 0), flat=(s, 0, .25))
+    part = (0, 1, 0, 0) if s < 0 else (0, 0, 1, 0)
+    if seat: hand(np.add(Wr, Wd*.15), (Wd[0], Wd[1], 0), (-s, 0, 0), part=part, flat=(0, 0, 1))     # at the keys, palm down
+    else: hand(np.add(Wr, Wd*.15), Wd, (-s*.3, 1, 0), part=part, flat=(s, 0, .25))
 
 def pane(u, v, z, w, h, back=False):
     """a lit glass of the model's colour (kit.py STORM), in a dark bezel, on the surface at v"""
@@ -74,7 +76,7 @@ def suit(dz=0, legs=None, arms=None, seat=False):
     pane(0, vb - 1.55, 21.55 + dz, 1.7, .7, True)
     tube('metal', [(2.1, vb - .9, 22.9 + dz), (2.35, vb - .7, 25.0 + dz)], .17, 5, DARK, 2)
     for s, (Sh, El, Wr) in zip((-1, 1), arms):
-        arm(s, 31 + dz, Sh, El, np.array(Wr, float))
+        arm(s, 31 + dz, Sh, El, np.array(Wr, float), seat=seat)
         with ext(tint=TRIM, rank=3, part=(0, 0, 0, 0)):                              # the shoulder boards of the high rank
             box('metal', s*5.1 - 1.3, s*5.1 + 1.3, -1.3, 1.1, 31.55 + dz, 32.15 + dz, '#ffffff', .25)
             for k in (-.55, .15, .85): cyl('metal', (s*5.1 + k*s, -.1, 32.25 + dz), .28, .3, 8, .08, '#fff4c0')
