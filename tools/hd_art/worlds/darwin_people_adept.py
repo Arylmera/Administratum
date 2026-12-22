@@ -1,0 +1,67 @@
+# The assistant: a capuchin, dark cap, pale face ring and bib, a long curled tail with its ribbon; a hand lens.
+from darwin_people_parts import *
+HEAD = (1, 0, 0, 0)
+
+def trunk(X): return smin(smin(ell(X, (0, -.2, 14.6), (3.6, 3.0, 4.2)), ell(X, (0, .7, 10.4), (3.2, 2.9, 3.4)), 1.6), cap(X, (0, -.4, 17), (0, -1.0, 20), 1.9), .8)
+def skull(X): return ell(X, (0, -1.0, 23.4), (4.0, 3.7, 3.8))
+def ring_(X):
+    Y = [np.abs(X[0]), X[1], X[2]]
+    q = smin(ell(Y, (1.15, -3.4, 23.8), (1.9, 1.5, 1.9)), ell(X, (0, -3.6, 21.9), (2.5, 1.7, 1.8)), .7)
+    return smax(q, -ell(Y, (1.1, -4.9, 23.7), (.85, .8, .7)), .15)
+
+def adept():
+    def legw(P): o = np.zeros((len(P), 4)); o[:, 3] = .8*np.clip((9-P[:, 2])/7, 0, 1); return o
+    for s in (-1, 1):
+        H, K, A = V3((s*1.9, .9, 9.6)), V3((s*3.0, -2.0, 5.6)), V3((s*2.6, .8, 1.6))
+        th = lambda X, H=H, K=K: cap(X, H, K, 1.8, 1.2); sh = lambda X, K=K, A=A: cap(X, K, A, 1.15, .75)
+        with ext(tint=1/4): S(lambda X: smin(th(X), sh(X), .4), np.minimum(H, K)-(2.5, 2.5, 4.5), np.maximum(H, K)+2.5, .22, 110, colf=grey(.75), part=legw)
+        fur(th, H, K, (.15, .6), 5, 2.4, .3, tint=1, part=legw); fur(sh, K, A, (.1, .55), 4, 2.0, .26, tint=1, shade=.7, part=legw)
+        with at(tr(s*2.7, -.8, 0), sc(.62)):
+            with ext(part=(0, 0, 0, .8)):
+                def ft(X, s=s):
+                    q = cap(X, (0, .6, 1.1), (0, -2.4, .9), 1.2, 1.1)
+                    for b in (-.8, 0, .8): q = smin(q, cap(X, (b, -2.2, .9), (b*1.3, -4.6, .5), .5, .38), .15)
+                    return smin(q, cap(X, (-s*.6, -.6, .9), (-s*2.4, -2.2, .55), .65, .45), .25)
+                S(ft, (-3.5, -6, -.1), (3.5, 2.5, 2.8), .18, 150, SKIND, mat='smooth')
+    with ext(tint=1/4): S(trunk, (-5, -5, 6), (5, 5, 22), .25, 160, colf=grey(.8))
+    for t, n in ((.02, 9), (.27, 10), (.5, 10), (.72, 8)): fur(trunk, (0, -.8, 19.6), (0, 1.2, 7.4), (t,), n, 2.8, .36, tint=1, rmax=7)
+    for t in (.05, .3): fur(trunk, (0, -.8, 19.6), (0, 1.2, 7.4), (t,), 6, 3.0, .7, (math.pi-.75, math.pi+.75), 2, rmax=7)  # the pale bib
+    with ext(part=HEAD):
+        with ext(tint=1/4): S(skull, (-5, -6, 19), (5, 4, 28), .25, 200, colf=grey(.7))
+        A, B = (0, -2.0, 27.6), (0, -.2, 19.4); hp = weight(0, (0, 0, -99), 0, 1)
+        fur(skull, A, B, (.02, .14), 8, 2.2, .3, tint=1, shade=.34, part=hp, rmax=7)  # the dark cap
+        for t in (.36, .58): fur(skull, A, B, (t,), 9, 2.5, .4, (-2.0, 2.0), 1, part=hp, rmax=7)
+        with ext(tint=2/4): S(ring_, (-4, -6, 19), (4, -1, 27), .17, 420, colf=grey(1.), mat='cloth')
+        S(lambda X: smin(ell(X, (0, -4.7, 22.3), (1.35, 1.05, .95)), ell(X, (0, -4.3, 23.5), (.65, .7, .9)), .4), (-2, -6.5, 21), (2, -3, 25), .13, 200, SKIN, mat='smooth')
+        for s in (-1, 1):
+            ball('smooth', s*1.05, 4.55, 23.7, .58, '#1a0c06', 8, 6); ball('smooth', s*.9, 5.08, 23.9, .14, '#ffffff', 5, 3)
+            tube('smooth', [(s*(1.05+d), y, 24.25-.2*abs(d)) for d, y in ((-.7, 4.75), (0, 5.15), (.7, 4.65))], .2, 5, SKIN, 3, jit=0)
+            ball('smooth', s*.32, 5.62, 22.5, .15, DARKS, 5, 3)
+            S(lambda X, s=s: smax(ell(X, (s*4.1, -.8, 23.8), (1.0, .65, 1.4)), -ell(X, (s*4.3, -1.5, 23.8), (.55, .55, .85)), .15), (s*4.1-1.5, -2.5, 21.5), (s*4.1+1.5, .5, 26), .15, 90, SKIN, mat='smooth')
+        tube('smooth', [(-1.0, 5.35, 21.75), (0, 5.6, 21.55), (1.0, 5.35, 21.75)], .11, 4, DARKS, 3, jit=0)
+    for s, E, Wr, i in ((-1, (-5.4, .2, 12.6), (-5.0, -1.6, 7.6), 1), (1, (5.6, -.6, 13.2), (3.8, -4.2, 14.0), 2)):
+        Sh, E, Wr = V3((s*3.0, -.3, 17.0)), V3(E), V3(Wr); pt = weight(i, Sh, .5, 4, 1 if s < 0 else .2)
+        up = lambda X, Sh=Sh, E=E: cap(X, Sh, E, 1.45, 1.05); lo = lambda X, E=E, Wr=Wr: cap(X, E, Wr, 1.1, .72)
+        with ext(tint=1/4): S(lambda X: smin(up(X), lo(X), .4), np.minimum(np.minimum(Sh, E), Wr)-2.5, np.maximum(np.maximum(Sh, E), Wr)+2.5, .22, 140, colf=grey(.75), part=pt)
+        fur(up, Sh, E, (.05, .5), 5, 2.4, .3, tint=1, part=pt); fur(lo, E, Wr, (.05, .5), 4, 2.1, .26, tint=1, shade=.8, part=pt)
+        d = (Wr-E)/np.linalg.norm(Wr-E)
+        hand(Wr+d*.1, d, (-s, -.2, .5), .9 if s < 0 else 1.4, .6, weight(i, (0, 0, 999), 0, 1, 1 if s < 0 else .2))
+    with ext(part=(0, 0, .2, 0)):  # the hand lens he carries
+        hoop('metal', 3.3, 6.0, 17.1, 1.5, .26, BRASSH, 18, 5); disc('smooth', 3.3, 5.9, 17.1, 1.3, .2, '#a8c4c8', 16, .05)
+        tube('wood', [(3.35, 5.9, 13.0), (3.3, 6.0, 15.6)], .34, 7, WALD, smooth=False)
+    # the tail: up behind him and curled over
+    T = [(0, -3.0, 8.6), (0, -6.0, 7.4), (0, -8.6, 9.6), (0, -9.4, 14), (0, -8.8, 18.4), (0, -6.8, 20.4), (0, -5.0, 19.2), (0, -5.2, 16.8), (0, -6.6, 16.4)]
+    with ext(tint=1/4): sweep('cloth', cat(T, 4), circ(1.0, 8), (1, 0, 0), np.full(3, .7), rad=list(np.linspace(1.2, .55, len(cat(T, 4)))), jit=0)
+    Q = [np.array(q) for q in cat(T, 7)]
+    for k in range(1, len(Q)-2, 4):
+        for a in range(3):
+            x = math.cos(a*2.09+k*.4); o = np.cross((1, 0, 0), Q[k+1]-Q[k]); o /= np.linalg.norm(o); n = V3((x, 0, 0))+o*math.sin(a*2.09+k*.4)
+            r = 1.15-.6*k/len(Q); p = V3(uv(Q[k]+n*r*.75)); q = V3(uv(Q[min(k+6, len(Q)-1)]+n*r*1.35))
+            lock(p, q, .5*r+.15, R.uniform(.7, 1.0), 1)
+    with ext(tint=3/4):
+        flat('cloth', 0, 8.7, 10.6, 1.25, .42, '#ffffff', 14, 6)
+        for s in (-1, 1):
+            sweep('cloth', [(s*.3, 9.9, 10.6), (s*2.0, 10.4, 11.4), (s*1.9, 10.4, 9.8), (s*.3, 9.9, 10.5)], [(.15, -.45), (.15, .45), (-.15, .45), (-.15, -.45)], (0, 1, 0), '#ffffff', jit=0)
+            sweep('cloth', [(s*.3, 10.0, 10.4), (s*1.0, 10.6, 8.4), (s*1.5, 10.6, 6.6)], [(.14, -.5), (.14, .5), (-.14, .5), (-.14, -.5)], (0, 1, 0), '#ffffff', jit=0)
+        with ext(rank=2): lathe('cloth', [(2.2, 0), (2.35, .45), (2.1, .9)], 18, (0, .9, 18.4), '#ffffff')
+    with ext(rank=3): disc('metal', 0, 3.3, 17.8, .85, .45, BRASSH, 12, .15)
