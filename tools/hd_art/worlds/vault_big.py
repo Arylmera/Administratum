@@ -2,17 +2,18 @@
 from vault_kit import *
 
 def reel(u, z, v, r, a, far=False):  # a tape reel facing south: its flanges cut in three, the tape wound on it
-    n = 9 if far else 20
+    n = 9 if far else 16
     disc(u, v, z, r, .6, DARK, 'smooth', n, .1)
     disc(u, v+.7, z, r*.78, .8, '#4a2e1c', 'leather', n, .1)  # the tape
     ring('metal', circle(u, z, r, n), circle(u, z, r*.84, n), v+.6, v+2, CHROME)
     for k in range(3):
         with at(tr(u, v+1.55, z), rot('y', a+2*math.pi*k/3)): box('metal', r*.18, r*.88, -.35, .35, -r*.17, r*.17, CHROME, 0)
-    disc(u, v+1.8, z, r*.26, 1.2, CHROME, n=6 if far else 12, b=0 if far else .2)
+    disc(u, v+1.8, z, r*.26, 1.2, CHROME, n=6 if far else 8, b=0 if far else .2)
     if not far: disc(u, v+2.6, z, r*.1, .8, RED, 'smooth', 8, 0)
 
 def gauge(u, z, v, r, a, far=False):  # a needle dial
-    n = 7 if far else 14
+    if far: prism('smooth', circle(u, z, r, 6)[:-1], v-.4, v+.3, 0, CREAM, .02); return
+    n = 11
     ring('metal', circle(u, z, r, n), circle(u, z, r*.76, n), v-.4, v+1, CHROME)
     prism('smooth', circle(u, z, r*.8, n)[:-1], v-.4, v+.25, 0, '#f4eed0', .02)
     with at(tr(u, v+.3, z), rot('y', a)): box('smooth', -.22, .22, 0, .25, -.3, r*.7, RED, 0, jit=0)
@@ -38,7 +39,7 @@ def vents(u0, u1, z0, z1, v, n):
 
 def panel(u0, u1, z0, z1, v, col=DARK, far=False):
     box('smooth', u0, u1, v-.6, v+.5, z0, z1, col, 0 if far else .4, jit=.01)
-    if not far: rivets([(a, b) for a in (u0+1.2, u1-1.2) for b in (z0+1.2, z1-1.2)], v+.5)
+    if not far: rivets([(u0+1.2, z1-1.2), (u1-1.2, z1-1.2)], v+.5)
 
 def side(u0, u1, far=False, mirror=False):  # a tape cabinet
     m = (u0+u1)/2; V = 15
@@ -59,7 +60,7 @@ def side(u0, u1, far=False, mirror=False):  # a tape cabinet
         for i in range(3):
             for j in range(2):
                 u = m+3+i*6.6; z = 9+j*8
-                disc(u, V+1, z+2, 2, 1.4, CHROME, n=8, b=0); bx(u-.25, u+.25, V+1.7, V+2.1, z+2, z+3.8, BLK)
+                disc(u, V+1, z+2, 2, 1.4, CHROME, n=5, b=0); bx(u-.25, u+.25, V+1.7, V+2.1, z+2, z+3.8, BLK)
 
 def cogitator(far=False):  # 164 x 24 x 98
     side(3, 52, far); side(112, 161, far, True)
@@ -67,7 +68,7 @@ def cogitator(far=False):  # 164 x 24 x 98
     # the great tube in a deep cream surround
     ring('smooth', rect(58, 106, 44, 84), rect(63, 101, 49, 79), 16.6, 19.4, CREAM)
     screen(63.8, 100.2, 49.8, 78.2, 18.6, 1, rim=1, frame='#2a2e28')
-    if not far: rivets([(u, z) for u in (60.4, 72, 82, 92, 103.6) for z in (46.4, 81.6)], 19.4, CHROME, .7)
+    if not far: rivets([(u, z) for u in (60.4, 82, 103.6) for z in (46.4, 81.6)], 19.4, CHROME, .7)
     panel(58, 106, 31, 41.6, 17.4, PALE, far)
     for k, u in enumerate((65, 73.5)): gauge(u, 36.3, 18.2, 3.8, .5-k, far)
     lamps(80, 18, 34.4, 9, 2, far, 2.9, 3.4)
@@ -78,7 +79,7 @@ def cogitator(far=False):  # 164 x 24 x 98
         for i in range(8 if far else 22):
             u = -28+i*(56/(7 if far else 21)); c = [CREAM, CREAM, RED, AMBER, GREEN][i % 5]
             bx(u-.8, u+.8, .8, 2.8, 1, 2, c)
-            if not far: cyl('metal', (u, -1.6, 2), .45, 2.4, 6, 0, CHROME)
+            if not far and i % 2: cyl('metal', (u, -1.6, 2), .45, 2.4, 6, 0, CHROME)
     stripes(53, 111, 3, 8.6, 22.2, 5) if not far else bx(53, 111, 21.6, 22.2, 3, 8.6, YELLOW)
     if not far:
         vents(58, 76, 11, 19, 21.6, 4); vents(88, 106, 11, 19, 21.6, 4)

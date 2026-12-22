@@ -77,11 +77,11 @@ def censer(far=False):  # 10 x 10 x 20 on the wall: a caged lamp at the end of i
 
 def cog_mech(far=False):  # 36 x 3 x 36 behind the master: the shelter's cog and number
     cog(20, .3, 18, 17.6, 12 if far else 14, 1.4, YELLOW, 'metal', .72, .14)
-    prism('smooth', circle(20, 18, 13, 16 if far else 32)[:-1], .1, 1, 0, BLUE, .02)
-    ring('metal', circle(20, 18, 11, 16 if far else 32), circle(20, 18, 9.8, 16 if far else 32), .9, 2, CHROME)
+    prism('smooth', circle(20, 18, 13, 12 if far else 20)[:-1], .1, 1, 0, BLUE, .02)
+    ring('metal', circle(20, 18, 11, 12 if far else 20), circle(20, 18, 9.8, 12 if far else 20), .9, 2, CHROME)
     numerals('111', 20, 1.1, 18, 9.6)
     if not far:
-        rivets([(20+14.4*math.cos(2*math.pi*k/14+.22), 18+14.4*math.sin(2*math.pi*k/14+.22)) for k in range(14)], 1.6, CHROME, .7)
+        rivets([(20+14.4*math.cos(2*math.pi*k/14+.22), 18+14.4*math.sin(2*math.pi*k/14+.22)) for k in range(8)], 1.6, CHROME, .7)
         for z in (9.4, 26.2): bx(14, 26, 1, 1.6, z, z+.8, YELLOW)
 
 PIECES = {'WINDOW': (window, 2600, 700), 'GATE': (gate, 3600, 900), 'LEAF': (leaf, 1400, 450), 'PILASTER': (pilaster, 1100, 300),

@@ -103,7 +103,7 @@ def lord_desk(far=False):  # 88 x 26 x 22, top 17.5: the Overseer's, a curved st
     cog(44, 22.5, 8.4, 5.6, 8 if far else 12, 1.2)
     numerals('111', 44, 22.7, 8.4, 3.2)
     if not far:
-        rivets([(u, z) for u in (27, 31, 35, 53, 57, 61) for z in (6, 10.8)], 22.5)
+        rivets([(u, z) for u in (28, 34, 54, 60) for z in (6, 10.8)], 22.5)
         for a, b in ((3, 24), (64, 85)): bx(a, b, 22.4, 22.7, 1.4, 2.2, CHROME, 'metal')
     # a low console let into the top: its green tube tilted to the chair, its keys
     bx(63, 83, 3, 12, T, T+1.2, CREAM, 'smooth', .4)
@@ -117,6 +117,7 @@ def lord_desk(far=False):  # 88 x 26 x 22, top 17.5: the Overseer's, a curved st
     with ext(e=.6): bx(9.6, 16.4, 11.4, 12.2, T+1, T+1.8, '#ffd890')
     # a blotter, the forms, the stamp, the microphone
     bx(32, 56, 8, 21, T, T+.3, '#2c4a36', 'leather'); paper(39, 15, 9, 11, T+.3, .06, 0 if far else 5); paper(50, 14, 9, 11, T+.3, -.12, 0 if far else 4)
+    if far: return
     cyl('metal', (27, 17, T+.5), 2.4, 1, 10, .3, DARK); tube('metal', [(27, 17, T+1), (27, 16, T+2.6)], .45, 6, CHROME, smooth=False)
     cyl('metal', (27, 16, T+3.1), 1.3, 2.4, 8 if far else 12, .5, CHROME, 'v')
     cyl('wood', (59, 19, T+2.6), 1, 2.2, 8, .4, BROWN); cyl('metal', (59, 19, T+.9), 1.9, 1.8, 10, .3, DARK)
