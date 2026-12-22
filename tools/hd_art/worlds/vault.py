@@ -10,4 +10,9 @@ def crude(name):
 
 MODELS = {n: (crude(n), (60, 30)) for n in SHARED if ' ' not in n and n not in PEOPLE}
 FAR = {}
+import importlib
+for m in ('vault_desk', 'vault_big', 'vault_walls', 'vault_clutter'):
+    try: m = importlib.import_module(m)
+    except ModuleNotFoundError: continue
+    MODELS.update({n: (f, (near, far)) for n, (f, near, far) in m.PIECES.items()}); FAR.update(m.FARS)
 MODELS.update(PEOPLE)
