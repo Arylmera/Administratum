@@ -73,20 +73,28 @@ def crown(c, r, col, seed):  # a mass of leaves: a lumpy ball
 
 def tower_(k):  # a rock pillar with an old oak on it: 100 wide, about 1190 high
     R = random.Random(30+k)
-    z, r = 0, 62
+    z, r = 0, 88
     for i in range(6):
         h = 100+R.uniform(-20, 30); r2 = r*R.uniform(.82, .95)
         lathe('stone', [(r*.96, 0), (r*1.04, h*.2), (r2*.96, h*.9), (r2*.8, h)], 8, (R.uniform(-5, 5), R.uniform(-5, 5), z), ROCK if (i+k) % 2 else ROCKD, jit=.18); z += h; r = r2
     lathe('cloth', [(r*1.12, -8), (r*1.05, 8), (r*.5, 16)], 9, (0, 0, z), LEAFD)
     top = z+220+k*60
-    tube('wood', [(0, 0, z), (6-k*5, 0, z+90), (-4, 2, z+170), (2, 0, top-60)], 11, 7, BARK, n=3)
+    tube('wood', [(0, 0, z), (6-k*5, 0, z+90), (-4, 2, z+170), (2, 0, top)], 20, 7, BARK, n=3)
     for j, (dx, dz) in enumerate(((-32, -90), (30, -50), (-22, -20), (18, 20))):
-        tube('wood', [(0, 0, top-170+j*30), (dx*.6, 0, top+dz-30), (dx, 0, top+dz)], 4.6, 5, BARK, n=2)
+        tube('wood', [(0, 0, top-170+j*30), (dx*.7, 0, top+dz-20), (dx*1.3, 0, top+dz+10)], 9, 5, BARK, n=2)
         crown((dx*1.4, 0, top+dz+14), 38+(j+k) % 3*6, LEAFL if j % 2 else '#32461f', 7*k+j)
     crown((0, 0, top+62), 56, LEAFL, 90+k)
 
 def tower(k):
     with at(np.diag([.2, .2, .2, 1.])): tower_(k)
 
+def tower_far(k):  # drawn by hand: thinned, a pillar lost its trunk and its oak floated
+    with at(np.diag([.2, .2, .2, 1.])):
+        lathe('stone', [(90, 0), (68, 350), (44, 640)], 6, col=ROCK if k % 2 else ROCKD)
+        lathe('wood', [(22, 620), (16, 900+k*60)], 4, col=BARK)
+        for x, z, r, c in ((0, 960, 72, LEAFL), (-52, 870, 48, '#32461f'), (50, 900, 52, LEAFD)):
+            lathe('cloth', [(r*.1, -r*.8), (r, 0), (r*.1, r*.85)], 6, (x, 0, z+k*60), c)
+
 MODELS = {'CRATE': (crate, (600, 160)), 'CANDLES': (candles, (1100, 240)), 'BRAZIER': (brazier, (800, 220)), 'RECAFF': (recaff, (1000, 260)), 'MAILBOX': (mailbox, (700, 170)), 'SEAL': (seal, (240, 60)),
-    'TOWER_0': (lambda: tower(0), (750, 220)), 'TOWER_1': (lambda: tower(1), (750, 220)), 'TOWER_2': (lambda: tower(2), (750, 220))}
+    'TOWER_0': (lambda: tower(0), (750, 260)), 'TOWER_1': (lambda: tower(1), (750, 260)), 'TOWER_2': (lambda: tower(2), (750, 260))}
+FAR = {f'TOWER_{k}': (lambda k=k: tower_far(k)) for k in range(3)}

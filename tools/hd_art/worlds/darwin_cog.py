@@ -116,5 +116,5 @@ def cog_far():
     for u in (41, 123):
         with ext(e=.55): box('smooth', u-1.8, u+1.8, 13, 16, 65, 69, '#f8d8a0', 0)
 
-MODELS = {'COGITATOR': (cogitator, (7200, 800))}
+MODELS = {'COGITATOR': (cogitator, (8500, 800))}
 FAR = {'COGITATOR': cog_far}

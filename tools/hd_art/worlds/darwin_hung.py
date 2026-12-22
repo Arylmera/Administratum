@@ -14,7 +14,7 @@ def chart(col, trim):  # 26 x 100: a linen chart between two turned rollers, hun
     ball('metal', 13, 1.6, 99, .8, BRASS, 8, 5)
 
 def skeleton():
-    chart(BLUE, '#d8ccaa'); B = '#e8e0c8'; v = 2.3
+    chart('#37507e', '#d8ccaa'); B = '#e8e0c8'; v = 2.3
     ball('parch', 13, v, 81, 4.2, B, 12, 9); box('parch', 11, 15, 1.7, 4, 74.4, 78.4, B, 1)
     for s in (-1, 1): disc('smooth', 13+s*1.7, 5.6, 80.6, 1.15, .9, INK, 8, .1)
     prism('smooth', [(12.4, 77.8), (13.6, 77.8), (13, 79.2)], 5.6, 6.4, 0, INK)
@@ -103,5 +103,5 @@ def honours_far():
     for k in range(4):
         z = 96-(11.5+8.5*k)*2; box('smooth', 19, 68, 2.9, 3.3, z-14.6, z+.6, FIELD, 0); box('metal', 7, 15, 3, 3.6, z-11, z-3, BRASS, 0)
 
-HUNG = {'HANGING': (skeleton, (1300, 260)), 'HANGING_B': (beaks, (900, 240)), 'BANNER': (banner, (800, 200)), 'CENSER': (censer, (650, 130)), 'HONOURS': (honours, (1300, 200))}
+HUNG = {'HANGING': (skeleton, (1500, 260)), 'HANGING_B': (beaks, (900, 240)), 'BANNER': (banner, (800, 200)), 'CENSER': (censer, (650, 130)), 'HONOURS': (honours, (1500, 200))}
 HUNG_FAR = {'HONOURS': honours_far}

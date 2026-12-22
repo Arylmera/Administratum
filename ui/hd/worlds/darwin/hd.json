@@ -11,9 +11,8 @@
     "seams": [ { "at": [94], "hex": "#5a3820", "wide": 4.6, "deep": 2.2, "layer": "wood" }, { "at": [91.2, 96.8], "hex": "#7a5232", "wide": 0.9, "deep": 2.9, "layer": "wood" }, { "at": [37], "hex": "#7a5232", "wide": 2.2, "deep": 2.6, "layer": "wood" } ],
     "dado": { "h": 34, "hex": "#48301c", "layer": "wood", "tile": 44, "cap": "#8a5e36" },
     "pipes": true, "pilasters": true,
-    "pattern": { "kind": "checker", "size": 11, "hex": "#262018", "to": "#a89c80", "alpha": 0.82 },
+    "pattern": { "kind": "checker", "size": 11, "hex": "#221c16", "to": "#7e7560", "alpha": 0.8 },
     "channel": ["#7a5a22", "#3a2a10", "#d8a83a"], "fringe": true, "ring": "none", "motif": "diamond", "font": "serif", "rail": "bars",
-    "ground": { "hex": "#2e3222", "y": -190 },
     "window": { "kind": "sky", "shape": "rect", "w": 28, "y0": 14, "y1": 84, "low": "#8aa870", "top": "#8ab4d8", "light": 0.8 }
   },
   "lights": {

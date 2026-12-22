@@ -13,8 +13,17 @@ def sash():  # the pane is the app's: u 4..32, z 14..84 at v .9
     box('wood', 5, 31, 1, 2.9, 47.6, 50.6, WHITE, .4)  # the meeting rails
     for u in (14, 22): lathe('metal', [(.9, 0), (1, .3), (.35, .5), (.6, 1.1)], 7, (u, 2.8, 49.1), BRASS, ax='v')
 
+def garden(far=False):  # what the sash looks out on, laid on the pane: a lawn, a hedge, the old oak
+    def blob(u, z, rx, rz, v, col, n=9):
+        prism('cloth', [(u+rx*math.cos(2*math.pi*i/n)*(1+.18*(i % 2)), z+rz*math.sin(2*math.pi*i/n)*(1+.18*(i % 2))) for i in range(n)], v, v+.04, 0, col, .05)
+    prism('cloth', [(4.4, 14), (31.6, 14), (31.6, 30), (24, 33), (13, 29), (4.4, 32)], .91, .93, 0, '#5a7a3a')
+    for u, z, rx in ((7.4, 33, 4), (27.6, 34, 4.4), (22.6, 32, 3.4)): blob(u, z, rx-1, 3.4, .94 if far else .94+rx*.002, '#3e5a2e', 7)
+    prism('wood', [(10, 27), (15.6, 27), (14, 31), (14.4, 44), (19, 54), (17.4, 55), (13.4, 48), (11.6, 57), (10.2, 56), (11.6, 44), (11.4, 31)], .95, .975, 0, '#4a3420')
+    for k, (u, z, rx, rz) in enumerate(((10, 60, 5.4, 6.4), (18.6, 58, 6.6, 6), (14, 69, 8, 7), (22.6, 66, 6, 6.4), (26, 57, 4.6, 4.4))):
+        blob(u, z, rx, rz, .98+k*.006, ('#3a5428', '#4e6a34', '#456030')[k % 3])
+
 def window():
-    sash()
+    sash(); garden()
     for a, b in ((0, 3.6), (32.4, 36)):
         box('wood', a, b, 0, 3, 11, 86, WAL, .5); box('wood', a+1, b-1, 2.8, 3.5, 16, 80, WALL, .3)
         box('wood', a, b, 0, 3.8, 11, 16, WALD, .4); box('wood', a, b, 0, 3.8, 81, 86.4, WALD, .4)
@@ -29,6 +38,7 @@ def window():
     jar(28, 4, 13.8, 7.4, 1.8, '#9a9a60', 1)
 
 def window_far():
+    garden(True)
     for u in (13.33, 22.67): box('wood', u-.5, u+.5, 1, 1.9, 14, 84, WHITE, 0)
     for z in (31.5, 49, 66.5): box('wood', 4, 32, 1, 1.8, z-.6, z+.6, WHITE, 0)
     for u0, u1 in ((0, 5.4), (30.6, 36)): box('wood', u0, u1, 0, 3, 11, 86, WAL, 0)
@@ -78,5 +88,5 @@ def leaf():  # 16 x 47, hinged at u 0: six raised fields on both faces, a brass 
             box('metal', .4, 15.5, .55, .85, .4, 2.4, BRASSD, .1)
     for z in (6, 23, 40): cyl('metal', (.35, .7, z), .35, 3.4, 8, .1, BRASS)
 
-MODELS = {'WINDOW': (window, (2000, 320)), 'PILASTER': (pilaster, (700, 160)), 'GATE': (gate, (2600, 420)), 'LEAF': (leaf, (650, 120)), **HUNG}
+MODELS = {'WINDOW': (window, (2300, 440)), 'PILASTER': (pilaster, (700, 160)), 'GATE': (gate, (2600, 420)), 'LEAF': (leaf, (650, 120)), **HUNG}
 FAR = {'WINDOW': window_far, **HUNG_FAR}

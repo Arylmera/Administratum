@@ -110,6 +110,6 @@ def loose_a():
 def loose_b():
     sheet(4, 6, .02, 5.6, 8.4, -.25); sheet(4.2, 18, .16, 5.8, 8.6, .3)
 
-MODELS = {'SHELF': (shelf, (2000, 560)), 'SHELF_B': (lambda: shelf(True), (2000, 560)), 'SHELF_ARCHIVE': (archive, (1600, 540)),
-    'PAPER_STACK': (paper_stack, (500, 110)), 'SCROLL_PILE': (scroll_pile, (800, 180)), 'BOOKS': (books, (600, 110)), 'LOOSE_A': (loose_a, (100, 24)), 'LOOSE_B': (loose_b, (100, 24))}
+MODELS = {'SHELF': (shelf, (2500, 560)), 'SHELF_B': (lambda: shelf(True), (2500, 560)), 'SHELF_ARCHIVE': (archive, (2000, 540)),
+    'PAPER_STACK': (paper_stack, (500, 110)), 'SCROLL_PILE': (scroll_pile, (1100, 180)), 'BOOKS': (books, (600, 110)), 'LOOSE_A': (loose_a, (100, 24)), 'LOOSE_B': (loose_b, (100, 24))}
 FAR = {'SHELF': shelf_far, 'SHELF_B': lambda: shelf_far(True), 'SHELF_ARCHIVE': archive_far}
