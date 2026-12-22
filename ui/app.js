@@ -339,7 +339,7 @@ const draw = guarded(now => {
     view.hall = hall; view.level = level; view.plaques3d = plaques3d;
     view.live = { k, flow: mood.flow, t: now / 1000 }; // the room's air (ambience.js, backwall.js, lighting.js beams)
     if (viewMode.hd) { hd.want(hasHD(T.id)); if (hdOn() !== hdShown) showHD(); } // the world changed, or a late load landed
-    if (hdOn()) { hd.view.quality(perf.hdQuality); try { hd.view.draw(view, cast.actors, now); } catch (e) { hd.fail('3d', e); } }
+    if (hdOn()) { hd.view.quality(perf.hdQuality); try { hd.view.draw(view, cast.actors, now); } catch (e) { if (packOf(T.id)) hd.view.refuse(T.id, e); else hd.fail('3d', e); } } // a pack's world that cannot be drawn: that one alone goes to 3D
     if (!hdOn()) hall3d.draw(view, cast.actors, now);
     renderPlaques(view.blocks);
     syncLabels();

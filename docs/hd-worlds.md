@@ -55,6 +55,8 @@ PILASTER: on the walls · MAILBOX: the petitions' · TOWER_0, 1, 2: what stands 
 
 ## The script
 
+In the app, a new world is also named in `SHIPPED` in [`ui/hd/worlds.js`](../ui/hd/worlds.js), and a style with an `hd.json` alone in `LOOK_ALONE` too: without it the world stays in 3D. A pack's needs neither.
+
 One Python file with `MODELS = {'desk': (desk, (1200, 200)), ...}`: each piece's function and its triangles near and far; `FAR` may hold a far shape drawn by hand,
 for boxy machines a thinning would break. In the app: `tools/hd_art/worlds/<id>.py`; a long one may be cut in parts it imports, `<id>_people.py` beside it. [`kit.py`](../tools/hd_art/kit.py) has the shapes (`box`, `cyl`, `lathe`, `sweep`, `tube`, `prism`,
 `ring`, `sdf` for soft bodies: `cap`, `ell`, `smin`), [`cloth.py`](../tools/hd_art/cloth.py) lets cloth fall under gravity on a body, [`figures.py`](../tools/hd_art/figures.py) and

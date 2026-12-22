@@ -10,7 +10,8 @@ import { T, THEMES } from '../theme.js';
 import { settings } from '../settings.js';
 import { vistaOn } from '../vista.js';
 import { loadArt, unpack } from './models.js';
-import { FIVE, chainOf, dropHD, readSet, rehued } from './worlds.js';
+import { rehued } from './worlds.js';
+import { makeSets } from './sets.js';
 import { hdMaterial, hdDepth, makeShared } from './material.js';
 import { makeLights, LIT } from './light.js';
 import { makePost } from './post.js';
@@ -20,7 +21,7 @@ import { makeInstances } from './instances.js';
 import { makeFigures, rnd } from './figures.js';
 import { makeAir, RUN } from './air.js';
 import { makeMirrors } from './mirrors.js';
-import { LOOKS, lookOf } from './look.js';
+import { lookOf } from './look.js';
 
 // dpr: the most screen pixels a CSS px; ms: the edges' samples; shadow: the sun's map; near: how large an art px must be
 // on screen for a piece's fine model; cast: the figures cast real shadows (else a soft one under each)
@@ -48,25 +49,11 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld }
   const models = makeInstances(scene, art, { stone, figM, boxD, figD }), put = models.put, figures = makeFigures(put), air = makeAir(scene, shared, art.glass);
   let H = 1, eye = [0, 0, 0], q = QUALITY[quality] ?? QUALITY.medium, castWas = 0, lastT = 0;
 
-  // ---- the world's own models: read when it is picked, freed when it is left ----
-  const SHARED = new Set(Object.keys(art.models).filter(n => !n.includes(' '))); let own = new Map(), here = null, coming = null; const failed = new Set();
-  const modelOf = name => art.models[own.get(name) ?? name];
-  // whether this world can be drawn; if not, its set is on its way (the 3D view draws meanwhile), or it failed: onWorld is told, the world has no HD any more
-  function readyFor(id) {
-    if (here === id) return true;
-    if (coming !== id && !failed.has(id)) {
-      coming = id; const chain = chainOf(id), sets = chain.filter(w => !FIVE.includes(w));
-      Promise.all(sets.map(w => readSet(w, SHARED).catch(e => { dropHD(w); throw e; }))).then(got => {
-        if (coming !== id || gone) return; here = null; for (const w of new Set([...own.values()].map(k => k.slice(k.indexOf(' ') + 1)))) if (!FIVE.includes(w)) models.leave(w);
-        own = new Map(); for (const w of [...chain].reverse()) {
-          const k = sets.indexOf(w); if (k < 0) { for (const n of LOOKS[w].models) own.set(n, `${n} ${w}`); continue; }
-          if (!got[k]) continue; const moved = w !== id && THEMES[id]?.bands, set = unpack(got[k].head, got[k].bin, moved ? rehued(moved) : null); models.bring(set, w); for (const n of Object.keys(set)) { own.set(n, `${n} ${w}`); if (n === 'LEAF') own.set('LEAF mirrored', `LEAF mirrored ${w}`); }
-        }
-        here = id; coming = null; look = null; roomKey = ''; dirty = true;
-      }).catch(e => { if (coming === id) coming = null; failed.add(id); dropHD(id); if (!gone) onWorld?.(id, e); });
-    }
-    return false;
-  }
+  // ---- the world's own models (sets.js) ----
+  const tinted = bands => { const f = bands.map(rehued); return f.length ? c => { for (const g of f) g(c); } : null; };
+  const sets = makeSets({ known: new Set(Object.keys(art.models).filter(n => !n.includes(' '))), make: (set, bands) => unpack(set.head, set.bin, tinted(bands)), bring: models.bring, leave: models.leave,
+    ready: () => { look = null; roomKey = ''; dirty = true; }, failed: (id, e) => onWorld?.(id, e) });
+  const modelOf = name => art.models[sets.own.get(name) ?? name];
 
   // ---- what is built once a hall: the masonry, the painted floor, the city ----
   let look = null, painted = 0, railed = 0, room = null, roomKey = '', railKey = '', cableKey = '', paintKey = '', built = {}, rails = null, cables = null, dirty = true;
@@ -106,7 +93,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld }
 
   let mode = quality, dayK = null, sent = 0;
   function draw(view, actors, now = performance.now()) {
-    if (!readyFor(T.id)) return;
+    if (!sets.want(T.id)) return;
     const hall = view.hall, live = view.live ?? { k: 0, flow: 0, t: now / 1000 }, t = live.t, dt = Math.min(0.25, Math.max(0, t - lastT)), night = Math.min(1, Math.max(0, ((view.level?.dark ?? 0.18) - 0.18) / 0.6)), day = view.level?.beams ? 1 : 1 - night; lastT = t;
     dayK = dayK === null ? day : dayK + (day - dayK) * Math.min(1, dt * 1.5); q = QUALITY[mode] ?? QUALITY.medium; 
     const dpr = Math.min(q.dpr, devicePixelRatio || 1), W = Math.max(1, canvas.clientWidth * dpr | 0); H = Math.max(1, canvas.clientHeight * dpr | 0);
@@ -115,7 +102,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld }
     if (T.gen !== look?.gen) { look = Object.assign(lookOf(), { gen: T.gen }); /* T.px is one object for good: its gen tells a new world */ shared.uOwn.value = look.own ? 1 : 0; shared.uPlate.value = look.plate; shared.uRust.value = look.rust; for (const [u, c] of [['uRed', look.red], ['uBrass', look.brass], ['uPhos', look.phos], ['uStone', look.stone], ['uFlame', look.flame]]) shared[u].value.setRGB(...c); air.stain(look.glass); air.warm(look.beam); mirrors(); }
     const G = look.light.flow, rk = `${T.id}:${hall.key ?? ''}:${hall.w}x${hall.h}:${settings.hallPlan}`; if (rk !== roomKey) { roomKey = rk; newRoom(hall); }
     const U = room.U, V = room.V, sight = C3.sight(U, V), lit = [], L = (name, u, v, y, rot, sy = 1, k = 1) => { for (const [a, b, c, ink, s, f] of look.lights[name] ?? LIT[name] ?? []) { const cs = Math.cos(rot), sn = Math.sin(rot); lit.push({ u: u + a * cs + c * sn, y: y + b * sy, v: v + c * cs - a * sn, c: look.light[ink].map(x => x * s * k * 12), f }); } };
-    models.begin(eye, H, q.near, own, look.shoulder);
+    models.begin(eye, H, q.near, sets.own, look.shoulder);
     for (const w of ['north', 'west', 'south', 'east']) { const o = built[w]; if (o && o.visible !== sight[w]) { o.visible = sight[w]; dirty = true; } }
     built.lowS.visible = !sight.south; built.lowE.visible = !sight.east;
     for (const p of room.put) if (!p.wall || sight[p.wall]) { put(p.name, p); L(p.name, p.u, p.v, p.y, p.rot, p.sy); }
@@ -163,6 +150,6 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld }
   }
   const { actorAt, mailAt, project, projectWall, dragged, dragging, moving } = C3;
   // freed whole: every buffer and texture goes with the context
-  const dispose = () => { if (gone) return; gone = true; clearTimeout(wait); renderer.dispose(); if (!gl.isContextLost()) renderer.forceContextLoss(); };
-  return { draw, dispose, readyFor, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3, quality: m => { mode = m; }, stats: () => ({ tris: renderer.info.render.triangles, calls: renderer.info.render.calls, models: models.tris(), frames: sent }) };
+  const dispose = () => { if (gone) return; gone = true; sets.end(); clearTimeout(wait); renderer.dispose(); if (!gl.isContextLost()) renderer.forceContextLoss(); };
+  return { draw, dispose, readyFor: sets.want, refuse: sets.refuse, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3, quality: m => { mode = m; }, stats: () => ({ tris: renderer.info.render.triangles, calls: renderer.info.render.calls, models: models.tris(), frames: sent }) };
 }

@@ -47,6 +47,12 @@ export const LOOKS = {
 // tint; flame: a cold fire's colour (left out: the models' own warm one); wash, mark: under the Sanctum's carpet, on it; carpet: its border and
 // field (left out: the palette's); room: under a department's tint;
 // models: the pieces of its own shape; night, day: what differs from SKY
+// a theme's ink as #rrggbb: a pack's may be written rgb() or be a set (then the palette's own)
+export const inkOf = (v, other) => {
+  if (typeof v !== 'string') return other;
+  if (v[0] === '#') return v.slice(0, 7);
+  return '#' + v.match(/[\d.]+/g).slice(0, 3).map(n => Math.round(+n).toString(16).padStart(2, '0')).join('');
+};
 const norm = c => { const m = Math.max(...c, 1e-4); return c.map(x => x / m); };
 const MARK = 'rgba(200,150,70,.34)', ROOM = 'rgba(24,16,14,.72)', WARM = { fire: [1, 0.5, 0.17], ember: [1, 0.33, 0.08], spark: [4, 1.5, 0.35] }, cold = hex => { const c = norm(linear(hex)); return { fire: c, ember: c.map(x => x ** 1.4), spark: c.map(x => 4 * x ** 1.4) }; };
 
@@ -72,7 +78,7 @@ export function lookOf(theme = T) {
   const L = chainOf(theme.id).length ? written(theme.id) : LOOKS.tier2, px = theme.px, sky = { night: { ...SKY.night, ...L.night }, day: { ...SKY.day, ...L.day } }, own = L.own ?? !L.repaint;
   const base = { sky, plate: L.plate ?? 0, stone: linear(L.stone ?? '#ffffff'), glass: L.glass ?? [1, 1, 1], models: L.models ?? [], rust: L.rust ?? 1, flame: L.flame ? linear(L.flame) : [0, 0, 0], hall: over(HALL, L.hall), lights: L.lights ?? {}, shoulder: L.shoulder ?? {}, beam: L.beam ?? [1.1, 0.9, 0.62] };
   if (theme.id === 'tier2' || !theme.ink) return { ...base, own: true, red: [0, 0, 0], brass: [0, 0, 0], phos: [0, 0, 0], light: { ...WARM, green: [0.16, 1, 0.38], flow: [0.16, 1, 0.38] }, paint: { carpet: '#6d120d', deep: '#4a0b09', wash: 'rgba(58,12,10,.5)', trim: '#b98a3a', trim2: '#8a6326', mark: MARK, room: ROOM, flow: [40, 150, 78], core: [130, 255, 170] } };
-  const said = Object.fromEntries(Object.entries(L.light ?? {}).map(([k, h]) => [k, norm(linear(h))])), flow = said.flow ?? norm(linear(theme.ink.coolant)), phos = said.green ?? norm(linear(px.c)).map((x, i) => (x + flow[i]) / 2), hot = flow.map(x => Math.round(255 * Math.sqrt(x)));
+  const said = Object.fromEntries(Object.entries(L.light ?? {}).map(([k, h]) => [k, norm(linear(h))])), flow = said.flow ?? norm(linear(inkOf(theme.ink.coolant, px.c))), phos = said.green ?? norm(linear(px.c)).map((x, i) => (x + flow[i]) / 2), hot = flow.map(x => Math.round(255 * Math.sqrt(x)));
   return {
     ...base, own, red: linear(px.R), brass: linear(px.g), phos,
     light: { ...(L.flame ? cold(L.flame) : WARM), ...said, green: phos, flow },
