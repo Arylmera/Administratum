@@ -35,6 +35,15 @@ assert.ok(hasHD('tier2') && !hasHD('no such world'), 'a world without HD art is 
   assert.equal(at(300), null, 'behind the eye'); assert.equal(at(219 - WALL_NEAR / 2), null, 'at the eye'); assert.ok(at(219 - 2 * WALL_NEAR), 'further on: written');
 }
 
+// the floor's tints: a quiet colour as it is, a neon nearer its grey; a cable of the world's own ironwork, its clips on it
+{
+  const { dyed, cablesOf } = await import('./hd/room.js'), { HALL } = await import('./hd/look.js'), spread = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return Math.max(...c) - Math.min(...c); };
+  assert.equal(dyed('#8a8f98'), '#8a8f98'); assert.equal(dyed('rgb(1,2,3)'), 'rgb(1,2,3)');
+  assert.ok(spread(dyed('#ff2fa0')) < 0.75 * spread('#ff2fa0') && spread(dyed('#ff2fa0')) > 60, 'a neon quieter, still its colour');
+  const L = [{ segs: [[[0, 100], [60, 100]], [[60, 100], [60, 96]]] }], own = JSON.stringify(cablesOf(L, { ...HALL, iron: '#646a78' })), base = JSON.stringify(cablesOf(L, HALL));
+  assert.ok(own !== base, 'its own ironwork');
+}
+
 // its worlds: each has its look, every colour a number; the first one is the models' own
 {
   const { LIT } = await import('./hd/light.js'), { LOOKS, lookOf } = await import('./hd/look.js'), { THEMES, resolve } = await import('./theme.js'); await import('./themes.js');
