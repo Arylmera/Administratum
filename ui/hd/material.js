@@ -7,7 +7,7 @@ export const makeShared = art => ({
   layC: { value: art.colour }, layN: { value: art.relief }, tLight: { value: null }, tDir: { value: null },
   uHall: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uPaint: { value: null }, uGlow: { value: null }, uAlive: { value: 1 },
   uSkyTop: { value: new THREE.Color() }, uSkyLow: { value: new THREE.Color() }, uNight: { value: 1 }, uSkyT: { value: 0 },
-  uOwn: { value: 1 }, uPlate: { value: 0 }, uRed: { value: new THREE.Color() }, uBrass: { value: new THREE.Color() }, uPhos: { value: new THREE.Color() }, uStone: { value: new THREE.Color(1, 1, 1) }, // look.js
+  uOwn: { value: 1 }, uPlate: { value: 0 }, uRed: { value: new THREE.Color() }, uBrass: { value: new THREE.Color() }, uPhos: { value: new THREE.Color() }, uFlame: { value: new THREE.Color(0, 0, 0) }, uRust: { value: 1 }, uStone: { value: new THREE.Color(1, 1, 1) }, // look.js
 });
 
 const VERT = `attribute vec4 aCol, aExt, aPart; attribute float aLayer;
@@ -32,14 +32,18 @@ void pose(inout vec3 p, inout vec3 n) {
 }
 #endif
 `;
-// a world's own colours for the models' red cloth, brass, phosphor and stone (look.js); wood, bone, wax and flame keep theirs
-const RECOLOUR = `uniform float uOwn; uniform vec3 uRed, uBrass, uPhos, uStone;
+// a world's own colours for the models' red cloth, brass, phosphor and stone (look.js); wood, bone and wax keep theirs
+const RECOLOUR = `uniform float uOwn; uniform vec3 uRed, uBrass, uPhos, uStone, uFlame;
 vec3 recolour(vec3 c, float lay, float glow) {
   if (uOwn > .5) return c;
   float m = max(c.r, max(c.g, c.b)) + 1e-5;
+  if (glow > .01 && uFlame.r + uFlame.g + uFlame.b > 0. && c.r > c.g * 1.2 && c.g > c.b) return uFlame * m; // a world of cold fire: its flames and coals
   if (glow > .01 || lay == 7.) return c.g > c.r * 1.3 && c.g > c.b ? uPhos * m : c;
   if (lay == 0. || lay > 7.5) c *= uStone;
   if (lay == 2.) return mix(c, uBrass * m * 1.7, smoothstep(.5, .7, (c.r - c.b) / m));
+#ifndef FIG
+  if (lay == 3.) c = mix(c, uBrass * m * 1.4, smoothstep(.7, .85, (c.r - c.b) / m) * (1. - smoothstep(.6, .72, (c.r - c.g) / m))); // a hanging's gold trim
+#endif
   return mix(c, uRed * m * 3.8, smoothstep(.74, .9, (c.r - max(c.g, c.b)) / m));
 }
 `;
@@ -66,7 +70,7 @@ vec3 skyAt(vec3 n) {
   vec3 g = floor(n * 140.); return c + uNight * step(.9965, h3(g)) * .5 * smoothstep(.1, .5, n.y) * h3(g + 1.);
 }
 `;
-const FRAG = `uniform mediump sampler2DArray layC, layN; uniform sampler2D tLight, tDir, uPaint, uGlow; uniform vec2 uHall; uniform float uT, uPlate;
+const FRAG = `uniform mediump sampler2DArray layC, layN; uniform sampler2D tLight, tDir, uPaint, uGlow; uniform vec2 uHall; uniform float uT, uPlate, uRust;
 varying vec4 vAlb; varying float vGlow, vSeed; varying vec2 vTx; varying vec3 vW, vIn; flat varying float vLay; uniform float uAlive;
 float hs(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 // a screen's page: rows of marks rising, a brighter line, a wave on every other one
@@ -99,7 +103,7 @@ if (uPlate > .5 && vLay > 7.5) {
   vec2 q = vTx * (vLay > 8.5 ? 3. : 2.), w = fwidth(q), dx = dFdx(vTx) * 1.7, dy = dFdy(vTx) * 1.7; q.x += .5 * mod(floor(q.y), 2.); vec2 id = floor(q), f = fract(q) - .5, e = abs(f); float far = clamp(1.4 - max(w.x, w.y) * 8., 0., 1.);
   vec2 edge = smoothstep(.45, .49, e) * sign(f); vec2 rp = (e - .39) * sign(f); float rd = length(rp), rivet = smoothstep(.034, .026, rd); float tone = .72 + .5 * hs(id + .5);
   vec4 mt = textureGrad(layN, vec3(vTx * 1.7 + id * .37, 2.), dx, dy); vec3 mc = textureGrad(layC, vec3(vTx * 1.7 + id * .37, 2.), dx, dy).rgb;
-  float rust = smoothstep(.5, .95, ns(vTx * 9.) * .45 + ns(vTx * 31. + 5.) * .25 + hs(id) * .3 + .25 * smoothstep(.25, .5, max(e.x, e.y)));
+  float rust = smoothstep(.5, .95, ns(vTx * 9.) * .45 + ns(vTx * 31. + 5.) * .25 + hs(id) * .3 + .25 * smoothstep(.25, .5, max(e.x, e.y))) * uRust;
   diffuseColor.rgb = vAlb.rgb * mc * tone * mix(vec3(1.5, 1.42, 1.36), vec3(1.5, .72, .38), rust * .8) * (1. - .75 * far * max(smoothstep(.472, .492, e.x), smoothstep(.472, .492, e.y)));
   rel.xy = clamp(mix(mt.xy, vec2(.5) + edge * .3 + rivet * rp / .034 * .42, far * max(rivet, max(abs(edge.x), abs(edge.y)))), 0., 1.); rough = mix(.42, .8, rust); plateK = .55 - .4 * rust;
 }`;

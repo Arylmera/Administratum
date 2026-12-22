@@ -16,7 +16,7 @@ three.js with Blender models, approved for its look on 2026-12-22.
 - **Success**: a session that starts, works, asks and ends reads as clearly in HD as in 3D, and the widget stays light
   enough to leave open all day.
 
-**Non-goals**: the other worlds in HD (a later project each), HD in the strip, the column or the phone page, new hall
+**Non-goals**: the worlds outside Warhammer 40k in HD (a later project each), HD in the strip, the column or the phone page, new hall
 features, HD theme packs.
 
 **Anti-goals** (a failure even if it works): a second hall whose layout drifts from the first; a pretty view that is
@@ -27,7 +27,7 @@ too heavy to leave open; copied Games Workshop designs.
 | | Decision |
 |---|---|
 | **HD1** | **A view, not a theme and not a switch.** Settings > View and size > View gains **3D HD** after **3D** (`adm.view` = `hd`). A theme changes the world, its colours and its words; HD changes only the drawing. As a theme it would copy Ordo Administratum's wording and palette, and could not be read in Flat or 2.5D. A separate switch would be a second control for one choice. *User left the form open; this is the recommendation.* |
-| **HD2** | **Ordo Administratum only at first** (`tier2`). With another theme the setting stays on 3D HD, the hall is drawn by today's 3D view, and a hint under the setting says so: "This world has no HD art yet: drawn in 3D." Back on Ordo Administratum, HD returns by itself. The four recoloured Ordos count as other themes. |
+| **HD2** | **Ordo Administratum only at first** (`tier2`). With another theme the setting stays on 3D HD, the hall is drawn by today's 3D view, and a hint under the setting says so: "This world has no HD art yet: drawn in 3D." Back on Ordo Administratum, HD returns by itself. The four recoloured Ordos count as other themes. **Since 2026-12-22 the five Warhammer 40k worlds have HD**, each with its own look (`ui/hd/look.js`) and machines (`tools/hd_art/<world>.py`), within HD's 10 MB. |
 | **HD3** | **One plan, two drawings.** What stands where in a frame is worked out once and read by both 3D views (see Architecture). HD holds no position, route or rule of its own. |
 | **HD4** | **30 fps by default, 60 as an option.** Setting **HD frame rate**: 30 / 60 (`adm.hdFps`). It caps everything, the turning camera too (today's 3D view draws every display frame then; that stays). At rest, the existing **Idle frame rate** applies; hidden or covered, the existing pause. |
 | **HD5** | **Three qualities**, setting **HD quality**: Low / Medium / High (`adm.hdQuality`), default Medium. Table below. No automatic change of quality: the user's choice holds. |

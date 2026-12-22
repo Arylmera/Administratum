@@ -60,11 +60,11 @@ export function makeAir(scene, shared, glassMap) {
     for (let i = 0; i < n; i++) { const { u, y, v, size: [l, w], across, k } = list[i]; streaks.setMatrixAt(i, M.set(across ? l : 0, 0, across ? 0 : w, u, 0, k, 0, y, across ? 0 : -l, 0, across ? w : 0, v, 0, 0, 0, 1)); }
     streaks.instanceMatrix.needsUpdate = true; streaks.material.uniforms.ink.value.set(...ink);
   }
-  // spots: [u, y, v]; px: screen px of an art px one art px away
-  function sparks(spots, px) {
+  // spots: [u, y, v]; px: screen px of an art px one art px away; ink: look.js light.spark
+  function sparks(spots, px, ink) {
     embers.visible = spots.length > 0; if (!spots.length) return;
     const g = embers.geometry; if ((g.attributes.position?.count ?? 0) < spots.length) { g.dispose(); const cap = 32 + spots.length; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * cap), 3)); g.setAttribute('ink', new THREE.BufferAttribute(new Float32Array(4 * cap), 4)); }
-    spots.forEach((s, i) => { g.attributes.position.array.set(s, 3 * i); g.attributes.ink.array.set([4, 1.5, 0.35, 1.3], 4 * i); });
+    spots.forEach((s, i) => { g.attributes.position.array.set(s, 3 * i); g.attributes.ink.array.set([...ink, 1.3], 4 * i); });
     g.attributes.position.needsUpdate = g.attributes.ink.needsUpdate = true; g.setDrawRange(0, spots.length); embers.material.uniforms.px.value = px;
   }
   // tris: air3d.js beamTris, or none; day: how much of a day it is

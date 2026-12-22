@@ -198,8 +198,8 @@ def soften(me):  # cloth has no hard edge but its hem: a fold's crest stays roun
     for i, e in enumerate(me.edges):
         n = E.get(e.key)
         if sharp and n and len(n) == 2 and n[0].dot(n[1]) > -.1: sharp.data[i].value = False
-def model(name, fn, tris=(6000, 800), box=None, ao=9, figure=False, ground=True):
-    """tris: the most triangles near and far; box: [u0, u1, v0, v1, z0, z1] what it must stay in; ao: how far a crevice looks (px)"""
+def model(name, fn, tris=(6000, 800), box=None, ao=9, figure=False, ground=True, whole=False):
+    """tris: the most triangles near and far; box: [u0, u1, v0, v1, z0, z1] what it must stay in; ao: how far a crevice looks (px); whole: drawn by hand to its size, never thinned (a box thinned loses half its faces)"""
     R.seed(hashlib.md5(name.encode()).hexdigest()); CUR[0] = b = Model(); M[:] = [np.eye(4)]; fn()
     for _ in range(6):
         if not apart(b): break
@@ -212,7 +212,7 @@ def model(name, fn, tris=(6000, 800), box=None, ao=9, figure=False, ground=True)
     for l in LAYERS: me.materials.append(bpy.data.materials.get(l) or bpy.data.materials.new(l))
     me.polygons.foreach_set('material_index', b.m); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); me.set_sharp_from_angle(angle=math.radians(42))
     if figure: soften(me)
-    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); full = sum(len(f) - 2 for f in b.f); lods = []; tree = None
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); full = sum(len(f) - 2 for f in b.f); lods = []; tree = None; assert not whole or full <= tris[0], (name, 'drawn with too many triangles', full, tris)
     bb = [float(x) for x in (V[:, 0].min(), V[:, 0].max(), -V[:, 1].max(), -V[:, 1].min(), V[:, 2].min(), V[:, 2].max())]
     if box:
         over = [bb[i] - box[i] if i % 2 else box[i] - bb[i] for i in range(6)]; assert max(over) <= 2, (name, 'out of its box', [round(x, 1) for x in bb], box)
@@ -244,7 +244,7 @@ def model(name, fn, tris=(6000, 800), box=None, ao=9, figure=False, ground=True)
         aoc = ao_[inv.ravel()]
         pos = np.stack([co[vi, 0], co[vi, 2], -co[vi, 1]], 1); nn = np.stack([no[:, 0], no[:, 2], -no[:, 1]], 1)  # to GL: x = u, y = up, z = v
         rec = np.zeros(L, np.dtype([('p', '<i2', 3), ('l', '<i2'), ('n', 'i1', 4), ('uv', '<i2', 2), ('c', 'u1', 4), ('x', 'u1', 4), ('q', 'u1', 4)]))
-        rec['p'] = np.round(pos * 128).clip(-32767, 32767); rec['l'] = lay; rec['n'][:, :3] = np.round(nn * 127).clip(-127, 127); uv = uv*np.where((lay == 3) | (lay == 4), 1.8, 1)[:, None] if figure else uv; uv = uv - np.floor(uv.min(0)); rec['uv'] = np.round(uv * 1024).clip(-32767, 32767)
+        rec['p'] = np.round(pos * 128).clip(-32767, 32767); rec['l'] = lay; rec['n'][:, :3] = np.round(nn * 127).clip(-127, 127); uv = uv*np.where((lay == 3) | (lay == 4), 1.8, 1)[:, None] if figure else uv; pane = lay == LAYERS.index('screen'); uv = np.where(pane[:, None], uv, uv - np.floor(uv.min(0))); rec['uv'] = np.round(uv * 1024).clip(-32767, 32767)
         rec['c'][:, :3] = np.round(np.sqrt(A['col'][vi, :3].clip(0, 1)) * 255); rec['c'][:, 3] = np.round(aoc.clip(0, 1) * 255)  # colours stored as their square roots
         rec['x'] = np.round(A['ext'][vi].clip(0, 1) * 255); rec['q'] = np.round(A['part'][vi].clip(0, 1) * 255)
         u, idx = np.unique(rec, return_inverse=True); ix = idx.ravel()[tri]
@@ -257,7 +257,7 @@ def write(path, keep=False):  # keep: the models already there that were not bui
     if keep and os.path.exists(path + '.json'):
         new = {o[0] for o in OUT}; OUT.extend(o for o in read(path) if o[0] not in new)
     # the sources this was built from (ui/hdview.test.mjs compares: CI has no Blender)
-    here = os.path.dirname(os.path.abspath(__file__)); src = hashlib.sha256(b''.join(open(os.path.join(here, f), 'rb').read().replace(b'\r', b'') for f in ('build.py', 'cloth.py', 'figures.py', 'forge.py', 'furniture.py', 'kit.py'))).hexdigest()
+    here = os.path.dirname(os.path.abspath(__file__)); src = hashlib.sha256(b''.join(open(os.path.join(here, f), 'rb').read().replace(b'\r', b'') for f in sorted(os.listdir(here)) if f.endswith('.py') and f != 'tex.py')).hexdigest()
     head = {'sources': 'a part only' if keep else src, 'stride': 28, 'layers': LAYERS, 'models': {}}; blob = b''
     for name, bb, lods in OUT:
         ls = []
