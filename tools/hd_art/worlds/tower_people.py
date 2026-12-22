@@ -1,5 +1,7 @@
-# Arcane Tower's people. PLACEHOLDERS (stage HALL): a robe, a head and a pointed hat, so that the set loads.
+# Arcane Tower's people (original designs). The apprentices are in tower_people_scribe.py; MAGOS in tower_people_magos.py; adept and watch are still stand-ins.
 from kit import *
+from tower_people_scribe import scribe, scribe_sit
+from tower_people_magos import magos
 
 def crude(h, w, sit=0):
     def f():
@@ -8,5 +10,5 @@ def crude(h, w, sit=0):
         with ext(tint=2/4, part=(1, 0, 0, 0)): lathe('cloth', [(6.4, h*.72), (6.2, h*.74), (3.4, h*.75), (2, h*.86), (.2, h)], 20)
     return f
 
-PEOPLE = {'scribe': (crude(42, 8), (900, 200)), 'scribe_sit': (crude(39, 8, 6), (900, 200)), 'adept': (crude(28, 6), (900, 200)),
-          'watch': (crude(46, 8.5), (900, 200)), 'MAGOS': (crude(56, 10.5), (900, 200))}
+PEOPLE = {'scribe': (scribe, (11000, 1200)), 'scribe_sit': (scribe_sit, (11000, 1200)), 'adept': (crude(28, 6), (900, 200)),
+          'watch': (crude(46, 8.5), (900, 200)), 'MAGOS': (magos, (11000, 1200))}
