@@ -103,8 +103,8 @@ def leg(s, H, K, A, toe, part):
     def sh(X): return cap(X, K, A, 1.85, 1.15)
     f = lambda X: smin(th(X), sh(X), .5); P = np.array([H, K, A])
     with ext(tint=2/4): S(f, P.min(0)-3.5, P.max(0)+3.5, .3, 160, colf=grey(.8), part=part)
-    for t in (.12, .45, .72): fur(th, H, K, (t,), 8, 2.9, .4, part=part)
-    for t in (.05, .38, .66): fur(sh, K, A, (t,), 6, 2.4, .38, part=part, shade=.92)
+    for t in (.12, .45, .72): fur(th, H, K, (t,), 8, 3.6, .4, part=part)
+    for t in (.05, .38, .66): fur(sh, K, A, (t,), 6, 3.3, .38, part=part, shade=.92)
     foot(s, A, toe, part)
 
 def foot(s, A, toe, part):

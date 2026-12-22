@@ -26,9 +26,9 @@ def around(f, A, B, t, th, rmax):
     i = int(np.argmax(out)) if out.any() else 89
     return o+d*r[i], d
 
-def fur(f, A, B, ts, teeth, ln, lift=.45, th=(-math.pi, math.pi), tint=2, shade=1., part=None, rank=0, hang=0., rmax=9):
+def fur(f, A, B, ts, teeth, ln, lift=.45, th=(-math.pi, math.pi), tint=2, shade=1., part=None, rank=0, hang=0., rmax=9, col='#ffffff'):
     """shingled rows of locks round a limb or a trunk: the root under the skin, the hem cut into points that fall along A -> B"""
-    closed = th[1]-th[0] > 6.2; ln_ = ln
+    closed = th[1]-th[0] > 6.2; ln_ = ln; base = hexc(col)
     for k, t in enumerate(ts):
         n = teeth*2; ang = [th[0]+(th[1]-th[0])*(j+(k % 2))/n for j in range(n if closed else n+1)]
         V = []; C = []; L = np.linalg.norm(V3(B)-V3(A))
@@ -38,7 +38,7 @@ def fur(f, A, B, ts, teeth, ln, lift=.45, th=(-math.pi, math.pi), tint=2, shade=
                 p, d = around(f, A, B, t+(l*q+(R.uniform(-.5, .5) if q < 1 else 0))/L, a+(R.uniform(.1, .9)/teeth if q == 1 and tip else R.uniform(-.2, .2)/teeth if q else 0), rmax)
                 p = p+d*off*(R.uniform(.7, 1.3) if q else 1)
                 if q: p = p+V3((0, 0, -hang*(q*q)*(1 if tip else .4)))
-                V.append(p); C.append(np.full(3, min(1., s*sh)))
+                V.append(p); C.append(base*min(1., s*sh))
         F = []; U = []; m = len(ang)
         for j in range(m if closed else m-1):
             x, y = j*3, ((j+1) % m)*3
