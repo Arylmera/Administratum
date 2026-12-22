@@ -49,21 +49,21 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld }
   let H = 1, eye = [0, 0, 0], q = QUALITY[quality] ?? QUALITY.medium, castWas = 0, lastT = 0;
 
   // ---- the world's own models: read when it is picked, freed when it is left ----
-  const SHARED = new Set(Object.keys(art.models).filter(n => !n.includes(' '))); let own = new Map(), here = null, coming = null;
+  const SHARED = new Set(Object.keys(art.models).filter(n => !n.includes(' '))); let own = new Map(), here = null, coming = null; const failed = new Set();
   const modelOf = name => art.models[own.get(name) ?? name];
   // whether this world can be drawn; if not, its set is on its way (the 3D view draws meanwhile), or it failed: onWorld is told, the world has no HD any more
   function readyFor(id) {
     if (here === id) return true;
-    if (coming !== id) {
+    if (coming !== id && !failed.has(id)) {
       coming = id; const chain = chainOf(id), sets = chain.filter(w => !FIVE.includes(w));
-      Promise.all(sets.map(w => readSet(w, SHARED))).then(got => {
-        if (coming !== id || gone) return; for (const w of new Set([...own.values()].map(k => k.slice(k.indexOf(' ') + 1)))) if (!FIVE.includes(w)) models.leave(w);
+      Promise.all(sets.map(w => readSet(w, SHARED).catch(e => { dropHD(w); throw e; }))).then(got => {
+        if (coming !== id || gone) return; here = null; for (const w of new Set([...own.values()].map(k => k.slice(k.indexOf(' ') + 1)))) if (!FIVE.includes(w)) models.leave(w);
         own = new Map(); for (const w of [...chain].reverse()) {
           const k = sets.indexOf(w); if (k < 0) { for (const n of LOOKS[w].models) own.set(n, `${n} ${w}`); continue; }
           if (!got[k]) continue; const moved = w !== id && THEMES[id]?.bands, set = unpack(got[k].head, got[k].bin, moved ? rehued(moved) : null); models.bring(set, w); for (const n of Object.keys(set)) { own.set(n, `${n} ${w}`); if (n === 'LEAF') own.set('LEAF mirrored', `LEAF mirrored ${w}`); }
         }
         here = id; coming = null; look = null; roomKey = ''; dirty = true;
-      }).catch(e => { if (coming === id) coming = null; dropHD(id); if (!gone) onWorld?.(id, e); });
+      }).catch(e => { if (coming === id) coming = null; failed.add(id); dropHD(id); if (!gone) onWorld?.(id, e); });
     }
     return false;
   }

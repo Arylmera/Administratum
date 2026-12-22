@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { THEMES } from './theme.js';
 import { loadPacks, PACKS } from './themes.js';
-import { LOOK_KEYS, PEOPLE, RAW_MAX, checkLook, checkModels, chainOf, gunzip, hasHD, lookIn, readSet } from './hd/worlds.js';
+import { checkTheme } from './themepack.js';
+import { LOOK_KEYS, PEOPLE, RAW_MAX, checkLook, checkModels, chainOf, dropHD, gunzip, hasHD, lookIn, readSet } from './hd/worlds.js';
 import { lookOf, written } from './hd/look.js';
 
 const known = new Set(Object.keys(JSON.parse(readFileSync(new URL('./hd/art/models.json', import.meta.url))).models).filter(n => !n.includes(' ')));
@@ -41,9 +42,19 @@ await assert.rejects(gunzip(gzipSync(Buffer.alloc(100)), 99)); assert.equal((awa
 // the models file, one lie at a time
 const bad = (change, why) => { const { head, bin } = made(['desk'], change), out = checkModels(head, new Uint8Array(bin).buffer, known); assert.equal(out.length, 1, why); }, lod = f => h => f(h.models.desk.lods[0]);
 assert.deepEqual((({ head, bin }) => checkModels(head, new Uint8Array(bin).buffer, known))(made(['desk'])), []);
-for (const [why, f] of Object.entries({ 'past the end': lod(l => { l.v = 28; }), 'an index past its corners': (h, b) => b.writeUInt16LE(3, 88), 'a negative place': lod(l => { l.i = -2; }), 'a fraction': lod(l => { l.ni = 1.5; }), 'not whole triangles': lod(l => { l.ni = 2; }), 'a text for a number': lod(l => { l.nv = '3'; }), 'odd widths': lod(l => { l.w = 1; }), 'unaligned': lod(l => { l.v = 2; }), 'no detail': h => { h.models.desk.lods = []; }, 'a layer out of the array': (h, b) => b.writeInt16LE(40, 6), 'a box of nothing': h => { h.models.desk.box = [0, 1, null, 1, 0, 1]; }, 'a box too large': h => { h.models.desk.box[1] = 1e9; }, 'another stride': h => { h.stride = 12; }, 'an unknown piece': h => { h.models.bomb = h.models.desk; } })) bad(f, why);
+for (const [why, f] of Object.entries({ 'past the end': lod(l => { l.v = 28; }), 'corners no triangle uses': (h, b) => { h.models.desk.lods[0].nv = 4; h.models.desk.lods[0].ni = 3; h.models.desk.lods[0].i = 112 - 28; }, 'an index past its corners': (h, b) => b.writeUInt16LE(3, 88), 'a negative place': lod(l => { l.i = -2; }), 'a fraction': lod(l => { l.ni = 1.5; }), 'not whole triangles': lod(l => { l.ni = 2; }), 'a text for a number': lod(l => { l.nv = '3'; }), 'odd widths': lod(l => { l.w = 1; }), 'unaligned': lod(l => { l.v = 2; }), 'no detail': h => { h.models.desk.lods = []; }, 'a layer out of the array': (h, b) => b.writeInt16LE(40, 6), 'a box of nothing': h => { h.models.desk.box = [0, 1, null, 1, 0, 1]; }, 'a box too large': h => { h.models.desk.box[1] = 1e9; }, 'another stride': h => { h.stride = 12; }, 'an unknown piece': h => { h.models.bomb = h.models.desk; } })) bad(f, why);
+
+// one heavy piece, under the whole's cap: a hundred towers stand
+{
+  const n = 5001, bin = new Uint8Array(84 + 6 * n), head = { stride: 28, models: { TOWER_0: { box: [0, 1, 0, 1, 0, 1], lods: [{ v: 0, nv: 3, i: 84, ni: 3 * n, w: 2 }] } } };
+  assert.match(checkModels(head, bin.buffer, known)[0], /5001 triangles: 5000 at most/); head.models = { desk: head.models.TOWER_0 }; assert.deepEqual(checkModels(head, bin.buffer, known), []);
+}
+assert.ok(checkLook(Object.fromEntries(Array.from({ length: 5000 }, (_, i) => ['k'.repeat(100) + i, 1]))).join().length < 1000, 'a short refusal');
+assert.ok(checkTheme({ ...style('cyber'), bands: Array(37).fill({ hue: [0, 0], to: 0 }) }).some(x => /^bands: /.test(x)), 'as many bands as hues, no more');
 
 // the look: each key refuses what it is not
-for (const j of [null, [], {}, { format: 2 }, { format: 1, stone: 'red' }, { format: 1, stone: '#fff;x' }, { format: 1, wash: 'rgba(0,0,0,1);' }, { format: 1, like: 'a/p:whole' }, { format: 1, plate: NaN }, { format: 1, night: { power: 1e9 } }, { format: 1, light: { spark: '#ffffff' } }, { format: 1, lights: { desk: [[0, 0, 0, 'sun', 1, 0]] } }, { format: 1, hall: { pattern: { kind: 'grid', size: 0 } } }, { format: 1, hall: { seams: { u: 0 } } }, { format: 1, constructor: 1 }]) assert.ok(checkLook(j).length, JSON.stringify(j));
+for (const j of [null, [], {}, { format: 2 }, { format: 1, stone: 'red' }, { format: 1, stone: '#fff;x' }, { format: 1, wash: 'rgba(0,0,0,1);' }, { format: 1, like: 'a/p:whole' }, { format: 1, plate: NaN }, { format: 1, night: { power: 1e9 } }, { format: 1, light: { spark: '#ffffff' } }, { format: 1, lights: { desk: [[0, 0, 0, 'sun', 1, 0]] } }, { format: 1, hall: { pattern: { kind: 'grid', size: 0 } } }, { format: 1, hall: { seams: { u: 0 } } }, { format: 1, night: { disc: {} } }, { format: 1, hall: { dado: {} } }, { format: 1, constructor: 1 }]) assert.ok(checkLook(j).length, JSON.stringify(j));
 assert.ok(Object.keys(LOOK_KEYS).length > 15);
+// a base whose set is broken takes its styles' HD with it (hall.js drops the world that failed): no reload without end
+dropHD(id('whole')); assert.ok(!hasHD(id('whole')) && !hasHD(id('dressed')));
 console.log('hdpack: ok');

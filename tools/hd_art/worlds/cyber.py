@@ -1,10 +1,11 @@
 # Neon Grid's own HD pieces, a netrunner's den, original designs: the workstations and the great terminal bank here,
 # the walls, the clutter and the skyline in cyber_hall.py, the people in cyber_people.py.
 from cyber_kit import *
+from cyber_kit import paint as box
 from cyber_hall import PIECES, FARS
 from cyber_people import PEOPLE
 
-def keyboard(u0, u1, v0, v1, z, nu=14, nv=4):
+def keyboard(u0, u1, v0, v1, z, nu=12, nv=4):
     bx(u0, u1, v0, v1, z, z+.8, BLK, b=.25)
     du = (u1-u0-1)/nu; dv = (v1-v0-.8)/nv
     lit(u0+.5, u1-.5, v0+.35, v1-.35, z+.8, z+.95, PINK, .22)  # the glow between the keys
@@ -52,12 +53,12 @@ def desk(lectern=False):
     for u in (u0+1, u1-2.6): bx(u, u+1.6, 3, 10, T, T+.6, MID)
     bx(u0+1, u1-1, 11, 11.3, T+2, h-1.5, BLK)
     n = 2 if lectern else 3; step = (h-T-4)/n
-    for k in range(n): fan((u0+u1)/2, T+2.6+step*(k+.5), 11.6, min(step, u1-u0-2.4)*.46, (PINK, VIOL, CYAN)[k], 12, 5)
+    for k in range(n): fan((u0+u1)/2, T+2.6+step*(k+.5), 11.6, min(step, u1-u0-2.4)*.46, (PINK, VIOL, CYAN)[k], 10, 5)
     neon([(u0+.6, 11.5, T+2), (u0+.6, 11.5, h-1.5)], CYAN, .25, .3)
     for k in range(4): bx(u0+2+k*2, u0+3+k*2, 3.5, 9, h, h+.35, BLK)
     # what lies on it
     k0, k1 = (10, 30) if lectern else (20, 41)
-    keyboard(k0, k1, 14.8, 21, T+.25, 12 if lectern else 14)
+    keyboard(k0, k1, 14.8, 21, T+.25, 10 if lectern else 12)
     box('smooth', k1+2.2, k1+5, 16.4, 20.2, T+.25, T+1.7, BODY, 1); lit(k1+3.3, k1+3.9, 17, 18.6, T+1.7, T+1.9, CYAN, .4)
     x = 5 if lectern else 14.5
     cyl('metal', (x, 17.5, T+2.5), 1.5, 4.5, 12, .35, PINK); cyl('metal', (x, 17.5, T+4.95), 1.05, .4, 12, .1, LITE); lit(x-1.52, x+1.52, 17.3, 17.7, T+2.6, T+3.1, WHITE, .12)
@@ -79,14 +80,14 @@ def desk_far(lectern=False):
     if not lectern: bx(3.5, 16.5, 7, 8, T+5, T+16, BLK); quad('screen', [(4.3, 8.2, T+6), (15.7, 8.2, T+6), (15.7, 8.2, T+15), (4.3, 8.2, T+15)], ((2, 0), (3, 0), (3, 1), (2, 1)), CYAN)
     u0, u1 = (W-12.5, W-1.5) if lectern else (W-15, W-3); h = T+17
     bx(u0, u1, 2, 11, T, h, DARK)
-    for k in range(2 if lectern else 3): lit((u0+u1)/2-3, (u0+u1)/2+3, 11, 11.4, T+3+k*6, T+7.4+k*6, (PINK, VIOL, CYAN)[k], .2)
+    for k in range(2 if lectern else 3): lit((u0+u1)/2-3, (u0+u1)/2+3, 11, 11.4, T+3+k*5, T+6.6+k*5, (PINK, VIOL, CYAN)[k], .2)
     bx(*((10, 30) if lectern else (20, 41)), 14.8, 21, T, T+1.4, BLK)
 
 def console():  # an adept's: 28 x 14 x 20, a cyberdeck on its stand
     box('metal', 3, 25, 1.5, 12.5, 0, 1.2, DARK, .5)
     for u in (5, 21): bx(u, u+2, 3, 8, 1.2, 9, MID, b=.3); bx(u+.4, u+1.6, 8, 8.3, 2, 8, BLK)
     box('metal', 2, 26, 1, 10, 9, 10.6, BODY, .5); neon([(3, 10.2, 9.8), (25, 10.2, 9.8)], PINK, .25, .3)
-    with at(tr(14, 10, 11.6), rot('x', -.28)): keyboard(-11.5, 11.5, -5, 3.2, -.6, 13, 4)
+    with at(tr(14, 10, 11.6), rot('x', -.28)): keyboard(-11.5, 11.5, -5, 3.2, -.6, 11, 4)
     screen(7, 21, 12.6, 18.6, 3.4, 1, CYAN, .9)
     bx(13, 15, 1.6, 2.6, 10.6, 13, MID)
     for u, z in ((3.4, 19), (5.4, 17)): tube('metal', [(u, 2.4, 10.6), (u, 2.4, z)], .28, 5, LITE, smooth=False); lit(u-.45, u+.45, 1.95, 2.85, z, z+.8, PINK, .45)
@@ -114,7 +115,7 @@ def cogitator():  # the great terminal bank, 164 x 24 x 98: two cooling towers, 
         box('metal', u0, u0+30, 0, 16, 8, 84, DARK, 1.4)
         box('metal', u0-.8, u0+30.8, 0, 17.4, 82, 85, BODY, .6); box('metal', u0-.8, u0+30.8, 0, 17.4, 8, 10.6, BODY, .5)
         for z in (66, 40):
-            box('metal', u0+4, u0+26, 16, 17.2, z-11.5, z+11.5, BLK, .5); fan(u0+15, z, 17.9, 9.6, PINK, 20, 7)
+            box('metal', u0+4, u0+26, 16, 17.2, z-11.5, z+11.5, BLK, .5); fan(u0+15, z, 17.9, 9.6, PINK, 14, 7)
             for a in (u0+5.6, u0+24.4):
                 for b in (z-9.9, z+9.9): cyl('metal', (a, 17.4, b), .8, .7, 6, .15, LITE, 'v')
         vents(u0+3, u0+27, 11.5, 28, 16, 7, MID)
@@ -130,7 +131,7 @@ def cogitator():  # the great terminal bank, 164 x 24 x 98: two cooling towers, 
     box('metal', 32, 132, 0, 14.4, 80, 83, BODY, .6)
     # the sign: a lit board of strokes no tongue knows
     box('metal', 34, 130, 12, 14, 68, 79, BLK, .5)
-    for k in range(12): glyph(40+k*7.6, 14.5, 73.5, 4.4, 6.6, k % 7, PINK if k % 5 != 2 else WHITE, .55, .3)
+    for k in range(12): glyph(40+k*7.6, 14.5, 73.5, 4.4, 6.6, k*3, PINK if k % 5 != 2 else WHITE, .55, .3)
     neonloop(rrect(34.8, 129.2, 68.6, 78.4, 1.5), 14.4, CYAN, .35, .26)
     for a, b, z0, z1, k in ((36, 57, 46, 64, 1), (64, 100, 36, 64, 0), (107, 128, 46, 64, 2)):
         box('metal', a-2.4, b+2.4, 11.6, 13.2, z0-2.4, z1+2.4, BODY, .5); screen(a, b, z0, z1, 14.4, k, CYAN, 1.4)
@@ -144,13 +145,13 @@ def cogitator():  # the great terminal bank, 164 x 24 x 98: two cooling towers, 
                 low = 27+R.random()*7; col = (PINK, CYAN, VIOL)[j % 3]
                 with ext(e=.24): tube('smooth', [(x, 15, 40.4), (x+.3, 17.4, 36), (x+R.uniform(-1.6, 1.6), 16, low), (x, 12.6, low-4)], .5, 5, col, 4)
     bx(62, 102, 12, 14, 29, 33.4, BLK, b=.2)
-    for j in range(9): cyl('smooth', (66+j*4, 14.3, 31.2), 1.15, 1, 8, .25, MID, 'v'); lit(65.4+j*4, 66.6+j*4, 14.8, 15, 30.6, 31.8, (CYAN, PINK, CYAN, AMBER, CYAN, PINK, RED)[j % 7], .45)
+    for j in range(9): cyl('smooth', (66+j*4, 14.3, 31.2), .9, 1, 6, 0, MID, 'v'); lit(65.4+j*4, 66.6+j*4, 14.8, 15, 30.6, 31.8, (CYAN, PINK, CYAN, AMBER, CYAN, PINK, RED)[j % 7], .45)
     # the key deck, sloped toward the hall
     with at(tr(82, 16.6, 23.6), rot('x', -.22)):
         box('metal', -50, 50, -5.6, 6.2, -2.2, -.2, BODY, .6); neon([(-49, 6.4, -1.2), (49, 6.4, -1.2)], PINK, .4, .3)
         bx(-48, 48, -4.4, 5, -.2, .1, BLK)
-        for j in range(4):
-            for i in range(40): x = -47+i*2.36; bx(x, x+1.7, -3.8+j*2.2, -2.2+j*2.2, .1, .95, PINK if R.random() < .03 else LITE if R.random() < .2 else MID, 'smooth')
+        for j in range(3):
+            for i in range(28): x = -47+i*3.37; bx(x, x+2.6, -3.8+j*2.9, -1.5+j*2.9, .1, .95, PINK if R.random() < .04 else LITE if R.random() < .2 else MID, 'smooth')
     for u in (34, 126): box('metal', u, u+4, 10, 20, 8, 22, BODY, .6)
     bx(40, 124, 11.8, 13, 9.4, 19, BLK)
     for k in range(4): bx(40, 124, 13, 14.2, 10.6+k*2.1, 11.7+k*2.1, BODY, b=.2)
@@ -215,7 +216,7 @@ def throne():  # 36 x 24 x 40, from u 2: the master's chair, its seat at z 12
     prism('metal', [(9, 11), (31, 11), (32, 30), (27.6, 37), (12.4, 37), (8, 30)], 1.6, 4.4, .6, DARK)
     for i in range(5):  # quilted ribs, a yoke across them
         u = 11.3+i*3.55; h = 33.4 if i in (0, 4) else 35.4
-        box('leather', u, u+3.3, 4.4, 6.2 if i == 2 else 5.8, 13.4, h, PINK, 1.3, seg=3, jit=.03)
+        box('leather', u, u+3.3, 4.4, 6.2 if i == 2 else 5.8, 13.4, h, PINK, 1.3, seg=2, jit=.03)
     box('leather', 10.6, 29.4, 5.4, 6.8, 27.6, 30.2, BLK, .6, seg=2); lit(18, 22, 6.8, 7.05, 28.4, 29.4, CYAN, .34)
     neon([(u, 4.8, z) for u, z in ((9.6, 12), (8.8, 30), (12.8, 36.4), (27.2, 36.4), (31.2, 30), (30.4, 12))], CYAN, .5, .32)
     box('metal', 14, 26, 1.2, 5, 36.6, 40, BODY, .9); lit(17, 23, 5, 5.25, 37.8, 38.8, PINK, .3)
@@ -239,8 +240,8 @@ def cog_mech():  # the hex chip behind the chair: 36 x 3 x 36
         cyl('metal', (c+15.5*math.cos(a), 2.2, z+15.5*math.sin(a)), 1, .9, 6, .2, LITE, 'v')
 
 MODELS = {  # piece: (function, triangles near, far)
-    'desk': (desk, (4200, 500)), 'lectern': (lambda: desk(True), (3400, 450)), 'console': (console, (1900, 300)), 'roomcog': (roomcog, (2300, 350)),
-    'COGITATOR': (cogitator, (10500, 1900)), 'LORD_DESK': (lord_desk, (3600, 500)), 'THRONE': (throne, (2800, 400)), 'COG_MECH': (cog_mech, (1500, 250)),
+    'desk': (desk, (3200, 500)), 'lectern': (lambda: desk(True), (2700, 450)), 'console': (console, (1900, 300)), 'roomcog': (roomcog, (2300, 350)),
+    'COGITATOR': (cogitator, (8200, 1900)), 'LORD_DESK': (lord_desk, (2100, 500)), 'THRONE': (throne, (2100, 400)), 'COG_MECH': (cog_mech, (1500, 250)),
     **PIECES, **PEOPLE,
 }
 FAR = {'desk': desk_far, 'lectern': lambda: desk_far(True), 'COGITATOR': cogitator_far, **FARS}
