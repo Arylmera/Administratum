@@ -24,7 +24,7 @@ def shelf(b=False, far=False):
     R.seed(111+b); rows = [2, 15, 28]; rack(64, 9.4, 42, rows, far)
     for j, z in enumerate(rows):
         u = 3.6; z += 1.1
-        while u < 58:
+        while u < 55:
             k = R.randrange(3) if not b else (R.randrange(3)+j) % 3
             if k == 0:
                 for i in range(R.randrange(2, 4)):
@@ -32,10 +32,10 @@ def shelf(b=False, far=False):
                     can(u+1.8, 6.2, z, 1.7, 4.4+1.6*(j % 2), c, far)
                     if R.random() < .4 and not far: can(u+1.8, 6.2, z+4.4+1.6*(j % 2), 1.6, 3, c)
                     u += 3.8
-                    if u > 57: break
+                    if u > 54: break
                 u += 1
             else:
-                w = R.uniform(8, 12) if k == 1 else R.uniform(6, 9); w = min(w, 61-u)
+                w = R.uniform(8, 12) if k == 1 else R.uniform(6, 9); w = min(w, 58-u)
                 if w < 4: break
                 kit_box(u+w/2, 5.4, z, w, R.uniform(5, 9), [RED, OLIVE, CREAM, NAVY, BROWN][R.randrange(5)], far); u += w+1.2
 
@@ -88,15 +88,15 @@ def banner(far=False):  # 24 x 30: a painted tin poster on its stand: a sun risi
 def honours(far=False):  # 72 x 96: the board; its title bar and four fields left plain, the app writes on them
     box('smooth', 1, 71, .3, 3, 3, 93, BLUE, 0 if far else 1.2, jit=0)
     ring('metal', rect(1.6, 70.4, 3.6, 92.4), rect(4, 68, 6, 90), 2.6, 4.4, YELLOW)
-    bx(6, 66, 3, 3.5, 77.6, 89, '#10203c')
+    bx(6, 68, 3, 3.5, 77.6, 89, '#10203c')
     for k in range(4):
         z1 = 96-(11.5+8.5*k)*2; z0 = z1-14.6
-        bx(18.4, 66, 3, 3.4, z0, z1, '#16305a')
+        bx(18.4, 68, 3, 3.4, z0, z1, '#16305a')
         prism('metal', circle(11, (z0+z1)/2, 5, 8 if far else 12)[:-1], 2.8, 4, 0, [YELLOW, CHROME, '#c87a3a', CHROME][k])
         if not far:
             cog(11, 4, (z0+z1)/2, 3.4, 6, .7, DARK, 'metal', .5)
-            bx(18.4, 66, 3.4, 3.8, z0-1.1, z0-.5, YELLOW, 'metal')
-    if not far: rivets([(u, z) for u in (2.8, 69.2) for z in range(8, 92, 12)], 4.4, CHROME, .8)
+            bx(18.4, 68, 3.4, 3.8, z0-1.1, z0-.5, YELLOW, 'metal')
+    if not far: rivets([(u, z) for u in (2.8, 69.2) for z in range(8, 92, 24)], 4.4, CHROME, .8)
 
 def mailbox(far=False):  # 20 x 19 x 32: the forms' cabinet, its trays stepped, sheets in them
     box('smooth', 2, 18, 2, 14, 0, 15, STEEL, 0 if far else .8, jit=.02)

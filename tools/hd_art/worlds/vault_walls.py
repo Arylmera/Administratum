@@ -76,7 +76,7 @@ def censer(far=False):  # 10 x 10 x 20 on the wall: a caged lamp at the end of i
     if not far: ring_h = [(5+2.9*math.cos(2*math.pi*k/14), 6+2.9*math.sin(2*math.pi*k/14), 8) for k in range(15)]; tube('metal', ring_h, .22, 4, DARK, smooth=False)
 
 def cog_mech(far=False):  # 36 x 3 x 36 behind the master: the shelter's cog and number
-    cog(20, .3, 18, 17.6, 12 if far else 14, 1.4, YELLOW, 'metal', .72, .14)
+    cog(20, .3, 18, 17.6, 8 if far else 14, 1.4, YELLOW, 'metal', .72, .14)
     prism('smooth', circle(20, 18, 13, 12 if far else 20)[:-1], .1, 1, 0, BLUE, .02)
     ring('metal', circle(20, 18, 11, 12 if far else 20), circle(20, 18, 9.8, 12 if far else 20), .9, 2, CHROME)
     numerals('111', 20, 1.1, 18, 9.6)

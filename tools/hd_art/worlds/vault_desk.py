@@ -135,12 +135,12 @@ def throne(far=False):  # 36 x 24 x 40 in u 2..38, seat z 12: a tufted office ch
     for s in (-1, 1):
         u = 20+s*13.4
         box('leather', u-2, u+2, 4, 18, 17.4, 20.4, LEATHER, 0 if far else 1.2, seg=2)
-        tube('metal', [(u, 6, 10), (u, 15, 11), (u, 16, 17.6)], 1, 5 if far else 8, CHROME, n=2 if far else 4)
+        tube('metal', [(20+s*10, 8, 10), (u, 15, 11), (u, 16, 17.6)], 1, 5 if far else 8, CHROME, n=2 if far else 4)
     for u in (10.5, 29.5): tube('leather', [(u, 7, 13), (u, 7, 36.5)], .5, 5, '#3a2416', smooth=False)
     if not far:
-        for u in (15, 20, 25):
-            for z in (19, 26, 33): lathe('metal', [(.75, -.1), (.55, .35), (.2, .5)], 7, (u + (2.5 if z == 26 else 0), 6.6, z), AMBER, 'v')
-    cog(20, .6, 35, 4.6, 8 if far else 10, 1, YELLOW)
+        for z in (19, 26, 33):
+            for u in (17.5, 22.5) if z == 26 else (15, 20, 25): lathe('metal', [(.75, -.1), (.55, .35), (.2, .5)], 7, (u, 6.6, z), AMBER, 'v')
+    cog(20, .6, 31, 4.6, 8 if far else 10, 1, YELLOW)
 
 PIECES = {'desk': (desk, 3600, 1100), 'lectern': (lambda: desk(True), 3300, 900), 'console': (console, 1500, 350), 'roomcog': (roomcog, 1900, 900),
           'LORD_DESK': (lord_desk, 5200, 2000), 'THRONE': (throne, 3200, 1100)}

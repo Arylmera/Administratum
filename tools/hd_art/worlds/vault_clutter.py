@@ -41,7 +41,9 @@ def loose_a(far=False):  # 10 x 20 x 1: a form and a holotape on the floor
 
 def loose_b(far=False):  # 8 x 25: a bottle cap and a form
     paper(4, 17, 5.6, 8.4, 0, -.2, 0 if far else 3)
-    for u, v in ((3, 5), (5.4, 8.4)): cyl('metal', (u, v, .4), 1.1, .7, 8 if far else 12, 0, RED)
+    for u, v in ((3, 5), (5.4, 8.4)):
+        if far: bx(u-1, u+1, v-1, v+1, .05, .75, RED, 'metal')
+        else: cyl('metal', (u, v, .4), 1.1, .7, 12, 0, RED)
 
 def crate(far=False):  # 28 x 24 x 24: a yellow bottle crate, its slats, its bottles
     R.seed(4); b = 0 if far else .5
@@ -72,17 +74,17 @@ def candles(far=False):  # 24 x 24 x 18: a work lantern and two road flares on t
             with ext(e=.95): lathe('smooth', [(.55, 0), (.8, .8), (.1, 2.4)], 6, (3.6, 0, 0), '#ff8a3a', 'u')
 
 def brazier(far=False):  # u 2..16, 14 x 26: a fire in a ribbed drum
-    n = 9 if far else 18
+    n = 9 if far else 15
     lathe('smooth', [(5.6, 0), (6, .6), (6, 15), (5.3, 15.2), (5.2, 13)], n, (9, 7, 0), '#a86a42')
-    for z in (.9, 7.6, 14.6): lathe('metal', [(6.05, -.5), (6.45, 0), (6.05, .5)], n, (9, 7, z), '#c89a6a')
+    for z in () if far else (.9, 7.6, 14.6): lathe('metal', [(6.05, -.5), (6.45, 0), (6.05, .5)], n, (9, 7, z), '#c89a6a')
     lathe('smooth', [(5.2, 12.8), (.2, 13.6)], n, (9, 7, 0), '#3a1c10')
     R.seed(8)
     for k in range(4 if far else 8):
         a = k*2.4; r = 3.4*math.sqrt((k+.5)/8); h = 5+R.random()*5-r
-        with ext(e=1): lathe('smooth', [(1.5, 0), (1.9, h*.3), (.9, h*.65), (.08, h)], 5 if far else 7, (9+r*math.cos(a), 7+r*math.sin(a), 13.2), '#e8501a' if k % 3 else '#ff9a20')
+        with ext(e=1): lathe('smooth', [(1.5, 0), (1.9, h*.3), (.9, h*.65), (.08, h)], 5 if far else 6, (9+r*math.cos(a), 7+r*math.sin(a), 13.2), '#e8501a' if k % 3 else '#ff9a20')
     if not far:
         for k in range(4):
-            with at(tr(9, 7, 14+k*.15), rot('z', k*.8)): box('wood', -5, 5, -.6, .6, 0, 1.1, BROWN, .25)
+            with at(tr(9, 7, 14+k*.15), rot('z', k*.8)): box('wood', -5, 5, -.6, .6, 0, 1.1, BROWN, 0)
 
 def recaff(far=False):  # 32 x 16 x 36: a red soda machine, rounded at the crown
     b = 0 if far else 2
@@ -127,7 +129,8 @@ def table(far=False):  # 92 x 22 x 21: the canteen's steel table, its trays
 def seal(far=False):  # 1..11 x 3 x 20: a commit's trophy: a blue enamel rosette, its cog, on a little stand
     bx(2, 10, .2, 2.8, 0, 1.6, BROWN, 'wood'); bx(5.4, 6.6, .8, 2, 1.6, 9, CHROME, 'metal')
     for u, a in ((3.6, -1), (8.4, 1)): prism('cloth', [(u-1.1, 5), (u+1.1, 5), (u+1.1-a*.8, 12), (u-1.1-a*.8, 12)], .9, 1.5, 0, RED)
-    disc(6, 1.8, 14.4, 4.6, 1, BLUE, 'smooth', 6 if far else 10, 0); cog(6, 2.3, 14.4, 3.6, 6, .7, YELLOW)
+    disc(6, 1.8, 14.4, 4.6, 1, BLUE, 'smooth', 6 if far else 10, 0)
+    if not far: cog(6, 2.3, 14.4, 3.6, 6, .7, YELLOW)
 
 def tower(k, far=False):  # rock pillars of the cavern round the shelter, at a fifth of their size
     with at(sc(.2)):
