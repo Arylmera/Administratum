@@ -10,6 +10,7 @@ import { invoke, listen, tauri, REMOTE } from './bridge.js';
 import { T, THEMES, WORLDS, switchTheme, t } from './theme.js';
 import { PACKS } from './themes.js';
 import { minutesOf, hhmmOf } from './quiet.js';
+import { hasHD, hdFpsOf, hdQualityOf } from './hd/view.js';
 import { view as viewMode, viewName, setView, onView, stripKind } from './view.js';
 import { rooms, roomsOf, setRooms, MAX_ROOMS } from './rooms.js';
 import { PLANS, setHallPlan, setHallMailbox } from './hallplan.js';
@@ -104,7 +105,9 @@ export const place = { lat: coord('lat', store.get('adm.lat', '')), lon: coord('
 // Performance (adm.idleFps, adm.pauseHidden): read live by app.js's frame loop.
 const IDLE_FPS = [6, 8, 12, 30];
 const fpsOf = v => (IDLE_FPS.includes(+v) ? +v : 12);
-export const perf = { idleFps: fpsOf(store.get('adm.idleFps', 12)), pauseHidden: store.get('adm.pauseHidden', '1') !== '0' };
+// The HD view's own: its frame rate (adm.hdFps) and its quality (adm.hdQuality).
+export const perf = { idleFps: fpsOf(store.get('adm.idleFps', 12)), pauseHidden: store.get('adm.pauseHidden', '1') !== '0', hdFps: hdFpsOf(store.get('adm.hdFps', 30)), hdQuality: hdQualityOf(store.get('adm.hdQuality', 'medium')) };
+const setHD = (fps, quality) => { perf.hdFps = hdFpsOf(fps); perf.hdQuality = hdQualityOf(quality); store.set('adm.hdFps', String(perf.hdFps)); store.set('adm.hdQuality', perf.hdQuality); };
 const setPerf = (idleFps, pauseHidden) => {
   Object.assign(perf, { idleFps: fpsOf(idleFps), pauseHidden });
   store.set('adm.idleFps', String(perf.idleFps)); store.set('adm.pauseHidden', pauseHidden ? '1' : '0');
@@ -254,7 +257,7 @@ const setScale = v => { view.scale = okScale(String(v)); store.set('adm.scale', 
 const styles = world => Object.values(THEMES).filter(th => th.world === world); // theme.js + themes.js
 const pickTheme = id => { store.set('adm.theme', id); return switchTheme(id).then(() => sync()); }; // its art loads first (sprites.js); sync when it is in
 const pickView = mode => {
-  if (stripKind(mode) && !viewMode.strip) store.set('adm.hallView', viewMode.mode); // the way back (stripwin.js toggleStrip)
+  if (stripKind(mode) && !viewMode.strip) store.set('adm.hallView', viewName()); // the way back (stripwin.js toggleStrip)
   if (stripKind(mode)) store.set('adm.stripKind', mode); // the tray's strip item goes back to it
   store.set('adm.view', mode); setView(mode);
 };
@@ -610,6 +613,11 @@ function syncForm(form, field, hooks, login) {
   field('chime').checked = !hooks.muted();
   for (const k in NUM) if (document.activeElement !== field(k)) field(k).value = settings[k];
   for (const k in RANGE) if (document.activeElement !== field(k)) field(k).value = Number.isNaN(place[k]) ? '' : place[k];
+  const art = hasHD(T.id);
+  for (const e of form.querySelectorAll('.hd-only')) e.hidden = !viewMode.hd || !art;
+  for (const e of form.querySelectorAll('.hd-none')) e.hidden = !viewMode.hd || art;
+  [...field('view').querySelectorAll('option')].find(o => o.value === 'hd').hidden = REMOTE;
+  field('hdFps').value = String(perf.hdFps); field('hdQuality').value = perf.hdQuality;
   field('idleFps').value = String(perf.idleFps);
   field('pauseHidden').checked = perf.pauseHidden;
   field('openWith').value = store.get('adm.openWith', 'explorer');
@@ -672,6 +680,7 @@ function onChange(e, { field, hooks, setPlace, readLogin, applyRemote, readStatu
   else if (k === 'cardOnClick') { settings.cardOnClick = el.checked; save(); }
   else if (k === 'chime') hooks.setMuted(!el.checked);
   else if (k === 'idleFps' || k === 'pauseHidden') setPerf(field('idleFps').value, field('pauseHidden').checked);
+  else if (k === 'hdFps' || k === 'hdQuality') setHD(field('hdFps').value, field('hdQuality').value);
   else if (k === 'questions' || k === 'questionToast') { setQuestions(field('questions').checked, field('questionToast').checked); pushQuestions(); }
   else if (k === 'quietOn' || k === 'quietFrom' || k === 'quietTo') {
     setQuiet(field('quietOn').checked, minutesOf(field('quietFrom').value) ?? quiet.from, minutesOf(field('quietTo').value) ?? quiet.to);
@@ -723,7 +732,7 @@ function resetAll(hooks, setPlace) {
   save(); applyTop(); applyTaskbar(); pushStale(); pushQuestions(); pushQuiet();
   hooks.setMode('auto'); hooks.setMuted(false);
   pickTheme('tier2');
-  pickView('flat');
+  pickView('flat'); setHD(30, 'medium');
   sync();
   hooks.quieted?.();
 }

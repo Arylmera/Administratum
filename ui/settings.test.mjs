@@ -113,6 +113,20 @@ assert.equal(settings.stripSide, 'right');
   assert.equal(off.hidden, true, '3D: Off not offered');
   assert.equal(field('backdrop').value, 'plates', '3D: Off shows as Plates');
   assert.equal(settings.backdrop, 'off', 'the choice kept for 39°');
+  // HD: its two rows in a world with HD art, the reason why not in another
+  const hd = [...form.querySelectorAll('.hd-only')], none = form.querySelector('.hd-none');
+  assert.deepEqual([hd.length, hd.every(e => e.hidden), none.hidden], [2, true, true], '3D: no HD row');
+  setView('hd');
+  assert.deepEqual([hd.some(e => e.hidden), none.hidden], T.id === 'tier2' ? [false, true] : [true, false], 'HD: its rows, or why it is drawn in 3D');
+  assert.equal(field('view').value, 'hd');
+  assert.deepEqual([field('hdFps').value, field('hdQuality').value], ['30', 'medium'], 'the defaults');
+  change('hdFps', '60'); change('hdQuality', 'high');
+  assert.deepEqual([store.get('adm.hdFps'), store.get('adm.hdQuality')], ['60', 'high'], 'saved');
+  change('hdFps', '30'); change('hdQuality', 'medium');
+  for (const v of ['3d', 'hd']) { setView(v); change('view', 'strip'); assert.equal(store.get('adm.hallView'), v, `${v}: the strip's way back to it`); }
+  const { toggleStrip } = await import('./stripwin.js'), { viewName } = await import('./view.js'); // the tray's own way in and out
+  for (const v of ['3d', 'hd']) { setView(v); toggleStrip(); assert.equal(store.get('adm.hallView'), v); toggleStrip(); assert.equal(viewName(), v, `${v}: the tray's strip comes back to it`); }
+  setView('hd');
   setView('strip');
   assert.equal(row.hidden, true, 'strip: no Backdrop row');
   setView('39');
@@ -460,7 +474,7 @@ assert.deepEqual(seen.filter(s => s[0] === 'mode' || s[0] === 'muted'), [['mode'
 // panel removes the rows the backend cannot serve).
 {
   const html = parse(readFileSync(new URL('./index.html', import.meta.url), 'utf8'));
-  const keys = [...Object.keys(settings), ...Object.keys(MONITOR), ...Object.keys(MAILBOX), 'lat', 'lon', 'idleFps', 'pauseHidden', 'questions', 'questionToast',
+  const keys = [...Object.keys(settings), ...Object.keys(MONITOR), ...Object.keys(MAILBOX), 'lat', 'lon', 'idleFps', 'hdFps', 'hdQuality', 'pauseHidden', 'questions', 'questionToast',
     'quietOn', 'quietFrom', 'quietTo', 'vigilDeadline', 'openWith', 'openCmd', 'login', 'updateCheck', 'packCheck', 'orcaActions', 'world', 'theme', 'view',
     'mode', 'chime', 'scale', 'scaleAuto', 'remoteOn', 'remoteActions', 'remotePort'];
   assert.ok(keys.length >= 45 && new Set(keys).size === keys.length, 'the list names each key once');

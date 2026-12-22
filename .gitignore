@@ -5,3 +5,5 @@ src-tauri/target-*/
 .claude/
 .superpowers/
 notebook/
+
+__pycache__/

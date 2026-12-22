@@ -54,8 +54,8 @@ html.vstrip.right #strip-menu { left: auto; right: calc(2 * var(--px)); }
 #strip-menu button:hover { background: var(--leather); color: var(--light); }
 #strip-menu button[aria-checked="true"]::before { content: "✓ "; }
 #world { position: absolute; left: 0; top: 0; }
-#scene3d { position: fixed; left: 0; right: 0; bottom: 0; top: var(--head3d, 44px); width: 100%; height: calc(100% - var(--head3d, 44px)); touch-action: none; }
-#scene3d[hidden] { display: none; }
+#scene3d, #scenehd { position: fixed; left: 0; right: 0; bottom: 0; top: var(--head3d, 44px); width: 100%; height: calc(100% - var(--head3d, 44px)); touch-action: none; }
+#scene3d[hidden], #scenehd[hidden] { display: none; }
 /* The vista round the stage (vistaview.js syncMargins): fixed under the header (its top set from the header's rect),
    opaque above the body's plates, under the stage by DOM order; the plates' vignette over it. Not in 39°: there the
    stage has no frame and its corners are the vista too, above the vignette, which would outline the stage's rectangle. */
