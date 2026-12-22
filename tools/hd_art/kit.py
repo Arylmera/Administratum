@@ -184,7 +184,7 @@ def model(name, fn, tris=(6000, 800), box=None, ao=9, figure=False, ground=True)
         w = o.modifiers.new('w', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.weight = 60
         e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); e.calc_loop_triangles(); L = len(e.loops); nv = len(e.vertices)
         co = np.empty(nv*3, np.float32); e.vertices.foreach_get('co', co); co = co.reshape(-1, 3); vi = np.empty(L, np.int32); e.loops.foreach_get('vertex_index', vi)
-        no = np.array([c.vector[:] for c in e.corner_normals]); uv = np.empty(L*2, np.float32); e.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+        no = np.array([c.vector[:] for c in e.corner_normals]); no[np.linalg.norm(no, axis=1) < .5] = (0, 0, 1); assert np.abs(co).max() < 255, (name, 'too large for its 16 bits a coordinate'); uv = np.empty(L*2, np.float32); e.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
         A = {}
         for n in ('col', 'ext', 'part'): a = np.empty(nv*4, np.float32); e.color_attributes[n].data.foreach_get('color', a); A[n] = a.reshape(-1, 4)
         mi = np.empty(len(e.polygons), np.int32); e.polygons.foreach_get('material_index', mi); lay = np.empty(L, np.int32)

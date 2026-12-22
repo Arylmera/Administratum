@@ -10,7 +10,7 @@ import { T } from '../theme.js';
 import { settings } from '../settings.js';
 import { vistaOn } from '../vista.js';
 import { loadArt } from './models.js';
-import { hdMaterial, hdDepth, makeShared } from './material.js';
+import { hdMaterial, hdDepth, makeShared, SKY_AT } from './material.js';
 import { makeLights, LIT } from './light.js';
 import { makePost } from './post.js';
 import { buildRoom, railsOf, cablesOf, paintFloor } from './room.js';
@@ -25,7 +25,7 @@ export const QUALITY = {
 };
 const FIGURES = ['scribe', 'scribe_sit', 'adept', 'watch', 'MAGOS'], SHOULDER = { scribe: 31, scribe_sit: 28.5, adept: 21.4, watch: 31.8, MAGOS: 33 };
 const SKY = {
-  night: { top: '#05070d', low: '#1b1a22', fog: '#14141b', sun: [0.55, 0.68, 1], power: 0.85, dir: [-0.42, 0.8, 0.44], sky: '#4a5a86', ground: '#2a1c12', amb: 0.42, env: 0.42, expo: 1.18 },
+  night: { top: '#0b1020', low: '#4a3a3e', fog: '#2c2529', sun: [0.55, 0.68, 1], power: 1.5, dir: [-0.42, 0.8, 0.44], sky: '#4a5a86', ground: '#2a1c12', amb: 0.95, env: 0.6, expo: 1.35 },
   day: { top: '#5c6a7c', low: '#c0a988', fog: '#a4957f', sun: [1, 0.86, 0.66], power: 3.0, dir: [0.45, 0.8, 0.35], sky: '#c5cede', ground: '#6d5a44', amb: 1.15, env: 0.75, expo: 0.82 },
 };
 const mix = (a, b, k) => a + (b - a) * k, rnd = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -64,7 +64,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
   // o: { u, y, v, rot, s, sy, flip, on, seed, tint, A, B }
   function put(name, o) {
     const m = art.models[name]; if (!m) return false;
-    const s = o.s ?? 1, d = Math.hypot(o.u - eye[0], (o.y ?? 0) + 15 - eye[1], o.v - eye[2]), big = H / (2 * Math.tan(FOV / 2) * Math.max(1, d)), b = kind(name, big > near ? 0 : 1);
+    const s = o.s ?? 1, d = Math.hypot(o.u - eye[0], (o.y ?? 0) + 15 - eye[1], o.v - eye[2]), big = H / (2 * Math.tan(FOV / 2) * Math.max(1, d)), b = kind(name, big * s > near || !m.lods[1] ? 0 : 1);
     if (b.n === b.cap) b.grow(2 * b.cap);
     const i = b.n++, r = o.rot ?? 0, c = Math.cos(r), z = Math.sin(r), f = o.flip ? -1 : 1, e = b.mesh.instanceMatrix.array;
     e.set([c * s * f, 0, -z * s * f, 0, 0, s * (o.sy ?? 1), 0, 0, z * s, 0, c * s, 0, o.u, o.y ?? 0, o.v, 1], 16 * i);
@@ -104,10 +104,9 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
   const beamM = new THREE.ShaderMaterial({ uniforms: { ink: { value: new THREE.Vector3() } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: 'attribute float a; varying float k; void main() { k = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 ink; varying float k; void main() { gl_FragColor = vec4(ink * k, 1.); }' });
   const blobs = add(scene, new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 q; void main() { q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 q; void main() { float a = max(0., 1. - dot(q, q)); gl_FragColor = vec4(0., 0., 0., a * a * .62); }' }), 128)); blobs.renderOrder = 1;
-  const sparks = add(scene, new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { px: { value: 1 } }, vertexShader: 'attribute vec4 ink; varying vec4 c; uniform float px; void main() { c = ink; vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = max(1.5, px * ink.w / -p.z); }', fragmentShader: 'varying vec4 c; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c.rgb * max(0., 1. - d * d), 1.); }' })));
-  const dome = add(scene, new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, night: { value: 1 } },
-    vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.); }',
-    fragmentShader: 'uniform vec3 top, low; uniform float night; varying vec3 d; float h(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); } void main() { vec3 n = normalize(d); float k = smoothstep(-.15, .55, n.y); vec3 c = mix(low, top, k); vec3 g = floor(n * 140.); c += night * step(.9965, h(g)) * .5 * smoothstep(.1, .5, n.y) * h(g + 1.); gl_FragColor = vec4(c, 1.); }' }))); dome.renderOrder = -10;
+  const sparks = add(scene, new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { px: { value: 1 } }, vertexShader: 'attribute vec4 ink; varying vec4 c; uniform float px; void main() { c = ink; vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = clamp(px * ink.w / -p.z, 1.5, 26.); }', fragmentShader: 'varying vec4 c; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c.rgb * max(0., 1. - d * d), 1.); }' })));
+  const dome = add(scene, new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: shared,
+    vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.); gl_Position.z = 0.; }', fragmentShader: `${SKY_AT} varying vec3 d; void main() { gl_FragColor = vec4(skyAt(normalize(d)), 1.); }` }))); dome.renderOrder = -10;
 
   function newRoom(hall) {
     for (const o of Object.values(built)) drop(o);
@@ -121,7 +120,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     room.magos = magosVox(hall); shared.uHall.value.set(room.U, room.V); dirty = true; paintKey = railKey = '';
     // the city: towers standing in the fog all round, far lower than the floor
     const R = Math.hypot(room.U, room.V) / 2, city = room.city = [];
-    for (let k = 0; k < 150; k++) { const a = 2.39996 * k + rnd(k) * 0.5, r = R * (1.75 + 6 * Math.sqrt((k + 1) / 150)), s = 0.9 + rnd(k + 9) * 1.3; city.push(['TOWER_' + k % 3, { u: room.U / 2 + r * Math.cos(a), y: -1500 - 300 * rnd(k + 5), v: room.V / 2 + r * Math.sin(a), rot: Math.floor(4 * rnd(k + 2)) * Math.PI / 2 + 0.2 * rnd(k), s, sy: 0.75 + 0.75 * rnd(k + 7) + (r > 4 * R ? 0.35 : 0) }]); }
+    for (let k = 0; k < 110; k++) { const a = 2.39996 * k + rnd(k) * 0.5, r = R * (1.75 + 6 * Math.sqrt((k + 1) / 110)), wide = 1 + rnd(k + 9) * 1.1, sy = 0.95 + 0.5 * rnd(k + 7), top = -260 + 620 * rnd(k + 5) + 40 * r / R; city.push(['TOWER_' + k % 3, { u: room.U / 2 + r * Math.cos(a), y: top - 1194 * wide * sy, v: room.V / 2 + r * Math.sin(a), rot: Math.floor(4 * rnd(k + 2)) * Math.PI / 2 + 0.2 * rnd(k), s: 5 * wide, sy }]); }
   }
   function paint(view, st, lords) {
     const k = `${roomKey}|${T.id}|${JSON.stringify(view.plaques3d ?? [])}|${(view.blocks ?? []).map(b => [b.name, b.x, b.y, b.w, b.h, b.color, b.empty, b.zone, b.roomColor])}|${st.pieces.map(p => [p.kind, p.u, p.v])}|${[...lords]}|${st.mail.length}`;
@@ -149,7 +148,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
 
   // ---- the figures: eased where they stand and turn, posed by what they do ----
   const folk = new Map(); let lastT = 0;
-  const tintOf = f => linear((f.kind === 'adept' ? f.over?.q ?? T.px.q : f.over?.R ?? T.px.R) ?? '#8c2c1c').map(x => Math.min(1, x * (f.rank === 'high' ? 0.8 : f.rank === 'novice' ? 1.5 : 1.15)));
+  const tintOf = f => linear((f.kind === 'adept' ? f.over?.q ?? T.px.q : f.over?.R ?? T.px.R) ?? '#8c2c1c').map(x => Math.min(1, x * (f.rank === 'high' ? 0.55 : f.rank === 'novice' ? 1.6 : 0.85)));
   function person(f, t, dt, alive) {
     const id = f.a.id ?? f.a; let p = folk.get(id); const lying = f.y > 0, sit = !!f.seat && f.kind === 'scribe' || lying;
     if (!p || Math.hypot(p.x - f.x, p.z - f.z) > 90) folk.set(id, p = { x: f.x, z: f.z, rot: f.rot * Math.PI / 2, amt: 0, ph: 0, seed: rnd(folk.size * 7.3 + 1), hy: 0, hp: 0, al: 0, ar: 0 });
@@ -174,13 +173,13 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     if (canvas.width !== W || canvas.height !== H) renderer.setSize(W, H, false);
     C3.step(view, W, H, now); eye = C3.eye();
     const rk = `${T.id}:${hall.key ?? ''}:${hall.w}x${hall.h}:${settings.hallPlan}`; if (rk !== roomKey) { roomKey = rk; newRoom(hall); }
-    const U = room.U, V = room.V, sight = C3.sight(U, V), lit = [], L = (name, u, v, y, rot, sy = 1, k = 1) => { for (const [a, b, c, ink, s, f] of LIT[name] ?? []) { const cs = Math.cos(rot), sn = Math.sin(rot); lit.push({ u: u + a * cs + c * sn, y: y + b * sy, v: v + c * cs - a * sn, c: ink.map(x => x * s * k * 15), f }); } };
+    const U = room.U, V = room.V, sight = C3.sight(U, V), lit = [], L = (name, u, v, y, rot, sy = 1, k = 1) => { for (const [a, b, c, ink, s, f] of LIT[name] ?? []) { const cs = Math.cos(rot), sn = Math.sin(rot); lit.push({ u: u + a * cs + c * sn, y: y + b * sy, v: v + c * cs - a * sn, c: ink.map(x => x * s * k * 12), f }); } };
     for (const b of kinds.values()) b.n = 0;
     for (const w of ['north', 'west', 'south', 'east']) { const o = built[w]; if (o && o.visible !== sight[w]) { o.visible = sight[w]; dirty = true; } }
     built.lowS.visible = !sight.south; built.lowE.visible = !sight.east;
     for (const p of room.put) if (!p.wall || sight[p.wall]) { put(p.name, p); L(p.name, p.u, p.v, p.y, p.rot, p.sy); }
     let n = 0; for (const w of room.glass) if (sight[w.wall]) { const c = Math.cos(w.rot), s = Math.sin(w.rot); M.set(c, 0, s, w.u, 0, w.sy, 0, w.y, -s, 0, c, w.v, 0, 0, 0, 1); glass.setMatrixAt(n++, M); } glass.count = n; glass.instanceMatrix.needsUpdate = true;
-    if (vistaOn()) for (const [name, o] of room.city) put(name, o);
+    if (vistaOn()) for (const [name, o] of room.city) { o.on = 1 - dayK; put(name, o); } // its windows out by day
     // the plan's pieces and people (stage3d.js)
     const st = stageOf(view, actors, now, { feet: room.feet, halves: (F, i, over, face, map, s) => ({ hu: 13 * s / 1.3, hv: 11 * s / 1.3 }) }), lords = new Set([...actors.values()].map(a => a.s?.parent).filter(Boolean));
     for (const p of st.pieces) { put(p.kind, { u: p.u, v: p.v, on: p.on ? 1 : 0, seed: rnd(p.u + p.v * 1.7) }); if (p.on) L(p.kind, p.u, p.v, 0, 0); }
@@ -191,10 +190,10 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     blobs.count = q.cast ? 0 : Math.min(128, people.length); for (let i = 0; i < blobs.count; i++) { const p = people[i]; M.makeScale(p.r, 1, p.r * 0.9).setPosition(p.x, 0.7, p.z); blobs.setMatrixAt(i, M); } blobs.instanceMatrix.needsUpdate = true;
     for (const s of room.floors) if (s.name === 'channel') { const long = s.u1 - s.u0 > s.v1 - s.v0, len = long ? s.u1 - s.u0 : s.v1 - s.v0, m = Math.max(1, Math.round(len / 110)); for (let k = 0; k < m; k++) lit.push({ u: long ? s.u0 + len * (k + 0.5) / m : (s.u0 + s.u1) / 2, y: 3, v: long ? (s.v0 + s.v1) / 2 : s.v0 + len * (k + 0.5) / m, c: [0.12, 0.62, 0.26], f: 0 }); }
     // the air: sparks over the braziers, pulses along the channels and down the links
-    const S = [], ink = []; for (const [u, y, v] of sparkSpots(room.fires, t, live.k)) { S.push(u, y, v); ink.push(6, 2.2, 0.5, 1.4); }
-    for (const p of pulseSpots(hall, live.flow, live.k)) { S.push(p.u, 2, p.v); ink.push(0.6, 3, 1.2, 15 * p.s); lit.push({ u: p.u, y: 4, v: p.v, c: [0.6 * p.s, 3.4 * p.s, 1.3 * p.s], f: 0 }); }
+    const S = [], ink = []; for (const [u, y, v] of sparkSpots(room.fires, t, live.k)) { S.push(u, y, v); ink.push(4, 1.5, 0.35, 1.3); }
+    for (const p of pulseSpots(hall, live.flow, live.k)) { S.push(p.u, 2, p.v); ink.push(0.25, 1.5, 0.55, 9 * p.s); lit.push({ u: p.u, y: 4, v: p.v, c: [0.6 * p.s, 3.4 * p.s, 1.3 * p.s], f: 0 }); }
     for (const [u, v] of st.beads) { S.push(u, 3, v); ink.push(1, 5, 2, 7); }
-    if (S.length) { const g = sparks.geometry; if ((g.attributes.position?.count ?? 0) < S.length / 3) { g.dispose(); const cap = 96 + S.length; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * cap), 3)); g.setAttribute('ink', new THREE.BufferAttribute(new Float32Array(4 * cap), 4)); } g.attributes.position.array.set(S); g.attributes.ink.array.set(ink); g.attributes.position.needsUpdate = g.attributes.ink.needsUpdate = true; g.setDrawRange(0, S.length / 3); } sparks.visible = S.length > 0; sparks.material.uniforms.px.value = H / Math.tan(FOV / 2) / 1.0;
+    if (S.length) { const g = sparks.geometry; if ((g.attributes.position?.count ?? 0) < S.length / 3) { g.dispose(); const cap = 96 + S.length; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * cap), 3)); g.setAttribute('ink', new THREE.BufferAttribute(new Float32Array(4 * cap), 4)); } g.attributes.position.array.set(S); g.attributes.ink.array.set(ink); g.attributes.position.needsUpdate = g.attributes.ink.needsUpdate = true; g.setDrawRange(0, S.length / 3); } sparks.visible = S.length > 0; sparks.material.uniforms.px.value = H / Math.tan(FOV / 2) / 2;
     paint(view, st, lords);
     const rl = `${roomKey}|${settings.roomWalls}|${(view.blocks ?? []).map(b => [b.name, b.x, b.y, b.w, b.h, b.color, b.zone, b.roomColor])}`; if (rl !== railKey) { railKey = rl; drop(rails); rails = mason(railsOf(view)); dirty = true; }
     const ck = JSON.stringify(st.runs.map(r => r.segs)); if (ck !== cableKey) { cableKey = ck; drop(cables); cables = mason(cablesOf(st.runs)); }
@@ -203,7 +202,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     // the hour
     const A = SKY.night, B = SKY.day, k = dayK, col = (o, a, b) => o.set(a).lerp(new THREE.Color(b), k);
     sun.color.setRGB(...A.sun.map((x, i) => mix(x, B.sun[i], k))); sun.intensity = mix(A.power, B.power, k); col(sky.color, A.sky, B.sky); col(sky.groundColor, A.ground, B.ground); sky.intensity = mix(A.amb, B.amb, k);
-    col(scene.fog.color, A.fog, B.fog); col(dome.material.uniforms.top.value, A.top, B.top); col(dome.material.uniforms.low.value, A.low, B.low); dome.material.uniforms.night.value = 1 - k; const span = Math.hypot(U, V); scene.fog.density = 0.36 / span * mix(1, 0.8, k);
+    col(scene.fog.color, A.fog, B.fog); col(shared.uSkyTop.value, A.top, B.top); col(shared.uSkyLow.value, A.low, B.low); shared.uNight.value = 1 - k; shared.uSkyT.value = live.k ? t % 3600 : 0; const span = Math.hypot(U, V); scene.fog.density = 0.24 / span * mix(1, 0.8, k);
     const env = envs[k > 0.5 ? 1 : 0].texture; if (scene.environment !== env) scene.environment = env; scene.environmentIntensity = mix(A.env, B.env, k); glassM.uniforms.power.value = mix(0.62, 1.9, k); patchM.uniforms.power.value = mix(0.2, 0.34, k); patches.visible = true;
     const D = k > 0.5 ? B.dir : A.dir, dk = `${D}${q.shadow}${U}x${V}`; if (dk !== sun.key) {
       sun.key = dk; dirty = true; sun.target.position.set(U / 2, 0, V / 2); sun.position.set(U / 2 + D[0] * 1400, D[1] * 1400, V / 2 + D[2] * 1400); const c = sun.shadow.camera, r = span / 2 + 40; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 200, far: 2800 }); c.updateProjectionMatrix();

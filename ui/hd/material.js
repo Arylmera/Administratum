@@ -6,6 +6,7 @@ import * as THREE from './three.js';
 export const makeShared = art => ({
   layC: { value: art.colour }, layN: { value: art.relief }, tLight: { value: null }, tDir: { value: null },
   uHall: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uPaint: { value: null }, uGlow: { value: null }, uAlive: { value: 1 },
+  uSkyTop: { value: new THREE.Color() }, uSkyLow: { value: new THREE.Color() }, uNight: { value: 1 }, uSkyT: { value: 0 },
 });
 
 const VERT = `attribute vec4 aCol, aExt, aPart; attribute float aLayer;
@@ -39,16 +40,27 @@ vSeed = iFx.y; float on = iFx.x;
 vSeed = 0.; float on = 1.;
 #endif
 if (aExt.x > .9) { transformed *= on; float k = uv.y; transformed.xz += on * vec2(sin(uT * 7. + vSeed * 40. + transformed.y), cos(uT * 5.3 + vSeed * 31. + transformed.y * .7)) * .1 * uAlive; }`;
+// the sky round the hall, its clouds below; the city's feet are lost in the same picture (inject)
+export const SKY_AT = `uniform vec3 uSkyTop, uSkyLow; uniform float uNight, uSkyT;
+float h2(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
+float h3(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); }
+vec3 skyAt(vec3 n) {
+  vec3 c = mix(uSkyLow, uSkyTop, smoothstep(-.15, .55, n.y));
+  if (n.y < -.02) { vec2 q = n.xz / -n.y * 2.2 + uSkyT * .004; float m = ns(q) * .55 + ns(q * 2.3 + 7.) * .3 + ns(q * 5.1) * .15; c *= mix(1., .35 + 1.35 * m, smoothstep(-.02, -.3, n.y)); }
+  vec3 g = floor(n * 140.); return c + uNight * step(.9965, h3(g)) * .5 * smoothstep(.1, .5, n.y) * h3(g + 1.);
+}
+`;
 const FRAG = `uniform mediump sampler2DArray layC, layN; uniform sampler2D tLight, tDir, uPaint, uGlow; uniform vec2 uHall; uniform float uT;
 varying vec4 vAlb; varying float vGlow, vSeed; varying vec2 vTx; varying vec3 vW; flat varying float vLay;
 float hs(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 // a screen's page: rows of marks rising, a brighter line, a wave on every other one
 vec3 screenAt(vec2 q, vec3 ink) {
-  float id = floor(q.x) + vSeed * 17., x = fract(q.x), y = q.y, soft = clamp(1. - fwidth(q.y) * 22., 0., 1.), t = uT + vSeed * 9.;
+  float id = floor(q.x) + vSeed * 17., x = fract(q.x), y = q.y, soft = clamp(1.25 - fwidth(q.y) * 13., 0., 1.), t = uT + vSeed * 9.;
   float r = y * 13. - floor(t * 1.4), row = floor(r), cx = floor(x * 26.);
   float mark = step(.12, fract(r)) * step(fract(r), .74) * step(.45, hs(vec2(cx, row + id * 3.))) * step(.07, x) * step(x, .2 + .75 * hs(vec2(row, id)));
   float wave = smoothstep(.05, .0, abs(y - .5 - .22 * sin(x * 14. + t * 2.) * sin(x * 5. - t)));
-  float k = mod(floor(id), 2.) < .5 ? mix(.3, mark, soft) : mix(.12, wave + .1 * step(.92, fract(x * 8.)) + .1 * step(.92, fract(y * 6.)), soft);
+  float k = mod(floor(id), 2.) < .5 ? mix(.17, mark, soft) : mix(.1, wave + .1 * step(.92, fract(x * 8.)) + .1 * step(.92, fract(y * 6.)), soft);
   vec2 e = abs(vec2(x, clamp(y, 0., 1.)) - .5); float edge = smoothstep(.5, .38, max(e.x, y < 1. ? e.y : 0.));
   return ink * (.07 + .95 * k) * (.6 + .4 * edge);
 }
@@ -57,7 +69,7 @@ const LIGHT = `{
   vec3 wn = normalize((vec4(normal, 0.) * viewMatrix).xyz); vec2 lq = (vW.xz + wn.xz * 9.) / uHall;
   vec4 lc = texture2D(tLight, lq), ld = texture2D(tDir, lq); float lum = max(ld.w, 1e-4), hh = ld.z / lum, dy = vW.y - hh;
   vec3 d = vec3(ld.xy / lum, clamp(-dy / 26., -1., 1.) + .12).xzy; float len = length(d); d /= max(len, 1e-3);
-  vec3 col = lc.rgb / (1. + dy * dy / 1500.) * step(-1., vW.y);
+  vec3 col = lc.rgb / (1. + dy * dy / 1500.) * step(-1., vW.y); col /= 1. + max(col.r, max(col.g, col.b)) / 9.; // beside a flame: bright, not burnt out
   IncidentLight cl; cl.color = col; cl.direction = normalize((viewMatrix * vec4(d, 0.)).xyz); cl.visible = true;
   RE_Direct(cl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
   reflectedLight.indirectDiffuse += col * (.2 + .15 * wn.y) * diffuseColor.rgb * (1. - .8 * metalnessFactor) * RECIPROCAL_PI;
@@ -76,7 +88,7 @@ function inject(s, shared, { fig, floor, depth }) {
       ${fig ? 'vAlb.rgb *= mix(vec3(1.), iTint, aExt.y);' : ''}`)
     .replace('#include <project_vertex>', `#include <project_vertex>\n${PLACE}`);
   s.fragmentShader = (floor ? '#define FLOOR\n' : '') + s.fragmentShader
-    .replace('#include <common>', `#include <common>\n${FRAG}`)
+    .replace('#include <common>', `#include <common>\n${SKY_AT}${FRAG}`)
     .replace('#include <map_fragment>', `vec4 rel = texture(layN, vec3(vTx, vLay)); float rough = rel.z, wetK = 1.;
       diffuseColor.rgb = vAlb.rgb * texture(layC, vec3(vTx, vLay)).rgb; vec3 glow = vec3(0.);
       #ifdef FLOOR
@@ -85,10 +97,10 @@ function inject(s, shared, { fig, floor, depth }) {
       diffuseColor.rgb = mix(diffuseColor.rgb, paint.rgb * weave, paint.a); rough = mix(rough, .9, paint.a); wetK = 1. - paint.a;
       glow = texture2D(uGlow, fq).rgb; glow *= glow * 3.2 * (.85 + .15 * sin(uT * 1.3 + vW.x * .02 + vW.z * .015));
       #endif
-      if (vLay > 6.5 && vLay < 7.5) { glow = screenAt(vTx, vAlb.rgb) * 2.6 * step(.001, vGlow + 1.) * vSOn; diffuseColor.rgb = vec3(.008, .012, .01); rough = .25; }
+      if (vLay > 6.5 && vLay < 7.5) { glow = screenAt(vTx, vAlb.rgb) * 2.2 * step(.001, vGlow + 1.) * vSOn; diffuseColor.rgb = vec3(.008, .012, .01); rough = .25; }
       else if (vGlow > .9) { float f = .82 + .18 * sin(uT * 11. + vSeed * 50.) * sin(uT * 7.3 + vSeed * 23.); glow = vAlb.rgb * 9. * f; }
       else if (vGlow > .01) glow = vAlb.rgb * vGlow * 6.;`)
-    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough, .08, 1.);')
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough, .24, 1.);')
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vLay > 1.5 && vLay < 2.5 ? .88 : 0.;')
     .replace('#include <normal_fragment_maps>', `{ vec2 m = rel.xy * 2. - 1.;
       #ifdef FLOOR
@@ -99,7 +111,11 @@ function inject(s, shared, { fig, floor, depth }) {
       normal = normalize(T * (m.x * k) + B * (m.y * k) + normal * sqrt(max(.05, 1. - dot(m, m)))); }`)
     .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow;')
     .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>\n${LIGHT}`)
-    .replace('#include <aomap_fragment>', AO);
+    .replace('#include <aomap_fragment>', AO)
+    // the mist the city stands in, thicker toward its foot
+    .replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, skyAt(normalize(vW - cameraPosition)), vGlow > .01 ? smoothstep(-200., -800., vW.y) : smoothstep(-60., -700., vW.y));')
+    // a mirror's glint is bright, never endless: the glow round it would veil the picture
+    .replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(10.));\n#include <opaque_fragment>');
   // a screen's own switch: its glow byte is 0, so its lit flag comes apart
   s.vertexShader = s.vertexShader.replace('varying vec4 vAlb;', 'varying vec4 vAlb; varying float vSOn;').replace('vTx = uv;', 'vTx = uv; vSOn = on;');
   s.fragmentShader = s.fragmentShader.replace('varying vec4 vAlb;', 'varying vec4 vAlb; varying float vSOn;');

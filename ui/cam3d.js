@@ -48,7 +48,7 @@ export function firstView(view, a, yaw = YAW0, pitch = PITCH0) {
 // -> { cam, step: the frame's camera, eye, mvp, sight: the walls in sight, look: what was drawn (for the picks), ... }
 export function makeCam(canvas) {
   // ---- the camera: orbit round the hall's centre ----
-  const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? +q.get(k) : d); // ?yaw3d= ?pitch3d=: the preview's
+  const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? +q.get(k) : d); // ?yaw3d= ?pitch3d= ?at3d=u,v,distance: the preview's
   // the camera kept between runs (adm.cam3d), a hall of another size starting from the default view
   let kept = null;
   try { kept = JSON.parse(localStorage.getItem('adm.cam3d') ?? 'null'); } catch {}
@@ -88,6 +88,7 @@ export function makeCam(canvas) {
     const fit = `${roomsInUse(view)} ${hk} ${W}x${H}`;
     if (!cam.dist) { // the first view: the last run's of this hall, else the rooms in use (firstView)
       if (kept?.hall === hk && !q.has('yaw3d')) { cam.target = kept.target; cam.dist = kept.dist; cam.auto = false; }
+      else if (q.has('at3d')) { const [u, v, d] = q.get('at3d').split(',').map(Number); cam.target = [u, 16, v]; cam.dist = d; cam.auto = false; }
       else cam.auto = true, cam.fit = '', cam.ease = null;
       kept = null;
     }

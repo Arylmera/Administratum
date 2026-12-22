@@ -4,7 +4,7 @@ import * as THREE from './three.js';
 
 const VS = 'varying vec2 q; void main() { q = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
 const DOWN = `uniform sampler2D t; uniform vec2 px; uniform float cut; varying vec2 q;
-vec3 s(vec2 o) { vec3 c = min(texture2D(t, q + o * px).rgb, vec3(24.)); if (cut > 0.) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(cut, cut * 2.6, l); } return c; }
+vec3 s(vec2 o) { vec3 c = min(texture2D(t, q + o * px).rgb, vec3(8.)); if (cut > 0.) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(cut, cut * 2.6, l); } return c; }
 void main() { gl_FragColor = vec4((s(vec2(0.)) * 4. + s(vec2(-1., -1.)) + s(vec2(1., -1.)) + s(vec2(-1., 1.)) + s(vec2(1., 1.))) / 8., 1.); }`;
 const UP = `uniform sampler2D t; uniform vec2 px; uniform float k; varying vec2 q;
 vec3 s(float x, float y) { return texture2D(t, q + vec2(x, y) * px).rgb; }
@@ -26,7 +26,8 @@ export function makePost(renderer) {
   return {
     target(W, H, ms) {
       if (samples !== ms) { main?.dispose(); main = new THREE.WebGLRenderTarget(W, H, { ...O, depthBuffer: true, samples: ms }); samples = ms; }
-      if (main.width !== W || main.height !== H) { main.setSize(W, H); mips.forEach((r, i) => r.setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1)))); }
+      main.setSize(W, H); // nothing when it already has that size
+      if (mips[0].width !== W >> 1 || mips[0].height !== H >> 1) mips.forEach((r, i) => r.setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1))));
       return main;
     },
     finish({ glow, expo, day }) {

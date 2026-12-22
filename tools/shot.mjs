@@ -3,6 +3,7 @@
 //   node tools/shot.mjs <out dir> <name>=<preview query> [<name>=<query> ...] [--size 1024x768] [--secs 8] [--eval js]
 //   e.g. node tools/shot.mjs /tmp/a hall='view=3d&theme=tier2&mode=candles&n=12'
 // --secs: the virtual seconds played before the picture. --eval: an expression read from the page after it, printed.
+// --eval @file: the expression is that file's text.
 // CHROME: the browser's path when it is not in its usual place.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -13,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), args = process.argv.slice(2), opt = {};
 for (let i = 0; i < args.length;) if (args[i].startsWith('--')) { opt[args[i].slice(2)] = args[i + 1]; args.splice(i, 2); } else i++;
+if (opt.eval?.startsWith('@')) opt.eval = readFileSync(opt.eval.slice(1), 'utf8');
 const [out, ...jobs] = args, [W, H] = (opt.size ?? '1024x768').split('x').map(Number), secs = +(opt.secs ?? 8);
 if (!out || !jobs.length) { console.error('usage: node tools/shot.mjs <out dir> <name>=<query> ... [--size WxH] [--secs n] [--eval js]'); process.exit(2); }
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && existsSync(p));
@@ -30,6 +32,7 @@ const CLOCK = `(() => {
   const T0 = 1782900000000, D = Date; let t = 0, id = 1, s = 12345; const q = new Map();
   Math.random = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
   window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(T0 + t); } static now() { return T0 + t; } };
+  window.__now = performance.now.bind(performance); // the true clock, for a measure (--eval)
   performance.now = () => t;
   const real = setTimeout.bind(window), add = (f, ms, a, every) => { q.set(id, { f, at: t + Math.max(1, +ms || 0), a, every, id }); return id++; };
   window.setTimeout = (f, ms, ...a) => add(f, ms, a); window.setInterval = (f, ms, ...a) => add(f, ms, a, Math.max(1, +ms || 1));

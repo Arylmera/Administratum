@@ -1,6 +1,7 @@
 # The hall's furniture and dressing, original designs, each inside the box of the voxel piece it stands for.
+import numpy as np
 from kit import *
-OAK, DARK, BRASS, GOLD, IRON, STEEL, BONE, RED, BLOOD, WAX, PAPER, STONE, GREEN, INK = '#6b452c', '#3c2618', '#c08a3e', '#d9a84e', '#3b3e44', '#8a9096', '#d8caa6', '#8c1f16', '#5a120d', '#e6d3a8', '#e2d2aa', '#8b867c', '#7cff9e', '#17130f'
+OAK, DARK, BRASS, GOLD, IRON, STEEL, BONE, RED, BLOOD, WAX, PAPER, STONE, GREEN, INK = '#6b452c', '#3c2618', '#c08a3e', '#d9a84e', '#3b3e44', '#6c7178', '#cdbf9c', '#7a1a12', '#4c0f0b', '#e6d3a8', '#e2d2aa', '#8b867c', '#45f083', '#17130f'
 BOOKC = ['#6a1b15', '#2f4a33', '#2b3f5e', '#5a3a20', '#3a2a22', '#7a5a2c', '#472036']
 
 def flame(u, v, z, k=1):
@@ -42,7 +43,7 @@ def page(u, v, z, w=5.2, l=7.2, rz=0, curl=.5, q=None):  # a written sheet, lyin
 def pile(u, v, z, h, w=9, l=11, rz=0, ribbon=True):  # a stack of leaves, askew, bound with a red ribbon
     k = 0
     while k < h - .3:
-        t = min(R.uniform(.7, 1.5), h - k); cube('parch', (u+R.uniform(-.4, .4), v+R.uniform(-.4, .4), z+k+t/2), (w*R.uniform(.9, 1), l*R.uniform(.9, 1), t*.94), .08, '#c9b588' if R.random() < .5 else '#b7a070', rz=rz+R.uniform(-.09, .09)); k += t
+        t = min(R.uniform(.7, 1.5), h - k); cube('parch', (u+R.uniform(-.4, .4), v+R.uniform(-.4, .4), z+k+t/2), (w*R.uniform(.9, 1), l*R.uniform(.9, 1), t*.94), .08, '#d6ccb0' if R.random() < .5 else '#bfb291', rz=rz+R.uniform(-.09, .09)); k += t
     with at(tr(u, v, z), rot('z', rz)):
         page(0, 0, h, w*.82, l*.86, 0, .4)
         if ribbon: box('cloth', -.55, .55, -l/2-.25, l/2+.25, -.02, h+.12, RED, .05)
@@ -282,18 +283,26 @@ def archive():  # the mailbox's shelf: 32 x 6 x 40
 def stool():
     box('wood', -7, 7, -6, 6, 12.4, 14, OAK, .5)
     for s in (-1, 1): box('wood', s*5-1, s*5+1, -5, 5, 0, 12.6, DARK, .3)
-def tower(k):  # the hive's towers beyond the glass: far, plain, lit windows; 100 wide, 1000 high, stretched by the city
-    n = 4; w = 50; z = 0
-    for i, (hh, ww) in enumerate(((360, 1), (260, .8), (190, .6), (110, .42)) if k == 0 else ((520, 1), (230, .72), (90, .5)) if k == 1 else ((240, 1), (420, .66), (160, .5))):
-        a = w*ww; box('stone', -a, a, -a, a, z, z+hh, '#6b6660', 2)
-        for s in (-1, 1):
-            for q in (-1, 1): box('stone', s*a-5, s*a+5, q*a-5, q*a+5, z, z+hh*.94, '#5c5852', 1.5); lathe('stone', [(6, 0), (3, 12), (.4, 46)], 5, (s*a, q*a, z+hh*.94), '#5c5852')
+def tower(k):  # at a fifth of its size: a coordinate holds 255 at most (hall.js draws it five times larger)
+    with at(np.diag([.2, .2, .2, 1.])): tower_(k)
+def tower_(k):  # the hive's spires beyond the glass: 100 wide, 1000 to 1300 high; seen from above, in mist, by their crowns
+    pale, dark = '#6b6660', '#4d4a46'; w = 50; z = 0
+    tiers = (((420, 1), (240, .8), (170, .6), (90, .42)), ((560, 1), (260, .7), (110, .46)), ((300, 1), (430, .72), (190, .48)))[k]
+    for hh, ww in tiers:
+        a = w*ww; box('stone', -a, a, -a, a, z, z+hh, pale, 0)
         for side in range(4):
             with at(tr(0, 0, z), rot('z', side*math.pi/2)):
-                for u in range(-2, 3):
-                    for h in range(int(hh//46)):
-                        if R.random() < .42:
-                            with ext(e=.3): box('smooth', u*a*.36-2.4, u*a*.36+2.4, a, a+.6, 14+h*46, 32+h*46, '#ffb35a' if R.random() < .8 else '#7cff9e', 0)
-                box('stone', -a-4, a+4, a-1, a+5, hh-9, hh-2, '#5c5852', 1)
+                for u in range(-2, 3): # ribs from foot to crown, pointed windows between them, each ending in a pinnacle
+                    x = u*a*.5; box('stone', x-2.2, x+2.2, a, a+4.5, 0, hh+5, dark, 0); lathe('stone', [(3.4, 0), (2, 10), (.2, 30)], 4, (x, a+2, hh+5), dark)
+                for u in range(4):
+                    x = (u-1.5)*a*.5
+                    for h in range(int(hh//30)):
+                        if R.random() < .5:
+                            q = a*.09; y = 8+h*30
+                            with ext(e=.22): prism('smooth', [(x-q, y), (x+q, y), (x+q, y+11), (x, y+16), (x-q, y+11)], a, a+.6, 0, '#ffa64e' if R.random() < .88 else '#7cff9e')
+                for f in (.5, 1): box('stone', -a-3, a+3, a-1, a+6, hh*f-5, hh*f, dark, 0)
+        for s in (-1, 1):
+            for q in (-1, 1): box('stone', s*a-5, s*a+5, q*a-5, q*a+5, z, z+hh+12, dark, 0); lathe('stone', [(7, 0), (4, 16), (.3, 62)], 6, (s*a, q*a, z+hh+12), dark)
         z += hh
-    lathe('stone', [(w*.3, z), (w*.18, z+60), (1, z+190)], 6, (0, 0, 0), '#5c5852')
+    r = w*tiers[-1][1]; lathe('stone', [(r*.95, z), (r*.6, z+50), (r*.3, z+130), (.6, z+270)], 8, (0, 0, 0), dark)
+    with ext(e=.4): lathe('smooth', [(.2, 0), (2.4, 3), (.2, 6)], 6, (0, 0, z+268), '#ff4a2a')
