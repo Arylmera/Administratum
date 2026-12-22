@@ -20,19 +20,19 @@ def screen(u0, u1, z0, z1, v, k=0):  # a clipped-corner silver bezel round a fla
 def gauge(u, z, v, r, turn=.7, seg=5):
     lathe('metal', [(r, -.2), (r*.86, 1)], seg, (u, v, z), SILVER, 'v'); disc('smooth', u, v+1.5, z, r*.66, .5, seg, PALE, 'v')
     with at(tr(u, v+2.1, z), rot('y', -math.pi*turn)): box('metal', -.2, r*.62, -.15, .2, -.18, .18, BLACK, 0)
-def shell(u, v, z0, z1, r, n=9):  # a tank's far half: the lit wall seen through the open front, its metal back
-    T = [math.pi*(1+i/n) for i in range(n+1)]; H = (z0, z0+(z1-z0)*.2, z0+(z1-z0)*.6, z1); B = (1.5, .95, .55, .3)
+def shell(u, v, z0, z1, r, n=9):  # a tank's far side, past the half: the lit wall seen through the open front, its metal back
+    W = .34; T = [math.pi-W+(math.pi+2*W)*i/n for i in range(n+1)]; H = (z0, z0+(z1-z0)*.2, z0+(z1-z0)*.6, z1); B = (1.5, .95, .55, .3)
     V = []; F = []; C = []
     for z, b in zip(H, B):
-        for t in T: V.append((u+r*math.cos(t), -(v+r*math.sin(t)), z)); C.append(hexc(LIQUID)*b*(.55+.6*abs(math.sin(t))**2))
+        for t in T: V.append((u+r*math.cos(t), -(v+r*math.sin(t)), z)); C.append(hexc(LIQUID)*b*(.55+.6*math.sin(t)**2))
     w = n+1
     for k in range(len(H)-1):
         for i in range(n): F.append((k*w+i, k*w+i+1, (k+1)*w+i+1, (k+1)*w+i))
     with ext(e=.19): add('smooth', V, F, [(0, 0)]*(4*len(F)), np.array(C), 0)
-    R2 = r+1.3; V = [(u+R2*math.cos(t), -(v+R2*math.sin(t)), z) for z in (z0, z1) for t in T]
+    R2 = r+1; V = [(u+R2*math.cos(t), -(v+R2*math.sin(t)), z) for z in (z0, z1) for t in T]
     F = [(i, w+i, w+i+1, i+1) for i in range(n)]; add('metal', V, F, [(V[k][0]*TILE, V[k][2]*TILE) for f in F for k in f], SHADE, 0)
-    for t in (math.pi, 2*math.pi):  # the cut edges
-        x = u+(r+.65)*math.cos(t); box('metal', x-.75, x+.75, v-.9, v+.5, z0, z1, SILVER, 0)
+    for t in (T[0], T[-1]):  # the cut edges
+        with at(tr(u+(r+.5)*math.cos(t), v+(r+.5)*math.sin(t), 0)): box('metal', -.7, .7, -.7, .7, z0, z1, SILVER, 0)
 def collar(u, v, z0, z1, r, seg=7):  # the heavy ring a tank's glass is set in
     h = z1-z0; lathe('metal', [(r-1, 0), (r, .9), (r, h-.9), (r-1, h)], seg, (u, v, z0), SILVER)
 def clamp_(u, v, z, a):  # a bolted claw over a collar's face
@@ -40,9 +40,9 @@ def clamp_(u, v, z, a):  # a bolted claw over a collar's face
 def glass(u, v, z0, z1, r):  # no true glass: the bars of its frame and the glints it would catch
     for d in (38, 142):
         t = math.radians(d); bar('metal', (u+r*math.cos(t), v+r*math.sin(t), z0), (u+r*math.cos(t), v+r*math.sin(t), z1), .42, SILVER, 5)
-    for d, a, b, w in ((118, .1, .74, .5), (108, .34, .9, .2), (58, .62, .92, .26)):
-        t = math.radians(d); x, y = u+(r-.1)*math.cos(t), v+(r-.1)*math.sin(t)
-        with ext(e=.09): box('smooth', x-w/2, x+w/2, y, y+.2, z0+(z1-z0)*a, z0+(z1-z0)*b, HOT, 0)
+    for d, w in ((135, .45), (45, .25)):  # collar to collar, beside the bars
+        t = math.radians(d); x, y = u+r*math.cos(t), v+r*math.sin(t)
+        with ext(e=.09): box('smooth', x-w/2, x+w/2, y-.1, y+.1, z0, z1, HOT, 0)
 def bubbles(u, v, z0, z1, r, n=2):
     for i in range(n):
         x, y, z = u+R.uniform(-r, r), v+R.uniform(-3, 4), z0+(z1-z0)*(i+R.random())/n; s = R.uniform(.25, .5)
@@ -128,13 +128,13 @@ def bank():  # the specimen analysis bank, 164 x 24 x 98: three stasis tanks, tw
     box('metal', 0, 164, 0, 21, 0, 2.6, BLACK, .5); box('metal', .6, 163.4, 0, 19.4, 2.6, 4.6, SILVER, .5)
     for u0, k in ((36, 0), (95, 2)): bay(u0, u0+33, k)
     for u, inside in ((22, spine), (142, claw)):
-        box('metal', u-13.6, u+13.6, 0, 12, 4.6, 19, PLATE, .7); collar(u, 11, 4.6, 14, 12.6); tank(u, 11, 23.6, 70, 11, inside)
+        box('metal', u-13, u+13, 0, 12, 4.6, 19, PLATE, .7); collar(u, 12, 4.6, 14, 11.8); tank(u, 12, 23.6, 70, 10.4, inside)
         for j in range(5): box('metal', u-6+j*3, u-4.6+j*3, 22.6, 23.7, 6.5, 12, BLACK, 0)
         with ext(e=.3): box('smooth', u-6.5, u+7.5, 22.3, 23, 8, 10.6, TEAL, 0)
-        lathe('metal', [(12, 0), (11.2, 3), (8, 6), (3.4, 7.6), (3.4, 9.4), (2, 10.2)], 7, (u, 11, 74.8), PLATE)
-        disc('metal', u, 11, 82.8, 3.9, 1.2, 6, SILVER)
-        for s in (-1, 1): tube('leather', [(u+s*2.6, 9, 83), (u+s*7, 6, 89), (u+s*13, 5, 85), (u+s*15.4, 5, 79)], 1.15, 4, BLACK, 2)
-        with ext(e=.4): disc('smooth', u, 11, 84.6, 1.3, 2, 5, TEAL)
+        lathe('metal', [(11.3, 0), (10.6, 3), (7.6, 6), (3.4, 7.6), (3.4, 9.4), (2, 10.2)], 7, (u, 12, 74.8), PLATE)
+        disc('metal', u, 12, 82.8, 3.9, 1.2, 6, SILVER)
+        for s in (-1, 1): tube('leather', [(u+s*2.6, 10, 83), (u+s*7, 6, 89), (u+s*13, 5, 85), (u+s*15.4, 5, 79)], 1.15, 4, BLACK, 2)
+        with ext(e=.4): disc('smooth', u, 12, 84.6, 1.3, 2, 5, TEAL)
     # the centre: the scanned specimen, the aperture over it
     box('metal', 70, 94, 0, 2.4, 4.6, 80, SHADE, .6); box('metal', 71, 93, 0, 10, 4.6, 18, PLATE, .6); box('metal', 71, 93, 0, 12, 71, 80, PLATE, .6); collar(82, 13, 4.6, 16.4, 10.6); tank(82, 13, 21.8, 66, 9, pod)
     for j in range(3): gauge(77+j*5, 10.4, 21.8, 1.9, .3+j*.22, 5)
@@ -161,11 +161,11 @@ def bank_far():  # the same from across the hall: three lit tanks with their sha
         box('metal', m-14.5, m+14.5, 10, 17, 36.6, 39, SILVER, 0); box('metal', u0+2, u0+31, 10, 12.6, 20, 33.6, SILVER, 0)
         with ext(e=.17): box('smooth', u0+3.6, u0+29.4, 10.8, 12.4, 7.6, 16, LIQUID, 0)
     box('metal', 70, 94, 0, 2.4, 4.6, 80, SHADE, 0); box('metal', 71, 93, 0, 12, 71, 80, PLATE, 0)
-    for u, v, z0, z1, r in ((22, 11, 23.6, 70, 11), (142, 11, 23.6, 70, 11), (82, 13, 21.8, 66, 9)):
-        shell(u, v, z0, z1, r, 5); disc('metal', u, v, z0-2.2, r+1.3, 5.6, 6, SILVER); disc('metal', u, v, z1+2.2, r+1.3, 5.6, 6, SILVER); box('metal', u-r-1.5, u+r+1.5, 0, v, 4.6, z0-5, PLATE, 0)
+    for u, v, z0, z1, r in ((22, 12, 23.6, 70, 10.4), (142, 12, 23.6, 70, 10.4), (82, 13, 21.8, 66, 9)):
+        shell(u, v, z0, z1, r, 5); pill(u, v, z0+1, r*.66, .6, TEAL, .3); disc('metal', u, v, z0-2.2, r+1.3, 5.6, 6, SILVER); disc('metal', u, v, z1+2.2, r+1.3, 5.6, 6, SILVER); box('metal', u-r-1.5, u+r+1.5, 0, v, 4.6, z0-5, PLATE, 0)
         for s in (-1, 1): box('metal', u+s*r*.8-.5, u+s*r*.8+.5, v+r*.6-.5, v+r*.6+.5, z0, z1, SILVER, 0)
     for u in (22, 142):
-        disc('metal', u, 11, 78.5, 9, 7.4, 6, PLATE); box('smooth', u-6.5, u+7.5, 22, 23.4, 8, 10.6, TEAL, 0)
+        lathe('metal', [(11.3, 0), (8, 5.6), (2.6, 9)], 6, (u, 12, 74.8), PLATE); box('smooth', u-6.5, u+7.5, 22, 23.4, 8, 10.6, TEAL, 0)
     sweep('smooth', [(26, 13, 61), (17, 13, 57), (16, 13, 45), (23, 13, 39), (27, 13, 45), (22, 13, 50)], circ(1, 5), None, HORN, rad=[2.6, 2.4, 2.1, 1.8, 1.4, .6])
     lathe('smooth', [(.5, -12), (5, -6), (6.2, -1), (5, 5), (1, 11)], 5, (82, 14, 44), FLESH); box('leather', 81.6, 82.4, 13.6, 14.4, 54, 66, BLACK, 0)
     sweep('smooth', [(147, 12, 68), (138, 12, 59), (147, 13, 50), (138, 13, 43), (143, 13, 37)], circ(1, 5), None, HORN, rad=[1.4, 1.7, 1.5, 1.3, 1.1])
@@ -222,19 +222,19 @@ def dispenser():  # the sterile dispenser, 32 x 16 x 36: a lit niche and its cup
     tube('leather', [(18, 4, 33), (21, 4, 35), (25.2, 6, 34), (25.2, 8.6, 28)], .7, 4, BLACK, 2)
 
 def dispenser_far():
-    box('metal', 0, 32, 0, 15, 0, 2, BLACK, 0); box('metal', 1, 19.4, 0, 12, 2, 32, PALE, 0); box('metal', 19.4, 31, 0, 6, 2, 30, PLATE, 0); box('metal', .6, 19.8, 0, 12.8, 32, 33.6, SILVER, 0)
+    box('metal', 0, 32, 0, 15, 0, 2, BLACK, 0); box('metal', 1, 19.4, 0, 12, 2, 32, PALE, 2.4); box('metal', 19.4, 31, 0, 6, 2, 30, PLATE, 0); box('metal', .6, 19.8, 0, 12.8, 32, 33.6, SILVER, 0)
     box('metal', 2.2, 17.8, 12, 13, 8.4, 25, SILVER, 0); box('metal', 4, 16, 13, 13.5, 10.4, 23, SHADE, 0)
     with ext(e=.3): box('smooth', 4.4, 15.6, 13.5, 14.2, 21.6, 22.8, COLD, 0)
     with ext(e=.12): box('smooth', 4.4, 15.6, 13.5, 13.9, 11, 20.4, LIQUID, 0)
     box('smooth', 8.4, 11.6, 13.9, 15, 10.8, 14.6, PALE, 0); quad('screen', [(4.6, 13, 26.8), (15.4, 13, 26.8), (15.4, 13, 30.2), (4.6, 13, 30.2)], ((1, 0), (2, 0), (2, 1), (1, 1)), TEAL)
     for z in (6, 27): box('metal', 20, 30.4, 6, 11.6, z, z+1.2, SILVER, 0)
-    for j in range(5): box('metal', 21.8, 28.6, 6.4, 11.2, 9.4+j*3.6, 11+j*3.6, PALE, 0)
+    for j in range(3): box('metal', 21.8, 28.6, 6.4, 11.2, 10+j*6, 13+j*6, PALE, 0)
     for j in range(4):
         with ext(e=.3): box('smooth', 20.4+j*2.8, 21.8+j*2.8, 8.7, 10.1, 28.2, 32+(j % 2), (TEAL, LIQUID, TEAL, MARK)[j], 0)
 
 WALL, DEEP, CAP = '#5c6c70', '#38474b', '#8a9a9c'
 def keep(k):  # the archive-fortress's skyline, at a fifth of its size as the hive's towers (furniture.py tower); seen from above
-    with at(np.diag([.33, .33, .2, 1.])): keep_(k)
+    with at(np.diag([.2, .2, .2, 1.])): keep_(k)
 def band(r, z, h=12, col=CAP, seg=7, c=(0, 0)): lathe('stone', [(r*.94, 0), (r, h*.3), (r, h*.7), (r*.94, h)], seg, (*c, z), col)
 def lamps(r, z, n=8, h=16, c=(0, 0), a0=0):  # slit windows round a drum
     for j in range(n):
@@ -242,7 +242,7 @@ def lamps(r, z, n=8, h=16, c=(0, 0), a0=0):  # slit windows round a drum
             a = a0+2*math.pi*j/n
             with at(tr(c[0], c[1], z), rot('z', a)), ext(e=.26): quad('smooth', [(-5, r, 0), (5, r, 0), (5, r, h), (-5, r, h)], col=TEAL)
 def halo(r, z, col=TEAL, seg=12):  # a containment field's ring, on its struts
-    with ext(e=.22): sweep('smooth', [(r*math.cos(2*math.pi*i/seg), r*math.sin(2*math.pi*i/seg), z) for i in range(seg)], circ(3.4, 4), (0, 0, 1), col, closed=True)
+    with ext(e=.22): sweep('smooth', [(r*math.cos(2*math.pi*i/seg), r*math.sin(2*math.pi*i/seg), z) for i in range(seg)], circ(5, 4), (0, 0, 1), col, closed=True)
     for j in range(3):
         a = 2*math.pi*j/3+.4
         sweep('stone', [(0, 0, z-34), (r*math.cos(a), r*math.sin(a), z)], circ(5, 4), None, CAP)
@@ -252,37 +252,39 @@ def silo(u, v, r, h, z0=0, seg=9):
     for f in (.2, .34, .6, .76): lamps(r+1.5, z0+h*f, 6, 18, (u, v), R.random())
 def keep_(k):
     if k == 0:  # containment silos: a great one, two lesser at its flanks
-        box('stone', -54, 54, -46, 46, 0, 240, DEEP, 0); box('stone', -57, 57, -49, 49, 226, 244, CAP, 0)
+        box('stone', -54, 54, -46, 46, 0, 240, DEEP, 0); box('stone', -55, 55, -48, 48, 226, 244, CAP, 0)
         for x in (-30, 0, 30):
-            with ext(e=.24): quad('smooth', [(x-6, 47, 90), (x+6, 47, 90), (x+6, 47, 190), (x-6, 47, 190)], col=TEAL)
-        silo(0, -6, 32, 860, 240, 7); silo(-38, 16, 16, 520, 240, 4); silo(37, 18, 15, 400, 240, 4)
-        with at(tr(0, -6, 0)): halo(52, 940)
-        box('stone', -2.5, 2.5, -8.5, -3.5, 1120, 1188, CAP, 0)
-        with ext(e=.34): box('smooth', -3, 3, -9, -3, 1186, 1194, HOT, 0)
+            with ext(e=.24): quad('smooth', [(x-7, 47, 80), (x+7, 47, 80), (x+7, 47, 190), (x-7, 47, 190)], col=TEAL)
+        silo(0, -4, 44, 860, 240, 7); silo(-34, 24, 19, 540, 240, 4); silo(34, 24, 19, 420, 240, 4)
+        with at(tr(0, -4, 0)): halo(70, 930)
+        box('stone', -5, 5, -9, 1, 1120, 1188, CAP, 0)
+        with ext(e=.34): box('smooth', -6, 6, -10, 2, 1184, 1196, HOT, 0)
     elif k == 1:  # a ribbed spire tapering on a curve, field rings held about it
-        lathe('stone', [(52, 0), (44, 150), (35, 380), (27, 600), (19, 800), (11, 960), (4, 1100), (.6, 1190)], 6, (0, 0, 0), WALL)
+        lathe('stone', [(52, 0), (47, 160), (41, 400), (35, 620), (27, 820), (17, 980), (8, 1100), (.8, 1190)], 6, (0, 0, 0), WALL)
         for j in range(5):
             a = 2*math.pi*j/5
-            sweep('stone', [(q*math.cos(a), q*math.sin(a), z) for q, z in ((62, 0), (47, 200), (35, 440), (26, 660), (14, 900))], [(-4, -4), (4, -4), (4, 4), (-4, 4)], None, DEEP, rad=[1.3, 1.1, .95, .8, .35])
-        for z, r in ((300, 40), (560, 30), (790, 21)): band(r, z, 18, CAP, 6)
-        halo(58, 700); halo(40, 900)
-        for z, r in ((90, 48), (240, 41), (420, 34), (640, 26)): lamps(r, z, 7, 22, a0=R.random())
-        with ext(e=.36): lathe('smooth', [(1, 0), (7, 14), (1, 28)], 6, (0, 0, 1176), HOT)
-    else:  # the listening array: a mast, its dishes turned to the void, forks at its head
-        box('stone', -34, 34, -30, 30, 0, 320, DEEP, 0); box('stone', -37, 37, -33, 33, 306, 324, CAP, 0)
-        lathe('stone', [(13, 0), (7, 640)], 6, (0, 0, 320), WALL)
-        for z, a, r in ((580, .5, 46), (770, -1.9, 36), (900, 2.4, 27)):
-            with at(tr(0, 0, z), rot('z', a), tr(0, 16, 0), rot('x', -1.15)):
-                lathe('metal', [(5, -6), (r*.7, 3), (r, 14), (r*.93, 14), (r*.62, 7), (4, 2)], 5, (0, 0, 0), SILVER)
-                sweep('metal', [(0, 0, 0), (0, 0, 28)], circ(2.4, 4), None, DEEP)
-            with at(tr(0, 0, z), rot('z', a)): box('stone', -4, 4, 0, 16, -4, 4, DEEP, 0)
-        box('metal', -34, 34, -3, 3, 956, 968, SILVER, 0)
-        for u, h in ((-30, 1130), (0, 1190), (30, 1090)):
-            box('metal', u-2.5, u+2.5, -2.5, 2.5, 962, h, SILVER, 0)
-            with ext(e=.3): box('smooth', u-3.5, u+3.5, -3.5, 3.5, h-2, h+5, TEAL, 0)
-        for z in (140, 220):
+            sweep('stone', [(q*math.cos(a), q*math.sin(a), z) for q, z in ((52, 0), (48, 200), (42, 440), (35, 660), (21, 920))], [(-5, -5), (5, -5), (5, 5), (-5, 5)], None, DEEP, rad=[1.1, 1, .95, .85, .5])
+        for z, r in ((300, 50), (560, 43), (800, 34)): band(r, z, 22, CAP, 6)
+        halo(74, 700); halo(56, 900)
+        for z, r in ((90, 50), (240, 45), (420, 41), (640, 35)): lamps(r, z, 7, 26, a0=R.random())
+        with ext(e=.36): lathe('smooth', [(1, 0), (11, 18), (1, 36)], 6, (0, 0, 1170), HOT)
+    else:  # the listening array: a mast, two great dishes, forks at its head
+        box('stone', -40, 40, -34, 34, 0, 340, DEEP, 0); box('stone', -44, 44, -38, 38, 322, 344, CAP, 0)
+        lathe('stone', [(22, 0), (13, 640)], 5, (0, 0, 340), WALL)
+        for z, a, r in ((600, .65, 74), (840, -.7, 56)):
+            with at(tr(0, 0, z), rot('z', a)):
+                box('stone', -7, 7, 0, 34, -7, 7, DEEP, 0)
+                with at(tr(0, 34, 0), rot('x', 1.15)):
+                    lathe('stone', [(8, -10), (r, 18), (r*.9, 19), (6, 3)], 6, (0, 0, 0), '#b4c4c6')
+                    sweep('stone', [(0, 0, 0), (0, 0, 40)], circ(3.6, 4), None, DEEP)
+                    with ext(e=.3): box('smooth', -5, 5, -5, 5, 38, 48, TEAL, 0)
+        box('metal', -36, 36, -5, 5, 966, 984, SILVER, 0)
+        for u, h in ((-30, 1130), (0, 1188), (30, 1090)):
+            box('metal', u-4, u+4, -4, 4, 978, h, SILVER, 0)
+            with ext(e=.3): box('smooth', u-6, u+6, -6, 6, h-2, h+9, TEAL, 0)
+        for z in (140, 230):
             for x in (-18, 0, 18):
-                with ext(e=.24): quad('smooth', [(x-5, 31, z), (x+5, 31, z), (x+5, 31, z+40), (x-5, 31, z+40)], col=TEAL)
+                with ext(e=.24): quad('smooth', [(x-6, 35, z), (x+6, 35, z), (x+6, 35, z+46), (x-6, 35, z+46)], col=TEAL)
 
 MODELS = {  # build.py's
     'COGITATOR xenos': (bank, (5800, 1800), (0, 164, 0, 24, 0, 98)), 'roomcog xenos': (scanner, (1000, 250), (0, 32, 0, 10, 0, 24)), 'RECAFF xenos': (dispenser, (1000, 250), (0, 32, 0, 16, 0, 36)),
