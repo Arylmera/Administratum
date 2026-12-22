@@ -26,7 +26,7 @@ def helmet():
     with ext(part=(1, 0, 0, 0)):
         S('smooth', f, (-5.5, -5.6, 32.8), (5.5, 5.2, 43), .18, W_, ratio=.1)
         S('smooth', strip(f, lambda u, v, z: np.abs(z - 39.9) - .45, .2, .4), (-5.6, -5.7, 38), (5.6, 5.4, 42), .16, ORANGE, ratio=.06)
-        sweep('metal', [(3.55*math.cos(a), surf(f, 3.5*math.cos(a)*1.02, Z - 1.3 + 3.3*math.sin(a)*1.02) + .05, Z - 1.3 + 3.3*math.sin(a)) for a in np.linspace(0, 6.283, 33)[:-1]], circ(.34, 8), (0, 1, 0), STEEL, closed=True)
+        sweep('metal', [(3.55*math.cos(a), -.2 + 4.85*math.sqrt(max(.05, 1 - (3.55*math.cos(a)/4.9)**2 - ((-1.3 + 3.3*math.sin(a))/4.8)**2)), Z - 1.3 + 3.3*math.sin(a)) for a in np.linspace(0, 6.283, 33)[:-1]], circ(.34, 8), (0, 1, 0), STEEL, closed=True)
         for s in (-1, 1):
             cyl('metal', (s*4.75, -.6, 36.2), 1.5, .8, 18, .3, STEEL, 'u'); cyl('smooth', (s*5.2, -.6, 36.2), .8, .5, 14, .15, DARK, 'u')
         box('smooth', -1.6, 1.6, 1.4, 3.6, 41.5, 43, GREY, .5, seg=2)                    # the headlamp

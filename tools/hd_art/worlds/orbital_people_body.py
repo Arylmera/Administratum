@@ -13,7 +13,7 @@ def C(u, v, z, a, b, r0, r1=None): return cap((u, v, z), a, b, r0, r1)
 def E(u, v, z, c, r): return ell((u, v, z), c, r)
 def bump(t, w): return np.exp(-(t/w)**2)
 def surf(f, u, z, back=False):  # the v where f's front (or back) stands at (u, z)
-    v = np.linspace(-20, 20, 801) if back else np.linspace(20, -20, 801); d = f(np.full_like(v, u), v, np.full_like(v, z)); return float(v[np.argmax(d < 0)])
+    v = np.linspace(-20, 20, 801) if back else np.linspace(20, -20, 801); d = f(np.full_like(v, u), v, np.full_like(v, z)); assert (d < 0).any(), ('nothing there', u, z); return float(v[np.argmax(d < 0)])
 def strip(f, region, g=.22, t=.7): return lambda u, v, z: smax(smax(f(u, v, z)-g, g-t-f(u, v, z), .06), region(u, v, z), .1)
 def shade(marks):  # a painted shade over white cloth: marks (u, v, z) -> how dark, 0..1
     def c(P): return np.ones((len(P), 3)) * (1 - np.clip(marks(P[:, 0], -P[:, 1], P[:, 2]), 0, .8))[:, None]
