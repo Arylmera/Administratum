@@ -32,6 +32,7 @@ import { initViewport, stage, scale, size, pan, lag, viewW, viewH, drag, dragged
 import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncTags, syncHover, syncEdges, sealTags, sealText, stuckTags, stuckText, sheetTags, sheetText, sleepTags, sleepText, dozeTags, dozeText, watchTags, watchText, plaques3d, syncLampKeys, litLamps, lampHit, openLamp, syncMailSeal } from './overlay.js';
 import { rooms } from './rooms.js';
 import { makeHall3D } from './hall3d.js';
+import { hasHD, loadHD } from './hd/view.js';
 import { initStripWin, switchStrip, stripHit, setThrough, growStrip, toggleStrip, showMenu, applyColumn, colScale, colHeight } from './stripwin.js';
 
 // The saved theme first: everything below draws in its colours and words (Settings changes it, adm.theme).
@@ -39,23 +40,44 @@ await switchTheme(store.get('adm.theme', 'tier2')); // its art loads first (spri
 // The saved view (adm.view): flat or 39°, switched live (caches dropped like a theme change). The strip and the column
 // wait for the backend's yes (strip_supported); the hall view draws meanwhile.
 const saved = store.get('adm.view', 'flat');
-setView(hallView(stripKind(saved) ? store.get('adm.hallView', 'flat') : saved));
+const first = hallView(stripKind(saved) ? store.get('adm.hallView', 'flat') : saved);
+setView(REMOTE && first === 'hd' ? '3d' : first); // the HD view is the app's own window's
 document.documentElement.classList.toggle('iso', viewMode.mode === '39'); // the 39° view: no frame round the stage (index.html)
 // The 3D view (hall3d.js): its own canvas under the header, the stage hidden; made on first use. No WebGL2, or its
 // shaders fail: hall3d is false for good and the view falls back to 2.5D (saved as adm.view), once, outside the frame.
 const canvas3d = document.getElementById('scene3d');
 let hall3d;
-const drag3d = () => !!hall3d?.dragging?.();
+// The HD view (hd/hall.js), over the 3D view: the same hall in fine models, on its own canvas. Loaded on first use; the
+// 3D view draws meanwhile, and in a world without HD art. It fails (a missing file, a shader refused): the 3D view for
+// good, saved, once. Its graphics context lost a second time: 2.5D.
+const canvasHD = document.getElementById('scenehd');
+let hd, hdFails = false; // hd: undefined not asked, null loading or failed
+const hdOn = () => viewMode.hd && !!hd && hasHD(T.id);
+const cur3 = () => (hdOn() ? hd : hall3d), cur3canvas = () => (hdOn() ? canvasHD : canvas3d);
+const setOff = (mode, why) => { if (why) console.warn('hd view', why); hd = null; hdFails = true; if (viewMode.hd) queueMicrotask(() => { store.set('adm.view', mode); setView(mode); }); };
+function makeHD() {
+  if (hd !== undefined || !viewMode.hd || !hasHD(T.id)) return;
+  hd = null;
+  loadHD(canvasHD, { quality: perf.hdQuality, onLost: () => setOff('39', 'its graphics context was lost twice') }).then(v => { if (hdFails) return; if (v) { hd = v; showHD(); } else setOff('3d', 'not loaded'); });
+}
+let hdShown = false;
+function showHD() { // the canvas of the view that draws, the camera carried from one to the other
+  const on = hdOn();
+  if (on !== hdShown) { hdShown = on; (on ? hd : hall3d || null)?.camera?.follow((on ? hall3d : hd)?.camera?.cam ?? {}); }
+  canvasHD.hidden = !on; canvas3d.hidden = on || !viewMode.three;
+}
+const drag3d = () => !!cur3()?.dragging?.();
 const three = () => viewMode.three && !!hall3d;
 function make3d() {
   if (hall3d === undefined) try { hall3d = makeHall3D(canvas3d) ?? false; } catch (e) { console.warn('hall3d', e); hall3d = false; }
   return hall3d;
 }
 function show3d() {
+  if (viewMode.hd && hdFails) { queueMicrotask(() => { store.set('adm.view', '3d'); setView('3d'); }); return; } // it failed once this run
   if (viewMode.three && !make3d()) { queueMicrotask(() => { store.set('adm.view', '39'); setView('39'); }); return; } // after the listeners of this switch
   const on = viewMode.three;
   document.documentElement.classList.toggle('three', on);
-  canvas3d.hidden = !on;
+  makeHD(); showHD();
   if (on) document.documentElement.style.setProperty('--head3d', `${document.querySelector('header')?.getBoundingClientRect().bottom ?? 44}px`);
 }
 show3d();
@@ -96,11 +118,11 @@ let settleNext = false; // entering the column: the cast snaps to its places on 
 // screen), projected in the 39° view (view.js). Overlays and hit tests place themselves through it.
 // 3D: the camera's projection (hall3d.js) in the overlay's units (logical px x scale = CSS px), off screen behind it.
 const at = (x, y, up = 0) => {
-  if (viewMode.three && hall3d) { const p = hall3d.project(x, y, up); return p ? [p[0] / scale, p[1] / scale] : [-9999, -9999]; }
+  if (viewMode.three && hall3d) { const p = cur3().project(x, y, up); return p ? [p[0] / scale, p[1] / scale] : [-9999, -9999]; }
   return iso() ? toScreen(x, y, up) : [x, y - up];
 };
 // 3D: a point of the north wall (flat x, y over the wall foot) as drawn, logical px; null while it is not (hall3d.js projectWall)
-const wallAt = (x, y) => { const p = viewMode.three && hall3d?.project ? hall3d.projectWall(x, y) : null; return p ? [p[0] / scale, p[1] / scale] : null; };
+const wallAt = (x, y) => { const p = viewMode.three && hall3d?.project ? cur3().projectWall(x, y) : null; return p ? [p[0] / scale, p[1] / scale] : null; };
 // Where a character's feet are drawn on the floor: its position, a seated 39° scribe's shifted north (scene39.js).
 const feet = a => (iso() && !viewMode.three ? feetOf(a, spriteOf(a)) : [a.x, a.y]);
 function sizeCanvas() {
@@ -291,7 +313,8 @@ const draw = guarded(now => {
   settleLag(ms);
   margins(); // with the pan: the world moves every display frame (viewport.js setPan), the scene below at its own rate
   // 3D, the camera moving (hall3d.js moving): every display frame, a turn at 12 or 30 fps judders
-  const step = three() && hall3d.moving() ? 0 : 1 / (busy(now) ? FPS : perf.idleFps);
+  // HD: at most the rate chosen for it, the camera moving too
+  const fps = three() && hdOn() ? (hd.moving() || busy(now) ? perf.hdFps : perf.idleFps) : busy(now) ? FPS : perf.idleFps, step = three() && !hdOn() && hall3d.moving() ? 0 : 1 / fps;
   // Keep the remainder (a 60 Hz pair of 16.6 ms vsyncs counts as one 1/30 step, not three), backlog capped at a step.
   if (acc < step - 0.004) return;
   acc = Math.min(acc - step, step);
@@ -304,7 +327,9 @@ const draw = guarded(now => {
     const view = glide(layout, now);
     view.hall = hall; view.level = level; view.plaques3d = plaques3d;
     view.live = { k, flow: mood.flow, t: now / 1000 }; // the room's air (ambience.js, backwall.js, lighting.js beams)
-    hall3d.draw(view, cast.actors, now);
+    if (viewMode.hd && hasHD(T.id) !== hdShown) { makeHD(); showHD(); } // the world changed
+    if (hdOn()) { hd.quality(perf.hdQuality); try { hd.draw(view, cast.actors, now); } catch (e) { setOff('3d', e); showHD(); } }
+    if (!hdOn()) hall3d.draw(view, cast.actors, now);
     renderPlaques(view.blocks);
     syncLabels();
     syncTags(sealTags, 'sealed', sealText, 0, -18);
@@ -316,7 +341,7 @@ const draw = guarded(now => {
     syncMailSeal(); // the mailbox's seal: the count waiting on you, over its box
     syncHover();
     const cur = drag3d() ? 'grabbing' : mouse && (actorAt(mouse) || (!REMOTE && mailAt(mouse))) ? 'pointer' : 'grab';
-    if (canvas3d.style.cursor !== cur) canvas3d.style.cursor = cur;
+    const shown = cur3canvas(); if (shown.style.cursor !== cur) shown.style.cursor = cur;
     return;
   }
   const S = scene();
@@ -449,7 +474,7 @@ let mouse = null; // the last pointer position (pointermove, strip-cursor): over
 // view tests the drawn frame's pixels at its projected place (scene39.js).
 function actorAt(e) {
   const r = canvas.getBoundingClientRect(), px = (e.clientX - r.left) / scale, py = (e.clientY - r.top) / scale;
-  if (viewMode.three && hall3d) { const q = canvas3d.getBoundingClientRect(); return hall3d.actorAt(e.clientX - q.left, e.clientY - q.top); }
+  if (viewMode.three && hall3d) { const q = cur3canvas().getBoundingClientRect(); return cur3().actorAt(e.clientX - q.left, e.clientY - q.top); }
   if (iso()) return actorAt39(px, py, cast.actors.values(), coarse.matches ? 4 : 1);
   let best = null;
   for (const a of cast.actors.values()) {
@@ -484,7 +509,7 @@ function actorRects() {
 // The mailbox's or its shelf's panel tab under a pointer (mailbox.js mailboxHit: the board, the archive), through `at`
 // as the lamps; nothing while the feature is off.
 function mailAt(e) {
-  if (viewMode.three) { const q = canvas3d.getBoundingClientRect(); return hall3d ? hall3d.mailAt(e.clientX - q.left, e.clientY - q.top) : null; } // 3D: on its box (hall3d.js mailAt)
+  if (viewMode.three) { const q = cur3canvas().getBoundingClientRect(); return hall3d ? cur3().mailAt(e.clientX - q.left, e.clientY - q.top) : null; } // 3D: on its box (hall3d.js mailAt)
   const r = canvas.getBoundingClientRect();
   return mailboxHit(mailboxDrawn(hall), (e.clientX - r.left) / scale, (e.clientY - r.top) / scale, at, lampPad(), iso(), mailboxArt39);
 }
@@ -496,15 +521,14 @@ canvas.onclick = e => {
 // Any click outside the card (header, backdrop) closes it; canvas and petition labels handle their own. The event's
 // path, not its target's ancestors: a kin link or "+N more" is removed by its own click (the card re-renders).
 // The 3D view's canvas: a click (not the end of a turn or a pan) picks an actor on its drawn column (hall3d.js).
-canvas3d.onclick = e => {
-  if (!hall3d || hall3d.dragged()) return;
-  const r = canvas3d.getBoundingClientRect(), a = hall3d.actorAt(e.clientX - r.left, e.clientY - r.top), m = !a && !REMOTE && mailAt(e);
+canvas3d.onclick = canvasHD.onclick = e => {
+  if (!hall3d || cur3().dragged()) return;
+  const r = cur3canvas().getBoundingClientRect(), a = cur3().actorAt(e.clientX - r.left, e.clientY - r.top), m = !a && !REMOTE && mailAt(e);
   if (a) pick(a.id); else if (m) { closeCard(); openMailbox(m); } else closeCard(); // the mailbox opens its panel, as in 2.5D
 };
-addEventListener('click', e => { const path = e.composedPath(); if (!path.includes(canvas) && !path.includes(canvas3d) && !path.some(n => n.matches?.('#card, .lbl, .edge'))) closeCard(); });
+addEventListener('click', e => { const path = e.composedPath(); if (!path.includes(canvas) && !path.includes(canvas3d) && !path.includes(canvasHD) && !path.some(n => n.matches?.('#card, .lbl, .edge'))) closeCard(); });
 canvas.onpointerleave = () => { mouse = null; };
-canvas3d.addEventListener('pointermove', e => { mouse = e; });
-canvas3d.addEventListener('pointerleave', () => { mouse = null; });
+for (const c of [canvas3d, canvasHD]) { c.addEventListener('pointermove', e => { mouse = e; }); c.addEventListener('pointerleave', () => { mouse = null; }); }
 addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
 
 let audio = null;

@@ -1131,5 +1131,5 @@ export function makeHall3D(canvas) {
     gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
   }
   const { actorAt, mailAt, project, projectWall, dragged, dragging, moving } = C3;
-  return { draw, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl };
+  return { draw, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3 };
 }
