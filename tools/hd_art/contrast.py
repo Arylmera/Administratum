@@ -5,6 +5,36 @@ from furniture import BRASS, GOLD, IRON, STEEL, BONE, RED, DARK, INK, GREEN, PAP
 BLACK, PITCH, ASH, CHAR, LOG = '#4a4a52', '#2e2e34', '#5a5658', '#2a1d18', '#5c3a24'
 FIRE, COAL = '#ff8a2a', '#e8451a'
 
+def bare(wall=True):  # drops the faces nothing can ever show: buried in another solid, flat on the floor or the wall
+    b = CUR[0]; V = np.concatenate(b.v); U = np.concatenate(b.uv); ends = np.cumsum([len(v) for v in b.v]); own = [int(np.searchsorted(ends, f[0], 'right')) for f in b.f]
+    faces = {}
+    for f, i in zip(b.f, own): faces.setdefault(i, []).append(f)
+    solid = []
+    for i, F in faces.items():
+        E = {}
+        for f in F:
+            for x, y in zip(f, f[1:]+f[:1]): k = tuple(sorted((tuple(np.round(V[x], 3)), tuple(np.round(V[y], 3))))); E[k] = E.get(k, 0)+1
+        if all(n == 2 for n in E.values()):  # closed: it has an inside
+            P = V[sorted({x for f in F for x in f})]; at_ = {x: j for j, x in enumerate(sorted({x for f in F for x in f}))}
+            solid.append((i, P.min(0), P.max(0), BVHTree.FromPolygons([tuple(q) for q in P], [[at_[x] for x in f] for f in F])))
+    ray = Vector((.5377, .6131, .5782)).normalized()
+    def inside(tree, p):
+        q = Vector(p); n = 0
+        while True:
+            hit = tree.ray_cast(q, ray)[0]
+            if hit is None: return n % 2 == 1
+            n += 1; q = hit+ray*1e-4
+    F, M, UV, k = [], [], [], 0
+    for f, m, i in zip(b.f, b.m, own):
+        u = U[k:k+len(f)]; k += len(f); P = V[list(f)]; c = P.mean(0)
+        N = sum(np.cross(P[j], P[(j+1) % len(P)]) for j in range(len(P))); N = N/(np.linalg.norm(N)+1e-12)
+        if (N[2] < -.99 and P[:, 2].max() < .05) or (wall and N[1] > .99 and P[:, 1].min() > -.05): continue
+        S = [c+(q-c)*.98+N*.03 for q in P]; S += [(S[j]+S[(j+1) % len(S)])/2 for j in range(len(S))]+[c+N*.03]
+        if any(j != i and (np.min(S, 0) > lo).all() and (np.max(S, 0) < hi).all() and all(inside(t, q) for q in S) for j, lo, hi, t in solid): continue
+        e = np.sort(np.ptp(b.v[i], axis=0))
+        if LAYERS[m] == 'smooth' or (LAYERS[m] == 'metal' and (e[1] < 3.5 or e[2] < 8)): u = np.full_like(u, .02)  # too small for a grain: one spot of it, its corners welded
+        F.append(f); M.append(m); UV.append(u)
+    print('bare', len(b.f), '->', len(F), flush=True); b.f, b.m, b.uv = F, M, [np.concatenate(UV)]
 def flames(u, v, z, k=1, e=.55):  # a tongue of the pyre, steady: a machine's glow, not a flickering one
     with ext(e=e): lathe('smooth', [(.45*k, 0), (.9*k, 1.3*k), (.45*k, 3*k), (.05*k, 5.2*k)], 4, (u, v, z), FIRE, jit=.25)
 def taper(u, v, z, h, r=.65, lit=True):  # a thin candle
@@ -103,9 +133,11 @@ def engine():  # 164 x 24 x 98: a high tribunal between two confessionals, the b
     for u in (58.4, 105.6):  # its colonnettes
         lathe('metal', [(2.2, 0), (1.2, 3), (1.2, 37), (2.4, 41)], 5, (u, 12.6, 33), BRASS)
     box('metal', 55, 109, 10, 17, 29.6, 32.4, PITCH, .5); box('metal', 55.6, 108.4, 16.6, 17.4, 30.2, 31.6, BRASS, 0)  # the judge's ledge
-    with at(tr(82, 13.8, 32.8), rot('x', -.16)):
-        for i in range(17):
-            for j in range(2): box('smooth', -22+i*44/17+.5, -22+(i+1)*44/17-.5, -2.3+j*2.7, -.3+j*2.7, 0, .5, BONE if (i*3+j) % 7 else RED, 0)
+    with at(tr(82, 13.8, 32.82), rot('x', -.16)):
+        for i in range(17):  # each key its top and its front: all of it that shows
+            for j in range(2):
+                a, b, c, d, col = -22+i*44/17+.5, -22+(i+1)*44/17-.5, -2.3+j*2.7, -.3+j*2.7, BONE if (i*3+j) % 7 else RED
+                quad('smooth', [(a, d, .5), (b, d, .5), (b, c, .5), (a, c, .5)], col=col); quad('smooth', [(a, d, 0), (b, d, 0), (b, d, .5), (a, d, .5)], col=col)
     for u in (57.4, 106.6): taper(u, 15.4, 32.4, 4.4, .9)
     with ext(e=.3): box('smooth', 58, 106, 10.9, 11.5, 6, 20, '#8a2408', 0)  # the pyre: its furnace, its wood, its fire
     with ext(e=.55): box('smooth', 60, 104, 11.4, 12.4, 5.6, 8.2, COAL, .3)
@@ -120,7 +152,9 @@ def engine():  # 164 x 24 x 98: a high tribunal between two confessionals, the b
         stud(0, .4, 0, 3.4, 1.4, GOLD, 8, 'metal'); stud(0, 1.3, 0, 2.4, .8, RED, 8)
     scales()
     crest(82, 16, 89)
+    bare()
 
+def flat(u0, u1, z0, z1, v, mat, col): quad(mat, [(u0, v, z0), (u1, v, z0), (u1, v, z1), (u0, v, z1)], col=col)  # far off, a front is all
 def engine_far():  # the same from across the hall: its masses, panes, balance and fire
     box('stone', 0, 164, 0, 22, 0, 2.4, '#8a8480', 0); box('metal', 1, 163, 0, 21, 2.4, 4, BLACK, 0)
     for u0, u1, m, s in ((3, 48, 22, 0), (116, 161, 142, 1)):
@@ -133,8 +167,8 @@ def engine_far():  # the same from across the hall: its masses, panes, balance a
         for u, z, w, h in WRITS:
             if u0 < u < u1: box('parch', u-w/2, u+w/2, 12, 13, z-h, z, PAPER, 0); box('smooth', u-.7, u+1.3, 13, 13.6, z-h, z-h+2, RED, 0)
         for j, h in enumerate((6, 9, 12, 9, 6)):
-            u = m-16+j*8; box('metal', u-.7, u+.7, 7.3, 8.7, 66, 66+h*.55, BLACK, 0); box('smooth', u-.6, u+.6, 7.4, 8.6, 66+h*.55, 68+h*.55, WAX, 0)
-            with ext(e=1): box('smooth', u-.45, u+.45, 7.55, 8.45, 68+h*.55, 70+h*.55, '#ffc06a', 0)
+            u = m-16+j*8; flat(u-.7, u+.7, 66, 66+h*.55, 8.7, 'metal', BLACK); flat(u-.6, u+.6, 66+h*.55, 68+h*.55, 8.7, 'smooth', WAX)
+            with ext(e=1): flat(u-.45, u+.45, 68+h*.55, 70+h*.55, 8.7, 'smooth', '#ffc06a')
     for u in (51, 113):
         box('metal', u-4, u+4, 0, 14, 4, 74, PITCH, 0); box('metal', u-2.8, u+2.8, 13.6, 14.6, 41, 68, STEEL, 0); box('smooth', u-1.6, u+1.6, 14.4, 15, 66.6, 70, RED, 0)
         lathe('metal', [(2, 0), (.1, 14)], 4, (u, 7, 74), BLACK)
@@ -159,73 +193,104 @@ def engine_far():  # the same from across the hall: its masses, panes, balance a
             a, b = sorted((s*.5, s*9.6)); box('parch', a, b, -3.6, 3.6, .4, 1.5, PAPER, 0)
     with ext(e=.55):
         for du, k in ((-3, 3.4), (0, 6), (3, 3.8)): prism('smooth', [(82+du-1.6, 91.6), (82+du+1.6, 91.6), (82+du, 91.6+k)], 11, 12.4, 0, FIRE)
+    bare()
 
-def confessor():  # a room's confession-recorder, 32 x 10 x 24: its grille, its pane, its horn, the wax drum on top
-    box('metal', 0, 32, 0, 9.4, 0, 1.6, PITCH, 0)
-    box('metal', .8, 31.2, .4, 7.4, 1.6, 19.6, BLACK, .6); box('metal', .4, 31.6, .2, 8, 19.2, 20.6, BRASS, 0)
-    ring('metal', [(4, 9.2), (22, 9.2), (22, 18.8), (4, 18.8), (4, 9.2)], [(5.4, 10.4), (20.6, 10.4), (20.6, 17.6), (5.4, 17.6), (5.4, 10.4)], 7, 8.8, BRASS)
+def disc(u, v, z, r, d, col, seg=20, mat='smooth', ax='v'):  # a round, its edge eased
+    lathe(mat, [(r*.86, -d/2), (r, 0), (r*.86, d/2)], seg, (u, v, z), col, ax, jit=0)
+def candle_(u, v, z, h, r=.8):  # a real one on its bracket: its dish, its runs of wax, its wick and flame
+    lathe('metal', [(.4, -1.3), (r*1.7, -.35), (r*1.8, .15), (r*1.2, .1)], 6, (u, v, z), GOLD)
+    link((u, 7.2, z-1.1), (u, v, z-1.1), .35, BLACK)
+    lathe('smooth', [(r*1.2, .1), (r, .6), (r*.94, h*.6), (r*1.02, h-.25), (r*.6, h), (r*.25, h-.3)], 9, (u, v, z), WAX, jit=0)
+    for a, q in ((1.3, .55),) if r > .8 else (): lathe('smooth', [(.14, 0), (.3, .3), (.2, h*q)], 5, (u+r*.95*math.cos(a), v+r*.95*math.sin(a), z+h*(1-q)-.3), WAX, jit=0)
+    link((u, v, z+h-.35), (u, v, z+h+.35), .12, INK)
+    with ext(e=1): lathe('smooth', [(.2, 0), (.55, .6), (.38, 1.3), (.04, 2.5)], 6, (u, v, z+h+.2), '#ffc06a', jit=0)
+def confessor():  # a room's confession-recorder, 32 x 10 x 24: its pane, its grille, its horn, the wax drum on top
+    box('metal', 0, 32, 0, 9.4, 0, 1.6, PITCH, .3)
+    box('metal', .8, 31.2, .4, 7.4, 1.6, 19.6, BLACK, .6)
+    box('metal', .4, 31.6, .2, 8.2, 19.2, 20.1, BLACK, .2); box('metal', .7, 31.3, .5, 7.9, 20.1, 20.8, BRASS, .3)
+    ring('metal', [(3.4, 8.9), (22.6, 8.9), (22.6, 19.1), (3.4, 19.1), (3.4, 8.9)], [(4.5, 9.6), (21.5, 9.6), (21.5, 18.4), (4.5, 18.4), (4.5, 9.6)], 7, 9, BLACK)  # the pane's frame: iron,
+    ring('metal', [(4.5, 9.6), (21.5, 9.6), (21.5, 18.4), (4.5, 18.4), (4.5, 9.6)], [(5.4, 10.4), (20.6, 10.4), (20.6, 17.6), (5.4, 17.6), (5.4, 10.4)], 7.2, 8.4, BRASS)  # a brass bead sunk in it
     pane(5.4, 20.6, 10.4, 17.6, 7.8, 3)
-    box('smooth', 4.6, 21.4, 7, 7.7, 2.8, 8, INK, 0)
-    ring('metal', [(3.6, 2.2), (22.4, 2.2), (22.4, 8.9), (3.6, 8.9), (3.6, 2.2)], [(4.8, 3.2), (21.2, 3.2), (21.2, 7.8), (4.8, 7.8), (4.8, 3.2)], 7.2, 8.2, BRASS)
-    for j in range(6): box('metal', 5.6+j*2.8, 6.5+j*2.8, 7.6, 9, 2.9, 8.1, BRASS, 0)
-    box('metal', 4.2, 21.8, 7.4, 8.6, 5.1, 5.9, BRASS, 0)
-    lathe('metal', [(.9, 0), (1, 1), (1.8, 2.4), (3.9, 3.6), (4.2, 3.9), (3.5, 3.9), (.3, 1.8)], 7, (26.6, 6.6, 13.8), GOLD, 'v')  # the horn
-    tube('leather', [(26.6, 7.6, 13.8), (26.6, 8.6, 8), (23.4, 8.4, 4)], .55, 4, DARK, n=2)
-    for u, c in ((24.6, RED), (28.4, GOLD)): stud(u, 7.8, 4.4, .9, 1, c)
-    cyl('smooth', (10, 4, 21.8), 1.7, 9, 8, 0, '#8a6a40', 'u')  # the wax drum, its cheeks, its crank
-    for u in (5, 15): box('metal', u-.6, u+.6, 2.8, 5.2, 20.4, 23.2, BRASS, 0)
-    link((15.4, 4, 21.8), (17.6, 4, 21.8), .35); link((17.6, 4, 21.8), (17.6, 6, 23), .35)
-    for u, h in ((22.6, 2.2), (29, 2.8)): taper(u, 3, 20.4, h-1.6, .7)
-    cyl('smooth', (2.4, 8, 14), .9, .6, 6, 0, RED, 'v')
-    for s in (-.45, .45): box('parch', 2.4+s-.4, 2.4+s+.4, 7.5, 7.8, 8.6, 14, PAPER, 0)
-
+    for u in (3.9, 22.1):
+        for z in (9.3, 18.7): lathe('metal', [(.42, 0), (.25, .35)], 5, (u, 9, z), GOLD, 'v')
+    box('smooth', 4.6, 21.4, 7, 7.55, 2.6, 8.2, INK, 0)
+    ring('metal', [(3.6, 2), (22.4, 2), (22.4, 8.6), (3.6, 8.6), (3.6, 2)], [(4.9, 3), (21.1, 3), (21.1, 7.6), (4.9, 7.6), (4.9, 3)], 7.2, 9, BLACK)
+    for j in range(8): tube('metal', [(5.9+j*2.02, 8.5, 2.8), (5.9+j*2.02, 8.5, 7.8)], .3, 5, BRASS, smooth=False)
+    for z in (4.5, 6.2): tube('metal', [(4.7, 8, z), (21.3, 8, z)], .24, 6, BRASS, smooth=False)
+    lathe('metal', [(.9, 0), (1.6, 2.2), (2.7, 3.3), (4.1, 3.85), (4.45, 4.2), (4.15, 4.4), (3.4, 4.05), (1.6, 2.4), (.5, 1.2)], 17, (26.8, 6, 13.8), GOLD, 'v', jit=0)  # the horn: a flared lip, a hollow throat
+    disc(26.8, 7.45, 13.8, 1.05, .5, INK, 8); disc(26.8, 7, 13.8, 1.7, 1.2, BRASS, 10, 'metal')
+    tube('leather', [(26.8, 7.3, 13), (27, 8.4, 9), (24.6, 8.2, 4.4), (23, 7.2, 3.8)], .5, 5, DARK, n=2)
+    disc(2.3, 8, 14.4, 1.35, .9, RED, 20); stud(2.3, 8.55, 14.4, .7, .4, '#5a140e', 8)  # the seal, stamped
+    for s in (-.45, .45): box('parch', 2.3+s-.4, 2.3+s+.4, 7.5, 7.8, 9.2, 13.6, PAPER, 0)
+    lathe('smooth', [(1.3, 0), (1.75, .35), (1.75, 4.2), (1.5, 4.5), (1.75, 4.8), (1.75, 8.65), (1.3, 9)], 10, (5.5, 4, 22.2), '#8a6a40', 'u', jit=0)  # the wax drum
+    for u in (5, 15):
+        disc(u, 4, 22.2, 1.8, .9, BRASS, 8, 'metal', 'u'); box('metal', u-.5, u+.5, 3, 5, 20.7, 22, BLACK, 0)
+    stud(15.7, 4, 22.2, .5, .7, GOLD, 5, 'metal', 'u')
+    tube('metal', [(15.9, 4, 22.2), (17.4, 4, 22.2), (17.4, 5.8, 23)], .28, 6, STEEL, smooth=False); stud(17.4, 6.2, 23.1, .5, 1, DARK, 5)
+    for u in (23.6, 28.6):  # finials on the cornice
+        lathe('metal', [(.8, 0), (.45, .5), (.85, 1.3), (.08, 3)], 6, (u, 4, 20.8), GOLD)
+    for u in (2.2, 29.6): candle_(u, 8.6, 3.2, 3.6, .75)
+    bare()
 def confessor_far():
-    box('metal', 0, 32, 0, 9.4, 0, 1.6, PITCH, 0); box('metal', .8, 31.2, .4, 7.4, 1.6, 19.6, BLACK, 0); box('metal', .4, 31.6, .2, 8, 19.2, 20.6, BRASS, 0)
-    box('metal', 4, 22, 7, 8.4, 9.2, 18.8, BRASS, 0); pane(5.4, 20.6, 10.4, 17.6, 8.8, 3)
-    box('smooth', 4.6, 21.4, 7, 7.9, 2.8, 8, INK, 0)
-    for j in range(3): box('metal', 7+j*5, 8.4+j*5, 7.6, 8.6, 2.8, 8, BRASS, 0)
-    lathe('metal', [(1, 0), (4.2, 3.9), (.3, 2)], 4, (26.6, 6.6, 13.8), GOLD, 'v')
-    box('smooth', 5.5, 14.5, 2.4, 5.6, 20.6, 23.4, '#8a6a40', 0)
+    box('metal', 0, 32, 0, 9.4, 0, 1.6, PITCH, 0); box('metal', .8, 31.2, .4, 7.4, 1.6, 19.6, BLACK, 0); box('metal', .4, 31.6, .2, 8.2, 19.2, 20.8, BRASS, 0)
+    ring('metal', [(3.4, 8.9), (22.6, 8.9), (22.6, 19.1), (3.4, 19.1), (3.4, 8.9)], [(5.4, 10.4), (20.6, 10.4), (20.6, 17.6), (5.4, 17.6), (5.4, 10.4)], 7, 9, BRASS)
+    pane(5.4, 20.6, 10.4, 17.6, 7.8, 3)
+    box('smooth', 4.6, 21.4, 7, 7.9, 2.6, 8.2, INK, 0)
+    for j in range(5): box('metal', 5.6+j*3.4, 6.6+j*3.4, 7.6, 8.6, 2.8, 8, BRASS, 0)
+    lathe('metal', [(1, 0), (4.4, 4.2), (2.2, 3), (.4, 1.6)], 6, (26.8, 6, 13.8), GOLD, 'v', jit=0)
+    lathe('smooth', [(1.75, 0), (1.75, 10)], 6, (5, 4, 22.2), '#8a6a40', 'u', jit=0)
+    disc(2.3, 8, 14.4, 1.35, .9, RED, 6)
+    for u in (2.2, 29.6):
+        box('smooth', u-.6, u+.6, 8, 9.2, 3.2, 6.8, WAX, 0)
+        with ext(e=1): lathe('smooth', [(.5, 0), (.05, 2.4)], 4, (u, 8.6, 7), '#ffc06a', jit=0)
+    bare()
+# the refectory's cauldron
+POT, IRONWARE = '#34343c', '#26262c'  # off the metal layer: the hall's mirrors hold a green pane, and a polished pot showed it
 def cauldron():  # the refectory's dispenser, 32 x 16 x 36: an iron cauldron hung over coals, a shelf of tin cups
     box('stone', 0, 32, 0, 15.4, 0, 1.4, ASH, 0)
-    lathe('metal', [(7.2, 0), (8, 2.8), (7.2, 2.8), (6.4, 1)], 5, (11.5, 8, 1.4), PITCH)  # the fire-basin
-    with ext(e=.22): lathe('smooth', [(6.6, 0), (5, .7)], 7, (11.5, 8, 2.6), COAL)
+    lathe('smooth', [(6.6, 0), (8.1, 2.6), (7.5, 3), (6.6, 1.3)], 11, (11.5, 8, 1.4), IRONWARE, jit=0)  # the coal bowl
+    with ext(e=.22): lathe('smooth', [(6.8, 0), (3, .65)], 11, (11.5, 8, 2.7), COAL, jit=0)
     for j in range(7):
         a, q = j*2.4, 5.2*math.sqrt((j+.5)/7)
-        with ext(e=.34 if j % 3 == 1 else 0), at(tr(11.5+q*math.cos(a), 8+q*math.sin(a), 3.3+.15*(j % 3)), rot('x', .3*math.sin(a*1.7)), rot('z', a)):
-            lathe('smooth', [(.7, 0), (.89, .8+.1*(j % 2)), (.45, 1.5+.2*(j % 3))], 4, (0, 0, 0), '#ff6a20' if j % 3 == 1 else CHAR)
-    for u, v, k in ((7, 12.4, .6),): flames(u, v, 3.4, k)
-    lathe('metal', [(2, 0), (5.6, 1.4), (7.4, 5), (7.2, 8.6), (5.6, 12), (6.6, 14.2), (5.6, 14.2), (4.8, 11.6)], 8, (11.5, 8, 7.4), BLACK)
-    lathe('metal', [(7.55, 0), (7.6, 1)], 8, (11.5, 8, 13.6), BRASS)
-    lathe('smooth', [(5, 0), (4.6, .3)], 8, (11.5, 8, 19.8), '#6a3a1c')  # the brew
+        with ext(e=.34 if j % 3 == 1 else 0), at(tr(11.5+q*math.cos(a), 8+q*math.sin(a), 3.2+.12*(j % 3)), rot('x', .3*math.sin(a*1.7)), rot('z', a)):
+            lathe('smooth', [(.6, 0), (.89, .7+.1*(j % 2)), (.35, 1.4+.2*(j % 3))], 5, (0, 0, 0), '#ff6a20' if j % 3 == 1 else CHAR)
+    for u, v, k in ((6.4, 11.4, .55), (10.4, 13.8, .7), (15.6, 12.4, .5), (15.4, 5, .5)): flames(u, v, 3.6, k)
+    lathe('smooth', [(2, 0), (4.8, .9), (6.6, 2.8), (7.55, 6), (7, 9.2), (5.9, 11.2), (5.5, 12.2), (6.6, 13.3), (6.95, 14), (6.5, 14.5), (5.6, 14.3), (5, 12.4)], 11, (11.5, 8, 7.4), POT, jit=0)  # the pot and its rolled rim
+    lathe('metal', [(7.3, 0), (7.95, .65), (7.3, 1.3)], 11, (11.5, 8, 13.2), BRASS, jit=0)
+    lathe('smooth', [(5.1, 0), (3, .25)], 11, (11.5, 8, 19.6), '#6a3a1c', jit=0)  # the brew
+    for u in (5.3, 17.7): disc(u, 8, 20.6, .9, 1.2, IRONWARE, 7, 'smooth', 'u')  # the bail's ears
     for u in (1.6, 21.6):
         box('metal', u-.9, u+.9, 7.1, 8.9, 1.4, 33, PITCH, 0); spike(u, 8, 33, 3, .55)
-        for v in (3, 13): link((u, v, 1.4), (u, 8, 9), .55, BLACK)
+        for v in (3, 13): link((u, v, 1.4), (u, 8, 9), .5, BLACK)
     box('metal', 1.6, 21.6, 7.2, 8.8, 31, 32.6, BLACK, 0)
-    tube('metal', [(5, 8, 21), (6, 8, 25.6), (11.5, 8, 27.6), (17, 8, 25.6), (18, 8, 21)], .55, 4, STEEL, n=2)  # the bail
-    lathe('metal', [(.4, 0), (.9, .9), (.4, 1.8)], 6, (11.5, 8, 27), GOLD)
-    link((11.5, 8, 28.4), (11.5, 8, 31.2), .45)
-    tube('metal', [(11.5, 14.6, 12.4), (11.5, 15.6, 12.2), (11.5, 15.7, 10.6)], .7, 5, BRASS, smooth=False)  # the tap
-    box('smooth', 10.9, 12.1, 14.8, 16, 13, 14.4, RED, 0)
-    box('wood', 22.8, 31.6, 1, 12, 12, 13.2, DARK, 0); box('wood', 22.8, 31.6, 1, 12, 22, 23.2, DARK, 0)
+    tube('smooth', [(5.3, 8, 20.6), (5.8, 8, 24.6), (8.4, 8, 26.9), (11.5, 8, 27.6), (14.6, 8, 26.9), (17.2, 8, 24.6), (17.7, 8, 20.6)], .5, 7, IRONWARE, n=2)  # the bail
+    lathe('metal', [(.4, 0), (1, .9), (.4, 1.8)], 8, (11.5, 8, 26.9), GOLD)
+    tube('smooth', [(11.5, 8, 28.7), (11.5, 8, 31.2)], .4, 8, IRONWARE, smooth=False)
+    tube('metal', [(11.5, 14.6, 12.4), (11.5, 15.3, 12.3), (11.5, 15.6, 11.8), (11.5, 15.65, 10.6)], .6, 6, BRASS, n=2)  # the tap
+    tube('smooth', [(11.5, 15.3, 12.8), (11.5, 15.3, 14)], .25, 6, IRONWARE, smooth=False); disc(11.5, 15.3, 14.2, .7, .5, RED, 8, 'smooth', 'u')
+    for z in (12, 22):
+        box('wood', 22.8, 31.6, 1, 12, z, z+1.2, DARK, 0)
     for u in (23.6, 30.8): box('metal', u-.6, u+.6, 1, 2.6, 1.4, 27, BLACK, 0)
-    for u, v, z in ((25.4, 8, 13.2), (29, 7, 13.2), (26.4, 7, 23.2)):
-        lathe('metal', [(.9, 0), (1.6, 3.2), (1.3, 3.2), (.9, .6)], 4, (u, v, z), STEEL)
-    lathe('smooth', [(1.8, 0), (2.2, 2), (.8, 3.6), (.8, 4.6)], 6, (29.4, 6, 23.2), '#7a4a30')
+    for u, v, z in ((25.2, 8, 13.2), (29, 7, 13.2), (26, 7, 23.2)):  # round tin cups, open, each with its handle
+        lathe('smooth', [(1.1, 0), (1.62, 3.2), (1.4, 3.3), (1.15, .7), (.5, .5)], 9, (u, v, z), '#7a7c84', jit=.06)
+        tube('smooth', [(u+1.3, v+.3, z+2.7), (u+2.3, v+.5, z+2), (u+1.25, v+.3, z+.9)], .2, 4, '#7a7c84', n=2)
+    lathe('smooth', [(1.5, 0), (2.25, 1.6), (1.6, 3), (.7, 3.8), (1, 4.7), (.6, 4.7)], 10, (29.2, 6, 23.2), '#7a4a30')
     box('wood', 23.4, 31, 4, 13.6, 1.4, 6.4, LOG, 0)
-    for u in (25, 29.2): stud(u, 13.8, 4, .9, .7, BRASS, 6, 'metal')
-
+    for u in (25, 29.2): lathe('metal', [(.9, 0), (.6, .6)], 6, (u, 13.6, 4), BRASS, 'v')
+    bare()
 def cauldron_far():
     box('stone', 0, 32, 0, 15.4, 0, 1.4, ASH, 0)
-    lathe('metal', [(7, 0), (8, 2.8), (6.6, 2)], 4, (11.5, 8, 1.4), PITCH)
-    with ext(e=.3): lathe('smooth', [(6.8, 0), (4, 1)], 4, (11.5, 8, 2.8), COAL)
-    lathe('metal', [(2, 0), (7.4, 5), (5.6, 12), (6.6, 14.2), (5, 13)], 4, (11.5, 8, 7.4), BLACK)
-    box('smooth', 7.5, 15.5, 4, 12, 20, 20.6, '#6a3a1c', 0)
+    lathe('smooth', [(6.6, 0), (8.1, 2.8), (6.6, 1.6)], 7, (11.5, 8, 1.4), IRONWARE, jit=0)
+    with ext(e=.3): lathe('smooth', [(6.8, 0), (3, .8)], 6, (11.5, 8, 2.8), COAL, jit=0)
+    lathe('smooth', [(2, 0), (6.4, 2.6), (7.55, 6.5), (5.5, 12), (6.95, 14), (5.7, 14.4), (5, 12.4)], 7, (11.5, 8, 7.4), POT, jit=0)
+    lathe('smooth', [(5.2, 0), (2, .2)], 6, (11.5, 8, 19.9), '#6a3a1c', jit=0)
+    tube('smooth', [(5.3, 8, 20.6), (6.8, 8, 26), (11.5, 8, 27.6), (16.2, 8, 26), (17.7, 8, 20.6)], .5, 4, IRONWARE, smooth=False)
     for u in (1.6, 21.6): box('metal', u-.9, u+.9, 7.1, 8.9, 1.4, 36, PITCH, 0)
-    box('metal', 1.6, 21.6, 7.2, 8.8, 31, 32.6, BLACK, 0); box('metal', 11, 12, 7.5, 8.5, 21.6, 31, STEEL, 0)
+    box('metal', 1.6, 21.6, 7.2, 8.8, 31, 32.6, BLACK, 0); box('metal', 11, 12, 7.5, 8.5, 27, 31, STEEL, 0)
     for z in (12, 22): box('wood', 22.8, 31.6, 1, 12, z, z+1.2, DARK, 0)
-    for u, z in ((27, 13.2), (27, 23.2)): box('metal', u-1.4, u+1.4, 6, 9, z, z+3.2, STEEL, 0)
+    for u, v, z in ((25.2, 8, 13.2), (29, 7, 13.2), (26, 7, 23.2)): lathe('smooth', [(1.1, 0), (1.65, 3.3), (.6, 1)], 3, (u, v, z), '#7a7c84', jit=0)
     box('wood', 23.4, 31, 4, 13.6, 1.4, 6.4, LOG, 0)
+    bare()
 def beacon(k):  # the witch-hunt's skyline, at a fifth of its size as the hive's towers (furniture.py tower); seen from above
     with at(np.diag([.2, .2, .2, 1.])): beacon_(k)
 def pyre(z, r, h, seg=3):  # a bright fire on a crown
@@ -242,19 +307,24 @@ def body(a, z0, z1, col, sides=4, win=0, rows=0):  # a square shaft, its corner 
             for h in range(rows):
                 if R.random() < win: light(R.choice((-.4, 0, .4))*a, a, z0+40+h*(z1-z0-70)/max(rows, 1), 4.5, 22, R.choice(('#ff9a3e', '#ffb860', '#e8451a')))
 def beacon_(k):
-    stone, dk = '#564e50', '#2e2a2c'
-    if k == 0:  # the cathedral of judgement: a nave, its rose of fire, a tall spire between two lesser
-        body(44, 0, 470, stone, win=.4, rows=4)
+    stone, dk = '#7c7274', '#484244'
+    if k == 0:  # the cathedral of judgement: a buttressed nave, its rose of fire, a lantern, four spires round a beacon
+        body(40, 0, 470, stone, win=.4, rows=4)
         for side in range(4):
             with at(rot('z', side*math.pi/2)):
-                prism('stone', [(-44, 470), (44, 470), (0, 560)], 36, 46, 0, dk)
-                with ext(e=.34): cyl('smooth', (0, 47, 500), 15, 2, 8, 0, '#e8451a', 'v')
-        body(27, 470, 760, stone, win=.6, rows=2)
-        lathe('stone', [(38, 0), (30, 20), (4, 300), (.6, 320)], 5, (0, 0, 760), dk)
+                prism('stone', [(-40, 470), (40, 470), (0, 556)], 33, 43, 0, dk)
+                with ext(e=.34): prism('smooth', [(15*math.cos(i*math.pi/4), 500+15*math.sin(i*math.pi/4)) for i in range(8)], 43, 45, 0, '#e8451a')
+                if side % 2:  # the transepts: low wings under their own roofs
+                    box('stone', -32, 32, 40, 56, 0, 280, stone, 0); prism('stone', [(-32, 280), (32, 280), (0, 372)], 40, 56, 0, dk)
+                else:  # a buttress, its flyer
+                    box('stone', -5, 5, 46, 56, 0, 330, dk, 0); sweep('stone', [(0, 52, 316), (0, 39, 420)], [(-4, -5), (4, -5), (4, 5), (-4, 5)], (1, 0, 0), dk)
+        body(34, 470, 790, stone, win=.6, rows=2)
+        box('stone', -48, 48, -48, 48, 790, 814, stone, 0)
         for s in (-1, 1):
-            for q in (-1, 1): lathe('stone', [(11, 0), (.4, 140)], 4, (s*40, q*40, 470), dk)
-        box('metal', -1.6, 1.6, -1.6, 1.6, 1070, 1180, PITCH, 0); box('metal', -20, 20, -2, 2, 1140, 1148, GOLD, 0)
-        for s in (-1, 1): box('metal', s*19-1, s*19+1, -1, 1, 1108, 1140, PITCH, 0); box('metal', s*19-8, s*19+8, -8, 8, 1102, 1110, GOLD, 0)
+            for q in (-1, 1): lathe('stone', [(11, 0), (.4, 150)], 4, (s*40, q*40, 470), dk); lathe('stone', [(13, 0), (10, 90), (.4, 250)], 4, (s*40, q*40, 812), stone)
+        lathe('metal', [(20, 0), (24, 30), (54, 84), (56, 98), (47, 98), (32, 70)], 6, (0, 0, 812), BLACK)
+        pyre(882, 50, 300)
+        bare(False)
     elif k == 1:  # the gibbet-crane: a braced shaft, its long jib, a cage on a chain, a watch-fire
         body(26, 0, 600, stone, win=.4, rows=4)
         box('stone', -34, 34, -34, 34, 600, 624, dk, 0)
@@ -283,7 +353,7 @@ def beacon_(k):
         pyre(936, 44, 230)
 
 MODELS = {  # build.py's
-    'COGITATOR contrast': (engine, (5800, 1800), (0, 164, 0, 24, 0, 98)), 'roomcog contrast': (confessor, (1000, 250), (0, 32, 0, 10, 0, 24)), 'RECAFF contrast': (cauldron, (1000, 250), (0, 32, 0, 16, 0, 36)),
+    'COGITATOR contrast': (engine, (5800, 1800), (0, 164, 0, 24, 0, 98)), 'roomcog contrast': (confessor, (1900, 320), (0, 32, 0, 10, 0, 24)), 'RECAFF contrast': (cauldron, (2300, 450), (0, 32, 0, 16, 0, 36)),
     'TOWER_0 contrast': (lambda: beacon(0), (900,), None), 'TOWER_1 contrast': (lambda: beacon(1), (900,), None), 'TOWER_2 contrast': (lambda: beacon(2), (500,), None),
 }
 FAR = {'COGITATOR contrast': engine_far, 'RECAFF contrast': cauldron_far, 'roomcog contrast': confessor_far}
