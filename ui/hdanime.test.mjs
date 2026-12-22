@@ -54,14 +54,14 @@ THEMES.styled = { id: 'styled', artOf: 'cyber', bands: [] }; addHD('styled', () 
 THEMES.alone = { id: 'alone' }; addHD('alone', () => {}, { format: 1 }); const lone = vistaFor('alone'); assert.equal(lone.id, 'vista '); assert.equal(lone.glsl.match(/vec3 skyAt\(vec3 n\)/g).length, 1); assert.ok(lone.glsl.includes('puff('));
 assert.ok(vistaFor('vault').paints('ground') && vistaFor('tower').paints('city') && !vistaFor('tier2').paints('city'));
 
-// the shaders: the drawn stone and the painted sky in 3D Anime alone; a new sky, a new program
+// the shaders: the drawn stone and the painted sky in 3D Anime alone; no material holds a world's painting, or changing theme compiles them all again (it took 18 s)
 {
-  const { STONE } = await import('./hd/stone.js'), sky = { id: '' };
+  const { STONE } = await import('./hd/stone.js'), { BEHIND } = await import('./hd/backdrop.js');
   const V = ['common', 'beginnormal_vertex', 'begin_vertex', 'project_vertex'].map(n => `#include <${n}>`).join('\n'), F = ['common', 'map_fragment', 'fog_fragment'].map(n => `#include <${n}>`).join('\n'); // where the material writes into three's own
   const made = kind => { const m = hdMaterial({}, kind), s = { uniforms: {}, vertexShader: V, fragmentShader: F }; m.onBeforeCompile(s); return { m, ...s }; };
   for (const fig of [false, true]) { const s = made({ fig }); assert.ok(s.fragmentShader.includes(SKY_AT) && !s.fragmentShader.includes(STONE) && !/vKind/.test(s.vertexShader + s.fragmentShader), 'none of it in 3D HD'); }
-  const kind = { drawn: true, sky }; Object.assign(sky, vistaFor('xenos')); const a = made(kind), key = a.m.customProgramCacheKey(); assert.ok(a.fragmentShader.includes(STONE) && a.fragmentShader.includes(VISTAS.xenos));
-  Object.assign(sky, vistaFor('forge')); assert.notEqual(a.m.customProgramCacheKey(), key, 'the theme changed: another program'); assert.ok(made(kind).fragmentShader.includes(VISTAS.forge));
+  const a = made({ drawn: true, sky: BEHIND }); assert.ok(a.fragmentShader.includes(STONE) && a.fragmentShader.includes(BEHIND)); assert.notEqual(a.m.customProgramCacheKey(), made({}).m.customProgramCacheKey());
+  assert.equal(BEHIND.match(/vec3 skyAt\(vec3 n\)/g).length, 1); assert.match(BEHIND, /texture2D\(tSky/); for (const [id, v] of Object.entries(VISTAS)) assert.ok(!a.fragmentShader.includes(v), id);
 }
 
 // the masonry: the same plan, every piece in the hall, more stone; the 3D HD view's is not touched by it

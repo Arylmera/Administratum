@@ -131,7 +131,7 @@ const LIGHT = `{
 `;
 const AO = `reflectedLight.indirectDiffuse *= vAlb.a; reflectedLight.indirectSpecular *= vAlb.a * vAlb.a; reflectedLight.directDiffuse *= mix(1., vAlb.a, .65); reflectedLight.directSpecular *= vAlb.a;`;
 
-// drawn: for the 3D Anime view, the figures' flat colours and the stone's washes; sky: { id, glsl }, what stands for SKY_AT (vista.js)
+// drawn: for the 3D Anime view, the figures' flat colours and the stone's washes; sky: what stands for SKY_AT (backdrop.js BEHIND)
 function inject(s, shared, { fig, floor, depth, drawn, sky }) {
   Object.assign(s.uniforms, shared);
   s.vertexShader = (fig ? '#define FIG\n' : '') + s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}${RECOLOUR}`);
@@ -147,7 +147,7 @@ function inject(s, shared, { fig, floor, depth, drawn, sky }) {
       ${fig ? 'vAlb.rgb *= dyed(aExt.y); vIn = position; if (aExt.x > .65 && aExt.x < .75) vAlb.rgb = undye(iFx.z);' : ''}`)
     .replace('#include <project_vertex>', `#include <project_vertex>\n${PLACE}`);
   s.fragmentShader = OUT + 'uniform float uDrawn;\n' + (floor ? '#define FLOOR\n' : '') + s.fragmentShader
-    .replace('#include <common>', `#include <common>\n${sky?.glsl ?? SKY_AT}${FRAG}`)
+    .replace('#include <common>', `#include <common>\n${sky ?? SKY_AT}${FRAG}`)
     .replace('#include <map_fragment>', `vec4 rel = texture(layN, vec3(vTx, vLay)); float rough = rel.z, wetK = 1.;
       diffuseColor.rgb = vAlb.rgb * texture(layC, vec3(vTx, vLay)).rgb;
       ${MATTER}
@@ -193,7 +193,7 @@ ${drawn ? STONE : ''}
 export function hdMaterial(shared, kind = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 });
   m.onBeforeCompile = s => inject(s, shared, kind);
-  m.customProgramCacheKey = () => `hd ${!!kind.fig} ${!!kind.floor} ${!!kind.drawn} ${kind.sky?.id ?? ''}`;
+  m.customProgramCacheKey = () => `hd ${!!kind.fig} ${!!kind.floor} ${!!kind.drawn}${kind.sky ? ' sky' : ''}`;
   return m;
 }
 export function hdDepth(shared, kind = {}) {
