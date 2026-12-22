@@ -42,7 +42,6 @@ def face():
 
 def head():
     pelt(skull, (0, -1.3, 36.2), (0, -1.2, 30.0), 34, 6, .11, part=weight(0, (0, 0, -99), 0, 1), rmax=8)
-    hp = (1, 0, 0, 0)
     crown = [((0, -1.6, 34.2), (math.sin(a)*.5, math.cos(a)*.7-.1, .85+.1*math.cos(3*a)), (math.sin(a), .7, .1)) for a in np.linspace(-2.6, 2.6, 13)]
     cheek = [((s*1.0, -2.4, z), (s, .05, 0), (s*.35, .2, -1)) for s in (-1, 1) for z in (33.2, 32.0, 30.8)]
     tufts(skull, crown+cheek, 1.7, .28, part=weight(0, (0, 0, -99), 0, 1), rmax=8)
@@ -69,7 +68,6 @@ def collar():
 def upper():
     pelt(trunk, (0, -.3, 26.4), (0, 1.3, 15.0), 46, 7, .15)
     head(); collar()
-    B = lambda z, x, y=.6: ((x, y, z), (x, .5, 0), (x*.1, .3, -1))
     spots = [((s*4.6, .4, 26.6), (s*math.cos(u)*.8, math.sin(u)*.6, .9), (s, .2, -.5)) for s in (-1, 1) for u in (-.6, .1, .8, 1.5)]  # shoulders
     spots += [((s*1.5, 1.0, z), (s, .35, 0), (s*.2, .3, -1)) for s in (-1, 1) for z in (21.5, 18.4, 15.6, 13.6)]  # flanks and hips
     tufts(trunk, spots, 2.1, .32)
@@ -81,7 +79,7 @@ def upper():
 def arm(s, E, Wr, i, k=1., curl=.9, side=None):
     """a long arm, its hair falling from shoulder to wrist, the bare hand"""
     Sh, E, Wr = V3((s*5.4, .2, 26.6)), V3(E), V3(Wr); pt = weight(i, Sh, 1, 6, k); ptw = weight(i, (0, 0, 999), 0, 1, k)
-    def up(X): return cap(X, Sh, E, 2.6, 1.9)
+    def up(X): return cap(X, Sh, E, 2.6, 1.85)
     def lo_(X): return cap(X, E, Wr, 2.05, 1.25)
     d = (Wr-E)/np.linalg.norm(Wr-E)
     pelt(up, Sh, E, 22, 5, .14, part=pt); pelt(lo_, E, Wr-d*.4, 20, 5, .13, part=pt, shade=.96)
@@ -99,7 +97,7 @@ def arm(s, E, Wr, i, k=1., curl=.9, side=None):
 
 def leg(s, H, K, A, toe, part):
     H, K, A = V3(H), V3(K), V3(A)
-    def th(X): return cap(X, H, K, 2.8, 1.95)
+    def th(X): return cap(X, H, K, 2.8, 1.75)
     def sh(X): return cap(X, K, A, 1.9, 1.2)
     pelt(th, H, K, 22, 5, .14, part=part, shade=.96); pelt(sh, K, A, 18, 5, .12, part=part, shade=.9)
     u, v = (K-H)/np.linalg.norm(K-H), (A-K)/np.linalg.norm(A-K)

@@ -24,7 +24,7 @@ def adept():
                     return smin(q, cap(X, (-s*.6, -.6, .9), (-s*2.4, -2.2, .55), .65, .45), .25)
                 S(ft, (-3.5, -6, -.1), (3.5, 2.5, 2.8), .18, 150, SKIND, mat='smooth')
     pelt(trunk, (0, -.6, 17.4), (0, .8, 9.4), 30, 5, .11, tint=1, rmax=8)
-    pelt(trunk, (0, -.6, 17.4), (0, .2, 12.6), 9, 4, .12, (math.pi-.75, math.pi+.75), 2, rmax=8, lift=.22)  # the pale bib
+    pelt(trunk, (0, -.6, 17.4), (0, .2, 12.6), 9, 4, .12, (math.pi-.75, math.pi+.75), 2, rmax=8, lift=.42)  # the pale bib
     tufts(trunk, [((x, -.4, 13.2+abs(x)*.5), (x*.3, -1, 0), (x*.1, -.2, -1)) for x in np.linspace(-1.5, 1.5, 5)], 1.5, .24, tint=2, rmax=8)
     tufts(trunk, [((s*1.2, .2, z), (s, .4, 0), (s*.3, .3, -1)) for s in (-1, 1) for z in (17.0, 13.8, 10.8)]+[((s*2.0, -.2, 17.2), (s*.5, .1, 1), (s, .2, -.5)) for s in (-1, 1)], 1.5, .24, tint=1, rmax=8)
     with ext(part=HEAD):

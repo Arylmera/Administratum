@@ -97,15 +97,17 @@ def pelt(f, A, B, n, rows, off=.13, th=(-math.pi, math.pi), tint=2, shade=1., pa
     m = len(ang); base = [(0., -1.15), (0., -.6)]+[(t, 0.) for t in np.linspace(0, 1, rows)]+[(1., .6), (1., 1.15)]
     O, D, S_ = [], [], []
     for j, q in enumerate(ang):
-        ridge = (off if j % 2 else -off*.55)*R.uniform(.5, 1.5); light = R.uniform(.92, 1.12) if j % 2 else R.uniform(.6, .82)
-        drift = R.uniform(-.6, .6)*2*math.pi/n; ph = R.random()
+        # three draws along each streak, so a light or a ridge starts and stops at its own height
+        lv = [R.uniform(.62, 1.1) for _ in range(3)]; rv = [off*R.uniform(-.8, 1.3) for _ in range(3)]
+        drift = R.uniform(-.35, .35)*2*math.pi/n; ph = R.random()
         for k, (t, el) in enumerate(base):
-            s = k/(len(base)-1)
+            u = k/(len(base)-1)
             if 0 < t < 1: t += R.uniform(-.34, .34)/(rows-1)
+            ridge = 0 if el else float(np.interp(u, (0, .5, 1), rv))
             el += R.uniform(-.14, .14) if el else 0
-            b = q+drift*(s-.5); d = (e1*math.cos(b)+e2*math.sin(b))*math.cos(el)+a*math.sin(el)
+            b = q+drift*(u-.5)+.13*math.sin(2*q+5*u); d = (e1*math.cos(b)+e2*math.sin(b))*math.cos(el)+a*math.sin(el)
             O.append(A+(B-A)*t); D.append(d)
-            S_.append((ridge, light*(.86+.24*((s*2.2+ph) % 1))*R.uniform(.93, 1.07)))
+            S_.append((ridge, float(np.interp((u+ph*.3) % 1, (0, .5, 1), lv))*(.9+.18*((u*2.2+ph) % 1))*R.uniform(.92, 1.08)))
     for t, el in ((0., -1.), (1., 1.)): O.append(A+(B-A)*t); D.append(a*el); S_.append((0, .8))
     O, D, S_ = np.array(O), np.array(D), np.array(S_); P = reach(f, O, D, rmax)+D*(S_[:, 0]+lift)[:, None]
     C = np.minimum(1, S_[:, 1]*(shade(P) if callable(shade) else shade))[:, None]*np.ones((1, 3)); h = len(base); F = []
@@ -116,7 +118,11 @@ def pelt(f, A, B, n, rows, off=.13, th=(-math.pi, math.pi), tint=2, shade=1., pa
         x, y = j*h, ((j+1) % m)*h
         for k in range(h-1): put((x+k, x+k+1, y+k+1, y+k))
         if closed: put((x, y, m*h)); put((x+h-1, y+h-1, m*h+1))
-    U = [(P[i][0]*TILE, P[i][2]*TILE) for q in F for i in q]
+    Lg = np.linalg.norm(B-A)
+    def uvs(q):  # the weave drawn out along the hair
+        cols = [min(i//h, m-1) for i in q if i < m*h]; wrap = max(cols)-min(cols) > 1
+        return [((m if wrap and i//h == 0 else min(i//h, m-1))*.7*TILE, (P[i]-A).dot(a)*.2*TILE) for i in q]
+    U = [x for q in F for x in uvs(q)]
     with ext(tint=tint/4 if tint else 0): add('cloth', P, F, U, C, 0, part)
 
 def tuft(p, q, w, out, shade=1., part=None):
@@ -130,9 +136,10 @@ def tuft(p, q, w, out, shade=1., part=None):
 def tufts(f, spots, ln=1.9, w=.3, tint=2, shade=.95, part=None, rmax=11):
     """spots: (a point inside f, the way out to its surface, the way the hair falls there)"""
     O = np.array([s[0] for s in spots], float); D = np.array([s[1] for s in spots], float); D /= np.linalg.norm(D, axis=1)[:, None]
-    for p, d, (_, _, fall) in zip(reach(f, O, D, rmax), D, spots):
+    for o, p, d, (_, _, fall) in zip(O, reach(f, O, D, rmax), D, spots):
         fall = V3(fall)/np.linalg.norm(fall); fall = fall+V3((R.uniform(-.3, .3), R.uniform(-.3, .3), R.uniform(-.2, .2))); l = ln*R.uniform(.55, 1.35)
-        with ext(tint=tint/4): tuft(p-d*.15, p+d*R.uniform(.35, .75)+fall*l, w*R.uniform(.9, 1.6), d, shade*R.uniform(.85, 1.12), part)
+        e = p+fall*l-o; e /= np.linalg.norm(e); tip = reach(f, o[None], e[None], rmax)[0]+e*R.uniform(.15, .4)  # it lies along the body
+        with ext(tint=tint/4): tuft(p-d*.15, tip, w*R.uniform(.9, 1.5), d, shade*R.uniform(.85, 1.1), part)
 
 def tress(p, n, ln, w, shade=1., part=(0, 0, 0, 0), tint=2, rank=3):
     """the orang-utan's long lock: from p, out along n a little, then falling straight down, waved and slender"""
