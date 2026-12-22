@@ -127,6 +127,16 @@ export function cablesOf(runs, S = HALL) {
 // What is painted on the flags: the Sanctum's carpet, the rooms' tints, the rugs, the glowing channels, the names, and the
 // shade gathered under what stands there. -> [the paint, what glows], two canvases of the floor
 const FONTS = { serif: 'Georgia, "Times New Roman", serif', sans: '"Segoe UI", "Helvetica Neue", Arial, sans-serif', mono: 'Consolas, Menlo, "DejaVu Sans Mono", monospace' };
+// a name's ink on its plate: its own colour, brought toward white (black on a light plate) until it reads (contrast NAME_READS)
+export const NAME_READS = 5;
+const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), lightOf = c => { const [r, g, b] = c.map(x => (x /= 255) <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+export const contrastOf = (a, b) => { const [x, y] = [a, b].map(h => lightOf(rgbOf(h)) + 0.05); return Math.max(x, y) / Math.min(x, y); };
+export function legible(ink, plate) {
+  if (![ink, plate].every(h => /^#[0-9a-f]{6}$/i.test(h))) return ink;
+  const c = rgbOf(ink), to = lightOf(rgbOf(plate)) > 0.18 ? 0 : 255; let out = ink;
+  for (let k = 1; k <= 20 && contrastOf(out, plate) < NAME_READS; k++) out = '#' + c.map(x => Math.round(x + (to - x) * k / 20).toString(16).padStart(2, '0')).join('');
+  return out;
+}
 export function paintFloor(room, view, stands, lords, ink, S = HALL) { // ink: look.js paint; S: its hall
   const FONT = FONTS[S.font];
   const { U, V } = room, K = U * V * 4 <= 12e6 ? 2 : 1, hall = view.hall, blocks = view.blocks ?? [];
@@ -181,12 +191,12 @@ export function paintFloor(room, view, stands, lords, ink, S = HALL) { // ink: l
   for (const [blur, grow] of [[13, 1], [5, -1]]) { g.shadowBlur = blur * K; for (const f of stands) if (f.u1 - f.u0 > 4 && f.u1 - f.u0 < 400) g.fillRect(f.u0 - grow - 10000, f.v0 - grow, f.u1 - f.u0 + 2 * grow, f.v1 - f.v0 + 2 * grow); }
   g.shadowBlur = 16 * K; g.fillRect(-10010, -8, U + 20, 10); g.fillRect(-10010, -8, 12, V + 16); g.restore();
   // the names, as the 3D view places them (hall3d.js floorDecal), engraved on plates
-  room.names = []; // where they lie: the windows' light leaves them readable (air.js names)
-  const plate = (x, y, w, h, ink, dim) => { room.names.push([x, y, x + w, y + h]); g.globalAlpha = dim ? 0.5 : 1; g.fillStyle = S.plate; g.fillRect(x, y, w, h); frame(x + 0.8, y + 0.8, w - 1.6, h - 1.6, ink, 1.3); g.globalAlpha = 1; };
-  const line = (t, x, y, px, ink, max, dim) => { for (const [q, a] of [[g, 1], [e, 0.42]]) { q.font = `600 ${px}px ${FONT}`; q.textBaseline = 'middle'; q.letterSpacing = '1px'; q.globalAlpha = a * (dim ? 0.5 : 1); q.fillStyle = ink; q.fillText(t, x, y, max); q.globalAlpha = 1; } };
+  const EMPTY = 0.85; // an empty room's name: a shade quieter than the others, still read from afar
+  const plate = (x, y, w, h, ink, dim) => { g.globalAlpha = dim ? EMPTY : 1; g.fillStyle = S.plate; g.fillRect(x, y, w, h); frame(x + 0.8, y + 0.8, w - 1.6, h - 1.6, ink, 1.3); g.globalAlpha = 1; };
+  const line = (t, x, y, px, ink, max, dim) => { for (const [q, a] of [[g, 1], [e, 0.42]]) { q.font = `600 ${px}px ${FONT}`; q.textBaseline = 'middle'; q.letterSpacing = '1px'; q.globalAlpha = a * (dim ? EMPTY : 1); q.fillStyle = ink; q.fillText(t, x, y, max); q.globalAlpha = 1; } };
   const fit = (t, most, px, least) => { do { g.font = `600 ${px}px ${FONT}`; g.letterSpacing = '1px'; if (g.measureText(t).width <= most) break; px -= 0.5; } while (px > least); return [px, Math.min(most, g.measureText(t).width)]; };
   for (const p of view.plaques3d ?? []) {
-    const text = p.text.toUpperCase(), ink = p.color ?? '#c9a24a';
+    const text = p.text.toUpperCase(), ink = legible(p.color ?? '#c9a24a', S.plate);
     if (p.room) { const [px, w] = fit(text, 2 * p.at[2] - 24, 11, 7), W = w + 14, h = px + 7, [x, y] = roomNameAt(p.at, W / 2, h / 2); plate(2 * x, fy(y), W, h, ink, p.dim); line(text, 2 * x + 7, fy(y) + h / 2 + 0.6, px, ink, w, p.dim); continue; }
     const [bx, by, bh] = p.at, [px, w] = fit(text, 2 * bh - 12, 11, 6.5), sub = p.branch ? 7 : 0; g.font = `600 ${sub || 7}px ${FONT}`;
     const W = Math.min(2 * bh, Math.max(w, sub ? g.measureText(p.branch).width : 0) + 12), h = px + 7 + (sub ? sub + 3 : 0), x = 2 * bx, y = fy(by) - h;

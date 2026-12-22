@@ -141,3 +141,10 @@ for (const n of ['desk', 'lectern', 'console', 'roomcog', 'scribe', 'scribe_sit'
   assert.ok(seen >= 10, `every world's master and seated scribe looked at (${seen})`);
 }
 console.log('hdview: ok');
+{ // a room's or a department's name reads on its plate, whatever its colour, in every world; one that reads already keeps it
+  const { legible, contrastOf, NAME_READS } = await import('./hd/room.js'), { LOOKS, HALL } = await import('./hd/look.js');
+  const plates = new Set([HALL.plate, ...Object.values(LOOKS).map(l => l.hall?.plate).filter(Boolean)]); for (const id of readdirSync(at('./hd/worlds/'))) { const p = JSON.parse(read(`./hd/worlds/${id}/hd.json`)).hall?.plate; if (p) plates.add(p); }
+  assert.ok(plates.size >= 4, 'every plate looked at');
+  for (const plate of plates) for (const ink of ['#3a5ab0', '#1a1a60', '#b04a3a', '#3a9a5a', '#000000', '#ffffff', '#8a8f98', ...Object.values(ALL).flatMap(t => t.sash ?? [])]) assert.ok(contrastOf(legible(ink, plate), plate) >= NAME_READS, `${ink} on ${plate}`);
+  assert.equal(legible('#e0c060', '#15100c'), '#e0c060'); assert.equal(legible('red', '#15100c'), 'red', 'not a hex: left as it is');
+}
