@@ -5,7 +5,7 @@ from orbital_people_scribe import *
 W_, ORANGE, BLUE, BLUE2, GREY, STEEL, GOLD_ = '#d8dce2', '#ff7a1a', '#2a5ab8', '#6a9ae0', '#5a5e68', '#a8aeb8', '#ffc83a'
 K = 1.16
 
-def sleeve_(s, Sh, El, Wr):
+def sleeve_(s, Sh, El, Wr):     # seated: the hand lies on the thigh, palm down
     part = lambda W: np.pad(np.clip((33 - .2 - W[:, 2]) / 2.4, 0, 1)[:, None], ((0, 0), (1 if s < 0 else 2, 2 if s < 0 else 1)))
     d1 = np.subtract(El, Sh) / np.linalg.norm(np.subtract(El, Sh)); d2 = np.subtract(Wr, El) / np.linalg.norm(np.subtract(Wr, El))
     al = lambda u, v, z, A, d: (u - A[0])*d[0] + (v - A[1])*d[1] + (z - A[2])*d[2]
@@ -17,18 +17,18 @@ def sleeve_(s, Sh, El, Wr):
     S('cloth', f, lo, hi, .26, W_, ratio=.06, part=part, colf=lambda P, : hexc(W_)*(1 - .25*np.clip(np.sin(al(P[:, 0], -P[:, 1], P[:, 2], El, d2)*4.0), 0, 1)*bump(al(P[:, 0], -P[:, 1], P[:, 2], El, d2), 1.3))[:, None])
     for A, d, a, b, col, g in ((Sh, d1, 2.0, 2.9, BLUE, .34), (Sh, d1, 3.2, 4.1, ORANGE, .34), (Wr, d2, -1.9, -1.35, GOLD_, .3), (Wr, d2, -1.0, -.45, GOLD_, .3), (Wr, d2, -.1, .6, GREY, .45)):
         S('cloth', strip(f, lambda u, v, z, A=A, d=d, a=a, b=b: np.maximum(a - al(u, v, z, A, d), al(u, v, z, A, d) - b), g, .6), lo, hi, .2, col, ratio=.05, part=part)
-    hand(np.add(Wr, d2*.3), d2, (-s*.3, 1, 0), part=(0, 1, 0, 0) if s < 0 else (0, 0, 1, 0), flat=(s, 0, .25), k=1.02)
+    hand(np.add(Wr, (0, .3, -.1)), (-s*.1, 1, -.12), (-s, 0, 0), part=(0, 1, 0, 0) if s < 0 else (0, 0, 1, 0), flat=(0, 0, 1), k=1.02)
 
 def body():
-    dz = -2.5; torso = torso_field(dz); legs = [(s, (s*2.3, -.3, 13), (s*3.0, 7.0, 13), (s*3.1, 7.7, 4.0)) for s in (-1, 1)]
+    dz = -2.5; torso = torso_field(dz); legs = [(s, (s*2.4, 1.0, 13), (s*3.0, 11.5, 13.2), (s*3.1, 12.2, 4.0)) for s in (-1, 1)]
     f = trousers(legs, dz, True, ratio=.05)   # white, by the field's own paint
     for s, hip, knee, ankle in legs:
         lg = leg_field(s, hip, knee, ankle, True)
         for z, col in ((7.6, ORANGE), (6.3, BLUE)):
-            S('cloth', strip(lg, lambda u, v, zz, z=z: np.abs(zz - z) - .45, .3, .55), (s*3.1 - 2.6, 4, z - 1), (s*3.1 + 2.6, 11, z + 1), .2, col, ratio=.06)
+            S('cloth', strip(lg, lambda u, v, zz, z=z: np.abs(zz - z) - .45, .3, .55), (s*3.1 - 2.6, 8.5, z - 1), (s*3.1 + 2.6, 15.5, z + 1), .2, col, ratio=.06)
         pocket(lg, s, (s*2.9, surf(lg, s*2.9, 9.8), 9.9), 1.1, 1.0)
-        boot(s, s*3.1, 7.7, .4, (0, 0, 0, 0))
-    S('cloth', lambda u, v, z: E(u, v, z, (0, -.3, 13.6), (4.4, 3.1, 3.0)), (-5, -4, 10), (5, 3.5, 17.2), .3, W_, ratio=.05)   # the seat of the suit, on the throne's
+        boot(s, s*3.1, 12.2, .4, (0, 0, 0, 0))
+    S('cloth', lambda u, v, z: E(u, v, z, (0, .9, 13.6), (4.4, 3.1, 3.0)), (-5, -2.8, 10), (5, 4.7, 17.2), .3, W_, ratio=.05)   # the seat of the suit, on the throne's
     lo, hi = (-7.5, -5.6, 14.5), (7.5, 5.6, 31)
     S('cloth', torso, lo, hi, .3, W_, ratio=.06)
     jacket = lambda u, v, z: np.maximum(19.2 - z, z - 29.4)
@@ -51,7 +51,7 @@ def body():
     patch(g, 27.0); vb = surf(g, 0, 23, True)                                        # the pack on his back
     box('smooth', -4.2, 4.2, vb - 1.6, vb + .2, 19.6, 25.4, W_, .8, seg=2); box('smooth', -3, 3, vb - 1.9, vb - 1.4, 20.6, 24.4, STEEL, .3)
     with ext(e=.45): box('smooth', -2.2, 2.2, vb - 2.15, vb - 1.8, 23.3, 23.8, '#5ad8ff', .08)
-    for s in (-1, 1): sleeve_(s, (s*5.8, -.1, 27.5), (s*7.4, 1.2, 21.8), np.array((s*6.2, 6.4, 19.4)))
+    for s in (-1, 1): sleeve_(s, (s*5.8, -.1, 27.5), (s*7.1, 1.0, 20.2), np.array((s*3.9, 6.4, 16.7)))
     head(30.0, part=(1, 0, 0, 0))
     with ext(part=(1, 0, 0, 0)):                                                     # grey at the temples
         for s in (-1, 1):
@@ -85,6 +85,9 @@ def robot():
     cyl('smooth', tuple(h + np.array((0, 0, 1.0))), .95, 1.5, 16, .25, DARK, 'v')
     with ext(e=.45): cyl('smooth', tuple(h + np.array((0, .8, 1.0))), .55, .3, 14, .08, '#5ad8ff', 'v')
 
-def director():       # on the hall's THRONE (its seat at 12): no chair of his own
+# on the hall's THRONE (its seat at 12): no chair of his own. The hall stands him 4 px west of the throne's middle
+# (throne u0 536, its middle 556; magosVox u 552) and 10 px in front of its back: the body moves to the middle, its back to the cushion.
+
+def director():
     robot()
-    with at(sc(K)): body()
+    with at(tr(4.0, 1.5, 0), sc(K)): body()
