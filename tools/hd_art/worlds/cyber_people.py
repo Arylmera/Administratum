@@ -1,6 +1,7 @@
-# Neon Grid's people. CRUDE stand-ins: the right heights, tint slots and moving parts, so that the set loads.
-# The people stage replaces this file whole.
+# Neon Grid's people: the netrunner (standing and at its desk: cyber_people_runner.py and its legs, cyber_people_legs.py);
+# the adept, the watchman and the master are still CRUDE stand-ins.
 from cyber_kit import *
+from cyber_people_legs import scribe, scribe_sit
 
 def body(h, w=7, z0=0, rank=True):
     def f():
@@ -20,6 +21,6 @@ def body(h, w=7, z0=0, rank=True):
     return f
 
 PEOPLE = {
-    'scribe': (body(42), (900, 250)), 'scribe_sit': (body(30, z0=8), (900, 250)), 'adept': (body(28, 5), (900, 250)),
+    'scribe': (scribe, (10500, 1100)), 'scribe_sit': (scribe_sit, (10000, 1000)), 'adept': (body(28, 5), (900, 250)),
     'watch': (body(46, rank=False), (900, 250)), 'MAGOS': (body(56, 10, rank=False), (900, 250)),
 }
