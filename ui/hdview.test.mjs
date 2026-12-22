@@ -44,6 +44,25 @@ assert.ok(hasHD('tier2') && !hasHD('no such world'), 'a world without HD art is 
   assert.ok(own !== base, 'its own ironwork');
 }
 
+// from afar: a window keeps its fine model (its leading), a desk does not; a brazier carries the world's fire
+{
+  const { makeInstances } = await import('./hd/instances.js'), THREE = await import('./hd/three.js'), meshes = [];
+  const geo = n => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); g.setIndex(new Array(n).fill(0)); return g; }, model = { box: [0, 1, 0, 1, 0, 1], lods: [geo(6), geo(3)] };
+  const m = makeInstances({ add: o => meshes.push(o), remove() {} }, { models: { WINDOW: model, TABLE: model, BRAZIER: model } }, { stone: new THREE.ShaderMaterial() });
+  m.begin([0, 0, 9000], 700, 1.7, new Map(), undefined, 0xff3a96); for (const n of ['WINDOW', 'TABLE', 'BRAZIER']) m.put(n, { u: 0, v: 0 });
+  assert.deepEqual(meshes.map(x => x.geometry.index.count), [6, 3, 3], 'the window fine, the rest far');
+  assert.deepEqual(meshes.map(x => x.geometry.attributes.iFx.getZ(0)), [0, 0, 0xff3a96], 'the fire on the brazier alone');
+}
+
+// the gate's fires in the colour the world says, its style's shifted as its palette; the others burn as modelled
+{
+  const { lookOf } = await import('./hd/look.js'), { THEMES, resolve } = await import('./theme.js'); await import('./themes.js');
+  const { SHIPPED, addHD } = await import('./hd/worlds.js'); for (const id of SHIPPED) addHD(id, async () => new Uint8Array(), JSON.parse(read(`./hd/worlds/${id}/hd.json`)));
+  const fire = id => { const l = lookOf(resolve(THEMES[id])); assert.equal(!!l.brazier, !!l.light.brazier, `${id}: its fire and the light it throws`); return l.brazier; };
+  assert.equal(fire('cyber'), 0xff3a96); assert.equal(fire('orbital'), 0x5ad8ff); assert.equal(fire('tier2'), 0); assert.equal(fire('tower'), 0);
+  assert.ok(fire('matrix') && fire('matrix') !== fire('cyber'), 'a style of it: its own colour');
+}
+
 // its worlds: each has its look, every colour a number; the first one is the models' own
 {
   const { LIT } = await import('./hd/light.js'), { LOOKS, lookOf } = await import('./hd/look.js'), { THEMES, resolve } = await import('./theme.js'); await import('./themes.js');
