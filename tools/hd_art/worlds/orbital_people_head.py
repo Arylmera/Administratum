@@ -1,7 +1,7 @@
 # A young face without a helmet, hair in locks, a headset with its boom; and hands with fingers.
 from orbital_people_body import *
 
-LIP, EYE, IRIS = '#b0665a', '#e8e6e2', '#2a1a12'
+LIP, EYE, IRIS, LID, LASH = '#ac6458', '#dcd8d4', '#2e1c14', '#c88c74', '#2a1c18'
 
 def head(z0, skin=SKIN, hair=HAIR, n=1.0, part=(1, 0, 0, 0), style=0, headset=True):
     """z0: the chin's height; the face looks south"""
@@ -12,15 +12,9 @@ def head(z0, skin=SKIN, hair=HAIR, n=1.0, part=(1, 0, 0, 0), style=0, headset=Tr
         d = smin(d, E(a, v, h, (0, 2.35, .75), (.95, .75, .72)), .7)                       # the chin
         d = smin(d, C(a, v, h, (.45, 2.78, 5.2), (1.8, 2.36, 5.22), .34, .28), .5)          # the brow
         d = smax(d, -E(a, v, h, (1.1, 3.25, 4.3), (.78, .7, .52)), .35)                    # the sockets
-        d = smin(d, E(a, v, h, (1.08, 2.42, 4.28), (.52, .46, .36)), .04)                  # the eyes
-        d = smin(d, C(a, v, h, (1.55, 2.8, 4.66), (.62, 2.92, 4.7), .1, .1), .08)      # the upper lids
-        d = smin(d, C(a, v, h, (1.45, 2.74, 4.02), (.7, 2.86, 4.0), .1, .1), .1)
         d = smin(d, C(a, v, h, (0, 2.85, 4.5), (0, 3.55, 3.15), .22, .36), .3)             # the nose
         d = smin(d, E(a, v, h, (.42, 3.02, 3.08), (.32, .3, .26)), .16)
         d = smax(d, -E(a, v, h, (.24, 3.34, 2.86), (.15, .18, .1)), .05)
-        d = smin(d, C(a, v, h, (0, 3.06, 2.15), (.78, 2.72, 2.2), .2, .1), .1)             # the lips
-        d = smin(d, C(a, v, h, (0, 2.95, 1.72), (.6, 2.7, 1.85), .24, .1), .1)
-        d = smax(d, -C(a, v, h, (0, 3.35, 1.96), (.95, 2.82, 2.04), .09), .05)
         d = smin(d, E(a, v, h, (2.98, -.1, 3.85), (.32, .62, .95)), .15)                   # the ears
         d = smax(d, -E(a, v, h, (3.3, .05, 3.95), (.2, .3, .5)), .1)
         return smin(d, C(u, v, h, (0, -.2, 2.2), (0, -.3, -1.6), 1.5, 1.6), .7)            # the neck
@@ -28,17 +22,31 @@ def head(z0, skin=SKIN, hair=HAIR, n=1.0, part=(1, 0, 0, 0), style=0, headset=Tr
         a, v, h = np.abs(P[:, 0]), -P[:, 1], P[:, 2] - z0; c = np.tile(hexc(skin), (len(P), 1))
         d = lambda x, y, z, r: np.exp(-(((a - x)/r)**2 + ((v - y)/r)**2 + ((h - z)/r)**2))
         c *= 1 - np.array((.02, .2, .2))*d(1.9, 2.2, 3.1, .8)[:, None]                     # the cheeks' blood
-        c *= (1 - .3*d(1.1, 2.7, 4.6, .55) - .25*d(.2, 3.3, 2.85, .2))[:, None]
-        eye = (((a - 1.08)/.55)**2 + ((h - 4.28)/.3)**2 < 1) & (v > 2.5)
-        r = np.hypot(a - 1.03, h - 4.27); c = np.where(eye[:, None], hexc(EYE), c)
-        c = np.where((eye & (r < .27))[:, None], hexc(IRIS), c)
-        c = np.where((((a - 1.1)/.62)**2 + ((h - 4.62)/.14)**2 < 1)[:, None] & (v > 2.4)[:, None], hexc('#2a1c18'), c)   # lashes
-        c = np.where((np.abs(h - 5.42 + .1*(a - 1.2)**2) < .2)[:, None] & ((a > .4) & (a < 2.0) & (v > 2))[:, None], hexc(hair), c)
-        lip = (((a)/.82)**2 + ((h - 1.98)/.36)**2 < 1) & (v > 2.4); return np.where(lip[:, None], hexc(LIP), c)
+        c *= (1 - .14*d(1.1, 2.7, 4.6, .55) - .2*d(.2, 3.3, 2.85, .2))[:, None]; return c
     with ext(part=part):
         S('smooth', f, (-3.8, -3.9, z0 - 2), (3.8, 4.4, z0 + 8.6), .13, colf=colf, ratio=.12*n)
+        face(f, z0, hair)
         locks(z0, hair, n, style)
         if headset: headphones(z0)
+
+def face(f, z0, hair):
+    """the eyes, lids, brows and mouth: small pieces of their own on the smooth skull, level and alike on both sides"""
+    on = lambda u, h: surf(f, u, z0 + h)
+    def stroke(pts, r, col, proud, taper=.5):
+        P = cat([(u, (on(u, h) if v is None else v) + proud, z0 + h) for u, h, v in pts], 3); m = len(P) - 1
+        sweep('smooth', P, circ(r, 5), None, col, rad=[1 - taper*abs(2*k/m - 1)**2 for k in range(m + 1)], jit=0)
+    for s in (-1, 1):
+        x = s*1.08; v = max(on(x + d, 4.28) for d in (-.3, 0, .3)) + .1
+        plate = lambda pts, v1, col: prism('smooth', [(x + p, z0 + 4.28 + q) for p, q in pts], v - .35, v1, 0, col, 0)
+        plate(((-.56, 0), (-.34, .22), (0, .31), (.34, .22), (.56, 0), (.32, -.19), (0, -.24), (-.32, -.19)), v, EYE)
+        plate(((-.23, .04), (-.16, .2), (.16, .2), (.23, .04), (.16, -.17), (-.16, -.17)), v + .07, IRIS)
+        stroke([(x - .62, 4.28, v), (x - .32, 4.54, v), (x, 4.63, v), (x + .32, 4.54, v), (x + .62, 4.28, v)], .12, LID, .08, .3)
+        stroke([(x - .57, 4.3, v), (x, 4.55, v), (x + .57, 4.3, v)], .055, LASH, .17)
+        stroke([(x - .48, 4.08, v), (x, 4.01, v), (x + .48, 4.08, v)], .07, LID, .0)
+        stroke([(s*.5, 5.02, None), (s*1.1, 5.16, None), (s*1.85, 5.0, None)], .15, hair, .06, .6)
+    stroke([(-.72, 2.04, None), (-.34, 2.2, None), (0, 2.14, None), (.34, 2.2, None), (.72, 2.04, None)], .12, LIP, .02, .5)
+    stroke([(-.55, 1.86, None), (0, 1.74, None), (.55, 1.86, None)], .15, LIP, .0, .4)
+    stroke([(-.78, 2.01, None), (-.3, 1.98, None), (.3, 1.98, None), (.78, 2.01, None)], .065, '#5a2c28', .12)
 
 def locks(z0, col, n, style):
     def f(u, v, z):

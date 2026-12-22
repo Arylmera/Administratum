@@ -66,7 +66,8 @@ def suit(dz=0, legs=None, arms=None, seat=False):
     vz = surf(torso, 0, 28 + dz); tube('metal', [(0, vz + .1, 27.6 + dz), (0, vz + .35, 26.8 + dz), (0, vz + .1, 26.2 + dz)], .16, 5, '#c8ccd4', 3)
     pane(-2.6, surf(g, -2.6, 27.6 + dz) + .1, 27.6 + dz, .9, .65)                     # the chest's tag
     v = surf(g, 2.6, 28 + dz); box('cloth', 1.6, 3.8, v - .2, v + .3, 27.3 + dz, 28.3 + dz, '#e8ecf0', .12); box('cloth', 1.9, 3.5, v + .1, v + .4, 27.65 + dz, 27.95 + dz, '#1a1c22', .08)
-    patch(g, 29.0 + dz)
+    vl = min(surf(g, u, z + dz, True) for u in (-1.9, 0, 1.9) for z in (28.3, 30.5))  # the storm lamp high on the back: the model, read from across the hall
+    pane(0, vl - .15, 29.4 + dz, 2.1, 1.25, True)
     for r in (1, 2, 3):                                                              # the rank, from behind: 1, 2, 3 reflective bars
         z = 27.2 - (r - 1)*1.15 + dz
         with ext(rank=r):
