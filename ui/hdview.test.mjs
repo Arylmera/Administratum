@@ -63,7 +63,7 @@ assert.match(lib.slice(0, 400), /MIT/, 'its licence named'); assert.match(read('
 
 // the models: built from the sources beside them, whole, every number in range
 const head = JSON.parse(read('./hd/art/models.json')), bin = gunzipSync(read('./hd/art/models.bin')), { models, stride } = head;
-const src = createHash('sha256'); for (const f of ['build.py', 'cloth.py', 'figures.py', 'forge.py', 'furniture.py', 'kit.py']) src.update(Buffer.from(read(`../tools/hd_art/${f}`).toString('latin1').replaceAll('\r', ''), 'latin1'));
+const src = createHash('sha256'); for (const f of readdirSync(at('../tools/hd_art/')).filter(f => f.endsWith('.py') && f !== 'tex.py').sort()) src.update(Buffer.from(read(`../tools/hd_art/${f}`).toString('latin1').replaceAll('\r', ''), 'latin1'));
 assert.equal(head.sources, src.digest('hex'), 'the models are older than tools/hd_art: run its build.py');
 assert.equal(JSON.parse(read('./hd/art/textures.json')).sources, createHash('sha256').update(Buffer.from(read('../tools/hd_art/tex.py').toString('latin1').replaceAll('\r', ''), 'latin1')).digest('hex'), 'the textures are older than tools/hd_art/tex.py: run it');
 const FIGURES = new Set(['scribe', 'scribe_sit', 'adept', 'watch']); // cloth let fall (tools/hd_art/cloth.py) needs its folds

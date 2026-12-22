@@ -128,7 +128,7 @@ export function paintFloor(room, view, stands, lords, ink) { // ink: look.js pai
       const m = s.kind === 'floor' ? 34 : 8, x = s.u0 + m, y = s.v0 + (s.kind === 'floor' ? 18 : 0), cw = w - 2 * m, ch = h - (s.kind === 'floor' ? 26 : 4);
       g.fillStyle = ink.carpet; g.fillRect(x, y, cw, ch); g.fillStyle = ink.deep; g.fillRect(x + 14, y + 14, cw - 28, ch - 28);
       frame(x + 3, y + 3, cw - 6, ch - 6, ink.trim, 1.6); frame(x + 7, y + 7, cw - 14, ch - 14, ink.trim2, 0.8); frame(x + 13, y + 13, cw - 26, ch - 26, ink.trim, 1);
-      g.strokeStyle = 'rgba(200,150,70,.34)'; g.lineWidth = 0.9;
+      g.strokeStyle = ink.mark; g.lineWidth = 0.9;
       for (let k = 0; k * 34 + 30 < ch - 20; k++) for (const du of cw > 120 ? [-cw / 4, 0, cw / 4] : [0]) { const cx = x + cw / 2 + du, cy = y + 32 + k * 34; g.beginPath(); g.moveTo(cx, cy - 13); g.lineTo(cx + 11, cy); g.lineTo(cx, cy + 13); g.lineTo(cx - 11, cy); g.closePath(); g.stroke(); g.beginPath(); g.arc(cx, cy, 4, 0, 7); g.stroke(); }
     } else if (s.name === 'channel') {
       const long = w > h, c = long ? (s.v0 + s.v1) / 2 : (s.u0 + s.u1) / 2, t = long ? 5 : 3.4;

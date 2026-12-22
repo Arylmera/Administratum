@@ -257,7 +257,7 @@ def write(path, keep=False):  # keep: the models already there that were not bui
     if keep and os.path.exists(path + '.json'):
         new = {o[0] for o in OUT}; OUT.extend(o for o in read(path) if o[0] not in new)
     # the sources this was built from (ui/hdview.test.mjs compares: CI has no Blender)
-    here = os.path.dirname(os.path.abspath(__file__)); src = hashlib.sha256(b''.join(open(os.path.join(here, f), 'rb').read().replace(b'\r', b'') for f in ('build.py', 'cloth.py', 'figures.py', 'forge.py', 'furniture.py', 'kit.py'))).hexdigest()
+    here = os.path.dirname(os.path.abspath(__file__)); src = hashlib.sha256(b''.join(open(os.path.join(here, f), 'rb').read().replace(b'\r', b'') for f in sorted(os.listdir(here)) if f.endswith('.py') and f != 'tex.py')).hexdigest()
     head = {'sources': 'a part only' if keep else src, 'stride': 28, 'layers': LAYERS, 'models': {}}; blob = b''
     for name, bb, lods in OUT:
         ls = []

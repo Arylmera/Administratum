@@ -114,3 +114,8 @@ def stack_(k):
         with ext(e=.3): cyl('smooth', (0, 0, 850), 30, 4, 14, 0, '#c8501e')
         box('metal', 40, 50, -5, 5, 0, 1120, SOOT, 0); lathe('metal', [(5, 0), (9, 20), (7, 20)], 8, (45, 0, 1118), RUST)
         with ext(e=.6): lathe('smooth', [(3, 0), (9, 18), (6, 38), (.4, 72)], 8, (45, 0, 1134), '#ff8a3a')
+MODELS = {  # build.py's
+    'COGITATOR forge': (engine, (5800, 1800), (0, 164, 0, 24, 0, 98)), 'roomcog forge': (reels, (1000, 250), (0, 32, 0, 10, 0, 24)), 'RECAFF forge': (victualler, (1000, 250), (0, 32, 0, 16, 0, 36)),
+    'TOWER_0 forge': (lambda: stack(0), (900,), None), 'TOWER_1 forge': (lambda: stack(1), (900,), None), 'TOWER_2 forge': (lambda: stack(2), (500,), None),
+}
+FAR = {'COGITATOR forge': engine_far}

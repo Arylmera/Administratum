@@ -1,6 +1,6 @@
 // The liveries (livery.js): a figure's colours tell its model and its rank, the same in every view.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { T, setTheme } from './theme.js';
 import './themes.js';
 import { familyOf, ownOf, inksOf } from './livery.js';
@@ -31,7 +31,7 @@ assert.ok(ownOf('claude-fable-5', 'robe').x && ownOf('claude-fable-5', 'adept').
 setTheme('cyber'); assert.equal(T.id, 'cyber'); assert.deepEqual(ownOf('claude-fable-5', 'robe'), {}, 'another world keeps its own dress'); setTheme('tier2');
 
 // the storm's code: the Blender kit, the shader and no other glowing piece may use it
-const text = p => readFileSync(new URL(p, import.meta.url), 'utf8'), py = ['figures', 'furniture', 'forge', 'kit'].map(n => text(`../tools/hd_art/${n}.py`)).join('\n');
+const text = p => readFileSync(new URL(p, import.meta.url), 'utf8'), py = readdirSync(new URL('../tools/hd_art/', import.meta.url)).filter(f => f.endsWith('.py') && f !== 'tex.py').map(f => text(`../tools/hd_art/${f}`)).join('\n');
 const [, lo, hi] = text('./hd/material.js').match(/vGlow > (\.\d+) && vGlow < (\.\d+)/), glows = [...py.matchAll(/ext\(e=([\d.]+)/g)].map(m => +m[1]);
 assert.ok(glows.length > 15, `glowing pieces read: ${glows.length}`);
 assert.match(py, /STORM = \.7\b/, 'the kit names it'); assert.ok(+lo < 0.7 && 0.7 < +hi);

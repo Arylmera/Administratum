@@ -4,7 +4,8 @@
 import sys, os, subprocess, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
-import furniture as F, figures as P, forge as G
+import furniture as F, figures as P, forge, xenos, night, contrast
+WORLDS = (forge, xenos, night, contrast) # each with its own pieces: its MODELS and FAR
 MODELS = {  # name: (function, triangles near and far, the voxel piece's box [u0, u1, v0, v1, z0, z1])
     'desk': (F.desk, (12000, 1500), (0, 64, 0, 24, 0, 42)), 'lectern': (lambda: F.desk(True), (10500, 1300), (0, 44, 0, 24, 0, 42)), 'console': (F.console, (4500, 500), (0, 28, 0, 14, 0, 20)), 'roomcog': (F.roomcog, (5250, 600), (0, 32, 0, 10, 0, 24)),
     'SHELF': (F.shelf, (10500, 1300), (0, 64, 0, 10, 0, 42)), 'SHELF_B': (lambda: F.shelf(True), (10800, 1300), (0, 64, 0, 10, 0, 42)), 'PAPER_STACK': (F.paper_stack, (700, 160), (0, 16, 0, 14, 0, 24)), 'SCROLL_PILE': (F.scroll_pile, (3300, 420), (0, 36, 0, 10, 0, 14)),
@@ -15,12 +16,10 @@ MODELS = {  # name: (function, triangles near and far, the voxel piece's box [u0
     'HONOURS': (F.honours, (2550, 500), (0, 72, 0, 7, 0, 96)), 'WINDOW': (F.window, (3600, 600), None), 'GATE': (F.gate, (7500, 1200), (0, 64, 0, 20, 0, 60)), 'LEAF': (F.leaf, (900, 150), None), 'COGITATOR': (F.cogitator, (21900, 2600), (0, 164, 0, 24, 0, 98)),
     'PILASTER': (F.pilaster, (900, 200), (0, 14, 0, 8, 0, 124)), 'MAILBOX': (F.mailbox, (2550, 450), (0, 20, 0, 19, 0, 32)), 'SHELF_ARCHIVE': (F.archive, (2700, 350), (0, 32, 0, 6, 0, 40)),
     'scribe': (P.scribe, (44000, 4200), None), 'scribe_sit': (P.scribe_sit, (44000, 4200), None), 'adept': (P.adept, (32000, 3000), None), 'watch': (P.watch, (46000, 4200), None), 'MAGOS': (P.magos, (80000, 4200), (-26, 26, -11, 24, 0, 60)),
-    # Ordo Machinum's own (ui/hd/look.js models)
-    'COGITATOR forge': (G.engine, (5800, 1800), (0, 164, 0, 24, 0, 98)), 'roomcog forge': (G.reels, (1000, 250), (0, 32, 0, 10, 0, 24)), 'RECAFF forge': (G.victualler, (1000, 250), (0, 32, 0, 16, 0, 36)),
-    'TOWER_0 forge': (lambda: G.stack(0), (900,), None), 'TOWER_1 forge': (lambda: G.stack(1), (900,), None), 'TOWER_2 forge': (lambda: G.stack(2), (500,), None),
     'TOWER_0': (lambda: F.tower(0), (2200, 600), None), 'TOWER_1': (lambda: F.tower(1), (2200, 600), None), 'TOWER_2': (lambda: F.tower(2), (2200, 600), None),
 }
-FAR = {'COGITATOR forge': G.engine_far}
+FAR = {}
+for w in WORLDS: MODELS.update(w.MODELS); FAR.update(w.FAR)
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--')+1:]
     if len(a) == 1:

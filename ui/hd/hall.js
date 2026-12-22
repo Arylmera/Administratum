@@ -87,7 +87,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     const dpr = Math.min(q.dpr, devicePixelRatio || 1), W = Math.max(1, canvas.clientWidth * dpr | 0); H = Math.max(1, canvas.clientHeight * dpr | 0);
     if (canvas.width !== W || canvas.height !== H) renderer.setSize(W, H, false);
     C3.step(view, W, H, now); eye = C3.eye();
-    if (T.gen !== look?.gen) { look = Object.assign(lookOf(), { gen: T.gen }); /* T.px is one object for good: its gen tells a new world */ shared.uOwn.value = look.own ? 1 : 0; shared.uPlate.value = look.plate; for (const [u, c] of [['uRed', look.red], ['uBrass', look.brass], ['uPhos', look.phos], ['uStone', look.stone]]) shared[u].value.setRGB(...c); air.stain(look.glass); }
+    if (T.gen !== look?.gen) { look = Object.assign(lookOf(), { gen: T.gen }); /* T.px is one object for good: its gen tells a new world */ shared.uOwn.value = look.own ? 1 : 0; shared.uPlate.value = look.plate; shared.uRust.value = look.rust; for (const [u, c] of [['uRed', look.red], ['uBrass', look.brass], ['uPhos', look.phos], ['uStone', look.stone], ['uFlame', look.flame]]) shared[u].value.setRGB(...c); air.stain(look.glass); }
     const G = look.light.flow, rk = `${T.id}:${hall.key ?? ''}:${hall.w}x${hall.h}:${settings.hallPlan}`; if (rk !== roomKey) { roomKey = rk; newRoom(hall); }
     const U = room.U, V = room.V, sight = C3.sight(U, V), lit = [], L = (name, u, v, y, rot, sy = 1, k = 1) => { for (const [a, b, c, ink, s, f] of LIT[name] ?? []) { const cs = Math.cos(rot), sn = Math.sin(rot); lit.push({ u: u + a * cs + c * sn, y: y + b * sy, v: v + c * cs - a * sn, c: look.light[ink].map(x => x * s * k * 12), f }); } };
     models.begin(eye, H, q.near, look.models);
@@ -106,7 +106,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     air.shades(q.cast ? [] : people);
     for (const s of room.floors) if (s.name === 'channel') { const long = s.u1 - s.u0 > s.v1 - s.v0, len = long ? s.u1 - s.u0 : s.v1 - s.v0, m = Math.max(1, Math.round(len / 110)); for (let k = 0; k < m; k++) lit.push({ u: long ? s.u0 + len * (k + 0.5) / m : (s.u0 + s.u1) / 2, y: 3, v: long ? (s.v0 + s.v1) / 2 : s.v0 + len * (k + 0.5) / m, c: G.map(x => x * 0.64), f: 0 }); }
     // the air: sparks over the braziers, pulses along the channels and down the links
-    air.sparks(sparkSpots(room.fires, t, live.k), H / Math.tan(FOV / 2) / 2);
+    air.sparks(sparkSpots(room.fires, t, live.k), H / Math.tan(FOV / 2) / 2, look.light.spark);
     const pulses = pulseSpots(hall, live.flow, live.k), across = (u, v) => st.runs.some(r => r.segs.some(([a, c]) => a[1] === c[1] && Math.abs(2 * (a[1] - WALL) - v) < 1.5 && u >= 2 * Math.min(a[0], c[0]) - 1 && u <= 2 * Math.max(a[0], c[0]) + 1));
     air.runs([...pulses.map(p => ({ u: p.u, y: 0.3, v: p.v, size: RUN.channel, across: true, k: p.s })), ...st.beads.map(([u, v]) => ({ u, y: 2.7, v, size: RUN.link, across: across(u, v), k: 1 }))], G);
     for (const p of pulses) lit.push({ u: p.u, y: 4, v: p.v, c: G.map(x => 3.4 * x * p.s), f: 0 });
