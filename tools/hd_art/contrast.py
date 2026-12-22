@@ -353,7 +353,7 @@ def beacon_(k):
         pyre(936, 44, 230)
 
 MODELS = {  # build.py's
-    'COGITATOR contrast': (engine, (5800, 1800), (0, 164, 0, 24, 0, 98)), 'roomcog contrast': (confessor, (1900, 320), (0, 32, 0, 10, 0, 24)), 'RECAFF contrast': (cauldron, (2300, 450), (0, 32, 0, 16, 0, 36)),
+    'COGITATOR contrast': (engine, (5800, 1800), (0, 164, 0, 24, 0, 98)), 'roomcog contrast': (confessor, (1900, 330), (0, 32, 0, 10, 0, 24)), 'RECAFF contrast': (cauldron, (2300, 460), (0, 32, 0, 16, 0, 36)),
     'TOWER_0 contrast': (lambda: beacon(0), (900,), None), 'TOWER_1 contrast': (lambda: beacon(1), (900,), None), 'TOWER_2 contrast': (lambda: beacon(2), (500,), None),
 }
 FAR = {'COGITATOR contrast': engine_far, 'RECAFF contrast': cauldron_far, 'roomcog contrast': confessor_far}

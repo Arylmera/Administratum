@@ -35,6 +35,8 @@ assert.ok(hasHD('tier2') && !hasHD('vault'), 'a world without HD art is drawn in
   for (const id of Object.keys(LOOKS)) {
     const l = lookOf(resolve(THEMES[id])), inks = new Set(Object.values(LIT).flat().map(x => x[3])); for (const k of [...inks, 'flow']) assert.ok(l.light[k], `${id}: its ${k} light`); assert.equal(l.own, id === 'tier2');
     for (const c of [l.red, l.brass, l.phos, l.stone, l.glass, ...Object.values(l.light), l.paint.flow, l.paint.core]) assert.ok(c.length === 3 && c.every(x => Number.isFinite(x) && x >= 0 && x <= 255), `${id}: ${c}`);
+    for (const k of ['wash', 'mark', 'room']) assert.match(l.paint[k], /^rgba\(\d+,\d+,\d+,[\d.]+\)$/, `${id}: ${k}`); // a canvas keeps its last colour on a bad one
+    assert.ok(l.rust >= 0 && l.rust <= 1 && l.flame.every(x => Number.isFinite(x) && x >= 0), `${id}: its rust, its flame`);
     for (const c of [l.paint.carpet, l.paint.deep, l.paint.trim, l.paint.trim2, ...['top', 'low', 'fog', 'sky', 'ground'].flatMap(k => [l.sky.night[k], l.sky.day[k]])]) assert.match(c, /^#[0-9a-f]{6}$/i, id);
   }
 }
@@ -72,6 +74,7 @@ for (const [name, m] of Object.entries(models)) for (const [i, l] of m.lods.entr
   const what = `${name}, detail ${i}`; assert.ok(l.v + l.nv * stride <= bin.length && l.i + l.ni * l.w <= bin.length && l.ni % 3 === 0 && l.ni > 0, `${what}: inside the file`);
   let top = 0; for (let k = 0; k < l.ni; k++) top = Math.max(top, l.w === 2 ? bin.readUInt16LE(l.i + 2 * k) : bin.readUInt32LE(l.i + 4 * k)); assert.ok(top < l.nv, `${what}: its corners exist`);
   for (let k = 0; k < l.nv; k++) { const a = l.v + k * stride + 8; assert.ok(Math.hypot(bin.readInt8(a), bin.readInt8(a + 1), bin.readInt8(a + 2)) > 60, `${what}: corner ${k} has no normal (it would shine white)`); }
+  if (!FIGURES.has(name) && name !== 'MAGOS') for (let k = 0; k < l.nv; k++) { const e = bin[l.v + k * stride + 20]; assert.ok(e < 163 || e > 194, `${what}: corner ${k} glows ${e}, a storm's code (material.js): it would show one`); }
   assert.ok(i === 0 || l.ni < m.lods[0].ni, `${what}: lighter than the one before`);
 }
 
