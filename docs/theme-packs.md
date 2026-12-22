@@ -5,7 +5,7 @@ ships, or a world of your own. You need a text editor, and for your own art a pi
 
 **Contents:** [What a pack is](#what-a-pack-is) · [Your first style in five minutes](#your-first-style-in-five-minutes) ·
 [The theme.json keys](#the-themejson-keys) · [A world of your own](#a-world-of-your-own) ·
-[Drawing art](#drawing-art) · [Checking a pack](#checking-a-pack) · [Publishing](#publishing) ·
+[Drawing art](#drawing-art) · [HD art](#hd-art) · [Checking a pack](#checking-a-pack) · [Publishing](#publishing) ·
 [What a pack cannot do](#what-a-pack-cannot-do)
 
 ---
