@@ -191,7 +191,7 @@ def leaf():  # one leaf of the shutter, 16 x 47, hinged at u 0
 
 def mailbox():  # 20 x 19 x 32: a drop box, its anchor the middle of its foot
     lathe('metal', [(9.4, 0), (9.4, 1.8), (8, 2.6), (7.8, 4)], 20, (10, 9.5, 0), MID)
-    lathe('metal', [(7.6, 4), (7.6, 23), (8.6, 23.6), (8.6, 24.8)], 20, (10, 9.5, 0), BODY)
+    lathe('smooth', [(7.6, 4), (7.6, 23), (8.6, 23.6), (8.6, 24.8)], 20, (10, 9.5, 0), BODY)
     with ext(e=.14): lathe('smooth', [(8.4, 24.8), (8.2, 27), (6, 29.4), (2.4, 30.6)], 20, (10, 9.5, 0), CYAN)
     lathe('metal', [(2.6, 30.4), (2, 31), (.2, 32)], 12, (10, 9.5, 0), LITE)
     for z in (6, 21): ring_ = [(10+7.75*math.cos(a), 9.5+7.75*math.sin(a), z) for a in np.linspace(0, 2*math.pi, 21)]; neon(ring_, PINK, .3, .3)
@@ -209,7 +209,7 @@ def candles():  # 24 x 24 x 18: three light tubes on their base
     cable([(8, 12, 2.4), (10, 18, 1), (16, 20, .5), (22, 19, .4)], BLK, .4, 4)
 
 def brazier():  # u 2..16, 14 x 26: a fire in an oil drum
-    lathe('metal', [(5.4, 0), (6, .4), (6, 1.4), (5.6, 1.8), (5.6, 6.6), (6.1, 7), (5.6, 7.4), (5.6, 12.4), (6.1, 12.8), (5.6, 13.2), (5.6, 17), (6.1, 17.6), (5.7, 18.2), (5, 18), (5, 15)], 20, (9, 7, 0), BODY)
+    lathe('smooth', [(5.4, 0), (6, .4), (6, 1.4), (5.6, 1.8), (5.6, 6.6), (6.1, 7), (5.6, 7.4), (5.6, 12.4), (6.1, 12.8), (5.6, 13.2), (5.6, 17), (6.1, 17.6), (5.7, 18.2), (5, 18), (5, 15)], 20, (9, 7, 0), BODY)
     with ext(e=.3): lathe('smooth', [(5.05, 15), (.2, 16.4)], 20, (9, 7, 0), '#ff7a20')
     for k in range(9):
         a = .2+k*.7; h = R.uniform(4, 8); r = R.uniform(0, 3.2)
