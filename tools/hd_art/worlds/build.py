@@ -4,7 +4,7 @@
 # the others kept as they are (a whole build is wanted at the end). Writes hd-models.json and hd-models.bin.
 # The script holds MODELS = { piece: (function, (triangles near, far)) } and may hold FAR = { piece: function }, a far shape
 # drawn by hand; the pieces' names and the room each has are the shared ones' (tools/hd_art/build.py).
-import sys, os, hashlib, json, importlib.util
+import sys, os, glob, hashlib, json, importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__)); TOP = os.path.dirname(HERE); sys.path.insert(0, TOP)
 import kit
 from kit import model, OUT, write
@@ -12,7 +12,8 @@ from build import MODELS as SHARED
 PEOPLE = ('scribe', 'scribe_sit', 'adept', 'watch', 'MAGOS'); PACKED, TRIS = 2 * 1024 * 1024, 260000  # ui/hd/worlds.js, src-tauri/src/packs.rs
 a = sys.argv[sys.argv.index('--')+1:]; own = a[0].endswith('.py'); src = os.path.abspath(a[0]) if own else os.path.join(HERE, a[0] + '.py')
 out = a[1] if own else os.path.join(TOP, '..', '..', 'ui', 'hd', 'worlds', a[0]); names = a[2 if own else 1:]
-def sources(): return hashlib.sha256(b''.join(open(p, 'rb').read().replace(b'\r', b'') for p in [*(os.path.join(TOP, f) for f in ('cloth.py', 'figures.py', 'furniture.py', 'kit.py')), os.path.abspath(__file__), src])).hexdigest()
+parts = sorted(glob.glob(src[:-3] + '_*.py')); sys.path.insert(0, os.path.dirname(src))  # a long script may be cut in parts beside it: <id>_people.py, imported by it
+def sources(): return hashlib.sha256(b''.join(open(p, 'rb').read().replace(b'\r', b'') for p in [*(os.path.join(TOP, f) for f in ('cloth.py', 'figures.py', 'furniture.py', 'kit.py')), os.path.abspath(__file__), src, *parts])).hexdigest()
 was = sources(); spec = importlib.util.spec_from_file_location('world', src); W = importlib.util.module_from_spec(spec); spec.loader.exec_module(W)
 FAR = getattr(W, 'FAR', {}); bad = [f'{n}: not a piece of the hall' for n in W.MODELS if n not in SHARED]
 for n, (fn, tris) in W.MODELS.items():

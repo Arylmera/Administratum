@@ -6,8 +6,9 @@ import { THEMES } from '../theme.js';
 import { recolour } from '../themepack.js';
 
 export const FIVE = ['tier2', 'forge', 'xenos', 'night', 'contrast'];
-export const SHIPPED = ['cyber'];
-const readers = new Map(SHIPPED.map(id => [id, async name => { const r = await fetch(new URL(`./worlds/${id}/${name}`, import.meta.url)); if (!r.ok) throw new Error(`${id}/${name}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); }]));
+export const SHIPPED = ['cyber', 'corpo', 'rain', 'matrix', 'synth'];
+const LOOK_ALONE = ['corpo', 'rain', 'matrix', 'synth']; // styles with no model of their own (the app's server answers a missing file with its page)
+const readers = new Map(SHIPPED.map(id => [id, async name => { if (LOOK_ALONE.includes(id) && name !== 'hd.json') throw Object.assign(new Error('not found'), { code: 'ENOENT' }); const r = await fetch(new URL(`./worlds/${id}/${name}`, import.meta.url)); if (!r.ok) throw new Error(`${id}/${name}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); }]));
 const looks = new Map(); // id -> its hd.json, checked
 // read: name -> its bytes. look: its hd.json when it is known already (a pack's, read at start)
 export const addHD = (id, read, look) => { readers.set(id, read); if (look) looks.set(id, look); };
@@ -57,6 +58,7 @@ export const LOOK_KEYS = {
     pipes: bool, tube: obj({ hex, glow: num(0, 1), r: num(0.4, 4) }), pilasters: bool, // tube: the upper pipe as a light
     pattern: obj({ kind: one('grid', 'checker', 'tiles', 'planks'), size: num(6, 120), hex, to: hex, wide: num(0.2, 6), alpha: num(0, 1), glow: num(0, 1) }), // painted on the floor
     channel: tup(3, hex), plate: hex, fringe: bool, ring: one('cog', 'ring', 'none'), motif: one('diamond', 'grid', 'star', 'none'), font: one('serif', 'sans', 'mono'), rail: one('bars', 'panel'),
+    ground: obj({ hex, line: hex, size: num(20, 400), glow: num(0, 2), y: num(-420, -14) }), // a plain to the horizon, a lit grid on it when it has a line
     city: one('towers', 'none'), mass: bool, // what stands round the hall; the mass it stands on
     window: obj({ kind: one('stained', 'plain', 'sky'), shape: one('arch', 'rect', 'round'), w: num(6, 34), y0: num(2, 80), y1: num(10, 96), low: hex, top: hex, light: num(0, 2) }),
   }),

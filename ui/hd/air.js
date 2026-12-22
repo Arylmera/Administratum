@@ -36,6 +36,12 @@ export function makeAir(scene, shared, glassMap) {
   const dome = add(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: shared,
     vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.); gl_Position.z = 0.; }', fragmentShader: `${SKY_AT} varying vec3 d; void main() { gl_FragColor = vec4(skyAt(normalize(d)), 1.); }` }))); dome.renderOrder = -10;
 
+  // a plain round the hall to the horizon, lost in the sky's own colour; a grid of light on it when the world draws one (look.js hall.ground)
+  const plain = add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ depthWrite: true, uniforms: { ...shared, ink: { value: new THREE.Color() }, line: { value: new THREE.Color() }, grid: { value: new THREE.Vector2(100, 0) } },
+    vertexShader: 'varying vec3 at; void main() { vec4 w = modelMatrix * vec4(position, 1.); at = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `${SKY_AT} uniform vec3 ink, line; uniform vec2 grid; varying vec3 at; void main() { vec3 to = at - cameraPosition; float far = length(to.xz); vec2 g = at.xz / grid.x, w = fwidth(g), d = abs(fract(g - .5) - .5); vec2 on = (1. - smoothstep(vec2(.012), vec2(.012) + w * 1.5, d)) * min(vec2(1.), .06 / w), halo = exp(-d * 14.) * .22; float k = max(max(on.x, on.y), halo.x + halo.y);
+      vec3 c = ink + line * k * grid.y; gl_FragColor = vec4(mix(c, mix(uSkyLow, uSkyTop, .12), smoothstep(900., 5600., far)), 1.); }` }))); plain.visible = false;
+  function ground(G, U, V) { plain.visible = !!G; if (!G) return; plain.position.set(U / 2, G.y ?? -260, V / 2); plain.scale.set(7000, 1, 7000); plain.updateMatrixWorld(); const u = plain.material.uniforms; u.ink.value.set(G.hex ?? '#101014'); u.line.value.set(G.line ?? '#000000'); u.grid.value.set(G.size ?? 100, G.line ? G.glow ?? 1 : 0); }
   // a hall's windows: their panes, and the light each throws on the floor
   function room(r, S = {}) {
     const kind = { stained: 0, plain: 1, sky: 2 }[S.kind] ?? 0; glassM.uniforms.kind.value = patchM.uniforms.kind.value = kind; shade = S.light ?? 1; if (kind) { glassM.uniforms.low.value.set(S.low ?? '#30343a'); glassM.uniforms.top.value.set(S.top ?? '#c8d4e0'); patchM.uniforms.top.value.set(S.top ?? '#c8d4e0'); }
@@ -79,5 +85,5 @@ export function makeAir(scene, shared, glassMap) {
     const P = g.attributes.position.array, a = g.attributes.a.array; for (let i = 0; i < m; i++) { P.set(tris.subarray(7 * i, 7 * i + 3), 3 * i); a[i] = tris[7 * i + 4] ? 0 : tris[7 * i + 3]; }
     g.attributes.position.needsUpdate = g.attributes.a.needsUpdate = true; g.setDrawRange(0, m); beamM.uniforms.ink.value.set(...warmth).multiplyScalar(day);
   }
-  return { room, windows, glow, stain, warm, shades, runs, sparks, beams };
+  return { room, ground, windows, glow, stain, warm, shades, runs, sparks, beams };
 }

@@ -76,7 +76,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld }
     for (const o of Object.values(built)) drop(o);
     room = buildRoom(hall, look.hall); built = { always: mason(room.always), ...Object.fromEntries(Object.entries(room.wall).map(([w, b]) => [w, mason(b)])), lowS: mason(room.low.south), lowE: mason(room.low.east) };
     const f = new Boxes(); f.box(0, room.U, -1, 0, 0, room.V, { ...look.hall.floor, faces: 't' }); built.floor = mason(f, floorM); built.floor.castShadow = false;
-    air.room(room, look.hall.window);
+    air.room(room, look.hall.window); air.ground(look.hall.ground, room.U, room.V);
     room.magos = magosVox(hall); shared.uHall.value.set(room.U, room.V); dirty = true; paintKey = railKey = '';
     // the city: towers standing in the fog all round, far lower than the floor
     const R = Math.hypot(room.U, room.V) / 2, city = room.city = [];

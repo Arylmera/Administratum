@@ -88,7 +88,7 @@ for (const [name, m] of Object.entries(models)) for (const [i, l] of m.lods.entr
   for (const id of SHIPPED) {
     const files = readdirSync(at(`./hd/worlds/${id}/`)).sort(); if (!files.includes('hd-models.json')) { assert.ok(THEMES[id].artOf, `${id}: models`); continue; }
     assert.ok(statSync(at(`./hd/worlds/${id}/hd-models.bin`)).size <= 2 * 1024 * 1024, `${id}: 2 MiB of models at most`);
-    const { head, bin } = await readSet(id, known), h = createHash('sha256'); for (const b of [...kit, bare(read(`../tools/hd_art/worlds/${id}.py`))]) h.update(b);
+    const { head, bin } = await readSet(id, known), h = createHash('sha256'); for (const b of [...kit, ...[`${id}.py`, ...readdirSync(at('../tools/hd_art/worlds/')).filter(f => f.startsWith(`${id}_`) && f.endsWith('.py')).sort()].map(f => bare(read(`../tools/hd_art/worlds/${f}`)))]) h.update(b);
     assert.equal(head.sources, h.digest('hex'), `${id}: its models are older than their script: run tools/hd_art/worlds/build.py`);
     const B = Buffer.from(bin); for (const [n, m] of Object.entries(head.models)) {
       if (!n.startsWith('TOWER') && !PEOPLE.has(n)) for (const i of [1, 3, 5]) assert.ok(m.box[i] <= models[n].box[i] + 4, `${id}: ${n} stays in its place`);

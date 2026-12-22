@@ -56,7 +56,7 @@ PILASTER: on the walls · MAILBOX: the petitions' · TOWER_0, 1, 2: what stands 
 ## The script
 
 One Python file with `MODELS = {'desk': (desk, (1200, 200)), ...}`: each piece's function and its triangles near and far; `FAR` may hold a far shape drawn by hand,
-for boxy machines a thinning would break. In the app: `tools/hd_art/worlds/<id>.py`. [`kit.py`](../tools/hd_art/kit.py) has the shapes (`box`, `cyl`, `lathe`, `sweep`, `tube`, `prism`,
+for boxy machines a thinning would break. In the app: `tools/hd_art/worlds/<id>.py`; a long one may be cut in parts it imports, `<id>_people.py` beside it. [`kit.py`](../tools/hd_art/kit.py) has the shapes (`box`, `cyl`, `lathe`, `sweep`, `tube`, `prism`,
 `ring`, `sdf` for soft bodies: `cap`, `ell`, `smin`), [`cloth.py`](../tools/hd_art/cloth.py) lets cloth fall under gravity on a body, [`figures.py`](../tools/hd_art/figures.py) and
 [`furniture.py`](../tools/hd_art/furniture.py) are the first world's, to read and to borrow helpers from.
 
@@ -79,7 +79,7 @@ Names after it build only these pieces (quick, to try); end with a whole build.
 - `night`, `day`: the sky (`top`, `low`, `fog`), the sun or moon (`sun`, `power`, `dir`), what fills the shadows (`sky`, `ground`, `amb`), the mirrors (`env`), the exposure (`expo`), `cloud`, `stars`,
   and a `disc` in the sky: a sun, a moon, a planet, with `bands` a sunset's. What you leave out is the first world's (`SKY` in `ui/hd/look.js`).
 - `hall`: the walls (`stone`, `pale`, `dark`, `iron`, `brass`, `wall`, `trim`, `seams`, `dado`, `pipes`, `tube`, `pilasters`), the floor (`floor`, `pattern`, `channel`), the windows (`window`: `stained`, `plain` or `sky`, `arch`, `rect` or `round`), the
-  master's carpet (`motif`, `ring`, `fringe`), the lettering (`font`), the rails (`rail`), and what is outside (`city`, `mass`).
+  master's carpet (`motif`, `ring`, `fringe`), the lettering (`font`), the rails (`rail`), and what is outside (`city`, `mass`, `ground`: a plain to the horizon, with a grid of light).
 - `light`: the colours of what the pieces throw (`fire`, `ember`, `green`: the screens, `flow`: the channels). `lights`: where, piece by piece.
 - `carpet`, `wash`, `mark`, `room`: the floor's paint. `plate`, `rust`: walls and floor of metal plates. `glass`: the stained glass' tint.
 
