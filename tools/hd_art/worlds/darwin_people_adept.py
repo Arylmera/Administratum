@@ -51,19 +51,22 @@ def adept():
     with ext(part=(0, 0, .2, 0)):  # the hand lens he carries
         hoop('metal', 3.3, 6.0, 17.1, 1.5, .26, BRASSH, 18, 5); disc('smooth', 3.3, 5.9, 17.1, 1.3, .2, '#a8c4c8', 16, .05)
         tube('wood', [(3.35, 5.9, 13.0), (3.3, 6.0, 15.6)], .34, 7, WALD, smooth=False)
-    # the tail: up behind him and curled over
-    T = [(0, -3.0, 8.6), (0, -6.0, 7.4), (0, -8.6, 9.6), (0, -9.4, 14), (0, -8.8, 18.4), (0, -6.8, 20.4), (0, -5.0, 19.2), (0, -5.2, 16.8), (0, -6.6, 16.4)]
-    with ext(tint=1/4): sweep('cloth', cat(T, 4), circ(1.0, 8), (1, 0, 0), np.full(3, .7), rad=list(np.linspace(1.2, .55, len(cat(T, 4)))), jit=0)
-    Q = [np.array(q) for q in cat(T, 7)]
-    for k in range(1, len(Q)-2, 4):
-        for a in range(3):
-            x = math.cos(a*2.09+k*.4); o = np.cross((1, 0, 0), Q[k+1]-Q[k]); o /= np.linalg.norm(o); n = V3((x, 0, 0))+o*math.sin(a*2.09+k*.4)
-            r = 1.15-.6*k/len(Q); p = V3(uv(Q[k]+n*r*.75)); q = V3(uv(Q[min(k+6, len(Q)-1)]+n*r*1.35))
-            lock(p, q, .5*r+.15, R.uniform(.7, 1.0), 1)
+    # the tail: out on his free side, up and curled over, so it shows from the front and the side
+    T = [(0, -2.8, 8.8), (1.2, -5.4, 7.2), (3.6, -6.8, 7.4), (6.4, -6.2, 9.4), (8.2, -5.0, 13.0), (8.3, -4.2, 16.8), (6.8, -3.8, 19.0), (5.2, -3.8, 17.9), (5.4, -3.9, 15.9), (6.8, -4.0, 15.6)]
+    Q = [np.array(q, float) for q in cat(T, 4)]; prof = [(r*math.cos(a), r*math.sin(a)) for k in range(10) for a, r in [(k*math.pi/5, 1.0 if k % 2 else .82)]]
+    with ext(tint=1/4): sweep('cloth', Q, prof, (0, 1, 0), np.full(3, .76), rad=list(np.linspace(1.2, .6, len(Q))), jit=0)
+    for k in range(2, len(Q)-3, 2):  # its hair lifting toward the tip
+        d = V3(uv(Q[k+1]))-V3(uv(Q[k])); d /= np.linalg.norm(d); o = np.cross(d, (0, 1, 0)); o /= np.linalg.norm(o)
+        for n in (o, -o):
+            p = V3(uv(Q[k]))+n*(1.0-.5*k/len(Q))
+            with ext(tint=1/4): tuft(p, p+d*1.5+n*.4, .24, n, .9)
+    K = Q[17]; u, v, z = K[0]+.2, K[1]+.9, K[2]  # its ribbon, tied on the outer curl
+    D = Q[18]-Q[16]; D /= np.linalg.norm(D); e1 = np.cross(D, (0, 1, 0)); e1 /= np.linalg.norm(e1); e2 = np.cross(D, e1)
     with ext(tint=3/4):
-        flat('cloth', 0, 8.7, 10.6, 1.25, .42, '#ffffff', 14, 6)
+        sweep('cloth', [K+(e1*math.cos(a)+e2*math.sin(a))*.95 for a in np.linspace(0, 2*math.pi, 13)[:-1]], [(.16, -.45), (.16, .45), (-.16, .45), (-.16, -.45)], tuple(D), '#ffffff', closed=True, jit=0)
+        flat('cloth', u, v+.1, z, .7, .42, '#ffffff', 12, 6)
         for s in (-1, 1):
-            sweep('cloth', [(s*.3, 9.9, 10.6), (s*2.0, 10.4, 11.4), (s*1.9, 10.4, 9.8), (s*.3, 9.9, 10.5)], [(.15, -.45), (.15, .45), (-.15, .45), (-.15, -.45)], (0, 1, 0), '#ffffff', jit=0)
-            sweep('cloth', [(s*.3, 10.0, 10.4), (s*1.0, 10.6, 8.4), (s*1.5, 10.6, 6.6)], [(.14, -.5), (.14, .5), (-.14, .5), (-.14, -.5)], (0, 1, 0), '#ffffff', jit=0)
+            sweep('cloth', [(u+s*.3, v, z), (u+s*2.0, v+.4, z+.8), (u+s*1.9, v+.4, z-.8), (u+s*.3, v, z-.1)], [(.15, -.45), (.15, .45), (-.15, .45), (-.15, -.45)], (0, 1, 0), '#ffffff', jit=0)
+            sweep('cloth', [(u+s*.3, v+.1, z-.2), (u+s*1.0, v+.6, z-2.2), (u+s*1.4, v+.6, z-4.0)], [(.14, -.5), (.14, .5), (-.14, .5), (-.14, -.5)], (0, 1, 0), '#ffffff', jit=0)
         with ext(rank=2): lathe('cloth', [(2.2, 0), (2.35, .45), (2.1, .9)], 18, (0, .9, 18.4), '#ffffff')
     with ext(rank=3): disc('metal', 0, 3.3, 17.8, .85, .45, BRASSH, 12, .15)
