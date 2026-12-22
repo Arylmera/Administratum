@@ -671,7 +671,7 @@ deletes it: to remove a draft, delete its folder yourself, then restart. *Remove
 - **Apply without a restart.** Install, update, remove, or a change in a local folder: all take effect at the next
   start.
 - **Be larger than** 2000 files, 50 MiB unpacked, 20 MiB as GitHub's archive; a file over 2 MiB is left out. A PNG is
-  at most 2048 px a side, a sheet at most 1024 frames. HD models: 2 MiB packed, 260 000 triangles.
+  at most 2048 px a side, a sheet at most 1024 frames. HD models: 2 MiB packed, 260 000 triangles. A style: 36 bands.
 
 A theme that fails its check is left out, with its reason on its pack's line in Settings; the other themes of the
 pack, and the app, carry on. If a theme fails while the hall is drawn, the app goes back to Ordo Administratum and
