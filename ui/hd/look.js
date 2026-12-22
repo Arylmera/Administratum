@@ -20,7 +20,7 @@ export const LOOKS = {
   // Ordo Xenos
   xenos: {
     plate: 1, rust: 0, stone: '#a6c6da', glass: [0.6, 1, 0.95], flame: '#a8d8ff', wash: 'rgba(14,62,42,.55)', mark: 'rgba(66,160,120,.42)',
-    models: ['COGITATOR', 'roomcog', 'RECAFF', 'TOWER_0', 'TOWER_1', 'TOWER_2'], // of its own shape (tools/hd_art/xenos.py)
+    carpet: ['#2a5544', '#1e3d30'], models: ['COGITATOR', 'roomcog', 'RECAFF', 'TOWER_0', 'TOWER_1', 'TOWER_2'], // of its own shape (tools/hd_art/xenos.py)
     night: { top: '#020708', low: '#1b3836', fog: '#0f2222', sun: [0.6, 0.86, 0.92], power: 1.6, sky: '#4c7678', ground: '#102a26', amb: 1.45, env: 0.9 },
     day: { top: '#4a666c', low: '#a6beba', fog: '#7c9694', sun: [0.84, 0.95, 1], power: 2.7, sky: '#d4eaf0', ground: '#4c6664', amb: 1.5, env: 1.15, expo: 0.88 },
   },
@@ -42,8 +42,8 @@ export const LOOKS = {
   },
 };
 // The fields: plate 1: walls and floor of metal plates (rust: 0 clean .. 1), 0: of stone; stone: their tint; glass: the windows'
-// tint; flame: a cold fire's colour (left out: the models' own warm one); wash, mark: under the Sanctum's carpet, on it; room: under a
-// department's tint;
+// tint; flame: a cold fire's colour (left out: the models' own warm one); wash, mark: under the Sanctum's carpet, on it; carpet: its border and
+// field (left out: the palette's); room: under a department's tint;
 // models: the pieces of its own shape; night, day: what differs from SKY
 const norm = c => { const m = Math.max(...c, 1e-4); return c.map(x => x / m); };
 const MARK = 'rgba(200,150,70,.34)', ROOM = 'rgba(24,16,14,.72)', WARM = { fire: [1, 0.5, 0.17], ember: [1, 0.33, 0.08], spark: [4, 1.5, 0.35] }, cold = hex => { const c = norm(linear(hex)); return { fire: c, ember: c.map(x => x ** 1.4), spark: c.map(x => 4 * x ** 1.4) }; };
@@ -58,6 +58,6 @@ export function lookOf(theme = T) {
   return {
     ...base, own: false, red: linear(px.R), brass: linear(px.g), phos,
     light: { ...(L.flame ? cold(L.flame) : WARM), green: phos, flow },
-    paint: { carpet: px.r, deep: px.d, wash: L.wash ?? 'rgba(30,14,8,.5)', mark: L.mark ?? MARK, room: L.room ?? ROOM, trim: px.g, trim2: px.G, flow: hot.map(x => Math.round(x * 0.9)), core: hot.map(x => Math.round(89 + x * 0.65)) },
+    paint: { carpet: L.carpet?.[0] ?? px.r, deep: L.carpet?.[1] ?? px.d, wash: L.wash ?? 'rgba(30,14,8,.5)', mark: L.mark ?? MARK, room: L.room ?? ROOM, trim: px.g, trim2: px.G, flow: hot.map(x => Math.round(x * 0.9)), core: hot.map(x => Math.round(89 + x * 0.65)) },
   };
 }
