@@ -41,11 +41,11 @@ def face():
             S(ear, (s*4.9-2, -3, 31.5), (s*4.9+2, .5, 36.5), .16, 130, colf=lambda V, s=s: np.where(((np.abs(V[:, 0])-5.0 < .5) & (V[:, 1] < -1.4))[:, None], hexc(SKIND), hexc(SKIN)), mat='smooth')
 
 def head():
-    with ext(tint=2/4, part=HEAD): S(skull, (-6, -7, 27), (6, 4, 40), .3, 300, colf=grey(.9))
-    A, B = (0, -3.6, 39.6), (0, -.6, 28.5); hp = weight(0, (0, 0, -99), 0, 1)
-    fur(skull, A, B, (.06, .2), 12, 2.6, .35, part=hp)
-    for t in (.34, .5, .66):  # open before the face
-        fur(skull, A, B, (t,), 12, 3.0, .5, (-2.15, 2.15), part=hp)
+    pelt(skull, (0, -1.3, 36.2), (0, -1.2, 30.0), 34, 6, .11, part=weight(0, (0, 0, -99), 0, 1), rmax=8)
+    hp = (1, 0, 0, 0)
+    crown = [((0, -1.6, 34.2), (math.sin(a)*.5, math.cos(a)*.7-.1, .85+.1*math.cos(3*a)), (math.sin(a), .7, .1)) for a in np.linspace(-2.6, 2.6, 13)]
+    cheek = [((s*1.0, -2.4, z), (s, .05, 0), (s*.35, .2, -1)) for s in (-1, 1) for z in (33.2, 32.0, 30.8)]
+    tufts(skull, crown+cheek, 1.7, .28, part=weight(0, (0, 0, -99), 0, 1), rmax=8)
     face()
     with ext(rank=3, part=HEAD):  # the orang-utan's cheek flaps
         for s in (-1, 1):
@@ -67,44 +67,44 @@ def collar():
         sweep('metal', [uv((4.9*math.sin(a), -.9-4.75*math.cos(a), 29.9+.75*math.cos(a)*1.0)) for a in np.linspace(0, 2*math.pi, 29)[:-1]], circ(.38, 6), (0, 0, 1), BRASSH, closed=True, jit=0)
 
 def upper():
-    with ext(tint=2/4): S(trunk, (-9, -6, 10), (9, 7, 34), .34, 320, colf=grey(.85))
-    A, B = (0, -1.2, 30), (0, 2.2, 11.5)
-    for t, n in ((.04, 15), (.22, 18), (.4, 17), (.56, 17), (.72, 16), (.86, 14)): fur(trunk, A, B, (t,), n, 3.9, .5, shade=1.-t*.12, rmax=11)
+    pelt(trunk, (0, -.3, 26.4), (0, 1.3, 15.0), 46, 7, .15)
     head(); collar()
-    for k in range(34):  # the orang-utan's mantle, down the back
-        t = .05+.55*((k*7) % 34)/34; a = -1.5+3.0*((k*13) % 34)/33
-        p, d = around(trunk, A, B, t, a, 11); q = p+d*.6+V3((0, .2, -R.uniform(3.5, 6.0)))
-        if t < .3 and abs(a) < .45: continue
-        lock(p+d*.15, q, R.uniform(.85, 1.15), R.uniform(.85, 1.15), rank=3)
-    for s in (-1, 1):
-        for k in range(5):  # a tuft on each shoulder
-            p = V3((s*(5.6+.35*k), -1.4+k*.8, 28.3-.25*k)); lock(p, p+V3((s*2.0, .5, -1.6-.3*(k % 2))), .65, 1.15, rank=2)
+    B = lambda z, x, y=.6: ((x, y, z), (x, .5, 0), (x*.1, .3, -1))
+    spots = [((s*4.6, .4, 26.6), (s*math.cos(u)*.8, math.sin(u)*.6, .9), (s, .2, -.5)) for s in (-1, 1) for u in (-.6, .1, .8, 1.5)]  # shoulders
+    spots += [((s*1.5, 1.0, z), (s, .35, 0), (s*.2, .3, -1)) for s in (-1, 1) for z in (21.5, 18.4, 15.6, 13.6)]  # flanks and hips
+    tufts(trunk, spots, 2.1, .32)
+    for k in range(20):  # the orang-utan's mantle, down the back
+        x = -3.9+7.8*((k*7) % 20)/19; z = 26.8-6.5*((k*3) % 5)/5-R.uniform(0, 1)
+        d = V3((x*.12, 1, 0)); d /= np.linalg.norm(d); p = reach(trunk, np.array([(x, 0, z)]), d[None], 9)[0]
+        tress(p-d*.1, d, R.uniform(4.0, 7.0), R.uniform(.38, .55), R.uniform(.8, 1.0))
 
 def arm(s, E, Wr, i, k=1., curl=.9, side=None):
-    """a long arm, its fur falling from shoulder to wrist, the bare hand"""
+    """a long arm, its hair falling from shoulder to wrist, the bare hand"""
     Sh, E, Wr = V3((s*5.4, .2, 26.6)), V3(E), V3(Wr); pt = weight(i, Sh, 1, 6, k); ptw = weight(i, (0, 0, 999), 0, 1, k)
-    def up(X): return cap(X, Sh, E, 2.55, 1.85)
-    def lo_(X): return cap(X, E, Wr, 2.0, 1.25)
-    f = lambda X: smin(up(X), lo_(X), .6); P = np.array([Sh, E, Wr])
-    with ext(tint=2/4): S(f, P.min(0)-3.5, P.max(0)+3.5, .3, 220, colf=grey(.82), part=pt)
-    for t in (.02, .3, .58, .83): fur(up, Sh, E, (t,), 8, 3.3, .42, part=pt)
-    for t in (.04, .3, .56): fur(lo_, E, Wr, (t,), 7, 3.0 if t < .5 else 2.7, .45, part=pt)
+    def up(X): return cap(X, Sh, E, 2.6, 1.9)
+    def lo_(X): return cap(X, E, Wr, 2.05, 1.25)
     d = (Wr-E)/np.linalg.norm(Wr-E)
-    fur(lo_, E, Wr, (.8,), 7, 1.9, .5, part=pt, shade=.85)
+    pelt(up, Sh, E, 22, 5, .14, part=pt); pelt(lo_, E, Wr-d*.4, 20, 5, .13, part=pt, shade=.96)
+    u = (E-Sh)/np.linalg.norm(E-Sh)
+    spots = [(Sh+(E-Sh)*t, (s, .5+R.uniform(-.6, .6), 0), u) for t in (.12, .45, .7)]
+    spots += [(E, (s*math.cos(a), math.sin(a), -.1), u*.5+V3((0, .5, -1))) for a in (.2, 1.0, 1.8)]  # the elbow
+    tufts(lambda X: smin(up(X), lo_(X), .6), spots, 2.0, .3, part=pt)
+    tufts(lo_, [(E+(Wr-E)*t, (s*math.cos(a), math.sin(a), 0), d) for t, a in ((.25, .4), (.4, 1.4), (.55, -.3), (.65, .9), (.8, .3))], 1.6, .26, part=pt)
     hand(Wr+d*.3, d, (-s, -.3, .2) if side is None else side, curl, 1.08, ptw)
-    for j in range(20):  # long hanging locks, high rank
-        t = (j % 10)/10; A_, B_ = (Sh, E) if j < 10 else (E, Wr-d*2)
-        p = A_+(B_-A_)*t+V3((s*1.3, R.uniform(-.8, 1.2), 0))
-        lock(p, p+V3((s*R.uniform(.5, 1.4), R.uniform(.2, 1.4), -R.uniform(3.0, 5.5))), R.uniform(.7, .95), R.uniform(.9, 1.15), part=(0, k*.8, 0, 0) if i == 1 else (0, 0, k*.8, 0), rank=3)
+    for j in range(12):  # long hanging locks, high rank
+        A_, B_, f_ = (Sh, E, up) if j < 5 else (E, Wr-d*1.5, lo_); t = (j+.5)/5 if j < 5 else (j-4.5)/7
+        o = V3((s*math.cos(a := R.uniform(-.2, 1.5)), math.sin(a), 0)); p = reach(f_, (A_+(B_-A_)*t)[None], o[None], 6)[0]-o*.1
+        g_ = pt(p[None])[0]
+        tress(p, o, R.uniform(3.2, 6.5)*(.8 if j > 9 else 1), R.uniform(.32, .5), R.uniform(.82, 1.0), tuple(g_))
 
 def leg(s, H, K, A, toe, part):
     H, K, A = V3(H), V3(K), V3(A)
-    def th(X): return cap(X, H, K, 2.75, 1.9)
-    def sh(X): return cap(X, K, A, 1.85, 1.15)
-    f = lambda X: smin(th(X), sh(X), .5); P = np.array([H, K, A])
-    with ext(tint=2/4): S(f, P.min(0)-3.5, P.max(0)+3.5, .3, 160, colf=grey(.8), part=part)
-    for t in (.12, .45, .72): fur(th, H, K, (t,), 8, 3.6, .4, part=part)
-    for t in (.05, .38, .66): fur(sh, K, A, (t,), 6, 3.3, .38, part=part, shade=.92)
+    def th(X): return cap(X, H, K, 2.8, 1.95)
+    def sh(X): return cap(X, K, A, 1.9, 1.2)
+    pelt(th, H, K, 22, 5, .14, part=part, shade=.96); pelt(sh, K, A, 18, 5, .12, part=part, shade=.9)
+    u, v = (K-H)/np.linalg.norm(K-H), (A-K)/np.linalg.norm(A-K)
+    tufts(th, [(H+(K-H)*t, (s*a, b, 0), u+V3((0, .4, -.3))) for t, a, b in ((.15, .9, .5), (.35, .2, 1), (.55, .8, .7), (.75, .3, 1))], 2.0, .3, part=part)
+    tufts(sh, [(K+(A-K)*t, (s*a, b, 0), v) for t, a, b in ((.1, .4, 1), (.45, 1, .3))], 1.5, .25, part=part, shade=.88)
     foot(s, A, toe, part)
 
 def foot(s, A, toe, part):

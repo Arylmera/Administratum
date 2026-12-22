@@ -14,8 +14,8 @@ def adept():
     for s in (-1, 1):
         H, K, A = V3((s*1.9, .9, 9.6)), V3((s*3.0, -2.0, 5.6)), V3((s*2.6, .8, 1.6))
         th = lambda X, H=H, K=K: cap(X, H, K, 1.8, 1.2); sh = lambda X, K=K, A=A: cap(X, K, A, 1.15, .75)
-        with ext(tint=1/4): S(lambda X: smin(th(X), sh(X), .4), np.minimum(H, K)-(2.5, 2.5, 4.5), np.maximum(H, K)+2.5, .22, 110, colf=grey(.75), part=legw)
-        fur(th, H, K, (.15, .6), 5, 2.4, .3, tint=1, part=legw); fur(sh, K, A, (.1, .55), 4, 2.0, .26, tint=1, shade=.7, part=legw)
+        pelt(th, H, K, 12, 3, .1, tint=1, part=legw); pelt(sh, K, A, 10, 3, .08, tint=1, shade=.72, part=legw)
+        tufts(th, [(H+(K-H)*t, (s*a, b, 0), K-H+V3((0, .5, -1))) for t, a, b in ((.3, .6, 1), (.7, 1, .4))], 1.2, .2, tint=1, part=legw, rmax=7)
         with at(tr(s*2.7, -.8, 0), sc(.62)):
             with ext(part=(0, 0, 0, .8)):
                 def ft(X, s=s):
@@ -23,14 +23,16 @@ def adept():
                     for b in (-.8, 0, .8): q = smin(q, cap(X, (b, -2.2, .9), (b*1.3, -4.6, .5), .5, .38), .15)
                     return smin(q, cap(X, (-s*.6, -.6, .9), (-s*2.4, -2.2, .55), .65, .45), .25)
                 S(ft, (-3.5, -6, -.1), (3.5, 2.5, 2.8), .18, 150, SKIND, mat='smooth')
-    with ext(tint=1/4): S(trunk, (-5, -5, 6), (5, 5, 22), .25, 160, colf=grey(.8))
-    for t, n in ((.02, 9), (.27, 10), (.5, 10), (.72, 8)): fur(trunk, (0, -.8, 19.6), (0, 1.2, 7.4), (t,), n, 2.8, .36, tint=1, rmax=7)
-    for t in (.05, .3): fur(trunk, (0, -.8, 19.6), (0, 1.2, 7.4), (t,), 6, 3.0, .7, (math.pi-.75, math.pi+.75), 2, rmax=7)  # the pale bib
+    pelt(trunk, (0, -.6, 17.4), (0, .8, 9.4), 30, 5, .11, tint=1, rmax=8)
+    pelt(trunk, (0, -.6, 17.4), (0, .2, 12.6), 9, 4, .12, (math.pi-.75, math.pi+.75), 2, rmax=8, lift=.22)  # the pale bib
+    tufts(trunk, [((x, -.4, 13.2+abs(x)*.5), (x*.3, -1, 0), (x*.1, -.2, -1)) for x in np.linspace(-1.5, 1.5, 5)], 1.5, .24, tint=2, rmax=8)
+    tufts(trunk, [((s*1.2, .2, z), (s, .4, 0), (s*.3, .3, -1)) for s in (-1, 1) for z in (17.0, 13.8, 10.8)]+[((s*2.0, -.2, 17.2), (s*.5, .1, 1), (s, .2, -.5)) for s in (-1, 1)], 1.5, .24, tint=1, rmax=8)
     with ext(part=HEAD):
-        with ext(tint=1/4): S(skull, (-5, -6, 19), (5, 4, 28), .25, 200, colf=grey(.7))
         A, B = (0, -2.0, 27.6), (0, -.2, 19.4); hp = weight(0, (0, 0, -99), 0, 1)
-        fur(skull, A, B, (.02, .14), 8, 2.2, .3, tint=1, shade=.34, part=hp, rmax=7)  # the dark cap
-        for t in (.36, .58): fur(skull, A, B, (t,), 9, 2.5, .4, (-2.0, 2.0), 1, part=hp, rmax=7)
+        dark = lambda P: np.where(P[:, 2] > 25.4-.5*np.clip(P[:, 1], -3, 3), .34, .8)  # the dark cap
+        pelt(skull, (0, -1.1, 24.6), (0, -.8, 22.0), 26, 4, .09, tint=1, shade=dark, part=hp, rmax=7)
+        tufts(skull, [((0, -1.0, 23.4), (math.sin(a)*.6, .2, 1), (math.sin(a), .6, .2)) for a in np.linspace(-1.8, 1.8, 7)], 1.1, .2, tint=1, shade=.36, part=hp, rmax=7)
+        tufts(skull, [((s*1.0, -1.8, z), (s, .05, 0), (s*.4, .2, -1)) for s in (-1, 1) for z in (22.6, 21.4)], 1.1, .2, tint=1, part=hp, rmax=7)
         with ext(tint=2/4): S(ring_, (-4, -6, 19), (4, -1, 27), .17, 420, colf=grey(1.), mat='cloth')
         S(lambda X: smin(ell(X, (0, -4.7, 22.3), (1.35, 1.05, .95)), ell(X, (0, -4.3, 23.5), (.65, .7, .9)), .4), (-2, -6.5, 21), (2, -3, 25), .13, 200, SKIN, mat='smooth')
         for s in (-1, 1):
@@ -42,8 +44,8 @@ def adept():
     for s, E, Wr, i in ((-1, (-5.4, .2, 12.6), (-5.0, -1.6, 7.6), 1), (1, (5.6, -.6, 13.2), (3.8, -4.2, 14.0), 2)):
         Sh, E, Wr = V3((s*3.0, -.3, 17.0)), V3(E), V3(Wr); pt = weight(i, Sh, .5, 4, 1 if s < 0 else .2)
         up = lambda X, Sh=Sh, E=E: cap(X, Sh, E, 1.45, 1.05); lo = lambda X, E=E, Wr=Wr: cap(X, E, Wr, 1.1, .72)
-        with ext(tint=1/4): S(lambda X: smin(up(X), lo(X), .4), np.minimum(np.minimum(Sh, E), Wr)-2.5, np.maximum(np.maximum(Sh, E), Wr)+2.5, .22, 140, colf=grey(.75), part=pt)
-        fur(up, Sh, E, (.05, .5), 5, 2.4, .3, tint=1, part=pt); fur(lo, E, Wr, (.05, .5), 4, 2.1, .26, tint=1, shade=.8, part=pt)
+        pelt(up, Sh, E, 11, 3, .09, tint=1, part=pt); pelt(lo, E, Wr, 10, 3, .08, tint=1, shade=.85, part=pt)
+        tufts(up, [(Sh+(E-Sh)*t, (s, .7, 0), E-Sh) for t in (.25, .7)]+[(E, (s*.5, 1, 0), (0, .5, -1))], 1.2, .2, tint=1, part=pt, rmax=7)
         d = (Wr-E)/np.linalg.norm(Wr-E)
         hand(Wr+d*.1, d, (-s, -.2, .5), .9 if s < 0 else 1.4, .6, weight(i, (0, 0, 999), 0, 1, 1 if s < 0 else .2))
     with ext(part=(0, 0, .2, 0)):  # the hand lens he carries

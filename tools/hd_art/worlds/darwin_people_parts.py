@@ -76,3 +76,67 @@ def hand(Wr, d, side, curl=.9, k=1., part=None):
         return smin(o, smin(cap(X, T[0], T[1], .52*k, .42*k), cap(X, T[1], T[2], .42*k, .3*k), .08), .25)
     P = np.array([p(-1.8, 0, 0), *[x for t in F for x in t], *T])
     S(f, P.min(0)-1.2, P.max(0)+1.2, .16, 260, SKIN, part=part, mat='smooth')
+
+# ---- short dense hair: one solid surface in the dye, its strands in relief and in the shade of its corners
+def reach(f, O, D, rmax):
+    """where f's surface stands along each ray O + r D (N x 3 each)"""
+    r = np.linspace(0, rmax, 100); Q = O[:, None, :]+D[:, None, :]*r[None, :, None]
+    v = f([Q[..., 0], Q[..., 1], Q[..., 2]]); i = np.argmax(v > 0, 1); i[~(v > 0).any(1)] = 99; j = np.maximum(i-1, 0); k = np.arange(len(O))
+    a, b = v[k, j], v[k, i]; w = np.where(b != a, np.clip(-a/np.where(b != a, b-a, 1), 0, 1), 0)
+    return O+D*(r[j]+(r[i]-r[j])*w)[:, None]
+
+def pelt(f, A, B, n, rows, off=.13, th=(-math.pi, math.pi), tint=2, shade=1., part=None, rmax=11, lift=0.):
+    """the hair of a limb or a trunk, its axis A -> B (the hair falls that way): n uneven streaks round it, each a
+    ridge or a furrow that drifts a little, lighter toward its tips; th: only that arc, 0 the back"""
+    A, B = V3(A), V3(B); a = (B-A)/np.linalg.norm(B-A)
+    e1 = V3((0, 1, 0))-a*a[1]
+    if np.linalg.norm(e1) < .2: e1 = V3((0, 0, 1))-a*a[2]
+    e1 /= np.linalg.norm(e1); e2 = np.cross(a, e1); closed = th[1]-th[0] > 6.2
+    w = np.array([R.uniform(.55, 1.45) for _ in range(n)]); w[::2] *= .8; ang = th[0]+(th[1]-th[0])*np.concatenate(([0], np.cumsum(w)[:-1]))/w.sum()
+    if not closed: ang = np.append(ang, th[1])
+    m = len(ang); base = [(0., -1.15), (0., -.6)]+[(t, 0.) for t in np.linspace(0, 1, rows)]+[(1., .6), (1., 1.15)]
+    O, D, S_ = [], [], []
+    for j, q in enumerate(ang):
+        ridge = (off if j % 2 else -off*.55)*R.uniform(.5, 1.5); light = R.uniform(.92, 1.12) if j % 2 else R.uniform(.6, .82)
+        drift = R.uniform(-.6, .6)*2*math.pi/n; ph = R.random()
+        for k, (t, el) in enumerate(base):
+            s = k/(len(base)-1)
+            if 0 < t < 1: t += R.uniform(-.34, .34)/(rows-1)
+            el += R.uniform(-.14, .14) if el else 0
+            b = q+drift*(s-.5); d = (e1*math.cos(b)+e2*math.sin(b))*math.cos(el)+a*math.sin(el)
+            O.append(A+(B-A)*t); D.append(d)
+            S_.append((ridge, light*(.86+.24*((s*2.2+ph) % 1))*R.uniform(.93, 1.07)))
+    for t, el in ((0., -1.), (1., 1.)): O.append(A+(B-A)*t); D.append(a*el); S_.append((0, .8))
+    O, D, S_ = np.array(O), np.array(D), np.array(S_); P = reach(f, O, D, rmax)+D*(S_[:, 0]+lift)[:, None]
+    C = np.minimum(1, S_[:, 1]*(shade(P) if callable(shade) else shade))[:, None]*np.ones((1, 3)); h = len(base); F = []
+    def put(face):
+        Q = P[list(face)]; nrm = np.cross(Q[2]-Q[0], Q[-1]-Q[1]) if len(face) == 4 else np.cross(Q[1]-Q[0], Q[2]-Q[0])
+        F.append(face if nrm.dot(D[list(face)].sum(0)) >= 0 else face[::-1])
+    for j in range(m if closed else m-1):
+        x, y = j*h, ((j+1) % m)*h
+        for k in range(h-1): put((x+k, x+k+1, y+k+1, y+k))
+        if closed: put((x, y, m*h)); put((x+h-1, y+h-1, m*h+1))
+    U = [(P[i][0]*TILE, P[i][2]*TILE) for q in F for i in q]
+    with ext(tint=tint/4 if tint else 0): add('cloth', P, F, U, C, 0, part)
+
+def tuft(p, q, w, out, shade=1., part=None):
+    """a few hairs that break the outline: a narrow blade lying close, root p, tip q, ridged toward out"""
+    p, q, out = V3(p), V3(q), V3(out); side = np.cross(q-p, out); side *= w/(np.linalg.norm(side)+1e-9)
+    V = np.array([p-side, p+out*w*.7, p+side, q]); F = [(0, 1, 3), (1, 2, 3), (2, 0, 3)]
+    if np.cross(V[1]-V[0], V[3]-V[0]).dot(out) < 0: F = [f[::-1] for f in F]
+    C = np.array([[shade*s]*3 for s in (.8, .9, .8, 1.12)])
+    add('cloth', V, F, [(V[i][0]*TILE, V[i][2]*TILE) for f in F for i in f], np.minimum(C, 1), 0, part)
+
+def tufts(f, spots, ln=1.9, w=.3, tint=2, shade=.95, part=None, rmax=11):
+    """spots: (a point inside f, the way out to its surface, the way the hair falls there)"""
+    O = np.array([s[0] for s in spots], float); D = np.array([s[1] for s in spots], float); D /= np.linalg.norm(D, axis=1)[:, None]
+    for p, d, (_, _, fall) in zip(reach(f, O, D, rmax), D, spots):
+        fall = V3(fall)/np.linalg.norm(fall); fall = fall+V3((R.uniform(-.3, .3), R.uniform(-.3, .3), R.uniform(-.2, .2))); l = ln*R.uniform(.55, 1.35)
+        with ext(tint=tint/4): tuft(p-d*.15, p+d*R.uniform(.35, .75)+fall*l, w*R.uniform(.9, 1.6), d, shade*R.uniform(.85, 1.12), part)
+
+def tress(p, n, ln, w, shade=1., part=(0, 0, 0, 0), tint=2, rank=3):
+    """the orang-utan's long lock: from p, out along n a little, then falling straight down, waved and slender"""
+    p, n = V3(p), V3((n[0], n[1], 0)); n /= np.linalg.norm(n)+1e-9; side = V3((-n[1], n[0], 0)); ph = R.uniform(0, 6.3)
+    path = [p+n*o+side*.28*math.sin(ph+t*7.5)*min(1, t*3)-V3((0, 0, ln*t)) for t, o in ((0, 0), (.18, .55), (.42, .8), (.7, .85), (1, 1.0))]
+    with ext(tint=tint/4, rank=rank, part=part):
+        sweep('cloth', [uv(x) for x in path], [(w, 0), (0, w*.55), (-w, 0)], None, np.full(3, min(1., shade)), rad=[.75, 1, .8, .5, .06], jit=0)
