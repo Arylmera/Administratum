@@ -126,9 +126,9 @@ assert.equal(settings.stripSide, 'right');
   assert.equal(field('showFps').checked, false, 'the frame counter: off at first');
   change('showFps', true); assert.deepEqual([store.get('adm.showFps'), perf.showFps], ['1', true], 'shown at once, and saved');
   change('showFps', false); assert.deepEqual([store.get('adm.showFps'), perf.showFps], ['0', false]);
-  for (const v of ['3d', 'hd']) { setView(v); change('view', 'strip'); assert.equal(store.get('adm.hallView'), v, `${v}: the strip's way back to it`); }
+  for (const v of ['3d', 'hd', 'anime']) { setView(v); change('view', 'strip'); assert.equal(store.get('adm.hallView'), v, `${v}: the strip's way back to it`); }
   const { toggleStrip } = await import('./stripwin.js'), { viewName } = await import('./view.js'); // the tray's own way in and out
-  for (const v of ['3d', 'hd']) { setView(v); toggleStrip(); assert.equal(store.get('adm.hallView'), v); toggleStrip(); assert.equal(viewName(), v, `${v}: the tray's strip comes back to it`); }
+  for (const v of ['3d', 'hd', 'anime']) { setView(v); toggleStrip(); assert.equal(store.get('adm.hallView'), v); toggleStrip(); assert.equal(viewName(), v, `${v}: the tray's strip comes back to it`); }
   setView('hd');
   setView('strip');
   assert.equal(row.hidden, true, 'strip: no Backdrop row');

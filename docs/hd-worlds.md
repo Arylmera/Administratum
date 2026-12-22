@@ -1,6 +1,6 @@
 # A world in the HD view
 
-The HD view (View > 3D HD) draws the same hall as the 3D view, in fine models. This is the recipe for giving one more
+The HD view (View > 3D HD) draws the same hall as the 3D view, in fine models. The 3D Anime view draws these same models with an ink line and flat colours (`ui/hd/anime.js`): a world needs nothing more for it. This is the recipe for giving one more
 world its HD art, whether the app ships the world or a [theme pack](theme-packs.md) brings it. You need Blender 5.2 or
 later and a clone of this repository; the models are Python scripts, nothing is modelled by hand.
 

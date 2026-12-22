@@ -16,6 +16,21 @@ assert.deepEqual([view.hd, view.three, view.mode, viewName()], [true, true, '39'
 setView('3d'); assert.deepEqual([view.hd, view.three, viewName()], [false, true, '3d']);
 setView('hd'); setView('flat'); assert.deepEqual([view.hd, view.three, viewName()], [false, false, 'flat'], 'left: neither stays on');
 assert.equal(hallView('hd'), 'hd', 'the strip comes back to it');
+setView('anime'); assert.deepEqual([view.anime, view.hd, view.three, view.mode, viewName(), hallView('anime')], [true, true, true, '39', 'anime', 'anime'], '3D Anime is the HD view, drawn another way');
+setView('hd'); assert.deepEqual([view.anime, view.hd, viewName()], [false, true, 'hd'], 'back to HD: no longer drawn');
+setView('anime'); setView('3d'); assert.deepEqual([view.anime, view.hd, viewName()], [false, false, '3d']); setView('flat');
+
+// the hall draws three pictures at once for 3D Anime: a material that leaves one out makes WebGL refuse the draw
+{
+  const THREE = await import('./hd/three.js'), { makeAir } = await import('./hd/air.js'), { hdMaterial } = await import('./hd/material.js'), { OUT } = await import('./hd/anime.js');
+  const scene = new THREE.Scene(), air = makeAir(scene, { uNight: { value: 0 } }, new THREE.Texture()), seen = []; air.room({ glass: [{ u: 0, y: 16, v: 0, rot: 0, sy: 1 }], U: 100, V: 100 });
+  const whole = (f, what) => { assert.ok(f.includes(OUT), `${what}: the two pictures declared`); assert.match(f, /gShape = /, what); assert.match(f, /gInk = /, what); };
+  scene.traverse(o => { if (o.material) { seen.push(o); whole(o.material.fragmentShader, `air ${seen.length}`); } }); assert.equal(seen.length, 7, 'panes, shafts, shades, streaks, embers, sky, plain');
+  const three = readFileSync(at('./hd/three.js'), 'utf8'); for (const mark of ['dithering_fragment', 'map_fragment', 'normal_fragment_maps', 'opaque_fragment']) assert.ok(three.includes(`#include <${mark}>`), `three.js still has <${mark}>: material.js writes there`);
+  { const { makePost } = await import('./hd/post.js'), freed = [], P = makePost({ setRenderTarget() {}, render() {}, autoClear: true }), of = (...a) => { const t = P.target(...a); if (!t.seen) { t.seen = 1; t.addEventListener('dispose', () => freed.push(a.join())); } return t; };
+    assert.equal(of(64, 32, 4, false).textures.length, 1); const t = of(64, 32, 4, true); assert.equal(t.textures.length, 3, 'anime: three pictures'); assert.equal(of(80, 40, 4, true), t, 'resized in place'); assert.equal(of(80, 40, 4, false).textures.length, 1); of(80, 40, 0, false); assert.deepEqual([...new Set(freed)], ['64,32,4,false', '64,32,4,true', '80,40,4,false'], 'each freed as the next is made'); }
+  for (const kind of [{}, { floor: true }, { fig: true }]) { const s = { uniforms: {}, vertexShader: '#include <common>', fragmentShader: '#include <common>\n#include <map_fragment>\n#include <dithering_fragment>' }; hdMaterial({}, kind).onBeforeCompile(s); whole(s.fragmentShader, JSON.stringify(kind)); assert.ok(s.fragmentShader.includes(`.xy, ${kind.fig ? '1.' : '0.'},`), 'a figure says it is one'); }
+}
 assert.deepEqual([30, '60', 45, null, 'x'].map(hdFpsOf), [30, 60, 30, 30, 30]);
 assert.deepEqual(['low', 'high', 'ultra', undefined].map(hdQualityOf), ['low', 'high', 'medium', 'medium']);
 assert.ok(hasHD('tier2') && !hasHD('no such world'), 'a world without HD art is drawn in 3D');

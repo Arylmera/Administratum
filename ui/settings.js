@@ -617,7 +617,7 @@ function syncForm(form, field, hooks, login) {
   const art = hasHD(T.id);
   for (const e of form.querySelectorAll('.hd-only')) e.hidden = !viewMode.hd || !art;
   for (const e of form.querySelectorAll('.hd-none')) e.hidden = !viewMode.hd || art;
-  [...field('view').querySelectorAll('option')].find(o => o.value === 'hd').hidden = REMOTE;
+  for (const o of field('view').options) if (o.value === 'hd' || o.value === 'anime') o.hidden = REMOTE;
   field('hdFps').value = String(perf.hdFps); field('hdQuality').value = perf.hdQuality;
   field('idleFps').value = String(perf.idleFps); field('showFps').checked = perf.showFps;
   field('pauseHidden').checked = perf.pauseHidden;
