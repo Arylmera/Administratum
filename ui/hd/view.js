@@ -6,11 +6,32 @@ export const FPS_CHOICES = [30, 60], QUALITIES = ['low', 'medium', 'high'];
 export const hdFpsOf = v => (FPS_CHOICES.includes(+v) ? +v : 30);
 export const hdQualityOf = v => (QUALITIES.includes(v) ? v : 'medium');
 
-// -> the view (hall3d.js makeHall3D's shape), or null: no WebGL2, a missing file, a shader refused. The caller draws
-// the 3D view then.
+// -> the view (hall3d.js makeHall3D's shape, with dispose), or null: no WebGL2, a missing file, a shader refused.
 export async function loadHD(canvas, opts) {
   try {
     const { makeHallHD } = await import('./hall.js');
     return await makeHallHD(canvas, opts);
   } catch (e) { console.warn('hd view', e); return null; }
+}
+
+// When the view is made and freed. want(true): loaded once, `ready` when it can draw; want(false): freed, a load still
+// under way freed as it lands. A failed load, a draw that throws (fail('3d')) or a graphics context lost for good
+// (fail('39')) end it until the app restarts: `failed` names the view to go to, once.
+export function makeSwitch({ load, ready, failed }) {
+  let view = null, state = 'off', turn = 0;
+  const free = () => { turn++; const v = view; view = null; v?.dispose(); };
+  const self = {
+    get view() { return view; }, get dead() { return state === 'dead'; },
+    want(on) {
+      if (state === 'dead' || on === (state !== 'off')) return;
+      if (!on) { state = 'off'; free(); return; }
+      state = 'on'; const mine = ++turn;
+      load(() => { if (mine === turn) self.fail('39', 'its graphics context was lost'); }).then(v => {
+        if (mine !== turn) { v?.dispose(); return; }
+        if (v) { view = v; ready(); } else self.fail('3d', 'not loaded');
+      });
+    },
+    fail(to, why) { if (state === 'dead') return; state = 'dead'; free(); failed(to, why); },
+  };
+  return self;
 }

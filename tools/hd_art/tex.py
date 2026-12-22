@@ -66,4 +66,6 @@ dd, ii = cKDTree(pts).query(np.stack([xx.ravel(), yy.ravel()], 1), k=2); lead = 
 ed = np.zeros((h, w), bool)
 for ax in (0, 1): ed |= np.roll(I, 1, ax) != I
 ed = gf(ed.astype(float), 1.1) > .14; br = rng.uniform(.55, 1.35, 2000); hue = rng.normal(0, .05, (2000, 3)); g = np.array([col[k] for k in range(9)])[I]/255.; n2 = gf(rng.normal(size=(h, w)), 7); n2 /= n2.std()
-g = np.clip(g*(br[cell]*(1+.13*n2))[..., None]+hue[cell]*.6, 0, 1); g[lead | ed] = (.004, .004, .006); save('glass', g, 90); print('textures ok')
+g = np.clip(g*(br[cell]*(1+.13*n2))[..., None]+hue[cell]*.6, 0, 1); g[lead | ed] = (.004, .004, .006); save('glass', g, 90)
+import hashlib, json, sys as _s; json.dump({'sources': hashlib.sha256(open(__file__, 'rb').read().replace(b'\r', b'')).hexdigest()}, open(_s.argv[1] + '/textures.json', 'w')) # ui/hdview.test.mjs compares
+print('textures ok')

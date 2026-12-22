@@ -160,7 +160,7 @@ export function makeCam(canvas) {
     return best?.a ?? null;
   }
   // another view's camera, taken over as it stands (3D to HD and back: the picture does not jump)
-  const follow = o => { Object.assign(cam, { ...o, target: [...o.target], ease: null }); kept = null; };
+  const follow = o => { if (!o.dist) return; /* it never drew: nothing to carry, the saved camera stands */ Object.assign(cam, { ...o, target: [...o.target], ease: null }); kept = null; };
   return {
     cam, step, sight, follow, eye: () => eyeOf(cam.dist), mvp: aspect => viewOf(cam.dist, aspect), drawn: l => { last = l; },
     project, projectWall, mailAt, actorAt,

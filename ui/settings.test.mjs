@@ -123,6 +123,8 @@ assert.equal(settings.stripSide, 'right');
   change('hdFps', '60'); change('hdQuality', 'high');
   assert.deepEqual([store.get('adm.hdFps'), store.get('adm.hdQuality')], ['60', 'high'], 'saved');
   change('hdFps', '30'); change('hdQuality', 'medium');
+  for (const v of ['3d', 'hd']) { setView(v); change('view', 'strip'); assert.equal(store.get('adm.hallView'), v, `${v}: the strip's way back to it`); }
+  setView('hd');
   setView('strip');
   assert.equal(row.hidden, true, 'strip: no Backdrop row');
   setView('39');

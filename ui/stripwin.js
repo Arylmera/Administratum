@@ -3,7 +3,7 @@
 import { STRIP_H } from './strip.js';
 import { COL_W, columnScale } from './column.js';
 import { settings, store, applyTop } from './settings.js';
-import { view as viewMode, setView } from './view.js';
+import { view as viewMode, viewName, setView } from './view.js';
 import { invoke, tauri } from './bridge.js';
 
 const strip = () => viewMode.strip;
@@ -108,7 +108,7 @@ export function applyColumn() {
 // the strip kind last used (adm.stripKind: the bar or the column, one tray item for both).
 export function toggleStrip() {
   const to = viewMode.strip ? store.get('adm.hallView', 'flat') : store.get('adm.stripKind', 'strip') === 'vstrip' ? 'vstrip' : 'strip';
-  if (!viewMode.strip) store.set('adm.hallView', viewMode.mode);
+  if (!viewMode.strip) store.set('adm.hallView', viewName());
   store.set('adm.view', to); setView(to);
 }
 // The handle: a cog at the strip's left end (over the gate) opening a small menu above it.

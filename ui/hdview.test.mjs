@@ -9,7 +9,7 @@ globalThis.document ??= { createElement: () => ({ getContext: () => ({}) }) };
 
 // the door
 const { view, viewName, setView, hallView } = await import('./view.js');
-const { hasHD, hdFpsOf, hdQualityOf } = await import('./hd/view.js');
+const { hasHD, hdFpsOf, hdQualityOf, makeSwitch } = await import('./hd/view.js');
 setView('hd');
 assert.deepEqual([view.hd, view.three, view.mode, viewName()], [true, true, '39', 'hd'], 'HD is the 3D view, drawn finer');
 setView('3d'); assert.deepEqual([view.hd, view.three, viewName()], [false, true, '3d']);
@@ -18,6 +18,21 @@ assert.equal(hallView('hd'), 'hd', 'the strip comes back to it');
 assert.deepEqual([30, '60', 45, null, 'x'].map(hdFpsOf), [30, 60, 30, 30, 30]);
 assert.deepEqual(['low', 'high', 'ultra', undefined].map(hdQualityOf), ['low', 'high', 'medium', 'medium']);
 assert.ok(hasHD('tier2') && !hasHD('vault'), 'a world without HD art is drawn in 3D');
+
+// its life: made when picked, freed when left, a late load freed as it lands, a failure told once and for good
+{
+  const log = [], made = []; let land, lost;
+  const fresh = () => makeSwitch({ load: l => { lost = l; return new Promise(ok => { land = ok; }); }, ready: () => log.push('ready'), failed: to => log.push(`to ${to}`) });
+  const v = () => { const x = { freed: 0, dispose() { this.freed++; } }; made.push(x); return x; }, tick = () => new Promise(ok => setTimeout(ok));
+  let s = fresh(); s.want(true); s.want(true); assert.equal(s.view, null, 'loading: not yet'); let a = v(); land(a); await tick();
+  assert.equal(s.view, a); assert.deepEqual(log.splice(0), ['ready']);
+  s.want(false); assert.deepEqual([s.view, a.freed], [null, 1], 'left: freed'); lost(); assert.deepEqual([log.length, s.dead], [0, false], 'a freed one losing its context says nothing');
+  s.want(true); const early = land; s.want(false); a = v(); early(a); await tick(); assert.deepEqual([s.view, a.freed, log.length], [null, 1, 0], 'left while loading: freed as it lands');
+  s.want(true); const first = land; s.want(false); s.want(true); a = v(); const b = v(); land(b); first(a); await tick(); assert.deepEqual([s.view === b, a.freed, b.freed], [true, 1, 0], 'back before it landed: the second stays'); log.length = 0;
+  lost(); assert.deepEqual([s.view, b.freed, s.dead, log.splice(0)], [null, 1, true, ['to 39']], 'its context lost: 2.5D'); s.fail('3d'); s.want(true); assert.deepEqual([s.view, log.length], [null, 0], 'once, and for good');
+  s = fresh(); s.want(true); land(null); await tick(); assert.deepEqual([s.dead, log.splice(0)], [true, ['to 3d']], 'not loaded: the 3D view');
+  s = fresh(); s.want(true); a = v(); land(a); await tick(); s.fail('3d', 'a shader'); assert.deepEqual([a.freed, log.splice(0)], [1, ['ready', 'to 3d']], 'a frame that throws: the 3D view');
+}
 
 // the files: what ships, and what the app's content policy lets run
 const size = d => readdirSync(at(d), { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? size(`${d}${e.name}/`) : statSync(at(d + e.name)).size), 0);
@@ -30,6 +45,8 @@ assert.match(lib.slice(0, 400), /MIT/, 'its licence named'); assert.match(read('
 const head = JSON.parse(read('./hd/art/models.json')), bin = read('./hd/art/models.bin'), { models, stride } = head;
 const src = createHash('sha256'); for (const f of ['build.py', 'figures.py', 'furniture.py', 'kit.py']) src.update(Buffer.from(read(`../tools/hd_art/${f}`).toString('latin1').replaceAll('\r', ''), 'latin1'));
 assert.equal(head.sources, src.digest('hex'), 'the models are older than tools/hd_art: run its build.py');
+assert.equal(JSON.parse(read('./hd/art/textures.json')).sources, createHash('sha256').update(Buffer.from(read('../tools/hd_art/tex.py').toString('latin1').replaceAll('\r', ''), 'latin1')).digest('hex'), 'the textures are older than tools/hd_art/tex.py: run it');
+for (const [name, m] of Object.entries(models)) assert.ok(m.lods[0].ni / 3 <= 16500 && (m.lods.at(-1).ni / 3 <= 4200), `${name}: ${m.lods.map(l => l.ni / 3)} triangles`);
 for (const [name, m] of Object.entries(models)) for (const [i, l] of m.lods.entries()) {
   const what = `${name}, detail ${i}`; assert.ok(l.v + l.nv * stride <= bin.length && l.i + l.ni * l.w <= bin.length && l.ni % 3 === 0 && l.ni > 0, `${what}: inside the file`);
   let top = 0; for (let k = 0; k < l.ni; k++) top = Math.max(top, l.w === 2 ? bin.readUInt16LE(l.i + 2 * k) : bin.readUInt32LE(l.i + 4 * k)); assert.ok(top < l.nv, `${what}: its corners exist`);

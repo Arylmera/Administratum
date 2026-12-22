@@ -257,7 +257,7 @@ const setScale = v => { view.scale = okScale(String(v)); store.set('adm.scale', 
 const styles = world => Object.values(THEMES).filter(th => th.world === world); // theme.js + themes.js
 const pickTheme = id => { store.set('adm.theme', id); return switchTheme(id).then(() => sync()); }; // its art loads first (sprites.js); sync when it is in
 const pickView = mode => {
-  if (stripKind(mode) && !viewMode.strip) store.set('adm.hallView', viewMode.mode); // the way back (stripwin.js toggleStrip)
+  if (stripKind(mode) && !viewMode.strip) store.set('adm.hallView', viewName()); // the way back (stripwin.js toggleStrip)
   if (stripKind(mode)) store.set('adm.stripKind', mode); // the tray's strip item goes back to it
   store.set('adm.view', mode); setView(mode);
 };

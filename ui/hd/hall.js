@@ -37,7 +37,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
   renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // post.js does both
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
   let refused = null; renderer.debug.onShaderError = (g, p, v, f) => { refused = `${g.getProgramInfoLog(p)} ${g.getShaderInfoLog(v)} ${g.getShaderInfoLog(f)}`; };
-  const art = await loadArt(Math.min(8, renderer.capabilities.getMaxAnisotropy())), shared = makeShared(art), lights = makeLights(renderer), post = makePost(renderer), C3 = makeCam(canvas);
+  const art = await loadArt(Math.min(8, renderer.capabilities.getMaxAnisotropy())).catch(e => { renderer.dispose(); renderer.forceContextLoss(); throw e; }), shared = makeShared(art), lights = makeLights(renderer), post = makePost(renderer), C3 = makeCam(canvas);
   shared.tLight.value = lights.colour; shared.tDir.value = lights.from;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(FOV * 180 / Math.PI, 1, 1, 9000); scene.fog = new THREE.FogExp2(0, 0.0002);
   const sun = new THREE.DirectionalLight(0xffffff, 1), sky = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); sun.castShadow = true; scene.add(sun, sun.target, sky);
@@ -45,11 +45,14 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
   const add = (scn, o) => { o.frustumCulled = false; scn.add(o); return o; };
 
   // ---- the kinds: one instanced mesh a model and a level of detail, filled each frame, sent only when it changed ----
+  { // the gate's other leaf: its mirror, a mesh of its own (a mirrored instance would show its inside)
+    const m = art.models.LEAF; art.models['LEAF mirrored'] = { box: m.box, lods: m.lods.map(g => { const c = g.clone(), p = c.attributes.position.array, n = c.attributes.normal.array, ix = c.index.array; for (let i = 0; i < p.length; i += 3) { p[i] = -p[i]; n[i] = -n[i]; } for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; return c; }) };
+  }
   const kinds = new Map(), M = new THREE.Matrix4(), Q = [new THREE.Vector3(), new THREE.Vector3()];
   function kind(name, lod) {
     const k = `${name} ${lod}`; let b = kinds.get(k); if (b) return b;
     const m = art.models[name]; if (!m) return null;
-    const fig = FIGURES.includes(name), base = m.lods[lod]; b = { fig, n: 0, cap: 0, mesh: null, was: null, name };
+    const fig = FIGURES.includes(name), base = m.lods[lod]; b = { fig, id: name.length * 131 + name.charCodeAt(0) * 7 + name.charCodeAt(name.length - 1), n: 0, cap: 0, mesh: null, was: null, name };
     b.grow = cap => {
       const g = base.clone(); g.setIndex(base.index); for (const a of Object.keys(base.attributes)) g.setAttribute(a, base.attributes[a]); // the vertices shared
       const inst = (key, w) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * w), w).setUsage(THREE.DynamicDrawUsage); g.setAttribute(key, a); return a; };
@@ -60,32 +63,34 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     };
     b.grow(8); kinds.set(k, b); return b;
   }
-  let tris = 0, near = 1.7, H = 1, eye = [0, 0, 0], q = QUALITY[quality] ?? QUALITY.medium;
+  let shades = 0, shadesWas = 0, tris = 0, near = 1.7, H = 1, eye = [0, 0, 0], q = QUALITY[quality] ?? QUALITY.medium;
   // o: { u, y, v, rot, s, sy, flip, on, seed, tint, A, B }
   function put(name, o) {
+    if (o.flip) name = 'LEAF mirrored';
     const m = art.models[name]; if (!m) return false;
     const s = o.s ?? 1, d = Math.hypot(o.u - eye[0], (o.y ?? 0) + 15 - eye[1], o.v - eye[2]), big = H / (2 * Math.tan(FOV / 2) * Math.max(1, d)), b = kind(name, big * s > near || !m.lods[1] ? 0 : 1);
     if (b.n === b.cap) b.grow(2 * b.cap);
-    const i = b.n++, r = o.rot ?? 0, c = Math.cos(r), z = Math.sin(r), f = o.flip ? -1 : 1, e = b.mesh.instanceMatrix.array;
-    e.set([c * s * f, 0, -z * s * f, 0, 0, s * (o.sy ?? 1), 0, 0, z * s, 0, c * s, 0, o.u, o.y ?? 0, o.v, 1], 16 * i);
+    const i = b.n++, r = o.rot ?? 0, c = Math.cos(r), z = Math.sin(r), e = b.mesh.instanceMatrix.array;
+    e.set([c * s, 0, -z * s, 0, 0, s * (o.sy ?? 1), 0, 0, z * s, 0, c * s, 0, o.u, o.y ?? 0, o.v, 1], 16 * i);
+    if (!name.startsWith('TOWER') && (!b.fig || name === 'MAGOS')) for (const x of [b.id, o.u * 8, (o.y ?? 0) * 8, o.v * 8, r * 99]) shades = Math.imul(shades, 31) + (x | 0) | 0; // what casts, where it stands
     b.a.fx.setXYZW(i, o.on ?? 1, o.seed ?? rnd(o.u + 3.7 * o.v), 1, 1);
     if (b.fig) { b.a.tint.setXYZ(i, ...(o.tint ?? [1, 1, 1])); b.a.A.setXYZW(i, ...(o.A ?? [0, 0, 0, 0])); b.a.B.setXYZW(i, ...(o.B ?? [0, 0, 0]), SHOULDER[name]); }
     return true;
   }
-  function send() { // -> whether something that stands still moved (the shadows' map is drawn again)
-    let moved = false; tris = 0;
+  function send() { // -> whether something that casts a shadow moved (their map is drawn again)
+    const moved = shades !== shadesWas; shadesWas = shades; shades = 0; tris = 0;
     for (const b of kinds.values()) {
       b.mesh.count = b.n; b.mesh.visible = b.n > 0; tris += b.n * b.mesh.geometry.index.count / 3; b.mesh.castShadow = !b.name.startsWith('TOWER') && (!b.fig || q.cast || b.name === 'MAGOS');
       const now = b.mesh.instanceMatrix.array, len = 16 * b.n; let same = b.was?.length === len; for (let i = 0; same && i < len; i++) same = now[i] === b.was[i];
-      if (!same) { b.was = now.slice(0, len); b.mesh.instanceMatrix.needsUpdate = true; if (!b.fig || q.cast) moved = true; }
-      if (!same || b.fig) b.a.fx.needsUpdate = true; if (b.fig) for (const x of ['tint', 'A', 'B']) b.a[x].needsUpdate = true;
-      const on = b.a.fx.array; let lit = b.n; for (let i = 0; i < b.n; i++) lit = lit * 3 + on[4 * i]; if (lit !== b.lit) { b.lit = lit; b.a.fx.needsUpdate = true; }
+      if (!same) { b.was = now.slice(0, len); b.mesh.instanceMatrix.needsUpdate = true; }
+      if (b.fig) for (const x of ['tint', 'A', 'B']) b.a[x].needsUpdate = true;
+      const fx = b.a.fx.array; let lit = b.lit?.length === 4 * b.n; for (let i = 0; lit && i < 4 * b.n; i++) lit = fx[i] === b.lit[i]; if (!lit) { b.lit = fx.slice(0, 4 * b.n); b.a.fx.needsUpdate = true; }
     }
     return moved;
   }
 
   // ---- what is built once a hall: the masonry, the painted floor, the glass, the city ----
-  let room = null, roomKey = '', railKey = '', cableKey = '', paintKey = '', built = {}, rails = null, cables = null, dirty = true;
+  let painted = 0, railed = 0, room = null, roomKey = '', railKey = '', cableKey = '', paintKey = '', built = {}, rails = null, cables = null, dirty = true;
   const mason = (b, m = stone) => { if (b.empty) return null; const o = add(scene, new THREE.Mesh(b.geometry(), m)); o.receiveShadow = o.castShadow = true; o.customDepthMaterial = boxD; return o; };
   const drop = o => { if (o) { scene.remove(o); o.geometry.dispose(); } };
   const glassM = new THREE.ShaderMaterial({ uniforms: { t: { value: art.glass }, power: { value: 1 }, ink: { value: new THREE.Color(1, 1, 1) } }, transparent: false,
@@ -97,12 +102,13 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     const g = new THREE.BufferGeometry(), top = ys + w * 0.866, n = P.length; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P.flatMap(([x, y]) => [18 + x, y, 0.9])), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(P.flatMap(([x, y]) => [x / w + 0.5, (y - y0) / (top - y0)])), 2));
     g.setIndex(Array.from({ length: n - 2 }, (_, i) => [0, i + 1, i + 2]).flat()); return g;
   })();
-  let glass = null, patches = null, beams = null;
+  let glass = null, patches = null;
   const patchM = new THREE.ShaderMaterial({ uniforms: { t: { value: art.glass }, power: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 q; void main() { q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'uniform sampler2D t; uniform float power; varying vec2 q; void main() { vec3 c = texture2D(t, vec2(q.x, q.y), 2.5).rgb; vec2 e = min(q, 1. - q); float a = smoothstep(0., .12, e.x) * smoothstep(0., .1, e.y); gl_FragColor = vec4(c * c * a * power, 1.); }' });
   const beamM = new THREE.ShaderMaterial({ uniforms: { ink: { value: new THREE.Vector3() } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: 'attribute float a; varying float k; void main() { k = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 ink; varying float k; void main() { gl_FragColor = vec4(ink * k, 1.); }' });
+  const beams = add(scene, new THREE.Mesh(new THREE.BufferGeometry(), beamM)); beams.renderOrder = 3; beams.visible = false;
   const blobs = add(scene, new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 q; void main() { q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 q; void main() { float a = max(0., 1. - dot(q, q)); gl_FragColor = vec4(0., 0., 0., a * a * .62); }' }), 128)); blobs.renderOrder = 1;
   const sparks = add(scene, new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { px: { value: 1 } }, vertexShader: 'attribute vec4 ink; varying vec4 c; uniform float px; void main() { c = ink; vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = clamp(px * ink.w / -p.z, 1.5, 26.); }', fragmentShader: 'varying vec4 c; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c.rgb * max(0., 1. - d * d), 1.); }' })));
   const dome = add(scene, new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: shared,
@@ -122,9 +128,9 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     const R = Math.hypot(room.U, room.V) / 2, city = room.city = [];
     for (let k = 0; k < 110; k++) { const a = 2.39996 * k + rnd(k) * 0.5, r = R * (1.75 + 6 * Math.sqrt((k + 1) / 110)), wide = 1 + rnd(k + 9) * 1.1, sy = 0.95 + 0.5 * rnd(k + 7), top = -260 + 620 * rnd(k + 5) + 40 * r / R; city.push(['TOWER_' + k % 3, { u: room.U / 2 + r * Math.cos(a), y: top - 1194 * wide * sy, v: room.V / 2 + r * Math.sin(a), rot: Math.floor(4 * rnd(k + 2)) * Math.PI / 2 + 0.2 * rnd(k), s: 5 * wide, sy }]); }
   }
-  function paint(view, st, lords) {
-    const k = `${roomKey}|${T.id}|${JSON.stringify(view.plaques3d ?? [])}|${(view.blocks ?? []).map(b => [b.name, b.x, b.y, b.w, b.h, b.color, b.empty, b.zone, b.roomColor])}|${st.pieces.map(p => [p.kind, p.u, p.v])}|${[...lords]}|${st.mail.length}`;
-    if (k === paintKey) return; paintKey = k;
+  function paint(view, st, lords, at) {
+    const k = `${roomKey}|${T.id}|${JSON.stringify(view.plaques3d ?? [])}|${(view.blocks ?? []).map(b => [b.name, b.x, b.y, b.w, b.h, b.color, b.empty, !!b.zone, b.roomColor])}|${st.pieces.map(p => [p.kind, p.u, p.v])}|${[...lords]}|${st.mail.length}`;
+    if (k === paintKey || (paintKey && at - painted < 250)) return; paintKey = k; painted = at; // a glide moves it every frame: four times a second then
     // what stands on the floor shades it: a piece that goes with its wall leaves no shade behind
     const foot = (name, u, v, r = 0) => { const [a0, a1, b0, b1] = art.models[name]?.box ?? [0, 0, 0, 0], c = Math.round(Math.cos(r)), s = Math.round(Math.sin(r)), X = [a0 * c + b0 * s, a1 * c + b1 * s], Z = [b0 * c - a0 * s, b1 * c - a1 * s]; return { u0: u + Math.min(...X), u1: u + Math.max(...X), v0: v + Math.min(...Z), v1: v + Math.max(...Z) }; };
     const feet = [...room.put.filter(p => !p.wall && !(p.y > 2) && !p.name.startsWith('LOOSE')).map(p => foot(p.name, p.u, p.v, p.rot)), ...st.pieces.map(p => foot(p.kind, p.u, p.v)), ...st.mail.map(m => m.foot)];
@@ -146,7 +152,10 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     envs?.forEach(t => t.dispose()); envs = [one(false), one(true)]; pm.dispose();
   }
   mirrors();
-  let lost = 0; canvas.addEventListener('webglcontextlost', () => { if (++lost > 1) onLost?.(); }); canvas.addEventListener('webglcontextrestored', () => { mirrors(); dirty = true; for (const b of kinds.values()) b.was = null; });
+  // lost once: it comes back, or within 5 s the caller is told; lost twice: told at once
+  let lost = 0, gone = false, wait = 0;
+  canvas.addEventListener('webglcontextlost', () => { if (gone) return; if (++lost > 1) onLost?.(); else wait = setTimeout(() => onLost?.(), 5000); });
+  canvas.addEventListener('webglcontextrestored', () => { clearTimeout(wait); if (gone) return; mirrors(); dirty = true; for (const b of kinds.values()) b.was = null; });
 
   // ---- the figures: eased where they stand and turn, posed by what they do ----
   const folk = new Map(); let lastT = 0;
@@ -196,8 +205,8 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     for (const p of pulseSpots(hall, live.flow, live.k)) { S.push(p.u, 2, p.v); ink.push(0.25, 1.5, 0.55, 9 * p.s); lit.push({ u: p.u, y: 4, v: p.v, c: [0.6 * p.s, 3.4 * p.s, 1.3 * p.s], f: 0 }); }
     for (const [u, v] of st.beads) { S.push(u, 3, v); ink.push(1, 5, 2, 7); }
     if (S.length) { const g = sparks.geometry; if ((g.attributes.position?.count ?? 0) < S.length / 3) { g.dispose(); const cap = 96 + S.length; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * cap), 3)); g.setAttribute('ink', new THREE.BufferAttribute(new Float32Array(4 * cap), 4)); } g.attributes.position.array.set(S); g.attributes.ink.array.set(ink); g.attributes.position.needsUpdate = g.attributes.ink.needsUpdate = true; g.setDrawRange(0, S.length / 3); } sparks.visible = S.length > 0; sparks.material.uniforms.px.value = H / Math.tan(FOV / 2) / 2;
-    paint(view, st, lords);
-    const rl = `${roomKey}|${settings.roomWalls}|${(view.blocks ?? []).map(b => [b.name, b.x, b.y, b.w, b.h, b.color, b.zone, b.roomColor])}`; if (rl !== railKey) { railKey = rl; drop(rails); rails = mason(railsOf(view)); dirty = true; }
+    paint(view, st, lords, now);
+    const rl = `${roomKey}|${settings.roomWalls}|${(view.blocks ?? []).map(b => [b.name, b.x, b.y, b.w, b.h, b.color, !!b.zone, b.roomColor])}`; if (rl !== railKey && !(railKey && now - railed < 250)) { railKey = rl; railed = now; drop(rails); rails = mason(railsOf(view)); dirty = true; }
     const ck = JSON.stringify(st.runs.map(r => r.segs)); if (ck !== cableKey) { cableKey = ck; drop(cables); cables = mason(cablesOf(st.runs)); }
     if (send()) dirty = true;
 
@@ -210,7 +219,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
       sun.key = dk; dirty = true; sun.target.position.set(U / 2, 0, V / 2); sun.position.set(U / 2 + D[0] * 1400, D[1] * 1400, V / 2 + D[2] * 1400); const c = sun.shadow.camera, r = span / 2 + 40; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 200, far: 2800 }); c.updateProjectionMatrix();
       sun.shadow.mapSize.set(q.shadow, q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.normalBias = 1.2; sun.shadow.bias = -0.0006; }
     // the day's shafts, on the 3D view's own triangles (air3d.js beamTris)
-    drop(beams); beams = null; if (k > 0.05 && live.k) { const X = beamTris(room.windows, U, V, t, live.k, w => sight[w]), m = X.length / 7, P = new Float32Array(3 * m), a = new Float32Array(m); for (let i = 0; i < m; i++) { P.set(X.subarray(7 * i, 7 * i + 3), 3 * i); a[i] = X[7 * i + 4] ? 0 : X[7 * i + 3]; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('a', new THREE.BufferAttribute(a, 1)); beams = add(scene, new THREE.Mesh(g, beamM)); beams.renderOrder = 3; beamM.uniforms.ink.value.set(1.1, 0.9, 0.62).multiplyScalar(k); }
+    beams.visible = k > 0.05 && live.k > 0; if (beams.visible) { const X = beamTris(room.windows, U, V, t, live.k, w => sight[w]), m = X.length / 7, g = beams.geometry; if ((g.attributes.a?.count ?? 0) < m) { g.dispose(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6 * m), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('a', new THREE.BufferAttribute(new Float32Array(2 * m), 1).setUsage(THREE.DynamicDrawUsage)); } const P = g.attributes.position.array, a = g.attributes.a.array; for (let i = 0; i < m; i++) { P.set(X.subarray(7 * i, 7 * i + 3), 3 * i); a[i] = X[7 * i + 4] ? 0 : X[7 * i + 3]; } g.attributes.position.needsUpdate = g.attributes.a.needsUpdate = true; g.setDrawRange(0, m); beamM.uniforms.ink.value.set(1.1, 0.9, 0.62).multiplyScalar(k); }
 
     shared.uT.value = t % 3600; shared.uAlive.value = live.k; renderer.info.reset();
     lights.draw(lit, U, V, t, live.k);
@@ -222,5 +231,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost } = {}) {
     sent++; C3.drawn({ mvp: C3.mvp(W / H), W, H, spots: st.figures, north: sight.north, mail: st.mail, face: room.face + 3.6 });
   }
   const { actorAt, mailAt, project, projectWall, dragged, dragging, moving } = C3;
-  return { draw, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3, quality: m => { mode = m; }, stats: () => ({ tris: renderer.info.render.triangles, calls: renderer.info.render.calls, models: tris, frames: sent }) };
+  // freed whole: every buffer and texture goes with the context
+  const dispose = () => { if (gone) return; gone = true; clearTimeout(wait); renderer.dispose(); if (!gl.isContextLost()) renderer.forceContextLoss(); };
+  return { draw, dispose, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3, quality: m => { mode = m; }, stats: () => ({ tris: renderer.info.render.triangles, calls: renderer.info.render.calls, models: tris, frames: sent }) };
 }
