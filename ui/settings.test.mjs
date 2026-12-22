@@ -879,6 +879,10 @@ console.log('packs ok');
     replies.orca_plugin_approve = { step: 'failed', code: 'plugin_not_found', message: 'no plugin there' };
     op('approve').click(); await flush();
     assert.equal(op('line').textContent, 'Orca refused: plugin_not_found: no plugin there');
+    // Orca closed is no refusal: the line says what to do, without its error code or path
+    replies.orca_plugin_preview = { step: 'failed', code: 'runtime_unavailable', message: 'Could not read Orca runtime metadata at C:/x/orca-runtime.json.' };
+    op('start').click(); await flush();
+    assert.equal(op('line').textContent, 'Orca is not running, or does not answer yet. Open it, then try again.');
     replies.orca_plugin_preview = new Error('orca not found');
     op('start').click(); await flush();
     assert.equal(op('line').textContent, 'The install failed: orca not found');
