@@ -5,5 +5,5 @@ from tower_people_magos import magos
 from tower_people_watch import watch
 from tower_people_adept import adept
 
-PEOPLE = {'scribe': (scribe, (11000, 1200)), 'scribe_sit': (scribe_sit, (11000, 1200)), 'adept': (adept, (4500, 600)),
+PEOPLE = {'scribe': (scribe, (11000, 1200)), 'scribe_sit': (scribe_sit, (11000, 1200)), 'adept': (adept, (4500, 560)),
           'watch': (watch, (8000, 800)), 'MAGOS': (magos, (11000, 1200))}

@@ -7,7 +7,7 @@ TEAL, DEEP, SEA, PALE, BEAK = '#2a948a', '#175e62', '#3fb4a4', '#a8e4d4', '#f094
 BODY, HEAD = ((0, .3, 13.8), (5.4, 4.6, 6.4)), ((0, .1, 21.4), (5.7, 4.8, 5.0))  # middle and radii, Blender's axes
 
 def leaf(b, d, n, L, w, col):  # one feather, closed: its root at b, lying along d, its face toward n
-    b, d, n = (np.array(x, float) for x in (b, d, n)); d /= np.linalg.norm(d); n = n-d*n.dot(d); n /= np.linalg.norm(n); s = np.cross(n, d); m = b+d*L*.55; t = b+d*L+n*w*.12
+    b, d, n = (np.array(x, float) for x in (b, d, n)); d /= np.linalg.norm(d); n = n-d*n.dot(d); n /= np.linalg.norm(n); s = np.cross(n, d); L *= R.uniform(.9, 1.1); d = d+s*R.uniform(-.07, .07); m = b+d*L*.66; t = b+d*L+n*w*.12
     add('cloth', [b, m+s*w/2, m+n*w*.22, m-s*w/2, t, m-n*w*.06], [(0, 3, 2), (0, 2, 1), (2, 3, 4), (2, 4, 1), (0, 1, 5), (0, 5, 3), (5, 1, 4), (5, 4, 3)], np.zeros((24, 2)), col)
 
 def on(E, a, e, up=0.):  # a point of the egg E at azimuth a (0: the front) and height e: where, its normal, the way down it
@@ -21,7 +21,7 @@ def coat(E, rows, L, w, cols, skip=lambda a, e: False, lift=.2):
             if skip(a, e): continue
             p, n, d = on(E, a, e, lift); leaf(p, d+n*.16, n, L, w, cols[(i+j//3) % len(cols)])
 
-def egg(E, ratio, h=.3):
+def egg(E, ratio, h=.36):
     c, r = E; sdf('cloth', lambda X: ell(X, c, r), tuple(np.subtract(c, r)-.8), tuple(np.add(c, r)+.8), h, TEAL, colf=lambda P: hexc(DEEP)+(hexc(SEA)-hexc(DEEP))*ramp((P[:, 2]-c[2]+r[2])/(2*r[2]), .2, 1)[:, None], ratio=ratio)
 
 def ramp(x, a, b): return np.clip((x-a)/(b-a), 0, 1)
@@ -30,7 +30,7 @@ def front_v(E, u, z):  # where the egg's front stands, in v
     (cu, cy, cz), (a, b, c) = E; return -(cy-b*math.sqrt(max(0, 1-((u-cu)/a)**2-((z-cz)/c)**2)))
 
 def face():
-    egg(HEAD, .085)
+    egg(HEAD, .07)
     coat(HEAD, [(1.25, 6), (.9, 12), (.5, 15), (.1, 16), (-.35, 15)], 2.6, 1.8, (TEAL, DEEP, TEAL), lambda a, e: abs(a) < 1.2 and e < .7)
     for s in (-1, 1):
         u, z = s*2.35, 21.5; v = front_v(HEAD, u, z)-.55
@@ -63,7 +63,7 @@ def wing(s):
         for k in range(5): t = k/4; leaf((s*(4.6+.9), -1.5+3.2*t, 18.0-.4*t), (s*.55, .12, -1), (s, 0, .45), 2.6, 1.7, '#ffffff')
 
 def adept():
-    egg(BODY, .085)
+    egg(BODY, .065)
     coat(BODY, [(.3, 17), (0, 18), (-.3, 17), (-.6, 15), (-.92, 11)], 2.9, 1.9, (TEAL, DEEP, TEAL), lambda a, e: abs(a) < .85)
     for i, (e, k) in enumerate(((.22, 5), (-.02, 6), (-.26, 5), (-.5, 4), (-.74, 3))):  # the pale breast, scalloped
         for j in range(k):
@@ -89,4 +89,5 @@ def adept():
     with ext(rank=3), at(tr(0, -(BODY[0][1]+BODY[1][1])-.75, 15.2), rot('z', math.pi)):
         sweep('metal', [(2.2*math.cos(a), .1, 2.2*math.sin(a)) for a in np.linspace(math.pi*.7, math.pi*2.3, 20)], circ(.27, 5), None, GOLDEN, rad=[.3+math.sin(math.pi*i/19) for i in range(20)])
         with ext(e=.45):
-            for u, z in ((-3.6, 4), (3.2, 2.6), (.4, -4.6)): ball((u, 1.0, z), .42, '#ffd870', 'smooth', 6, 4)
+            for u, z in ((-3.2, 3.4), (3.0, 2.2), (.4, -4.2)):
+                with at(tr(u, .1-.09*u*u, z)): star(.6, .25, '#ffd870', 'smooth')
