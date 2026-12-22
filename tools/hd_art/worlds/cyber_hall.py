@@ -1,5 +1,6 @@
 # Neon Grid's walls, its standing things, its clutter and the megablocks beyond the glass.
 from cyber_kit import *
+from cyber_kit import paint as box
 
 def shelf(b=False):  # 64 x 10 x 42: a rack of data rods, or of server blades
     for u in (0, 61.6): box('metal', u, u+2.4, 0, 9, 0, 41, BODY, .4)
@@ -67,7 +68,7 @@ def hanging(b=False):  # 26 x 100 on a wall: a tall neon sign, its foot at z 1
     neonloop(rrect(4, 22, 7.2, 94.8, 2), 6.1, frame, .5, .32)
     for k in range(6):
         z = 85-k*14.2
-        glyph(13, 6.6, z, 10, 9.6, (k*3+1) % 13 if not b else (k*5+4) % 13, ink, .8, .32)
+        glyph(13, 6.6, z, 10, 9.6, k*3+1 if not b else k*5+4, ink, .8, .32)
         if k < 5: bx(8, 18, 5.8, 6.2, z-7.3, z-6.9, MID)
     for u in (5.4, 20.6):
         for z in (11, 91): cyl('metal', (u, 5.9, z), .7, .6, 6, .1, LITE, 'v')
@@ -182,7 +183,8 @@ def gate_back():  # what is seen from the street side: panels, conduits, two lig
     neon([(3, .15, 48.6), (61, .15, 48.6)], CYAN, .15, .3); neon([(3, .15, 57.2), (61, .15, 57.2)], PINK, .15, .3)
 
 def leaf():  # one leaf of the shutter, 16 x 47, hinged at u 0
-    bx(0, 15.8, -.6, .4, 1.4, 46, BLK)
+    bx(0, 15.8, -.25, .4, 1.4, 46, BLK)
+    for k in range(11): bx(.6, 15.2, -.6, -.2, 2.6+k*4, 5+k*4, BODY if k % 2 else MID)
     for k in range(9): box('metal', .2, 15.6, .2, 1.3, 9.4+k*4.1, 13+k*4.1, BODY if k % 2 else MID, .3)
     stripes(.6, 15.2, 2, 8.4, 1.5)
     neonloop(rect(4, 12, 30, 34), 1.7, CYAN, .25, .3)
@@ -230,7 +232,7 @@ def recaff():  # 32 x 16 x 36: the vending machine
         bx(3.6, 20.4, 13.3, 14.6, z, z+.5, LITE)
         for k in range(5):
             x = 5.4+k*3.3; c = (PINK, CYAN, AMBER, VIOL, WHITE)[(row*2+k) % 5]
-            cyl('metal', (x, 14, z+2.1), 1.05, 3.1, 8, .2, c); cyl('metal', (x, 14, z+3.85), .7, .4, 8, .05, LITE)
+            cyl('metal', (x, 14, z+2.1), .9, 3.3, 6, 0, c)
     lit(3.8, 20.2, 14.6, 14.9, 29.2, 29.7, WHITE, .3)
     box('metal', 22.4, 29.4, 13, 14, 12, 30, BODY, .4)
     screen(23.6, 28.2, 23, 28, 14.5, 2, CYAN, .5)
@@ -261,12 +263,12 @@ def table():  # 92 x 22 x 21: the canteen's, its bowls and cans
     neon([(2, 22.1, 15.5), (90, 22.1, 15.5)], CYAN, .3, .28)
     for u in (6, 82): box('metal', u, u+4, 4, 18, 0, 1.6, DARK, .4); box('metal', u+.8, u+3.2, 8, 14, 1.4, 13.4, MID, .4)
     bx(10, 82, 10.4, 11.6, 5, 7, DARK)
-    for k in range(5):
-        u = 10+k*17; v = 7 if k % 2 else 15
-        lathe('smooth', [(1.4, 0), (1.7, .4), (3, 2.6), (3.1, 3), (2.7, 2.9), (1.8, 1.4)], 12, (u, v, 16.4), WHITE if k % 2 else PINK)
+    for k in range(4):
+        u = 12+k*21.5; v = 7 if k % 2 else 15
+        lathe('smooth', [(1.4, 0), (1.7, .4), (3, 2.6), (3.1, 3), (2.7, 2.9), (1.8, 1.4)], 9, (u, v, 16.4), WHITE if k % 2 else PINK)
         cyl('smooth', (u, v, 18.2), 2.2, .5, 12, .05, '#d89a40')
         for d in (0, .9): tube('smooth', [(u-2.4+d, v-2.6, 19.5), (u+3.4+d, v+1.8, 19.8)], .2, 4, DARK, smooth=False)
-        cyl('metal', (u+6, v+2 if v < 11 else v-2, 18.2), 1.1, 3.6, 10, .25, (CYAN, PINK, VIOL)[k % 3]); cyl('metal', (u+6, v+2 if v < 11 else v-2, 20.1), .75, .3, 10, .05, LITE)
+        cyl('metal', (u+6, v+2 if v < 11 else v-2, 18.2), .9, 3.6, 6, 0, (CYAN, PINK, VIOL)[k % 3]); cyl('metal', (u+6, v+2 if v < 11 else v-2, 20.1), .75, .3, 6, 0, LITE)
     box('metal', 43, 49, 2, 7, 16.4, 17.6, BLK, .35); lit(44.4, 47.6, 3, 6, 17.6, 17.8, VIOL, .4)
 
 def crate():  # 28 x 24 x 24: a hard case, gear on it
@@ -335,7 +337,7 @@ def tower_(k):
                             l = q.uniform(5, 14)
                             if q.random() < .55: lit(x, min(x+l, a-10), a, a+.6, y, y+5, '#2fe0ff' if q.random() < .6 else '#ff6ab0' if q.random() < .6 else '#ffd8a0', .2)
                             x += l+q.uniform(4, 10)
-                    y += 19
+                    y += 27
                 if i < 2 and side == (k+i) % 4:  # a sign down the face
                     c = PINK if (k+i) % 2 else CYAN; bx(a*.3, a*.3+20, a, a+3, hh*.3, hh*.3+110, BLK)
                     for j in range(4): glyph(a*.3+10, a+4.4, hh*.3+96-j*27, 13, 18, k*5+i+j, c, 1.6, .34)
@@ -348,12 +350,12 @@ def tower_(k):
     for u, v in ((-r*.55, r*.4), (r*.5, -r*.5)): box('metal', u-9, u+9, v-9, v+9, z, z+22, '#4a4a5c', 0)
 
 PIECES = {  # piece: (function, triangles near, far)
-    'SHELF': (shelf, (3200, 450)), 'SHELF_B': (lambda: shelf(True), (3200, 450)), 'SHELF_ARCHIVE': (archive, (1300, 250)), 'SEAL': (seal, (500, 120)),
+    'SHELF': (shelf, (2300, 450)), 'SHELF_B': (lambda: shelf(True), (2000, 450)), 'SHELF_ARCHIVE': (archive, (1300, 250)), 'SEAL': (seal, (500, 120)),
     'HANGING': (hanging, (2200, 350)), 'HANGING_B': (lambda: hanging(True), (2200, 350)), 'BANNER': (banner, (1400, 250)), 'HONOURS': (honours, (3200, 500)),
-    'CENSER': (censer, (700, 150)), 'WINDOW': (window, (900, 300)), 'PILASTER': (pilaster, (900, 200)), 'GATE': (gate, (3600, 600)), 'LEAF': (leaf, (700, 150)),
-    'MAILBOX': (mailbox, (1700, 300)), 'CANDLES': (candles, (1100, 220)), 'BRAZIER': (brazier, (1700, 320)), 'RECAFF': (recaff, (3000, 450)),
-    'BENCH': (bench, (500, 100)), 'TABLE': (table, (2200, 350)), 'CRATE': (crate, (1500, 280)), 'PAPER_STACK': (paper_stack, (900, 200)),
+    'CENSER': (censer, (700, 150)), 'WINDOW': (window, (900, 300)), 'PILASTER': (pilaster, (900, 200)), 'GATE': (gate, (2200, 600)), 'LEAF': (leaf, (700, 150)),
+    'MAILBOX': (mailbox, (1700, 300)), 'CANDLES': (candles, (1100, 220)), 'BRAZIER': (brazier, (1400, 320)), 'RECAFF': (recaff, (3000, 450)),
+    'BENCH': (bench, (500, 100)), 'TABLE': (table, (1700, 350)), 'CRATE': (crate, (1500, 280)), 'PAPER_STACK': (paper_stack, (900, 200)),
     'SCROLL_PILE': (scroll_pile, (1100, 200)), 'BOOKS': (books, (900, 180)), 'LOOSE_A': (loose_a, (160, 48)), 'LOOSE_B': (loose_b, (200, 48)),
-    'TOWER_0': (lambda: tower(0), (2400, 500)), 'TOWER_1': (lambda: tower(1), (2400, 500)), 'TOWER_2': (lambda: tower(2), (2400, 500)),
+    'TOWER_0': (lambda: tower(0), (1800, 500)), 'TOWER_1': (lambda: tower(1), (1800, 500)), 'TOWER_2': (lambda: tower(2), (1800, 500)),
 }
 FARS = {'SHELF': shelf_far, 'SHELF_B': lambda: shelf_far(True), 'RECAFF': recaff_far}
