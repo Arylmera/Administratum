@@ -6,6 +6,6 @@ from cyber_people_watch import watch
 from cyber_people_adept import adept
 
 PEOPLE = {
-    'scribe': (scribe, (10500, 1200)), 'scribe_sit': (scribe_sit, (10000, 1200)), 'adept': (adept, (4500, 600)),
+    'scribe': (scribe, (10500, 1700)), 'scribe_sit': (scribe_sit, (10000, 1200)), 'adept': (adept, (4500, 600)),
     'watch': (watch, (7500, 750)), 'MAGOS': (magos, (9400, 950)),
 }
