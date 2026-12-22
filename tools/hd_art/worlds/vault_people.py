@@ -1,5 +1,6 @@
 # Vault 111's people: CRUDE stand-ins, so that the set loads. The PEOPLE stage replaces this file.
 from vault_kit import *
+from vault_people_dweller import scribe, scribe_sit
 
 SKIN, HAIR = '#c89070', '#5a3a22'
 def cloth_(slot, f):
@@ -48,5 +49,5 @@ def magos():
     box('leather', -11, 11, -7, 8, 8, 12, LEATHER, 1.6)
     cyl('metal', (0, 0, 4), 2.4, 8, 10, .4, CHROME); box('metal', -10, 10, -2, 2, 0, 2, DARK, .6)
 
-PEOPLE = {'scribe': (dweller, (9000, 1800)), 'scribe_sit': (lambda: dweller(True), (9000, 1800)), 'adept': (adept, (6000, 1200)),
+PEOPLE = {'scribe': (scribe, (9500, 1000)), 'scribe_sit': (scribe_sit, (9500, 1000)), 'adept': (adept, (6000, 1200)),
           'watch': (watch, (9000, 1800)), 'MAGOS': (magos, (12000, 2400))}
