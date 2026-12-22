@@ -18,7 +18,7 @@ def legs(P, dz_z, part):
             q = smin(q, o, .8)
         return q
     pts = np.array([p for leg in P for p in leg])
-    sdf('cloth', f, pts.min(0)-4, pts.max(0)+4, .38, TROUSER, part=part, ratio=.1)
+    sdf('cloth', f, pts.min(0)-4, pts.max(0)+4, .38, TROUSER, part=part, ratio=.065)
 
 def pocket(s, c, tilt, part):  # a cargo pocket on the thigh's outer side, its flap
     with at(tr(s*c[0], c[1], c[2]), rot('x', tilt)), ext(part=part):
@@ -34,7 +34,7 @@ def shoe(x, y, part):  # y: the ankle's, in Blender's axes; toes forward (-y)
         with ext(tint=3/4, e=.22):
             sdf('smooth', lambda X: smax(cap([X[0], X[1], 0*X[2]+.6], (x, y+.6, .6), (x, y-2.6, .6), 2.32, 2.12), np.abs(X[2]-.62)-.24, .08), (x-3, y-5.5, .1), (x+3, y+3.5, 1.2), .2, '#ffffff', ratio=.1)
         for k in range(3): tube('smooth', [(x-.9, -(y-1.0-k*.62), 3.35-k*.34), (x+.9, -(y-1.0-k*.62), 3.35-k*.34)], .17, 4, LITE, smooth=False)
-        with ext(tint=3/4, e=.34): box('smooth', x-.7, x+.7, -(y+2.15), -(y+1.75), 1.9, 3.5, '#ffffff', .1)
+        with ext(tint=3/4, e=.34): box('smooth', x-.6, x+.6, -(y+2.5), -(y+1.8), 1.6, 3.0, '#ffffff', .1)
 
 def scribe():
     def part(P): o = np.zeros((len(P), 4)); o[:, 3] = .8*ramp(-P[:, 2], -18, -4); return o
@@ -42,7 +42,7 @@ def scribe():
     for s in (-1, 1):
         pocket(s, (4.6, .2, 14.2), 0, (0, 0, 0, .33))
         shoe(s*3.2, .2, (0, 0, 0, .8))
-    upper(); ranks()
+    ranks(upper())
     for s in (-1, 1): arm((s*5.7, .4, 29.0), (s*8.3, 1.5, 23.4), (s*7.9, -.9, 17.6), 1., s)
 
 def scribe_sit():
@@ -50,17 +50,16 @@ def scribe_sit():
     P = [((s*2.6, .2, 15.4), (s*3.7, -8.4, 15.0), (s*3.8, -8.9, 3.3)) for s in (-1, 1)]
     legs(P, 0, None)
     for s in (-1, 1):
-        box('cloth', s*5.45-.28, s*5.45+.28, 2.6, 6.2, 13.7, 16.0, '#5a5c70', .22); box('cloth', s*5.55-.3, s*5.55+.3, 2.5, 6.3, 15.4, 16.3, '#474859', .18)  # its cargo pockets, along the thighs
         shoe(s*3.8, -8.9, still)
     with at(tr(0, 0, dz)):
-        upper(dz); ranks(False)
+        ranks(upper(dz), False)
     # the coat's skirts laid either side of the stool
     for s in (-1, 1):
         def t(r, c, s=s):
-            a = s*(math.pi-.3-1.25*c); R_ = 5.4+2.6*r
+            a = s*(math.pi-.3-1.25*c); cc = c if s > 0 else 1-c; R_ = 5.4+2.6*r+.6*r*math.sin(cc*15)
             return (R_*math.sin(a), -R_*.85*math.cos(a)+1.4*r, 19.6-r*11)
-        p = C.Panel(18, 18, t)
-        under = C.solid(lambda X: np.minimum(ell(X, (0, .4, 16), (5.2, 4, 3.4)), cap(X, (0, .8, 1), (0, .8, 12.4), 4.6)), (-7, -6, 0), (7, 7, 21), .6)
+        p = C.Panel(12, 18, t)
+        under = C.solid(lambda X: np.minimum(np.minimum(ell(X, (0, .4, 16), (5.2, 4, 3.4)), cap(X, (0, .8, 1), (0, .8, 12.4), 4.6)), np.minimum(cap(X, (-2.6, .2, 15.4), (-3.7, -8.4, 15), 2.6), cap(X, (2.6, .2, 15.4), (3.7, -8.4, 15), 2.6))), (-7, -11, 0), (7, 7, 21), .6)
         U = C.fall(p, lambda i, j: float(i == 0), [under], 36)
         with ext(rank=3, tint=1/4): C.sew(p, U, thick=.4, shade=lambda W: np.where(np.arange(len(W)) < len(W)//2, 1., .4)[:, None])
         with ext(rank=3, tint=3/4, e=.3): C.sew(p, U, rows=(p.n-3, p.n-1), proud=.2, thick=.3, mat='smooth')

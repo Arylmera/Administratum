@@ -18,7 +18,7 @@ def hand(Wr, d, side, curl=.9, glove='#22222c', tip=SKIN):
         return smin(o, smin(cap(X, T[0], T[1], .44, .38), cap(X, T[1], T[2], .36, .29), .1), .2)
     P = np.array([p(-1.8, 0, 0), *[q for t in F for q in t], *T])
     def col(V): a = (V-Wr) @ d; return np.where((a > 2.55)[:, None], hexc(tip), hexc(glove))
-    sdf('smooth', f, P.min(0)-1.2, P.max(0)+1.2, .2, colf=col, ratio=.17)
+    sdf('smooth', f, P.min(0)-1.2, P.max(0)+1.2, .2, colf=col, ratio=.45)
 
 def sleeve(S, E, Wr, r=(2.45, 1.95, 1.5)):
     """a hoodie's sleeve: full at the elbow, gathered into its cuff, creased where the arm bends -> its field"""
@@ -29,7 +29,7 @@ def sleeve(S, E, Wr, r=(2.45, 1.95, 1.5)):
         a = sum((X[i]-E[i])*ax[i] for i in range(3)); c = sum((X[i]-E[i])*(u[i]-w[i]) for i in range(3))
         q = q - .3*np.sin(a*3.4+c*1.1)*g(a, 0, 1.9)  # the elbow's folds
         b = sum((X[i]-Wr[i])*w[i] for i in range(3))
-        return q - .22*np.sin(b*4.2+c)*g(b, -2.3, 1.1)  # gathered above the cuff
+        return smax(q - .22*np.sin(b*4.2+c)*g(b, -2.3, 1.1), b+.9, .2)  # gathered above the cuff, and ended under its ring
     lo = np.minimum(np.minimum(S, E), Wr)-3.4; hi = np.maximum(np.maximum(S, E), Wr)+3.4
     return f, lo, hi
 
@@ -44,6 +44,6 @@ def arm(S, E, Wr, weight, side, dz=0., curl=.9, cuff=3/4):
     with ext(part=tuple(q)):
         a, b = Wr-d*1.0, Wr+d*.1; uv = lambda x: (x[0], -x[1], x[2])
         with ext(tint=2/4): tube('cloth', [uv(a), uv(b)], 1.55, 12, '#b8b8c0', 1, smooth=False)
-        with ext(tint=cuff, e=.2): tube('smooth', [uv(Wr-d*.62), uv(Wr-d*.3)], 1.68, 12, '#ffffff', 1, smooth=False)
+        with ext(tint=cuff, e=.2): tube('smooth', [uv(Wr-d*.62), uv(Wr-d*.3)], 1.88, 12, '#ffffff', 1, smooth=False)
         hand(Wr-d*.1, d, (-side, 0, .25), curl)
     return d

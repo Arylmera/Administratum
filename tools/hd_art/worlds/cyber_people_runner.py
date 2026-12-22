@@ -15,7 +15,7 @@ def trunk(X):
     q = q - .2*np.sin((z-A*1.1)*2.6)*g(z, 27.4, 1.6)*g(A, 4.2, 1.6)  # drawn from the armpits
     return smax(q, 19.7-z, .3)
 
-def band(region, grow, t, lo, hi, col='#ffffff', mat='cloth', h=.22, ratio=.12, part=None):
+def band(region, grow, t, lo, hi, col='#ffffff', mat='cloth', h=.22, ratio=.08, part=None):
     sdf(mat, strip(trunk, region, grow, t), lo, hi, h, col, part=part, ratio=ratio)
 
 def quilt(X):  # the vest: puffed between its stitched channels, open before
@@ -29,31 +29,30 @@ def quilt(X):  # the vest: puffed between its stitched channels, open before
 
 def upper(dz=0.):
     """hoodie, vest, marks, head and hood, at standing height: the caller moves them"""
-    with ext(tint=2/4): sdf('cloth', trunk, (-9, -6, 19), (9, 6, 33), .36, colf=white, ratio=.1)
+    with ext(tint=2/4): sdf('cloth', trunk, (-9, -6, 19), (9, 6, 33), .36, colf=white, ratio=.065)
     with ext(tint=2/4):  # the waist band, the pouch before
         band(lambda X: np.abs(X[2]-20.45)-.7, .38, .5, (-7, -6, 19), (7, 6, 22), '#9a9aa6')
         band(lambda X: smax(np.maximum(np.abs(X[0])-(3.9-(X[2]-20.8)*.4), np.abs(X[2]-22.6)-1.7), X[1], .2), .5, .6, (-5, -6, 20), (5, -1, 25), '#d6d6de')
-    with ext(tint=1/4): sdf('cloth', quilt, (-9, -7, 22), (9, 7, 32), .28, colf=white, ratio=.11)
+    with ext(tint=1/4): sdf('cloth', quilt, (-9, -7, 22), (9, 7, 32), .28, colf=white, ratio=.075)
     with ext(tint=3/4, e=.19):
-        band(lambda X: mx([np.abs(X[0])-.3+0*X[2], X[1], np.abs(X[2]-24.6)-4.6]), .55, .45, (-1, -6, 19), (1, -1, 30), mat='smooth', h=.2)  # the zip
+        band(lambda X: mx([np.abs(X[0])-.3+0*X[2], X[1], np.abs(X[2]-26.2)-3.0]), .55, .45, (-1, -6, 19), (1, -1, 30), mat='smooth', h=.2)  # the zip
         band(lambda X: mx([np.abs(X[0])-4.6+0*X[2], -X[1], np.abs(X[2]-28.9)-.42]), 1.38, .5, (-6, 1, 27), (6, 7, 31), mat='smooth', h=.2)  # the yoke's line
         band(lambda X: np.abs(X[2]-22.9)-.34, 1.2, .5, (-8, -7, 22), (8, 7, 24), mat='smooth', h=.2, ratio=.14)  # the vest's foot
     with ext(tint=4/4):
         band(lambda X: np.maximum(np.abs((X[2]-25.7)-X[0]*.78)*.79-.55, np.abs(X[0])-5.6), 1.5, .5, (-7, -7, 20), (7, 7, 32), mat='leather', ratio=.14)  # the strap
-        def sq(X): m = np.maximum(np.abs(X[0]), np.abs(X[2]-25.4)); return mx([m-2.3, 1.35-m, -X[1]])
-        band(sq, 1.85, .7, (-3, 1, 22), (3, 8, 29), mat='smooth', h=.18, ratio=.25)
-    y = front(trunk, 0, 25.4, True)  # the storm cell in the square
-    with at(tr(0, y-1.25, 25.4)):
-        with ext(e=STORM): sdf('smooth', lambda X: smax(ell(X, (0, 0, 0), (1.6, 1.15, 1.6)), -.35-X[1], .15), (-2.2, -.8, -2.2), (2.2, 1.8, 2.2), .18, '#ffffff', ratio=.18)
+        def sq(X): m = np.maximum(np.abs(X[0]), np.abs(X[2]-25.85)); return mx([m-2.6, 2.0-m, -X[1]])
+        band(sq, 1.85, .7, (-3.4, 1, 22), (3.4, 8, 30), mat='smooth', h=.18, ratio=.25)
+    y = front(trunk, 0, 25.85, True)  # the storm cell in the square
+    with at(tr(0, y-1.55, 25.85)):
+        with ext(e=STORM): sdf('smooth', lambda X: smax(smax(ell(X, (0, 0, 0), (2.9, .75, 2.9)), np.maximum(np.abs(X[0]), np.abs(X[2]))-2.15, .35), -.35-X[1], .15), (-2.7, -.8, -2.7), (2.7, 1.4, 2.7), .18, '#ffffff', ratio=.16)
     with ext(tint=2/4, part=HEAD):  # the neck of the hoodie, two cords
         lathe('cloth', [(2.9, 0), (2.75, 1.0), (2.45, 1.9), (2.1, 1.7)], 20, (0, .1, 30.4), '#c8c8d0')
     with ext(tint=3/4, e=.3):
         for s in (-1, 1):
-            v = front(trunk, s*1.3, 27.5)
-            tube('leather', [(s*1.0, -v+.1, 30.9), (s*1.35, -front(trunk, s*1.35, 29.2)+1.4, 29.2), (s*1.3, -v+1.45, 27.0)], .2, 5, '#ffffff', 3)
-    face(); return hood(trunk)
+            tube('leather', [(s*.85, 3.0, 30.9), (s*.95, front(trunk, s*.95, 29.2)+.45, 29.2), (s*.85, front(trunk, s*.85, 27.4)+.4, 27.4)], .2, 5, '#ffffff', 3)
+    face(); return hood(trunk)  # the hood as it fell: what the headset's band lies on
 
-def ranks(tails=True):
+def ranks(U, tails=True):
     # rank 2: a headset over the hood, the deck low on the back
     with ext(rank=2, part=HEAD):
         for s in (-1, 1):
@@ -61,7 +60,9 @@ def ranks(tails=True):
                 cyl('metal', (0, 0, 0), 1.65, 1.2, 14, .35, DARK, 'u')
                 with ext(tint=3/4, e=.4): cyl('smooth', (s*.65, 0, 0), .95, .25, 14, .05, '#ffffff', 'u')
                 cyl('metal', (s*.8, 0, 0), .5, .25, 10, .05, BLK, 'u')
-        tube('metal', [(-5.3, -.1, HZ+.9), (-4.4, -.3, HZ+4.6), (0, -.4, HZ+6.2), (4.4, -.3, HZ+4.6), (5.3, -.1, HZ+.9)], .45, 6, MID, 6)
+        W = U.reshape(-1, 3)
+        def top(u): return float(W[(np.abs(W[:, 0]-u) < .9) & (np.abs(W[:, 1]-.4) < 1.3), 2].max())+.4
+        tube('metal', [(-5.3, -.1, HZ+.9), *[(u, -.4, top(u)) for u in (-3.9, -2.2, 0, 2.2, 3.9)], (5.3, -.1, HZ+.9)], .45, 6, MID, 4)
     y = front(trunk, 0, 21.4, True)
     with ext(rank=2):
         box('metal', -3.4, 3.4, y-2.4, y+.2, 19.2, 22.6, DARK, .55, seg=2)
@@ -76,15 +77,15 @@ def ranks(tails=True):
             return mx([np.abs(r-3.9-(z-31)*.25)-.3, 29.6-z, z-top, -(y_+1.2)])
         with ext(tint=1/4): sdf('cloth', col_, (-8, -2, 29), (8, 8, 36), .26, colf=white, ratio=.14)
         with ext(tint=3/4, e=.2): sweep('smooth', [(r*1.15*math.sin(a), -(.7+r*math.cos(a)), 31.6+1.5*float(ramp(.7+r*math.cos(a), -1, 4))) for r in (4.1,) for a in np.linspace(-1.9, 1.9, 21)], circ(.24, 5), None, '#ffffff')
-        for s in (-1, 1): cable([(s*2.2, y-1.4, 22.4), (s*3.6, -6.4, 26), (s*2.4, -6.0, 29.4), (s*1.6, -4.6, 31.5)], BLK, .5, 6, 5)
-        tube('metal', [(3.0, y-1.6, 22), (5.6, -5.6, 29), (6.6, -5.0, 39)], .42, 6, LITE, 4)
-        with ext(e=STORM): lathe('smooth', [(.05, 0), (.85, .3), (1.15, 1.15), (.85, 2.0), (.05, 2.3)], 10, (6.6, -5.0, 38.6), '#ffffff', jit=0)  # the model's storm at its tip
+        for s in (-1, 1): cable([(s*3.0, y-1.4, 22.4), (s*4.3, -6.2, 26), (s*3.4, -5.8, 29.4), (s*1.8, -4.6, 31.5)], BLK, .5, 6, 5)
+        tube('metal', [(3.0, y-1.6, 22), (5.9, -6.6, 29), (6.6, -7.0, 39)], .42, 6, LITE, 4)
+        with ext(e=STORM): lathe('smooth', [(.05, 0), (.85, .3), (1.15, 1.15), (.85, 2.0), (.05, 2.3)], 10, (6.6, -7.0, 38.6), '#ffffff', jit=0)  # the model's storm at its tip
     if tails:
         for s in (-1, 1):
             def t(r, c, s=s):
                 cc = c if s > 0 else 1-c; a = s*(math.pi-1.45*cc-.12); R_ = 5.6+3.0*r+.55*r*math.sin(cc*15)
                 return (R_*1.05*math.sin(a), -R_*.82*math.cos(a)+.6+1.2*r, 22.6-r*15.6+(1.4*r*cc*cc))
-            p = C.Panel(18, 24, t)
+            p = C.Panel(13, 24, t)
             hips = C.solid(lambda X: np.minimum(trunk(X), np.minimum(cap(X, (-2.6, 0, 20), (-3, 0, 6), 2.7, 2.0), cap(X, (2.6, 0, 20), (3, 0, 6), 2.7, 2.0))), (-8, -6, 3), (8, 6, 25), .6)
             U = C.fall(p, lambda i, j: float(i == 0), [hips], 36, gap=.3)
             def hem(P): o = np.zeros((len(P), 4)); o[:, 3] = .55*ramp(-P[:, 2], -20, -7); return o
