@@ -33,16 +33,17 @@ const rgba = v => (typeof v === 'string' && /^rgba\(\d{1,3},\d{1,3},\d{1,3},(0|1
 const bool = v => (typeof v === 'boolean' ? '' : 'must be true or false');
 const one = (...of) => v => (of.includes(v) ? '' : `must be one of ${of.join(', ')}`);
 const tup = (n, of) => v => (Array.isArray(v) && v.length === n ? v.map(of).find(Boolean) ?? '' : `must be a list of ${n}`);
-const obj = keys => v => {
+const obj = (keys, ...need) => v => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return 'must be an object';
-  for (const [k, x] of Object.entries(v)) { if (!Object.hasOwn(keys, k)) return `${k}: unknown key`; const e = keys[k](x); if (e) return `${k}: ${e}`; }
+  for (const k of need) if (v[k] === undefined) return `${k}: required`;
+  for (const [k, x] of Object.entries(v)) { if (!Object.hasOwn(keys, k)) return `${k.slice(0, 40)}: unknown key`; const e = keys[k](x); if (e) return `${k}: ${e}`; }
   return '';
 };
 const LIGHTS = ['fire', 'ember', 'green'];
 const list = (most, of) => v => (Array.isArray(v) && v.length <= most ? v.map(of).find(Boolean) ?? '' : `must be a list of ${most} at most`);
 const lamp = v => (Array.isArray(v) && v.length === 6 ? [num(-60, 260)(v[0]), num(-10, 160)(v[1]), num(-60, 120)(v[2]), one(...LIGHTS)(v[3]), num(0, 6)(v[4]), num(0, 1)(v[5])].find(Boolean) ?? '' : 'must be [u, y, v, "fire" | "ember" | "green", strength, flicker]');
 const skin = obj({ hex, layer: one(...LAYERS), tile: num(8, 400) });
-const disc = obj({ dir: tup(3, num(-1, 1)), size: num(0.01, 1), hex, low: hex, bands: num(0, 24), glow: num(0, 3) });
+const disc = obj({ dir: tup(3, num(-1, 1)), size: num(0.01, 1), hex, low: hex, bands: num(0, 24), glow: num(0, 3) }, 'dir', 'size', 'hex');
 const hour = obj({ top: hex, low: hex, fog: hex, sun: tup(3, num(0, 2)), power: num(0, 6), dir: tup(3, num(-1, 1)), sky: hex, ground: hex, amb: num(0, 4), env: num(0, 3), expo: num(0.3, 2.5), cloud: num(0, 2), stars: num(0, 6), disc });
 export const LOOK_KEYS = {
   format: v => (v === 1 ? '' : 'must be 1'), like: v => (FIVE.includes(v) || SHIPPED.includes(v) ? '' : 'must be a world the app ships in HD'), notes: v => (typeof v === 'string' || (Array.isArray(v) && v.every(x => typeof x === 'string')) ? '' : 'must be a text or a list of texts'),
@@ -54,7 +55,7 @@ export const LOOK_KEYS = {
     stone: hex, pale: hex, dark: hex, iron: hex, brass: hex, // the walls; their caps; their plinth; the bars and bands; the pipes and rails
     wall: skin, trim: skin, floor: skin,
     seams: obj({ u: num(8, 200), at: list(8, num(8, 118)), hex, wide: num(0.2, 8), deep: num(0.1, 4), glow: num(0, 1), layer: one(...LAYERS) }), // battens on the walls: a pitch along them, heights across
-    dado: obj({ h: num(10, 80), hex, layer: one(...LAYERS), tile: num(8, 400), cap: hex }), // another matter up to a height
+    dado: obj({ h: num(10, 80), hex, layer: one(...LAYERS), tile: num(8, 400), cap: hex }, 'h'), // another matter up to a height
     pipes: bool, tube: obj({ hex, glow: num(0, 1), r: num(0.4, 4) }), pilasters: bool, // tube: the upper pipe as a light
     pattern: obj({ kind: one('grid', 'checker', 'tiles', 'planks'), size: num(6, 120), hex, to: hex, wide: num(0.2, 6), alpha: num(0, 1), glow: num(0, 1) }), // painted on the floor
     channel: tup(3, hex), plate: hex, fringe: bool, ring: one('cog', 'ring', 'none'), motif: one('diamond', 'grid', 'star', 'none'), font: one('serif', 'sans', 'mono'), rail: one('bars', 'panel'),
@@ -65,12 +66,14 @@ export const LOOK_KEYS = {
 };
 export function checkLook(json) {
   if (!json || typeof json !== 'object' || Array.isArray(json)) return ['hd: not an object'];
-  const bad = Object.entries(json).flatMap(([k, v]) => { const e = Object.hasOwn(LOOK_KEYS, k) ? LOOK_KEYS[k](v) : 'unknown key'; return e ? [`${k}: ${e}`] : []; });
-  if (json.format === undefined) bad.push('format: required'); return bad;
+  const bad = Object.entries(json).flatMap(([k, v]) => { const e = Object.hasOwn(LOOK_KEYS, k) ? LOOK_KEYS[k](v) : 'unknown key'; return e ? [`${k.slice(0, 40)}: ${e}`] : []; });
+  if (json.format === undefined) bad.push('format: required'); return bad.slice(0, 8);
 }
 
 // ---- hd-models.* ----
 export const RAW_MAX = 12e6, TRIS_MAX = 260000, STRIDE = 28;
+// one detail of a piece: the hall stands dozens of some, a hundred towers
+const most = name => (PEOPLE.includes(name) ? 80000 : name.startsWith('TOWER') ? 5000 : 25000);
 // The problems of a models file: its head parsed, `bin` its bytes unpacked; known: the names the hall draws.
 export function checkModels(head, bin, known) {
   const isInt = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi, n = bin.byteLength;
@@ -82,7 +85,8 @@ export function checkModels(head, bin, known) {
     if (!Array.isArray(m?.box) || m.box.length !== 6 || !m.box.every(x => Number.isFinite(x) && Math.abs(x) < 256)) { no('its box'); continue; }
     if (!Array.isArray(m.lods) || !m.lods.length || m.lods.length > 2) { no('one or two details'); continue; }
     for (const L of m.lods) {
-      if (!L || !isInt(L.v, n) || !isInt(L.nv, 400000) || !isInt(L.i, n) || !isInt(L.ni, 600000) || !L.ni || L.ni % 3 || (L.w !== 2 && L.w !== 4) || L.v % 4 || L.i % L.w || L.v + L.nv * STRIDE > n || L.i + L.ni * L.w > n) { no('its place in the file'); break; }
+      if (!L || !isInt(L.v, n) || !isInt(L.nv, 400000) || !isInt(L.i, n) || !isInt(L.ni, 600000) || !L.ni || L.ni % 3 || L.nv > L.ni || (L.w !== 2 && L.w !== 4) || L.v % 4 || L.i % L.w || L.v + L.nv * STRIDE > n || L.i + L.ni * L.w > n) { no('its place in the file'); break; }
+      if (L.ni / 3 > most(name)) { no(`${L.ni / 3} triangles: ${most(name)} at most`); break; }
       tris += L.ni / 3; const ix = L.w === 4 ? new Uint32Array(bin, L.i, L.ni) : new Uint16Array(bin, L.i, L.ni); let top = 0; for (const k of ix) if (k > top) top = k; if (top >= L.nv) { no('a corner that does not exist'); break; }
       const lay = new Int16Array(bin, L.v, L.nv * STRIDE / 2); let ok = true; for (let k = 3; k < lay.length; k += STRIDE / 2) if (lay[k] < 0 || lay[k] > 9) ok = false; if (!ok) { no('a layer that does not exist'); break; }
     }
@@ -100,7 +104,7 @@ const text = bytes => JSON.parse(new TextDecoder().decode(bytes));
 const absent = e => e?.code === 'ENOENT';
 export async function readLook(read) { // -> hd.json, or null when the theme has none; throws what is wrong with it
   let b; try { b = await read('hd.json'); } catch (e) { if (absent(e)) return null; throw e; }
-  const json = text(b), bad = checkLook(json); if (bad.length) throw new Error(`hd.json: ${bad.join('; ')}`); return json;
+  const json = text(b), bad = checkLook(json); if (bad.length) throw new Error(`hd.json: ${bad.join('; ')}`); const { notes, ...look } = json; return look;
 }
 // One world's own set, whole or not at all. -> { head, bin } (none: a look alone)
 export async function readSet(id, known) {

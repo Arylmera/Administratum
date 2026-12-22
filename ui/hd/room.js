@@ -132,7 +132,9 @@ export function paintFloor(room, view, stands, lords, ink, S = HALL) { // ink: l
   const frame = (x, y, w, h, c, lw) => { g.strokeStyle = c; g.lineWidth = lw; g.strokeRect(x, y, w, h); };
   if (S.pattern) { // laid over the whole floor: a lit grid, a checker, tiles, planks
     const P = S.pattern, z = P.size ?? 24, line = P.wide ?? 0.8, k = P.alpha ?? 0.6; g.globalAlpha = k; g.fillStyle = P.hex ?? '#444a52';
-    if (P.kind === 'checker') { for (let v = 0, j = 0; v < V; v += z, j++) for (let u = 0, i = 0; u < U; u += z, i++) { g.fillStyle = (i + j) % 2 ? P.hex ?? '#444a52' : P.to ?? '#c8c4b8'; g.fillRect(u, v, z, z); } } else {
+    if (P.kind === 'checker') { // four squares, repeated
+      const c = document.createElement('canvas'), q = 16, x = c.getContext('2d'); c.width = c.height = 2 * q; x.fillStyle = P.to ?? '#c8c4b8'; x.fillRect(0, 0, 2 * q, 2 * q); x.fillStyle = P.hex ?? '#444a52'; x.fillRect(q, 0, q, q); x.fillRect(0, q, q, q);
+      const f = g.createPattern(c, 'repeat'); f.setTransform(new DOMMatrix().scale(z / q)); g.fillStyle = f; g.fillRect(0, 0, U, V); } else {
       if (P.to) { g.fillStyle = P.to; g.fillRect(0, 0, U, V); g.fillStyle = P.hex ?? '#444a52'; }
       for (const [q, a] of [[g, k], ...(P.glow ? [[e, P.glow]] : [])]) { q.globalAlpha = a; q.fillStyle = P.hex ?? '#444a52'; for (let v = z; v < V; v += z) q.fillRect(0, v - line / 2, U, line); if (P.kind === 'planks') for (let v = 0, j = 0; v < V; v += z, j++) for (let u = 90 * rnd(j); u < U; u += 90) q.fillRect(u, v, line, z); else for (let u = z; u < U; u += z) q.fillRect(u - line / 2, 0, line, V); } }
     g.globalAlpha = e.globalAlpha = 1;
