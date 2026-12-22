@@ -104,14 +104,15 @@ assert.ok(hasHD('tier2') && !hasHD('no such world'), 'a world without HD art is 
   s.want(true); const early = land; s.want(false); a = v(); early(a); await tick(); assert.deepEqual([s.view, a.freed, log.length], [null, 1, 0], 'left while loading: freed as it lands');
   s.want(true); const first = land; s.want(false); s.want(true); a = v(); const b = v(); land(b); first(a); await tick(); assert.deepEqual([s.view === b, a.freed, b.freed], [true, 1, 0], 'back before it landed: the second stays'); log.length = 0;
   lost(); assert.deepEqual([s.view, b.freed, s.dead, log.splice(0)], [null, 1, true, ['to 39']], 'its context lost: 2.5D'); s.fail('3d'); s.want(true); assert.deepEqual([s.view, log.length], [null, 0], 'once, and for good');
+  s = fresh(); s.want('hd'); a = v(); land(a); await tick(); s.want('anime'); assert.deepEqual([s.view, a.freed], [null, 1], 'another style: the first freed at once'); const c = v(); land(c); await tick(); s.want('anime'); assert.deepEqual([s.view === c, c.freed, log.splice(0)], [true, 0, ['ready', 'ready']], 'and the other made, once');
   s = fresh(); s.want(true); land(null); await tick(); assert.deepEqual([s.dead, log.splice(0)], [true, ['to 3d']], 'not loaded: the 3D view');
   s = fresh(); s.want(true); a = v(); land(a); await tick(); s.fail('3d', 'a shader'); assert.deepEqual([a.freed, log.splice(0)], [1, ['ready', 'to 3d']], 'a frame that throws: the 3D view');
 }
 
 // the files: what ships, and what the app's content policy lets run
 const size = d => readdirSync(at(d), { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? size(`${d}${e.name}/`) : statSync(at(d + e.name)).size), 0);
-assert.ok(size('./hd/') <= 22e6, `HD weighs ${size('./hd/')} bytes: 22 MB at most`);
-assert.ok(size('./hd/') - size('./hd/worlds/') <= 10e6, 'what every world shares: 10 MB at most');
+assert.ok(size('./hd/') <= 32e6, `HD weighs ${size('./hd/')} bytes: 32 MB at most`);
+assert.ok(size('./hd/') - size('./hd/worlds/') <= 14e6, 'what every world shares: 14 MB at most');
 const lib = read('./hd/three.js').toString();
 assert.ok(!/WebAssembly|\beval\(|new Function/.test(lib), 'no wasm, no eval: the content policy refuses them');
 assert.match(lib.slice(0, 400), /MIT/, 'its licence named'); assert.match(read('./hd/LICENSE-three.txt').toString(), /MIT License[\s\S]*three\.js authors/i);
@@ -139,7 +140,7 @@ for (const [name, m] of Object.entries(models)) for (const [i, l] of m.lods.entr
   const bare = b => Buffer.from(b.toString('latin1').replaceAll('\r', ''), 'latin1'), kit = ['cloth.py', 'figures.py', 'furniture.py', 'kit.py', 'worlds/build.py'].map(f => bare(read(`../tools/hd_art/${f}`)));
   for (const id of SHIPPED) {
     const files = readdirSync(at(`./hd/worlds/${id}/`)).sort(); if (!files.includes('hd-models.json')) { assert.ok(THEMES[id].artOf, `${id}: models`); continue; }
-    assert.ok(statSync(at(`./hd/worlds/${id}/hd-models.bin`)).size <= 2 * 1024 * 1024, `${id}: 2 MiB of models at most`);
+    assert.ok(statSync(at(`./hd/worlds/${id}/hd-models.bin`)).size <= 2 * 1024 * 1024, `${id}: 2 MiB of models at most`); assert.ok(statSync(at(`./hd/worlds/${id}/hd-anime.bin`)).size <= 2 * 1024 * 1024, `${id}: 2 MiB of drawn models at most`);
     const { head, bin } = await readSet(id, known), h = createHash('sha256'); for (const b of [...kit, ...[`${id}.py`, ...readdirSync(at('../tools/hd_art/worlds/')).filter(f => f.startsWith(`${id}_`) && f.endsWith('.py')).sort()].map(f => bare(read(`../tools/hd_art/worlds/${f}`)))]) h.update(b);
     assert.equal(head.sources, h.digest('hex'), `${id}: its models are older than their script: run tools/hd_art/worlds/build.py`);
     const B = Buffer.from(bin); for (const [n, m] of Object.entries(head.models)) {

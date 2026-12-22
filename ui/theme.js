@@ -171,7 +171,7 @@ export const TEXT = {
       head: 'Approving {name} {version} grants:', headUpdate: 'Approving {name} {version} (update from {from}) grants:',
       newNone: 'This version asks for no new access.', newSome: 'New access in this version: {list}', fingerprint: 'Fingerprint: {fp}',
       installing: 'Installing…', installed: 'Installed: Orca plugin {version}.', kept: 'Already installed: Orca plugin {version}.',
-      refused: 'Orca refused: {code}: {message}', failed: 'The install failed: {error}', approve: 'Approve', cancel: 'Cancel', cancelled: 'Nothing was installed.' },
+      closed: 'Orca is not running, or does not answer yet. Open it, then try again.', refused: 'Orca refused: {code}: {message}', failed: 'The install failed: {error}', approve: 'Approve', cancel: 'Cancel', cancelled: 'Nothing was installed.' },
     ci: { label: 'Show the CI result after a push', hint: 'Asks GitHub, through your own gh, whether a push passes its checks. Off: nothing is asked.', none: 'gh: not checked yet' } },
   // Windows notifications (main.rs, set_toast_text): {name} the session, then the body as today
   toast: { petition: 'Petition from {name}', question: 'Question from {name}', stale: 'Petition still waiting: {name}', needed: 'input needed',

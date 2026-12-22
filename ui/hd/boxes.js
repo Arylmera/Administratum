@@ -8,7 +8,7 @@ export const linear = hex => [1, 3, 5].map(i => lin(hex.slice(i, i + 2)));
 export class Boxes {
   constructor() { this.v = []; this.i = []; }
   // one corner: position, normal, texture place, colour, layer, glow, how open it stands (0..1)
-  vert(p, n, uv, c, l, e = 0, ao = 1, own = 0) { this.v.push([p, n, uv, c, l, e, ao, own]); return this.v.length - 1; }
+  vert(p, n, uv, c, l, e = 0, ao = 1, own = 0) { if (this.grade && !e && !own) { const g = this.grade(p[1]); c = c.map((x, i) => Math.min(1, x * g[i])); } this.v.push([p, n, uv, c, l, e, ao, own]); return this.v.length - 1; }
   quad(P, n, UV, c, l, e, ao) { const k = P.map((p, i) => this.vert(p, n, UV[i], c, l, e, ao?.[i] ?? 1)); this.i.push(k[0], k[1], k[2], k[0], k[2], k[3]); }
   // tile: px a texture repeat; foot: the shade gathered where it stands on the floor
   box(u0, u1, y0, y1, v0, v1, { hex = '#8b867c', layer = 'block', tile = 78, glow = 0, foot = 1, faces = 'tnsewb' } = {}) {
@@ -21,6 +21,32 @@ export class Boxes {
     if (faces.includes('w')) face([[u0, y0, v0], [u0, y0, v1], [u0, y1, v1], [u0, y1, v0]], [-1, 0, 0], p => [p[2] * T, p[1] * T]);
     if (faces.includes('t')) face([[u0, y1, v1], [u1, y1, v1], [u1, y1, v0], [u0, y1, v0]], [0, 1, 0], p => [p[0] * T, p[2] * T]);
     if (faces.includes('b')) face([[u0, y0, v0], [u1, y0, v0], [u1, y0, v1], [u0, y0, v1]], [0, -1, 0], p => [p[0] * T, p[2] * T]);
+  }
+  // a flat polygon in a wall's own axes (u along, y up), facing +v; convex, counter-clockwise
+  fan(P, v, { hex = '#8b867c', layer = 'block', tile = 78, ao } = {}) {
+    const c = linear(hex), l = LAYER[layer], k = P.map((p, i) => this.vert([p[0], p[1], v], [0, 0, 1], [p[0] / tile, p[1] / tile], c, l, 0, ao?.[i] ?? 1));
+    for (let i = 1; i + 1 < k.length; i++) this.i.push(k[0], k[i], k[i + 1]);
+  }
+  // a moulding standing out of a wall (v0 .. v1) between two paths of as many points, running counter-clockwise round its opening
+  band(In, Out, v0, v1, { hex = '#8b867c', layer = 'block', tile = 78 } = {}) {
+    const c = linear(hex), l = LAYER[layer], uv = p => [p[0] / tile, p[1] / tile];
+    for (let k = 0; k + 1 < In.length; k++) {
+      const a = In[k], b = In[k + 1], A = Out[k], B = Out[k + 1], dx = B[0] - A[0], dy = B[1] - A[1], m = Math.hypot(dx, dy) || 1, n = [dy / m, -dx / m, 0];
+      const q = (P, N) => this.quad(P, N, P.map(uv), c, l, 0);
+      q([[...A, v1], [...B, v1], [...b, v1], [...a, v1]], [0, 0, 1]);
+      q([[...A, v1], [...A, v0], [...B, v0], [...B, v1]], n);
+      q([[...a, v0], [...a, v1], [...b, v1], [...b, v0]], [-n[0], -n[1], 0]);
+    }
+  }
+  // a block whose top is another rectangle than its foot [u0, u1, v0, v1]: a weathering, a pinnacle
+  taper(B, T, y0, y1, { hex = '#8b867c', layer = 'block', tile = 78 } = {}) {
+    const c = linear(hex), l = LAYER[layer], at = ([u0, u1, v0, v1], y) => [[u0, y, v1], [u1, y, v1], [u1, y, v0], [u0, y, v0]], a = at(B, y0), b = at(T, y1);
+    for (const [i, j] of [[0, 1], [1, 2], [2, 3], [3, 0], [-1, -1]]) {
+      const P = i < 0 ? b : [a[i], a[j], b[j], b[i]], e = [0, 1, 2].map(k => P[1][k] - P[0][k]), f = [0, 1, 2].map(k => P[3][k] - P[0][k]);
+      let n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; const m = Math.hypot(...n);
+      n = m < 1e-6 ? [0, 1, 0] : n.map(x => x / m);
+      this.quad(P, n, P.map(p => [(p[0] + p[2]) / tile, p[1] / tile]), c, l, 0);
+    }
   }
   // own: the colour is the user's (a room's), no world repaints it (material.js recolour)
   // a rod of radius r from a to b (one of the three axes), n sides
