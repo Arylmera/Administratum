@@ -1,7 +1,7 @@
 # The master: an old archmage seated, a long white beard, a midnight-blue robe sown with gold stars, a tall hat, a staff whose
 # crystal holds a teal light. He wears his own colours (no livery, no rank). Seat at z 12, back at v -7.
 from tower_people_parts import *
-from tower_people_scribe import hat, lap
+from tower_people_scribe import hat, lap, rings, far_hat, skin_of, LAP
 
 ROBE, MANTLE, GOLD_, WHITE = '#2c4a96', '#1e3068', '#d8a83a', '#e6e4dc'
 
@@ -53,8 +53,8 @@ def magos():
         for i, c in ((5, 5), (5, m-5), (6, 11), (6, m-11), (4, m//2), (6, m//2-5), (6, m//2+5)):
             M.append(M[-1] @ onto(CV, cp, i, c, .25)); star(1.0, .3); M.pop()
         see = Seen(*o['on'], C.solid(trunk, (-13, -9, bz-1), (13, 9, sh+3), .5))
-        th = np.linspace(0, 2*math.pi, 33)[:-1]; sweep('leather', [(1.05*9.1*math.sin(a), .93*9.1*math.cos(a)-.1, bz-.1) for a in th], [(-.3, -1.1), (.3, -1.1), (.5, 0), (.3, 1.1), (-.3, 1.1)], (0, 0, 1), '#8a6418', closed=True)
-        with ext(e=.45), at(tr(0, .93*9.1+.8, bz)): lathe('smooth', [(.02, -1.2), (1.1, 0), (.02, 1.2)], 8, (0, 0, 0), '#35d8c4', jit=0)
+        th = np.linspace(0, 2*math.pi, 33)[:-1]; sweep('leather', [(1.02*9.1*math.sin(a), .87*9.1*math.cos(a)-.1, bz-.1) for a in th], [(-.3, -1.1), (.3, -1.1), (.5, 0), (.3, 1.1), (-.3, 1.1)], (0, 0, 1), '#8a6418', closed=True)
+        with ext(e=.45), at(tr(0, .87*9.1+.8, bz)): lathe('smooth', [(.02, -1.2), (1.1, 0), (.02, 1.2)], 8, (0, 0, 0), '#35d8c4', jit=0)
         with ext(part=(1, 0, 0, 0)), at(tr(0, .2, 0)):
             with at(tr(0, 0, sh+1.6), sc(1.12), tr(0, 0, -sh-1.6)): head(sh+1.6, old=True, col='#d09c7c', ratio=.13)
         with ext(part=(1, 0, 0, 0)):
@@ -75,3 +75,30 @@ def magos():
     for s in (-1, 1):  # slippers, their points curled
         x = s*4.0; a = (x, -12.6, 1.5); b = (x+s*.6, -17.4, 1.4); e = (x+s*.9, -18.6, 3.0)
         sdf('leather', lambda X: smax(smin(cap(X, a, b, 1.9, 1.3), cap(X, b, e, 1.1, .25), .5), .05-X[2], .15), (x-3, -20, -.1), (x+3.5, -10, 5), .35, '#8a6418', ratio=.1)
+
+def magos_far():
+    sh, bz = 33., 18.; G_ = ({}, GOLD_)
+    with at(tr(0, -.5, 0)):
+        o = {'on': [None, None]}; lap(o, tuple(MLAP[i] for i in (0, 2, 4, 7, 11, 12)), ((7.2, 15.0), (4.4, 12.4)), m=10); p = o['skirt']; n = p.n-1
+        skin_of(p, ROBE, (0, n-1), o['hem']); skin_of(p, GOLD_, (n-1, n), o['hem'], .12)
+        rings(((sh+2, 3, 2.8, 0), (sh-2, 9, 6, -.3), (bz, 9.3, 7.6, 0)), ROBE, 8)
+        rings(((sh+2.4, 3.3, 3.2, -.3), (sh, 11.4, 7.4, -.4), (sh-5.6, 13.2, 8.6, -.4)), MANTLE); rings(((sh-5.6, 13.25, 8.65, -.4), (sh-6.8, 13.6, 8.9, -.4)), GOLD_, proud=.12)
+        lathe('leather', [(8.8, -.9), (9.1, 0), (8.8, .9)], 7, (0, -.4, bz), '#8a6418', jit=0)
+        with ext(e=.45): ball((0, 9.6, bz), 1.3, '#35d8c4', 'smooth', 4, 4)
+        for s in (-1, 1):
+            W = (-10.6, 10.6, 21.4) if s < 0 else (13.2, 7.4, 27)
+            with ext(part=(0, .4, 0, 0) if s < 0 else (0, 0, .4, 0)):
+                sweep('cloth', [(s*8, 0, sh-2), (s*11.5, 1, sh-8), (W[0]*.95, W[1]-2, W[2])], circ(1, 5), None, ROBE, rad=[2.8, 2.9, 3.5])
+                sweep('cloth', [(W[0]*.95, W[1]-2.5, W[2]), (W[0]*.96, W[1]-1.2, W[2])], circ(1, 5), None, GOLD_, rad=[3.7, 3.7])
+                ball((W[0], W[1], W[2]), 1.6, '#d09c7c', 'smooth', 4, 4)
+        with ext(part=(1, 0, 0, 0)):
+            ball((0, .4, sh+5.8), 3.6, '#d09c7c', 'smooth', 6, 5); ball((0, -1, sh+5), 4, '#d4d2ca', 'cloth', 5, 5)
+            for s in (-1, 1): box('smooth', s*1.3-.4, s*1.3+.4, 3.7, 4.2, sh+5.6, sh+6.3, '#201410', 0)
+            sweep('cloth', [(0, 3.4, sh+4.6), (0, 6, sh+1), (0, 8, sh-4), (0, 9, sh-11)], circ(1, 6), None, WHITE, rad=[2.6, 3.0, 2.2, .3])
+        far_hat(sh+8.8, ({}, '#2c4a96'), ({}, '#8a6418'), G_)
+        X, Y = 14.3, 9.6
+        with ext(part=(0, 0, .4, 0)):
+            tube('wood', [(X, Y, .2), (X, Y, 49)], 1.1, 5, '#5a3a22', 1)
+            lathe('metal', [(1.2, 0), (1.9, .8), (1.2, 1.6)], 5, (X, Y, 47), GOLD_, jit=0)
+            with ext(e=.45): lathe('smooth', [(.02, -3.6), (2.5, -.4), (2.0, 2), (.02, 4.6)], 4, (X, Y, 52.4), '#35d8c4', jit=0)
+    for s in (-1, 1): box('leather', s*4.2-1.6, s*4.2+1.6, 10, 18, 0, 2.6, '#8a6418', 0)

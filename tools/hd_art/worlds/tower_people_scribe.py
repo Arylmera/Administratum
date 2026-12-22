@@ -179,3 +179,68 @@ def scribe(): person(31.)
 def scribe_sit():
     with at(tr(0, 0, -1.5)): person(30., True)
     box('wood', -6, 6, -6.4, 3.6, 7.4, 8.7, WOOD, .4); [box('wood', s*5-.9, s*5+.9, -5.6, 3, 0, 7.6, '#33200f', .3) for s in (-1, 1)]
+
+# The far shapes, drawn by hand (tower.py FAR), 1 200 triangles at most: the same outline, livery and moving parts, the
+# whole brim; the master's staff is made thick enough to show.
+def skin_of(p, col, rows=(0, None), part=None, proud=0.):  # a panel's outer face alone: no lining, no edge
+    V = p.V[rows[0]:None if rows[1] is None else rows[1]+1]; n, m = V.shape[:2]; P = V.reshape(-1, 3).copy(); mid = V.mean(1, keepdims=True)
+    out = (V-mid).reshape(-1, 3); P += proud*out/(np.linalg.norm(out, axis=1)[:, None]+1e-9)
+    F = [(i*m+j, i*m+(j+1) % m, (i+1)*m+(j+1) % m, (i+1)*m+j) for i in range(n-1) for j in range(m)]
+    add('cloth', P, F, [(P[v][0]*C.TILE, P[v][2]*C.TILE) for f in F for v in f], col, 0, part)
+
+def rings(rows, col, m=10, part=None, proud=0.):  # rows: (z, half width, half depth, v of the middle), downward
+    def at_(r, c):
+        z, rx, ry, v = rows[int(round(r*(len(rows)-1)))]; a = 2*math.pi*(1-c); return (rx*math.sin(a), -v-ry*math.cos(a), z)
+    skin_of(C.Panel(len(rows), m, at_, True), col, part=part, proud=proud)
+
+def gem(c, r, col, mat='metal'): lathe(mat, [(.02, -r), (r*.8, 0), (.02, r)], 4, c, col, jit=0)
+
+def far_hat(z, felt, band, edge):
+    mine = dict(part=(1, 0, 0, 0))
+    with ext(**mine):
+        with ext(**felt[0]):
+            lathe('cloth', [(3.3, -.2), (8.1, -.55), (8.2, -.1), (3.5, .7)], 7, (0, -.35, z), felt[1], jit=0)
+            t = np.linspace(0, 1, 6); P = [(4.6*u**2.6, -.35-3.6*u**2.4, z+13.2*u-3.6*(max(0, u-.55)/.45)**2) for u in t]
+            sweep('cloth', P, circ(1, 6), None, felt[1], rad=[3.72*(1-u)**.85+.18 for u in t])
+        with ext(**band[0]): lathe('cloth', [(3.75, 0), (3.5, 1.3)], 6, (0, -.35, z+.7), band[1], jit=0)
+        with ext(**edge[0]): sweep('cloth', [(8.2*math.sin(a), -.35+8.2*math.cos(a), z-.33) for a in np.linspace(0, 2*math.pi, 13)[:-1]], circ(.34, 3), None, edge[1], closed=True)
+        x, v, h = P[-1]
+        with ext(e=.45): lathe('smooth', [(.02, -1.2), (.95, 0), (.02, 1.1)], 5, (x+.3, v-.6, h-2.4), '#35d8c4', jit=0)
+
+def scribe_far(seat=False):
+    sh, bz = (30., 18.) if seat else (31., 21.); W = '#ffffff'; MT, TT, RT, ST = (dict(tint=MA), W), (dict(tint=TR), W), (dict(tint=RO), W), (dict(tint=SA), W)
+    if seat:
+        o = {'on': [None, None]}; lap(o, tuple(LAP[i] for i in (0, 2, 4, 5, 7, 11, 12)), m=10); p = o['skirt']; n = p.n-1
+        with ext(tint=MA): skin_of(p, W, (0, n-1), o['hem'])
+        with ext(tint=TR): skin_of(p, W, (n-1, n), o['hem'], .1)
+    else:
+        rows = ((bz+.3, 6.6, 5.8, 0), (12, 7.9, 6.9, 0), (3.6, 9.2, 7.8, 0))
+        with ext(tint=MA): rings(rows, W)
+        with ext(tint=TR): rings(((3.6, 9.25, 7.85, 0), (1.2, 9.6, 8.1, 0)), W, proud=.1)
+        for s in (-1, 1): box('leather', s*2.8-1.3, s*2.8+1.3, 1, 7.2, 0, 2.2, '#4a2e1a', 0)
+    with ext(tint=MA): rings(((sh+2, 2.6, 2.4, 0), (sh-2, 6.6, 4.4, -.3), (bz, 6.5, 5.6, 0)), W, 8)
+    with ext(tint=RO): rings(((sh+2.4, 2.9, 2.8, -.3), (sh+.4, 8.4, 5.6, -.4), (sh-3.4, 10, 6.6, -.4)), W)
+    with ext(tint=TR): rings(((sh-3.4, 10.05, 6.65, -.4), (sh-4.3, 10.35, 6.85, -.4)), W, proud=.1)
+    with ext(tint=SA):
+        for s in (-1, 1):
+            P = [(s*1.9, 3.4, sh+1.4), (s*2.1, 6.5, sh-3), (s*2.4, 6.2, bz+.5)] + ([(s*2.8, 11, 17.6), (s*3, 13.2, 15)] if seat else [(s*2.9, 7.6, 13), (s*3.2, 8.4, 7)])
+            sweep('cloth', P, [(-1, -.2), (1, -.2), (1, .2), (-1, .2)], (0, 1, 0), W)
+    lathe('leather', [(6.5, -.8), (6.75, 0), (6.5, .8)], 7, (0, 0, bz), BROWN, jit=0)
+    y = -12.4 if seat else -3.2; wz = sh-7.6 if seat else sh-12
+    for s in (-1, 1):
+        x = s*(4.4 if seat else 6.6)
+        with ext(part=(0, .5, 0, 0) if s < 0 else (0, 0, .5, 0)):
+            with ext(tint=MA): sweep('cloth', [(s*6.2, 0, sh-2), (s*8.4, -1.6, sh-7), (x, -y-1, wz)], circ(1, 5), None, W, rad=[2.2, 2.4, 3.0])
+            with ext(tint=TR): sweep('cloth', [(x, -y-1.4, wz), (x, -y-.3, wz)], circ(1, 5), None, W, rad=[3.15, 3.15])
+            ball((x, -y+1, wz), 1.2, SKIN, 'smooth', 4, 4)
+    with ext(part=(1, 0, 0, 0)):
+        ball((0, .2, sh+5.6), 3.3, SKIN, 'smooth', 6, 5); ball((0, -.9, sh+5.4), 3.5, HAIR, 'cloth', 5, 5)
+        for s in (-1, 1): box('smooth', s*1.15-.35, s*1.15+.35, 3.2, 3.65, sh+5.2, sh+5.9, '#201410', 0)
+    far_hat(sh+8.1, MT, RT, TT)
+    with at(tr(0, -7.2, sh-2), rot('z', math.pi)):
+        with ext(rank=2): gem((0, .4, 0), 1.8, BRIGHT, 'smooth')
+    with ext(part=(1, 0, 0, 0), rank=3), at(tr(0, 3.6, sh+12)): gem((0, 0, 0), 1.5, GOLDEN)
+
+def scribe_sit_far():
+    with at(tr(0, 0, -1.5)): scribe_far(True)
+    box('wood', -6, 6, -6.4, 3.6, 7.4, 8.7, WOOD, 0); [box('wood', s*5-.9, s*5+.9, -5.6, 3, 0, 7.6, '#33200f', 0) for s in (-1, 1)]

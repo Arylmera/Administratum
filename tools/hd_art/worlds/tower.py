@@ -5,6 +5,8 @@ import numpy as np
 from kit import *
 from furniture import flame, candle, cloth
 from tower_people import PEOPLE
+from tower_people_scribe import scribe_far, scribe_sit_far
+from tower_people_magos import magos_far
 
 OAK, OAKD, OAKL, DARK = '#6a4428', '#3e2614', '#8a5e38', '#2e1a0c'
 GOLD, GOLDH, GOLDD = '#d8a83a', '#ffd870', '#8a6418'
@@ -693,4 +695,4 @@ def throne_far():  # unbevelled and whole: decimation tears the carving, the arm
         box('wood', u-1.7, u+1.7, 2, 5.4, 9, 33.4, OAKD, 0); crystal(u, 3.7, 33, 6.6, 1.7, VIO)
         box('wood', u-1.6, u+1.6, 4, 21.6, 17, 19.4, OAK, 0); box('wood', u-1.3, u+1.3, 17.6, 20.4, 11, 17, OAKL, 0)
 
-FAR = {'THRONE': throne_far, 'SHELF_ARCHIVE': archive_far, 'desk': desk_far, 'lectern': lambda: desk_far(True), 'COGITATOR': cogitator_far, 'SHELF': shelf_far, 'SHELF_B': lambda: shelf_far(True)}
+FAR = {'scribe': scribe_far, 'scribe_sit': scribe_sit_far, 'MAGOS': magos_far, 'THRONE': throne_far, 'SHELF_ARCHIVE': archive_far, 'desk': desk_far, 'lectern': lambda: desk_far(True), 'COGITATOR': cogitator_far, 'SHELF': shelf_far, 'SHELF_B': lambda: shelf_far(True)}
