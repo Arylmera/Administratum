@@ -3,7 +3,8 @@
 from tower_people_parts import *
 from figures import ribbon
 
-def hat(z, k=1.):  # z: the brim's middle
+def hat(z, own=None):  # z: the brim's middle; own: (felt, band, edge) colours, for the master who wears no livery and no rank
+    paint = lambda t, i: (dict(tint=0), own[i]) if own else (dict(tint=t), '#ffffff')
     rb = 9/15
     def at_(r, c):
         a = 2*math.pi*(1-c); s, f = math.sin(a), math.cos(a)
@@ -18,12 +19,18 @@ def hat(z, k=1.):  # z: the brim's middle
     p = C.Panel(16, 28, at_, True); V = p.V
     head_ = lambda P: np.stack([np.ones(len(P)), *[np.zeros(len(P))]*3], 1)
     with ext(part=(1, 0, 0, 0)):
-        with ext(tint=MA): C.sew(p, V, thick=.32, part=head_, rows=(0, 14), shade=shaded(.45))
-        with ext(tint=TR): C.sew(p, V, thick=.34, proud=.03, part=head_, rows=(14, 15), shade=shaded(.6))
-        with ext(tint=RO): C.sew(p, V, thick=.2, proud=.2, part=head_, rows=(7, 8), inside=False)  # the band
-        with ext(tint=TR): sweep('cloth', [(x, -y, z_) for x, y, z_ in V[-1]], circ(.24, 6), None, '#ffffff', closed=True); sweep('cloth', [(x*1.05, -(y*1.05), z_+.05) for x, y, z_ in V[8]], circ(.2, 5), None, '#ffffff', closed=True)
-        for j, back in ((0, False), (14, True)):
-            M.append(onto(V, p, 5, j, .14))
+        e, c = paint(MA, 0)
+        with ext(**e): C.sew(p, V, col=c, thick=.32, part=head_, rows=(0, 14), shade=shaded(.45))
+        e, c = paint(TR, 2)
+        with ext(**e): C.sew(p, V, col=c, thick=.34, proud=.03, part=head_, rows=(14, 15), shade=shaded(.6))
+        e_, c_ = paint(RO, 1)
+        with ext(**e_): C.sew(p, V, col=c_, thick=.2, proud=.2, part=head_, rows=(7, 8), inside=False)  # the band
+        with ext(**e): sweep('cloth', [(x, -y, z_) for x, y, z_ in V[-1]], circ(.24, 6), None, c, closed=True); sweep('cloth', [(x*1.05, -(y*1.05), z_+.05) for x, y, z_ in V[8]], circ(.2, 5), None, c, closed=True)
+        if own:
+            for i, j, r in ((5, 0, 1.3), (8, 4, .8), (8, 24, .8), (3, 2, .6), (6, 14, 1.2), (12, 9, .7), (12, 20, .7)):
+                M.append(M[-1] @ onto(V, p, i, j, .16)); star(r, .25); M.pop()
+        for j, back in (() if own else ((0, False), (14, True))):
+            M.append(M[-1] @ onto(V, p, 5, j, .14))
             with ext(rank=2):
                 if back: star(1.75, .3, SILVER)
                 else: star(1.35, .3, SILVER)
@@ -35,7 +42,7 @@ def hat(z, k=1.):  # z: the brim's middle
         tip = V[0].mean(0); T = (tip[0], -tip[1], tip[2])  # the crystal hung at the tip: the model's colour
         loop([T, (T[0]+.25, T[1]-.5, T[2]-.7), (T[0]+.3, T[1]-.6, T[2]-1.5)], .1, GOLDEN, 'metal', 4)
         c = (T[0]+.3, T[1]-.65, T[2]-2.7)
-        with ext(e=STORM): lathe('smooth', [(.02, -1.1), (.82, -.05), (.55, .65), (.02, 1.0)], 6, c, '#ffffff', jit=0)
+        with ext(e=.45 if own else STORM): lathe('smooth', [(.02, -1.1), (.82, -.05), (.55, .65), (.02, 1.0)], 6, c, '#35d8c4' if own else '#ffffff', jit=0)
         lathe('metal', [(.58, .62), (.66, .82), (.3, 1.15), (.1, 1.25)], 6, c, GOLDEN)
 
 def hair(z):  # brown locks under the brim: a mass behind, strands to the nape, two before the ears, a fringe
