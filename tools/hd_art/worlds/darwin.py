@@ -15,7 +15,7 @@ def crude(name):
 
 MODELS = {n: (crude(n), (120, 60)) for n in SHARED if ' ' not in n and n not in PEOPLE}
 FAR = {}
-for part in ('desk', 'cog', 'walls', 'things'):
+for part in ('desk', 'lord', 'cog', 'walls', 'things'):
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), f'darwin_{part}.py')):
         M = importlib.import_module(f'darwin_{part}'); MODELS.update(M.MODELS); FAR.update(getattr(M, 'FAR', {}))
 MODELS.update(PEOPLE)
