@@ -85,9 +85,9 @@ def robot():
     cyl('smooth', tuple(h + np.array((0, 0, 1.0))), .95, 1.5, 16, .25, DARK, 'v')
     with ext(e=.45): cyl('smooth', tuple(h + np.array((0, .8, 1.0))), .55, .3, 14, .08, '#5ad8ff', 'v')
 
-# on the hall's THRONE (its seat at 12): no chair of his own. The hall stands him 4 px west of the throne's middle
-# (throne u0 536, its middle 556; magosVox u 552) and 10 px in front of its back: the body moves to the middle, its back to the cushion.
+# on the hall's THRONE (its seat at 12): no chair of his own. The hall puts his origin on the middle of the
+# seat, 10 px before the throne's back (ui/hd/room.js masterAt): the body sits a little back from it, against the cushion.
 
 def director():
-    robot()
-    with at(tr(4.0, 1.5, 0), sc(K)): body()
+    with at(tr(-1.0, -4.0, 0)): robot()
+    with at(tr(0, -2.5, 0), sc(K)): body()

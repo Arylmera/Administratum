@@ -109,9 +109,10 @@ for (const [name, m] of Object.entries(models)) for (const [i, l] of m.lods.entr
 // every piece the hall stands has its model, in both plans, small and grown
 const { setTheme } = await import('./theme.js'); await import('./themes.js');
 const { loadAllArt } = await import('./sprites.js'); await loadAllArt(); const { THEMES: ALL } = await import('./theme.js');
-const { setHallPlan } = await import('./hallplan.js'), { hallOf } = await import('./layout.js'), { buildRoom } = await import('./hd/room.js');
+const { setHallPlan } = await import('./hallplan.js'), { hallOf } = await import('./layout.js'), { buildRoom, masterAt } = await import('./hd/room.js');
 for (const world of Object.keys(ALL).filter(hasHD)) for (const plan of ['open', 'rooms']) for (const rows of [1, 2, 5]) {
   setTheme(world); setHallPlan(plan); const room = buildRoom(hallOf(rows)), names = new Set(room.put.map(p => p.name));
+  { const th = room.put.find(p => p.name === 'THRONE'), m = masterAt(room.put); assert.deepEqual([m.u - th.u, m.v - th.v], [20, 10], `${world} ${plan}: its master on the middle of his seat`); }
   for (const n of ['SHELF', 'GATE', 'LORD_DESK', ...(plan === 'open' ? ['COGITATOR'] : [])]) assert.ok(names.has(n), `${plan} ${rows}: ${n} stands`);
   for (const p of room.put) { assert.ok(models[p.name], `${plan} ${rows}: ${p.name} has no HD model`); assert.ok([p.u, p.v].every(Number.isFinite) && p.u >= -20 && p.u <= room.U + 20 && p.v >= -20 && p.v <= room.V + 20, `${plan} ${rows}: ${p.name} is in the hall`); }
 }
@@ -123,4 +124,20 @@ for (const world of Object.keys(ALL).filter(hasHD)) for (const plan of ['open', 
   }
 }
 for (const n of ['desk', 'lectern', 'console', 'roomcog', 'scribe', 'scribe_sit', 'adept', 'watch', 'MAGOS', 'MAILBOX', 'SHELF_ARCHIVE', 'TOWER_0', 'TOWER_1', 'TOWER_2']) assert.ok(models[n], `${n} has its model`);
+// whoever sits is centred on the seat: the head over it (a robot, a staff or a claw beside him does not count), in every world
+{
+  const { SHIPPED } = await import('./hd/worlds.js'), UNIT = 128, UP = 1; // models.js unpack
+  const files = [['shared', './hd/art/models'], ...SHIPPED.map(id => [id, `./hd/worlds/${id}/hd-models`])]; let seen = 0;
+  for (const [id, f] of files) {
+    if (!readdirSync(new URL(f.slice(0, f.lastIndexOf('/') + 1), import.meta.url)).includes(`${f.split('/').at(-1)}.json`)) continue; // a style with no model of its own
+    const J = JSON.parse(readFileSync(new URL(`${f}.json`, import.meta.url))), raw = readFileSync(new URL(`${f}.bin`, import.meta.url)), B = raw[0] === 31 ? gunzipSync(raw) : raw;
+    const corners = (n, keep) => { const m = J.models[n], l = m?.lods[0], out = []; if (l) for (let k = 0; k < l.nv; k++) { const a = l.v + k * 28, q = [...B.subarray(a + 24, a + 28)]; if (keep(q)) out.push([0, 2, 4].map(o => B.readInt16LE(a + o))); } return out; };
+    for (const n of ['MAGOS', 'scribe_sit']) { const H = corners(n, q => q[0] > 200); if (!H.length) continue; const u = H.map(p => p[0]).sort((a, b) => a - b), U = (u[0] + u.at(-1)) / 2 / UNIT; seen++; assert.ok(Math.abs(U) < 1.6, `${id}: ${n}'s head ${U.toFixed(1)} px off the middle of its seat`); }
+    if (id === 'shared') { // the scribe's quill: in its right hand (west of it, facing south), its nib on the page of its ledger
+      const P = corners('scribe_sit', q => q[1] === 255 && q[3] === 255).map(p => p.map(x => x / UNIT)); assert.ok(P.length > 50, 'it holds a quill');
+      const nib = P.reduce((a, b) => (b[UP] < a[UP] ? b : a)); assert.ok(P.every(p => p[0] < -0.5), 'in its right hand'); assert.ok(nib[UP] > 21.4 && nib[UP] < 22.6, `its nib on the page (${nib[UP].toFixed(1)})`);
+    }
+  }
+  assert.ok(seen >= 10, `every world's master and seated scribe looked at (${seen})`);
+}
 console.log('hdview: ok');

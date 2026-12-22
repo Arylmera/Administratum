@@ -3,8 +3,8 @@
 import * as THREE from './three.js';
 import { makeCam, FOV } from '../cam3d.js';
 import { stageOf } from '../stage3d.js';
-import { hallLight, magosVox } from '../hall3d.js';
-import { sparkSpots, pulseSpots, beamTris } from '../air3d.js';
+import { hallLight } from '../hall3d.js';
+import { sparkSpots, pulseSpots } from '../air3d.js';
 import { WALL } from '../layout.js';
 import { T, THEMES } from '../theme.js';
 import { settings } from '../settings.js';
@@ -15,7 +15,7 @@ import { makeSets } from './sets.js';
 import { hdMaterial, hdDepth, makeShared } from './material.js';
 import { makeLights, LIT } from './light.js';
 import { makePost } from './post.js';
-import { buildRoom, railsOf, cablesOf, paintFloor } from './room.js';
+import { buildRoom, masterAt, railsOf, cablesOf, paintFloor } from './room.js';
 import { Boxes } from './boxes.js';
 import { makeInstances } from './instances.js';
 import { makeFigures, rnd } from './figures.js';
@@ -64,7 +64,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld }
     room = buildRoom(hall, look.hall); built = { always: mason(room.always), ...Object.fromEntries(Object.entries(room.wall).map(([w, b]) => [w, mason(b)])), lowS: mason(room.low.south), lowE: mason(room.low.east) };
     const f = new Boxes(); f.box(0, room.U, -1, 0, 0, room.V, { ...look.hall.floor, faces: 't' }); built.floor = mason(f, floorM); built.floor.castShadow = false;
     air.room(room, look.hall.window); air.ground(look.hall.ground, room.U, room.V);
-    room.magos = magosVox(hall); shared.uHall.value.set(room.U, room.V); dirty = true; paintKey = railKey = '';
+    room.magos = masterAt(room.put); shared.uHall.value.set(room.U, room.V); dirty = true; paintKey = railKey = '';
     // the city: towers standing in the fog all round, far lower than the floor
     const R = Math.hypot(room.U, room.V) / 2, city = room.city = [];
     if (look.hall.city === 'towers') for (let k = 0; k < 110; k++) { const a = 2.39996 * k + rnd(k) * 0.5, r = R * (1.75 + 6 * Math.sqrt((k + 1) / 110)), wide = 1 + rnd(k + 9) * 1.1, sy = 0.95 + 0.5 * rnd(k + 7), top = -260 + 620 * rnd(k + 5) + 40 * r / R; city.push(['TOWER_' + k % 3, { u: room.U / 2 + r * Math.cos(a), y: top - 1194 * wide * sy, v: room.V / 2 + r * Math.sin(a), rot: Math.floor(4 * rnd(k + 2)) * Math.PI / 2 + 0.2 * rnd(k), s: 5 * wide, sy }]); }
@@ -131,12 +131,12 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld }
     const A = look.sky.night, B = look.sky.day, k = dayK, col = (o, a, b) => o.set(a).lerp(new THREE.Color(b), k);
     sun.color.setRGB(...A.sun.map((x, i) => mix(x, B.sun[i], k))); sun.intensity = mix(A.power, B.power, k); col(sky.color, A.sky, B.sky); col(sky.groundColor, A.ground, B.ground); sky.intensity = mix(A.amb, B.amb, k);
     col(scene.fog.color, A.fog, B.fog); col(shared.uSkyTop.value, A.top, B.top); col(shared.uSkyLow.value, A.low, B.low); shared.uNight.value = 1 - k; skies(k > 0.5 ? B : A); shared.uSkyT.value = live.k ? t % 3600 : 0; const span = Math.hypot(U, V); scene.fog.density = 0.24 / span * mix(1, 0.8, k);
-    const env = envs[k > 0.5 ? 1 : 0].texture; if (scene.environment !== env) scene.environment = env; scene.environmentIntensity = mix(A.env, B.env, k); air.glow(mix(0.62, 1.9, k), mix(0.2, 0.34, k));
+    const env = envs[k > 0.5 ? 1 : 0].texture; if (scene.environment !== env) scene.environment = env; scene.environmentIntensity = mix(A.env, B.env, k); air.glow(mix(0.62, 1.9, k), mix(0.12, 0.85, k));
     const D = k > 0.5 ? B.dir : A.dir, dk = `${D}${q.shadow}${U}x${V}`; if (dk !== sun.key) {
       sun.key = dk; dirty = true; sun.target.position.set(U / 2, 0, V / 2); sun.position.set(U / 2 + D[0] * 1400, D[1] * 1400, V / 2 + D[2] * 1400); const c = sun.shadow.camera, r = span / 2 + 40; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 200, far: 2800 }); c.updateProjectionMatrix();
       sun.shadow.mapSize.set(q.shadow, q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.normalBias = 1.2; sun.shadow.bias = -0.0006; }
-    // the day's shafts, on the 3D view's own triangles (air3d.js beamTris)
-    air.beams(k > 0.05 && live.k > 0 ? beamTris(room.windows, U, V, t, live.k, w => sight[w]) : null, k);
+    // the day through the windows
+    air.beams(room.glass, k > 0.05 ? k : 0, t, w => sight[w]);
 
     shared.uT.value = t % 3600; shared.uAlive.value = live.k; renderer.info.reset();
     lights.draw(lit, U, V, t, live.k);

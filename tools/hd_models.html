@@ -34,7 +34,7 @@ scene.background = new THREE.Color(day ? '#4a4640' : '#15120f'); scene.environme
 const sun = new THREE.DirectionalLight(new THREE.Color(...hour.sun), hour.power), sky = new THREE.HemisphereLight(hour.sky, hour.ground, hour.amb * 1.3); sun.castShadow = true; scene.add(sun, sun.target, sky);
 const chain = chainOf(T.id).filter(w => !FIVE.includes(w)).reverse(), own = new Map(); // a world with a set of its own: its pieces by their plain names
 for (const w of chain) { const s = await readSet(w, SHARED); if (!s) continue; const moved = w !== T.id && THEMES[T.id].bands; for (const [n, m] of Object.entries(unpack(s.head, s.bin, moved ? rehued(moved) : null))) { art.models[n] = m; own.set(n, n); } }
-  const POSE = { walk: { A: [0.3, 1, 0, 0] }, raise: { B: [0, 1.6, 0] } }[q.get('pose')] ?? {}; // a stride, a raised hand
+  const POSE = { walk: { A: [0.3, 1, 0, 0] }, write: { A: [20, -1, 0, 0.2] }, raise: { B: [0, 1.6, 0] } }[q.get('pose')] ?? {}; // a stride, a raised hand
 const all = chain.length ? [...own.keys()] : Object.keys(art.models), names = q.get('names')?.split(',') ?? all.filter(n => !n.startsWith('TOWER')), cols = num('cols', Math.ceil(Math.sqrt(names.length * 1.4)));
 const models = makeInstances(scene, art, { stone: hdMaterial(shared), figM: hdMaterial(shared, { fig: true }), boxD: hdDepth(shared), figD: hdDepth(shared, { fig: true }) });
 const dye = hex => linear(hex).reduce((n, x) => n * 256 + Math.round(255 * Math.sqrt(Math.min(1, x))), 0), WHO = { opus: 'high', fable: 'high', sonnet: 'standard', haiku: 'novice', unknown: 'standard' };
