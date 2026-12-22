@@ -18,6 +18,10 @@ const toHall = (wall, U, V, u, v) => ({ north: [u, v], west: [v, V - u], east: [
 const SILL = 16, SQUASH = 0.92; // a window's frame (WINDOW, 97 high) over the floor, under the pipes
 const meets = (a, b) => a.u0 < b.u1 && b.u0 < a.u1 && a.v0 < b.v1 && b.v0 < a.v1;
 
+// where the master sits: on his throne's middle (it is 36 wide from u 2), its seat 10 before its back in every world. His
+// model's origin is there (docs/hd-worlds.md), so its author measures from the seat and nothing else.
+export const masterAt = put => { const t = put.find(p => p.name === 'THRONE'); return t ? { u: t.u + 20, v: t.v + 10 } : null; };
+
 // -> { U, V, face, feet, fires, always: Boxes, wall: { north.. : Boxes }, low: { south, east }, put: [{ name, u, y, v, rot, sy, wall }],
 //      floors, glass: [{ wall, u, y, v, rot }], gate }
 export function buildRoom(hall, S = HALL) {
@@ -114,20 +118,34 @@ export function railsOf(view, S = HALL) {
 }
 // the links between a session and those it summoned (scene.js linkRuns): a cable on the floor -> Boxes
 export function cablesOf(runs, S = HALL) {
-  const { BRASS } = inks(S);
+  const { BRASS, IRON } = inks(S), own = IRON !== HALL.iron; // a world with ironwork of its own: its cable is of it
   const b = new Boxes(), P = ([x, y]) => [2 * x, 0.9, 2 * (y - WALL)];
-  for (const L of runs) for (const [a, c] of L.segs) { b.rod(P(a), P(c), 1.1, { hex: '#1d1a18', layer: 'leather' }); const m = P(a).map((x, i) => (x + P(c)[i]) / 2); b.box(m[0] - 1.6, m[0] + 1.6, 0, 2.4, m[2] - 1.6, m[2] + 1.6, { hex: BRASS, layer: 'metal' }); }
+  for (const L of runs) for (const [a, c] of L.segs) { b.rod(P(a), P(c), 1.1, own ? { hex: IRON, layer: 'metal' } : { hex: '#1d1a18', layer: 'leather' }); const A = P(a), C = P(c), m = Math.hypot(C[0] - A[0], C[2] - A[2]) < 24 ? A : A.map((x, i) => (x + C[i]) / 2); /* a clip in the middle, a short end's over its bend */ b.box(m[0] - 1.4, m[0] + 1.4, 0, 2.2, m[2] - 1.4, m[2] + 1.4, { hex: BRASS, layer: 'metal' }); }
   return b;
 }
 
 // What is painted on the flags: the Sanctum's carpet, the rooms' tints, the rugs, the glowing channels, the names, and the
 // shade gathered under what stands there. -> [the paint, what glows], two canvases of the floor
 const FONTS = { serif: 'Georgia, "Times New Roman", serif', sans: '"Segoe UI", "Helvetica Neue", Arial, sans-serif', mono: 'Consolas, Menlo, "DejaVu Sans Mono", monospace' };
+// a name's ink on its plate: its own colour, brought toward white (black on a light plate) until it reads (contrast NAME_READS)
+export const NAME_READS = 5;
+const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), lightOf = c => { const [r, g, b] = c.map(x => (x /= 255) <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+export const contrastOf = (a, b) => { const [x, y] = [a, b].map(h => lightOf(rgbOf(h)) + 0.05); return Math.max(x, y) / Math.min(x, y); };
+export function legible(ink, plate) {
+  if (![ink, plate].every(h => /^#[0-9a-f]{6}$/i.test(h))) return ink;
+  const c = rgbOf(ink), to = lightOf(rgbOf(plate)) > 0.18 ? 0 : 255; let out = ink;
+  for (let k = 1; k <= 20 && contrastOf(out, plate) < NAME_READS; k++) out = '#' + c.map(x => Math.round(x + (to - x) * k / 20).toString(16).padStart(2, '0')).join('');
+  return out;
+}
+const PAINT_PX = 12e6; // the painted floor's pixels at most: up to 4 for each art px, so a line and a name stay sharp from close by
+// a department's or a room's colour as laid on the floor: a loud one (a neon) quieter, half way to its grey at most
+export const dyed = hex => { if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex; const c = rgbOf(hex), most = Math.max(...c), loud = (most - Math.min(...c)) / 255, k = Math.min(0.5, Math.max(0, 1.4 * (loud - 0.5))), grey = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; return '#' + c.map(x => Math.round(x + (grey - x) * k).toString(16).padStart(2, '0')).join(''); };
 export function paintFloor(room, view, stands, lords, ink, S = HALL) { // ink: look.js paint; S: its hall
   const FONT = FONTS[S.font];
-  const { U, V } = room, K = U * V * 4 <= 12e6 ? 2 : 1, hall = view.hall, blocks = view.blocks ?? [];
-  const mk = () => { const c = Object.assign(document.createElement('canvas'), { width: U * K, height: V * K }), g = c.getContext('2d'); g.setTransform(K, 0, 0, K, 0, 0); return [c, g]; };
-  const [paint, g] = mk(), [glow, e] = mk(), fy = y => 2 * (y - WALL);
+  const { U, V } = room, sharp = most => { let k = 4; while (k > 1 && U * V * k * k > most) k--; return k; }, K = sharp(PAINT_PX), hall = view.hall, blocks = view.blocks ?? [];
+  const mk = K => { const c = Object.assign(document.createElement('canvas'), { width: U * K, height: V * K }), g = c.getContext('2d'); g.setTransform(K, 0, 0, K, 0, 0); return [c, g]; };
+  const [paint, g] = mk(K), [glow, e] = mk(Math.min(2, K)), // what glows is soft: fewer pixels do
+    fy = y => 2 * (y - WALL);
   e.fillStyle = '#000'; e.fillRect(0, 0, U, V);
   const frame = (x, y, w, h, c, lw) => { g.strokeStyle = c; g.lineWidth = lw; g.strokeRect(x, y, w, h); };
   if (S.pattern) { // laid over the whole floor: a lit grid, a checker, tiles, planks
@@ -159,12 +177,12 @@ export function paintFloor(room, view, stands, lords, ink, S = HALL) { // ink: l
   }
   for (const Z of wingZones(hall, blocks).concat(zonesOf(blocks, hall))) {
     const c = Z.color ?? '#8a8f98', x = 2 * Z.x, y = fy(Z.y), w = 2 * Z.w, h = 2 * Z.h; g.globalAlpha = Z.empty ? 0.45 : 1;
-    g.fillStyle = hexA(c, 0.2); g.fillRect(x, y, w, h); frame(x + 4, y + 4, w - 8, h - 8, hexA(c, 0.75), 1.6); frame(x + 8, y + 8, w - 16, h - 16, hexA(c, 0.35), 0.8); g.globalAlpha = 1;
+    g.fillStyle = hexA(dyed(c), 0.2); g.fillRect(x, y, w, h); frame(x + 1.6, y + 1.6, w - 3.2, h - 3.2, hexA(c, 0.7), 1.2); // one line at its edge: the rugs inside have their own g.globalAlpha = 1;
   }
   for (const b of blocks) {
     if (b.empty || b.cell) continue;
-    const top = b.zone ? 11 : b.room && hall.wx ? 8 : 0, x = 2 * b.x + 2, y = fy(b.y + top) + 2, w = 2 * b.w - 4, h = 2 * (b.h - top) - 4; if (w < 20 || h < 20) continue;
-    g.fillStyle = ink.room; g.fillRect(x, y, w, h); g.fillStyle = hexA(b.color, 0.26); g.fillRect(x, y, w, h);
+    const top = b.rug ?? (b.zone ? 11 : b.room && hall.wx ? 8 : 0), x = 2 * b.x + 2, y = fy(b.y + top) + 2, w = 2 * b.w - 4, h = 2 * (b.h - top) - 4; if (w < 20 || h < 20) continue;
+    g.fillStyle = ink.room; g.fillRect(x, y, w, h); g.fillStyle = hexA(dyed(b.color), 0.26); g.fillRect(x, y, w, h);
     frame(x + 3, y + 3, w - 6, h - 6, hexA(b.color, 0.85), 1.8); frame(x + 7, y + 7, w - 14, h - 14, hexA(b.color, 0.4), 0.8);
     if (!S.fringe) continue; g.strokeStyle = 'rgba(190,170,130,.55)'; g.lineWidth = 0.7; g.beginPath(); for (let u = x + 1; u < x + w; u += 2.4) { g.moveTo(u, y); g.lineTo(u, y - 2.6); g.moveTo(u, y + h); g.lineTo(u, y + h + 2.6); } g.stroke(); // its fringe
   }
@@ -177,11 +195,12 @@ export function paintFloor(room, view, stands, lords, ink, S = HALL) { // ink: l
   for (const [blur, grow] of [[13, 1], [5, -1]]) { g.shadowBlur = blur * K; for (const f of stands) if (f.u1 - f.u0 > 4 && f.u1 - f.u0 < 400) g.fillRect(f.u0 - grow - 10000, f.v0 - grow, f.u1 - f.u0 + 2 * grow, f.v1 - f.v0 + 2 * grow); }
   g.shadowBlur = 16 * K; g.fillRect(-10010, -8, U + 20, 10); g.fillRect(-10010, -8, 12, V + 16); g.restore();
   // the names, as the 3D view places them (hall3d.js floorDecal), engraved on plates
-  const plate = (x, y, w, h, ink, dim) => { g.globalAlpha = dim ? 0.5 : 1; g.fillStyle = S.plate; g.fillRect(x, y, w, h); frame(x + 0.8, y + 0.8, w - 1.6, h - 1.6, ink, 1.3); g.globalAlpha = 1; };
-  const line = (t, x, y, px, ink, max, dim) => { for (const [q, a] of [[g, 1], [e, 0.42]]) { q.font = `600 ${px}px ${FONT}`; q.textBaseline = 'middle'; q.letterSpacing = '1px'; q.globalAlpha = a * (dim ? 0.5 : 1); q.fillStyle = ink; q.fillText(t, x, y, max); q.globalAlpha = 1; } };
+  const EMPTY = 0.85; // an empty room's name: a shade quieter than the others, still read from afar
+  const plate = (x, y, w, h, ink, dim) => { g.globalAlpha = dim ? EMPTY : 1; g.fillStyle = S.plate; g.fillRect(x, y, w, h); frame(x + 0.8, y + 0.8, w - 1.6, h - 1.6, ink, 1.3); g.globalAlpha = 1; };
+  const line = (t, x, y, px, ink, max, dim) => { for (const [q, a] of [[g, 1], [e, 0.42]]) { q.font = `600 ${px}px ${FONT}`; q.textBaseline = 'middle'; q.letterSpacing = '1px'; q.globalAlpha = a * (dim ? EMPTY : 1); q.fillStyle = ink; q.fillText(t, x, y, max); q.globalAlpha = 1; } };
   const fit = (t, most, px, least) => { do { g.font = `600 ${px}px ${FONT}`; g.letterSpacing = '1px'; if (g.measureText(t).width <= most) break; px -= 0.5; } while (px > least); return [px, Math.min(most, g.measureText(t).width)]; };
   for (const p of view.plaques3d ?? []) {
-    const text = p.text.toUpperCase(), ink = p.color ?? '#c9a24a';
+    const text = p.text.toUpperCase(), ink = legible(p.color ?? '#c9a24a', S.plate);
     if (p.room) { const [px, w] = fit(text, 2 * p.at[2] - 24, 11, 7), W = w + 14, h = px + 7, [x, y] = roomNameAt(p.at, W / 2, h / 2); plate(2 * x, fy(y), W, h, ink, p.dim); line(text, 2 * x + 7, fy(y) + h / 2 + 0.6, px, ink, w, p.dim); continue; }
     const [bx, by, bh] = p.at, [px, w] = fit(text, 2 * bh - 12, 11, 6.5), sub = p.branch ? 7 : 0; g.font = `600 ${sub || 7}px ${FONT}`;
     const W = Math.min(2 * bh, Math.max(w, sub ? g.measureText(p.branch).width : 0) + 12), h = px + 7 + (sub ? sub + 3 : 0), x = 2 * bx, y = fy(by) - h;

@@ -1,3 +1,4 @@
+import { setDeep } from './hallplan.js';
 import { WALL, lightLevel, planLayout, hallOf, layoutDepartments, zonesOf } from './layout.js';
 import { stripOf, layoutStrip } from './strip.js';
 import { columnOf, layoutColumn, columnPlaced } from './column.js';
@@ -42,7 +43,7 @@ await switchTheme(store.get('adm.theme', 'tier2')); // its art loads first (spri
 // wait for the backend's yes (strip_supported); the hall view draws meanwhile.
 const saved = store.get('adm.view', 'flat');
 const first = hallView(stripKind(saved) ? store.get('adm.hallView', 'flat') : saved);
-setView(REMOTE && first === 'hd' ? '3d' : first); // the HD view is the app's own window's
+setView(REMOTE && (first === 'hd' || first === 'anime') ? '3d' : first); // the HD view is the app's own window's
 document.documentElement.classList.toggle('iso', viewMode.mode === '39'); // the 39° view: no frame round the stage (index.html)
 // The 3D view (hall3d.js): its own canvas under the header, the stage hidden; made on first use. No WebGL2, or its
 // shaders fail: hall3d is false for good and the view falls back to 2.5D (saved as adm.view), once, outside the frame.
@@ -55,14 +56,15 @@ let canvasHD = document.getElementById('scenehd'), hdShown = false;
 const hd = makeSwitch({
   load: lost => { // a canvas of its own each time: a freed one's context is gone
     const c = canvasHD.cloneNode(false); canvasHD.replaceWith(c); canvasHD = c; handlers3d(c);
-    return loadHD(c, { quality: perf.hdQuality, onLost: lost, onWorld: (id, e) => { console.warn('hd world', id, e); if (packOf(id)) warnTheme(id, `HD: ${e?.message ?? e}`); showHD(); } });
+    return loadHD(c, { quality: perf.hdQuality, anime: viewMode.anime, onLost: lost, onWorld: (id, e) => { console.warn('hd world', id, e); if (packOf(id)) warnTheme(id, `HD: ${e?.message ?? e}`); showHD(); } });
   },
   ready: () => showHD(),
   failed: (to, why) => { console.warn('hd view', why); showHD(); if (viewMode.hd) queueMicrotask(() => { store.set('adm.view', to); setView(to); }); },
 });
 const hdOn = () => viewMode.hd && !!hd.view && hasHD(T.id) && hd.view.readyFor(T.id); // its world's models read: the 3D view draws until then
 const cur3 = () => (hdOn() ? hd.view : hall3d), cur3canvas = () => (hdOn() ? canvasHD : canvas3d);
-let hdCam = null;
+let hdCam = null, noAnime = false; // noAnime: its drawing was refused by the graphics driver once this run: 3D HD instead
+const toHD = () => queueMicrotask(() => { store.set('adm.view', 'hd'); setView('hd'); });
 function showHD() { // the canvas of the view that draws, the camera carried from one to the other
   const on = hdOn();
   if (on !== hdShown) { hdShown = on; const from = on ? hall3d?.camera?.cam : hdCam, to = (on ? hd.view : hall3d)?.camera; if (from && to) to.follow(from); }
@@ -76,7 +78,9 @@ function make3d() {
   return hall3d;
 }
 function show3d() {
+  setDeep(viewMode.three); // before any layout of this view
   if (viewMode.hd && hd.dead) { queueMicrotask(() => { store.set('adm.view', '3d'); setView('3d'); }); return; } // it failed once this run
+  if (viewMode.anime && noAnime) { toHD(); return; }
   if (viewMode.three && !make3d()) { queueMicrotask(() => { store.set('adm.view', '39'); setView('39'); }); return; } // after the listeners of this switch
   const on = viewMode.three;
   document.documentElement.classList.toggle('three', on);
@@ -339,7 +343,7 @@ const draw = guarded(now => {
     view.hall = hall; view.level = level; view.plaques3d = plaques3d;
     view.live = { k, flow: mood.flow, t: now / 1000 }; // the room's air (ambience.js, backwall.js, lighting.js beams)
     if (viewMode.hd) { hd.want(hasHD(T.id)); if (hdOn() !== hdShown) showHD(); } // the world changed, or a late load landed
-    if (hdOn()) { hd.view.quality(perf.hdQuality); try { hd.view.draw(view, cast.actors, now); } catch (e) { if (packOf(T.id)) hd.view.refuse(T.id, e); else hd.fail('3d', e); } } // a pack's world that cannot be drawn: that one alone goes to 3D
+    if (hdOn()) { hd.view.quality(perf.hdQuality); hd.view.style(viewMode.anime); try { hd.view.draw(view, cast.actors, now); } catch (e) { if (e.anime) { console.warn('anime view', e); noAnime = true; toHD(); } else if (packOf(T.id)) hd.view.refuse(T.id, e); else hd.fail('3d', e); } } // a pack's world that cannot be drawn: that one alone goes to 3D
     if (!hdOn()) hall3d.draw(view, cast.actors, now);
     renderPlaques(view.blocks);
     syncLabels();

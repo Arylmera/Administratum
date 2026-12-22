@@ -23,6 +23,7 @@ export function look(e, c) {
 // easing there over EASE_MS.
 export const YAW0 = 0.55, PITCH0 = 0.60, ZOOM = [40, 4000], EASE_MS = 800;
 export const clip = (m, x, y, z) => { const v = [0, 1, 2, 3].map(i => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i]); return [v[0] / v[3], v[1] / v[3], v[3]]; };
+export const WALL_NEAR = 40; // art px
 export const eyeAt = (t, dist, yaw, pitch) => { const cp = Math.cos(pitch); return [t[0] + dist * cp * Math.sin(yaw), t[1] + dist * Math.sin(pitch), t[2] + dist * cp * Math.cos(yaw)]; };
 export const viewAt = (t, dist, yaw, pitch, a) => mul(persp(FOV, a, Math.max(0.5, dist / 60), dist * 4 + 4000), look(eyeAt(t, dist, yaw, pitch), t)); // near and far by the distance: a fixed near of 4 left the far floor some 0.02 art px of depth precision
 const roomZones = view => (view.hall.sanct ? zonesOf(view.blocks ?? [], view.hall).filter(Z => Z.kind === 'room' && !Z.empty) : []);
@@ -125,11 +126,12 @@ export function makeCam(canvas) {
     return w > 0 ? [(cx + 1) / 2 * W * k, (1 - cy) / 2 * H * k] : null;
   }
   // A point of the north wall (flat x, y: WALL at its foot) on the face its plaque hangs at (wallFace) -> CSS px in the
-  // canvas, or null while that wall is cut away (the camera behind it) or the point behind the camera
+  // canvas, or null while that wall is cut away (the camera behind it) or the point behind the camera or so near it
+  // (WALL_NEAR) that what hangs there would cover the screen
   function projectWall(x, y) {
     if (!last?.north) return null;
     const { mvp, W, H } = last, k = canvas.clientWidth / Math.max(1, W), [cx, cy, w] = clip(mvp, 2 * x, 2 * (WALL - y), last.face);
-    return w > 0 ? [(cx + 1) / 2 * W * k, (1 - cy) / 2 * H * k] : null;
+    return w > WALL_NEAR ? [(cx + 1) / 2 * W * k, (1 - cy) / 2 * H * k] : null;
   }
   // A screen point (CSS px in the canvas) on the mailbox or its shelf -> its panel tab (mailbox.js mailboxDrawn), or null:
   // the screen box of its box's eight corners, the nearest to the camera winning

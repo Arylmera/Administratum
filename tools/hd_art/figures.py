@@ -19,10 +19,15 @@ def chain(P, r=.34, col=GOLD, n=6):  # oval links along a path, each turned a qu
     for k in range(int(ds[-1]/step)):
         a, b = at_(k*step), at_((k+1)*step); d = (b-a)/np.linalg.norm(b-a); m = (a+b)/2; e = np.cross(d, (0, 1, 0)); e /= np.linalg.norm(e); e = e if k % 2 else np.cross(d, e)
         sweep('metal', [tuple(m+d*r*1.65*math.cos(t)+e*r*math.sin(t)) for t in np.linspace(0, 2*math.pi, 9)[:-1]], circ(r*.3, 5), tuple(np.cross(d, e)), col, closed=True)
-def hand(W, d, side, curl=1., col='#a8957c'):  # a hand from the wrist W along d, its thumb toward side; Blender's axes. A brass ring on it
+def hand_at(W, d, side):  # -> the frame of a hand from the wrist W: a along it, b toward its thumb, c up its back
+    W, d, side = (np.array(x, float) for x in (W, d, side)); d = d/np.linalg.norm(d); side = side-d*side.dot(d); side /= np.linalg.norm(side); up = np.cross(side, d); up = up*np.sign(round(up[2], 4) or 1)
+    return lambda a, b, c: W+d*a+side*b+up*c
+def hand(W, d, side, curl=1., col='#a8957c', pen=False):  # a hand from the wrist W along d, its thumb toward side; Blender's axes. A brass ring on it
     W, d, side = (np.array(x, float) for x in (W, d, side)); d = d/np.linalg.norm(d); side = side-d*side.dot(d); side /= np.linalg.norm(side); up = np.cross(side, d); up = up*np.sign(round(up[2], 4) or 1)
     p = lambda a, b, c: W+d*a+side*b+up*c
     F = [(p(1.7, b, .1), p(2.8+l*.4, b*1.12, .15-.3*curl), p(3.1+l*.9-curl*.5, b*1.15, -.5-1.0*curl)) for b, l in ((-.95, .5), (-.33, .9), (.3, .95), (.9, .7))]; T = (p(.7, .9, -.1), p(1.7, 1.75, -.35), p(2.6, 1.7, -.9))
+    if pen:  # thumb and forefinger meet on the shaft, the middle finger under it, the others folded on the page
+        F = [(p(1.7, -.95, .1), p(2.6, -.9, -.2), p(2.0, -.75, -1.1)), (p(1.7, -.33, .1), p(2.8, -.2, -.05), p(2.4, -.05, -1.1)), (p(1.7, .3, .1), p(2.85, .5, .1), p(3.2, .9, -.95)), (p(1.7, .9, .1), p(2.7, 1.1, .5), p(3.35, 1.05, -.4))]; T = (p(.7, .9, -.1), p(1.9, 1.85, -.3), p(3.05, 1.62, -.55))
     def f(X):
         L = [sum((X[i]-W[i])*b[i] for i in range(3)) for b in (d, side, up)]; o = smin(ell([L[0], L[1], L[2]], (.9, 0, 0), (1.55, 1.25, .62)), cap(X, p(-2.4, 0, 0), p(.2, 0, 0), .8, .85), .5)
         for a, b, c in F: o = smin(o, smin(cap(X, a, b, .36, .33), cap(X, b, c, .32, .25), .1), .14)
@@ -76,11 +81,14 @@ def tailor(W2=None, sh=31., wide=1., seat=False, waist=21., hem=1.2, coat=False,
 def ribbon(o, w, z, L, back=False, n=34, m=9, flat=False):  # a strip hung at the belt, falling on the skirt. flat: thrown forward first, over a lap
     s = 1 if back else -1; y0 = -o.front(0, z) if not back else -o.back(0, z); y0 += s*.5
     return C.Panel(n, m, lambda r, c: ((c-.5)*w*s, y0+s*r*L*(.97 if flat else .5), z-r*L*(.2 if flat else .866)))
-def robed(tall=42, wide=1., seat=False, crest=True, W2=None, k=1.):
+def robed(tall=42, wide=1., seat=False, crest=True, W2=None, k=1., pen=False):
     """a hooded clerk: for a face a globe of black glass, a storm in it (kit.py STORM: material.js), a cowl round it, cloth fallen on its body (cloth.py), a stole in its department's colour; crest: what a rank adds (kit.py ext rank)"""
     sh = tall*.74; hz = sh+5.2; bz = tall*.5  # the shoulders', the face's and the belt's height
-    W2 = W2 or (((-4.4, -12.4, sh-7.6), (4.4, -12.4, sh-7.6)) if seat else ((-2.7, -9.8, sh-9.8), (2.7, -9.8, sh-9.8)))
-    o = tailor(W2, sh, wide, seat, bz, 1., k=k); see = Seen(*o['on']); p, V = o['skirt'], o['skirtV']; hem = o['hem']; n = p.n-1
+    W2 = W2 or (((-4.4, -12.4, sh-5.6), (4.4, -12.4, sh-5.6)) if seat else ((-2.7, -9.8, sh-9.8), (2.7, -9.8, sh-9.8)))
+    o = tailor(W2, sh, wide, seat, bz, 1., k=k); o['pen'] = pen
+    if pen:  # its right hand writes: that sleeve goes with it (kit.py ext part, material.js pose)
+        plain = o['sleeve']; o['sleeve'] = lambda s, S: plain(s, S) if s > 0 else lambda P: np.concatenate([plain(s, S)(P)[:, :3], .9*ramp(np.linalg.norm(P-S, axis=1), 4, 12.5)[:, None]], 1)
+    see = Seen(*o['on']); p, V = o['skirt'], o['skirtV']; hem = o['hem']; n = p.n-1
     with ext(tint=RO):
         C.sew(p, V, part=hem, shade=shaded(.3), rows=(0, n-3), inside=12); sdf('cloth', o['trunk'], (-11*wide, -8*wide, bz-1), (11*wide, 8*wide, sh+3), .5, colf=white, ratio=.3)
         for s, q, U, S, E, W, d in o['arms']: C.sew(q, U, part=o['sleeve'](s, S), shade=shaded(.18), thick=.35, rows=(0, q.n-4), inside=18)
@@ -156,17 +164,24 @@ def robed(tall=42, wide=1., seat=False, crest=True, W2=None, k=1.):
                     for c in range(12): a = c*math.pi/6; cyl('metal', (4.12*math.cos(a), 4.12*math.sin(a), 1.25), .28, .5, 8, .1, BRASS)
             for g in (0, 1.6): chain([(x, see.front(x, sh-z-g*(1-abs(x)/5))+.5, sh-z-g*(1-abs(x)/5)) for x, z in ((-5, 2.6), (-3, 3.8), (-1.2, 4.6), (1.2, 4.6), (3, 3.8), (5, 2.6))], .42, GOLD, 9)
     o.update(see=see, sh=sh, hz=hz, bz=bz, k=k); return o
-def hands(o, quill=False, curl=.9):
+def hands(o, curl=.9):
     for s, q, U, S, E, W, d in o['arms']:
-        with ext(part=(0, o['k'], 0, 0) if s < 0 else (0, 0, o['k'], 0)):
-            hand(W+d*1.5, d, (-s, 0, .25), curl)
-            if quill and s > 0: # a feather: its shaft, its vane in two halves
-                f = lambda p: (p[0], -p[1], p[2]); h = W+d*3.8; Q = [h+np.array(q) for q in ((-.3, -.3, -1.6), (.4, .5, 1.2), (1.4, 1.5, 4.6), (2.9, 2.6, 8.4))]; tube('smooth', [f(q) for q in Q], .15, 6, BONE, 4); Z = cat([tuple(q) for q in Q[1:]], 5)
-                for i in range(len(Z)-1):
-                    a, b = (1.1*math.sin(math.pi*min(1, (j+1.2)/(len(Z)+.6)))**.7 for j in (i, i+1)); quad('smooth', [f(Z[i]-np.array((a, -a*.3, -.5*a))), f(Z[i]+np.array((a, -a*.3, -.1*a))), f(Z[i+1]+np.array((b, -b*.3, -.1*b))), f(Z[i+1]-np.array((b, -b*.3, -.5*b)))], col='#efe6cf' if i % 2 else '#e2d6b8', two=True)
+        pen = o.get('pen') and s < 0
+        with ext(part=(0, o['k'], 0, .9 if pen else 0) if s < 0 else (0, 0, o['k'], 0)): hand(W+d*1.5, d, (-s, 0, .25), curl, pen=pen)
+        if pen:
+            with ext(part=(0, o['k'], 0, 1)): feather(hand_at(W+d*1.5, d, (-s, 0, .25)))
+def feather(p):  # a quill in the pinch of a writing hand (hand_at): its nib on the page, its shaft leaning back over the thumb's root, a vane either side
+    f = lambda q: (q[0], -q[1], q[2]); Q = [np.array(q) for q in cat([tuple(p(*q)) for q in ((3.95, 1.3, -2.0), (3.15, 1.25, -.5), (1.9, 1.35, 1.9), (.4, 1.75, 5.0), (-1.7, 2.6, 8.8))], 6)]; n = len(Q)
+    tube('smooth', [f(q) for q in Q], .13, 6, BONE, 4); tube('smooth', [f(q) for q in Q[:3]], .15, 6, '#2a2018', 4)
+    side = p(0, 1, 0)-p(0, 0, 0); back = p(-1, 0, .5)-p(0, 0, 0); k0 = int(n*.42); wide = lambda t, w: w*min(1, t/.16)**.7*(1-max(0, (t-.55)/.45)**2.2)
+    for sd, w in ((-1, 1.35), (1, .85)):
+        for k in range(k0, n-1):
+            t0, t1 = (k-k0)/(n-1-k0), (k+1-k0)/(n-1-k0); a, b = wide(t0, w), wide(t1, w)*(.8 if k % 5 == 3 else 1); ax = Q[k+1]-Q[k]; ax = ax/np.linalg.norm(ax)
+            edge = lambda q, r: q+side*sd*r+ax*r*.75+back*r*.22
+            quad('smooth', [f(Q[k]), f(edge(Q[k], a)), f(edge(Q[k+1], b)), f(Q[k+1])], col='#efe6cf' if k % 2 else '#e4d9bd', two=True)
 def scribe(): hands(robed(42))
 def scribe_sit():
-    with at(tr(0, 0, -1.5)): hands(robed(40.5, 1, True), True)
+    with at(tr(0, 0, -1.5)): hands(robed(40.5, 1, True, pen=True))
     box('wood', -6, 6, -6.4, 3.6, 7.4, 8.7, OAK, .4); [box('wood', s*5-.9, s*5+.9, -5.6, 3, 0, 7.6, DARK, .3) for s in (-1, 1)]
 def adept():  # a lesser acolyte: small under the same cowl, scroll cases strapped on its back
     with at(sc(.74)):

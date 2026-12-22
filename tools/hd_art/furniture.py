@@ -87,17 +87,17 @@ def desk(lectern=False):
             for k in range(n): panel(-(b-a)/2+1+k*(b-a-2)/n, -(b-a)/2+.7+(k+1)*(b-a-2)/n, 2.6, T-3.4, 0)
     m0, m1 = side[0][1], side[1][0]; box('wood', m0, m1, 2.2, 3.4, 4, T-2.4, DARK, .2)
     with at(tr((m0+m1)/2, 2.2, 12), rot('z', math.pi)): cogskull(0, 0, 0, 4.2 if not lectern else 3.4)
-    # its top: the ledger, the lamp corner, the terminal
-    c = W*.44
+    # its top: the ledger before the scribe (its right page under the hand that writes, figures.py), the lamp corner, the terminal
+    c = W/2+1.5
     for s in (-1, 1):
         n = 6; P = [(s*.05, .9)] + [(s*(.2+4.6*k/n), .55+.75*math.sin(math.pi*(k/n)**.7)) for k in range(n+1)]
         for k in range(len(P)-1): (a, za), (b, zb) = P[k], P[k+1]; u0, u1 = (k/len(P)*.5, (k+1)/len(P)*.5) if s > 0 else (.5-k/len(P)*.5, .5-(k+1)/len(P)*.5); q = [(c+a, 21.6, T+za), (c+b, 21.6, T+zb), (c+b, 14.6, T+zb), (c+a, 14.6, T+za)]; quad('parch', q if s > 0 else [q[1], q[0], q[3], q[2]], ((u0, 0), (u1, 0), (u1, .5), (u0, .5)) if s > 0 else ((u1, 0), (u0, 0), (u0, .5), (u1, .5)), PAPER)
     box('leather', c-5.2, c+5.2, 14.2, 22, T, T+.5, RED, .15)
     crt(W*.24 if not lectern else 9.5, 9, T, 14 if not lectern else 12, 13, 10, .18)
-    if not lectern: page(10, 19, T, rz=.3); page(24, 6, T, rz=-.4); pile(38, 6.4, T, 4.5, 7, 8.5, .2); book(37.5, 15.2, T, 7, 5, 1.7, -.3); book(37.6, 15, T+1.7, 6, 4.4, 1.3, .15)
-    x = W-13; lathe('metal', [(4.4, 0), (4.6, .3), (4, .6), (.5, .7)], 14, (x, 12, T), BRASS)
+    if not lectern: page(10, 19, T, rz=.3); page(24, 6, T, rz=-.4); pile(38, 6.4, T, 4.5, 7, 8.5, .2); book(43, 14.6, T, 7, 5, 1.7, -.3); book(43.1, 14.4, T+1.7, 6, 4.4, 1.3, .15)
+    x = W-(9.5 if lectern else 11); lathe('metal', [(4.4, 0), (4.6, .3), (4, .6), (.5, .7)], 14, (x, 12, T), BRASS)
     for du, dv, h in ((0, .4, 11), (-2.3, 1.6, 7), (2.3, 1.4, 8.2), (1.2, -2.2, 5.4), (-1.6, -1.9, 9)): candle(x+du, 12+dv, T+.5, h, .8)
-    skull(W-5, 17.5, T, .95, -.5); lathe('smooth', [(1.1, 0), (1.3, .5), (1.1, 1.3), (.5, 1.6), (.6, 2)], 9, (c+7, 19.8, T), INK); tube('smooth', [(c+7, 19.8, T+1.6), (c+7.6, 20.2, T+4), (c+9, 20.6, T+6.4)], .16, 4, BONE)
+    skull(W-5, 17.5, T, .95, -.5); lathe('smooth', [(1.1, 0), (1.3, .5), (1.1, 1.3), (.5, 1.6), (.6, 2)], 9, (c-2, 11.4, T), INK); tube('smooth', [(c-2, 11.4, T+1.6), (c-1.4, 11, T+4), (c, 10.6, T+6.4)], .16, 4, BONE)
     seal(m0+3, 23.95, T-.4, 7); seal(W-7, 23.95, T-.4, 6, .9)
 def console():  # an adept's: 28 x 14 x 20
     box('metal', 1, 27, 1, 12, 0, 1.4, IRON, .4); box('metal', 2.5, 25.5, 2, 10, 1.4, 11, IRON, .5); pass

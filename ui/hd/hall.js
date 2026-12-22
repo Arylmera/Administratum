@@ -3,8 +3,8 @@
 import * as THREE from './three.js';
 import { makeCam, FOV } from '../cam3d.js';
 import { stageOf } from '../stage3d.js';
-import { hallLight, magosVox } from '../hall3d.js';
-import { sparkSpots, pulseSpots, beamTris } from '../air3d.js';
+import { hallLight } from '../hall3d.js';
+import { sparkSpots, pulseSpots } from '../air3d.js';
 import { WALL } from '../layout.js';
 import { T, THEMES } from '../theme.js';
 import { settings } from '../settings.js';
@@ -15,7 +15,7 @@ import { makeSets } from './sets.js';
 import { hdMaterial, hdDepth, makeShared } from './material.js';
 import { makeLights, LIT } from './light.js';
 import { makePost } from './post.js';
-import { buildRoom, railsOf, cablesOf, paintFloor } from './room.js';
+import { buildRoom, masterAt, railsOf, cablesOf, paintFloor } from './room.js';
 import { Boxes } from './boxes.js';
 import { makeInstances } from './instances.js';
 import { makeFigures, rnd } from './figures.js';
@@ -32,7 +32,8 @@ export const QUALITY = {
 };
 const mix = (a, b, k) => a + (b - a) * k;
 
-export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld } = {}) {
+// anime: drawn as an animated film (anime.js), the 3D Anime view
+export async function makeHallHD(canvas, { quality = 'medium', anime = false, onLost, onWorld } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: false });
@@ -64,7 +65,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld }
     room = buildRoom(hall, look.hall); built = { always: mason(room.always), ...Object.fromEntries(Object.entries(room.wall).map(([w, b]) => [w, mason(b)])), lowS: mason(room.low.south), lowE: mason(room.low.east) };
     const f = new Boxes(); f.box(0, room.U, -1, 0, 0, room.V, { ...look.hall.floor, faces: 't' }); built.floor = mason(f, floorM); built.floor.castShadow = false;
     air.room(room, look.hall.window); air.ground(look.hall.ground, room.U, room.V);
-    room.magos = magosVox(hall); shared.uHall.value.set(room.U, room.V); dirty = true; paintKey = railKey = '';
+    room.magos = masterAt(room.put); shared.uHall.value.set(room.U, room.V); dirty = true; paintKey = railKey = '';
     // the city: towers standing in the fog all round, far lower than the floor
     const R = Math.hypot(room.U, room.V) / 2, city = room.city = [];
     if (look.hall.city === 'towers') for (let k = 0; k < 110; k++) { const a = 2.39996 * k + rnd(k) * 0.5, r = R * (1.75 + 6 * Math.sqrt((k + 1) / 110)), wide = 1 + rnd(k + 9) * 1.1, sy = 0.95 + 0.5 * rnd(k + 7), top = -260 + 620 * rnd(k + 5) + 40 * r / R; city.push(['TOWER_' + k % 3, { u: room.U / 2 + r * Math.cos(a), y: top - 1194 * wide * sy, v: room.V / 2 + r * Math.sin(a), rot: Math.floor(4 * rnd(k + 2)) * Math.PI / 2 + 0.2 * rnd(k), s: 5 * wide, sy }]); }
@@ -101,8 +102,8 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld }
     C3.step(view, W, H, now); eye = C3.eye();
     if (T.gen !== look?.gen) { look = Object.assign(lookOf(), { gen: T.gen }); /* T.px is one object for good: its gen tells a new world */ shared.uOwn.value = look.own ? 1 : 0; shared.uPlate.value = look.plate; shared.uRust.value = look.rust; for (const [u, c] of [['uRed', look.red], ['uBrass', look.brass], ['uPhos', look.phos], ['uStone', look.stone], ['uFlame', look.flame]]) shared[u].value.setRGB(...c); air.stain(look.glass); air.warm(look.beam); mirrors(); }
     const G = look.light.flow, rk = `${T.id}:${hall.key ?? ''}:${hall.w}x${hall.h}:${settings.hallPlan}`; if (rk !== roomKey) { roomKey = rk; newRoom(hall); }
-    const U = room.U, V = room.V, sight = C3.sight(U, V), lit = [], L = (name, u, v, y, rot, sy = 1, k = 1) => { for (const [a, b, c, ink, s, f] of look.lights[name] ?? LIT[name] ?? []) { const cs = Math.cos(rot), sn = Math.sin(rot); lit.push({ u: u + a * cs + c * sn, y: y + b * sy, v: v + c * cs - a * sn, c: look.light[ink].map(x => x * s * k * 12), f }); } };
-    models.begin(eye, H, q.near, sets.own, look.shoulder);
+    const U = room.U, V = room.V, sight = C3.sight(U, V), lit = [], L = (name, u, v, y, rot, sy = 1, k = 1) => { for (const [a, b, c, ink, s, f] of look.lights[name] ?? LIT[name] ?? []) { const cs = Math.cos(rot), sn = Math.sin(rot); lit.push({ u: u + a * cs + c * sn, y: y + b * sy, v: v + c * cs - a * sn, c: look.light[name === 'BRAZIER' && look.light.brazier ? 'brazier' : ink].map(x => x * s * k * 12), f }); } };
+    models.begin(eye, H, q.near, sets.own, look.shoulder, look.brazier);
     for (const w of ['north', 'west', 'south', 'east']) { const o = built[w]; if (o && o.visible !== sight[w]) { o.visible = sight[w]; dirty = true; } }
     built.lowS.visible = !sight.south; built.lowE.visible = !sight.east;
     for (const p of room.put) if (!p.wall || sight[p.wall]) { put(p.name, p); L(p.name, p.u, p.v, p.y, p.rot, p.sy); }
@@ -131,25 +132,25 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld }
     const A = look.sky.night, B = look.sky.day, k = dayK, col = (o, a, b) => o.set(a).lerp(new THREE.Color(b), k);
     sun.color.setRGB(...A.sun.map((x, i) => mix(x, B.sun[i], k))); sun.intensity = mix(A.power, B.power, k); col(sky.color, A.sky, B.sky); col(sky.groundColor, A.ground, B.ground); sky.intensity = mix(A.amb, B.amb, k);
     col(scene.fog.color, A.fog, B.fog); col(shared.uSkyTop.value, A.top, B.top); col(shared.uSkyLow.value, A.low, B.low); shared.uNight.value = 1 - k; skies(k > 0.5 ? B : A); shared.uSkyT.value = live.k ? t % 3600 : 0; const span = Math.hypot(U, V); scene.fog.density = 0.24 / span * mix(1, 0.8, k);
-    const env = envs[k > 0.5 ? 1 : 0].texture; if (scene.environment !== env) scene.environment = env; scene.environmentIntensity = mix(A.env, B.env, k); air.glow(mix(0.62, 1.9, k), mix(0.2, 0.34, k));
+    const env = envs[k > 0.5 ? 1 : 0].texture; if (scene.environment !== env) scene.environment = env; scene.environmentIntensity = mix(A.env, B.env, k); air.glow(mix(0.62, 1.9, k));
     const D = k > 0.5 ? B.dir : A.dir, dk = `${D}${q.shadow}${U}x${V}`; if (dk !== sun.key) {
       sun.key = dk; dirty = true; sun.target.position.set(U / 2, 0, V / 2); sun.position.set(U / 2 + D[0] * 1400, D[1] * 1400, V / 2 + D[2] * 1400); const c = sun.shadow.camera, r = span / 2 + 40; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 200, far: 2800 }); c.updateProjectionMatrix();
       sun.shadow.mapSize.set(q.shadow, q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.normalBias = 1.2; sun.shadow.bias = -0.0006; }
-    // the day's shafts, on the 3D view's own triangles (air3d.js beamTris)
-    air.beams(k > 0.05 && live.k > 0 ? beamTris(room.windows, U, V, t, live.k, w => sight[w]) : null, k);
+    // the day through the windows
+    air.beams(room.glass, k > 0.05 ? k : 0, t, w => sight[w]);
 
     shared.uT.value = t % 3600; shared.uAlive.value = live.k; renderer.info.reset();
     lights.draw(lit, U, V, t, live.k);
     cam.aspect = W / H; cam.near = Math.max(0.5, C3.cam.dist / 60); cam.far = C3.cam.dist * 4 + 9000; cam.position.set(...eye); cam.lookAt(...C3.cam.target); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const cast = q.cast ? people.length : 0; // the frame the last one leaves too, or its shadow would stay
     if (dirty || cast || castWas) { castWas = cast; renderer.shadowMap.needsUpdate = true; dirty = false; }
-    renderer.autoClear = true; renderer.setClearColor(0, 1); renderer.setRenderTarget(post.target(W, H, q.ms)); renderer.render(scene, cam);
-    post.finish({ glow: q.glow, expo: mix(A.expo, B.expo, k), day: k });
-    if (refused) { const e = refused; refused = null; throw new Error(`hd shader: ${e}`); }
+    renderer.autoClear = true; renderer.setClearColor(0, anime ? 0 : 1); shared.uDrawn.value = anime ? 1 : 0; renderer.setRenderTarget(post.target(W, H, anime && dpr > 1.5 ? Math.min(2, q.ms) : q.ms, anime)); /* three pictures of a dense screen: half the samples, or their memory doubles */ renderer.render(scene, cam);
+    const hall3 = refused; post.finish({ glow: q.glow, expo: mix(A.expo, B.expo, k), day: k, anime, t: live.k ? t % 600 : 0 });
+    if (refused) { const e = refused; refused = null; throw Object.assign(new Error(`hd shader: ${e}`), { anime: anime && !hall3 }); } // anime: its pen alone was refused, the HD view still draws
     sent++; C3.drawn({ mvp: C3.mvp(W / H), W, H, spots: st.figures, north: sight.north, mail: st.mail, face: room.face + 3.6 });
   }
   const { actorAt, mailAt, project, projectWall, dragged, dragging, moving } = C3;
   // freed whole: every buffer and texture goes with the context
   const dispose = () => { if (gone) return; gone = true; sets.end(); clearTimeout(wait); renderer.dispose(); if (!gl.isContextLost()) renderer.forceContextLoss(); };
-  return { draw, dispose, readyFor: sets.want, refuse: sets.refuse, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3, quality: m => { mode = m; }, stats: () => ({ tris: renderer.info.render.triangles, calls: renderer.info.render.calls, models: models.tris(), frames: sent }) };
+  return { draw, dispose, readyFor: sets.want, refuse: sets.refuse, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3, quality: m => { mode = m; }, style: on => { anime = !!on; }, stats: () => ({ tris: renderer.info.render.triangles, calls: renderer.info.render.calls, models: models.tris(), frames: sent }) };
 }

@@ -16,6 +16,21 @@ assert.deepEqual([view.hd, view.three, view.mode, viewName()], [true, true, '39'
 setView('3d'); assert.deepEqual([view.hd, view.three, viewName()], [false, true, '3d']);
 setView('hd'); setView('flat'); assert.deepEqual([view.hd, view.three, viewName()], [false, false, 'flat'], 'left: neither stays on');
 assert.equal(hallView('hd'), 'hd', 'the strip comes back to it');
+setView('anime'); assert.deepEqual([view.anime, view.hd, view.three, view.mode, viewName(), hallView('anime')], [true, true, true, '39', 'anime', 'anime'], '3D Anime is the HD view, drawn another way');
+setView('hd'); assert.deepEqual([view.anime, view.hd, viewName()], [false, true, 'hd'], 'back to HD: no longer drawn');
+setView('anime'); setView('3d'); assert.deepEqual([view.anime, view.hd, viewName()], [false, false, '3d']); setView('flat');
+
+// the hall draws three pictures at once for 3D Anime: a material that leaves one out makes WebGL refuse the draw
+{
+  const THREE = await import('./hd/three.js'), { makeAir } = await import('./hd/air.js'), { hdMaterial } = await import('./hd/material.js'), { OUT } = await import('./hd/anime.js');
+  const scene = new THREE.Scene(), air = makeAir(scene, { uNight: { value: 0 } }, new THREE.Texture()), seen = []; air.room({ glass: [{ u: 0, y: 16, v: 0, rot: 0, sy: 1 }], U: 100, V: 100 });
+  const whole = (f, what) => { assert.ok(f.includes(OUT), `${what}: the two pictures declared`); assert.match(f, /gShape = /, what); assert.match(f, /gInk = /, what); };
+  scene.traverse(o => { if (o.material) { seen.push(o); whole(o.material.fragmentShader, `air ${seen.length}`); } }); assert.equal(seen.length, 7, 'panes, shafts, shades, streaks, embers, sky, plain');
+  const three = readFileSync(at('./hd/three.js'), 'utf8'); for (const mark of ['dithering_fragment', 'map_fragment', 'normal_fragment_maps', 'opaque_fragment']) assert.ok(three.includes(`#include <${mark}>`), `three.js still has <${mark}>: material.js writes there`);
+  { const { makePost } = await import('./hd/post.js'), freed = [], P = makePost({ setRenderTarget() {}, render() {}, autoClear: true }), of = (...a) => { const t = P.target(...a); if (!t.seen) { t.seen = 1; t.addEventListener('dispose', () => freed.push(a.join())); } return t; };
+    assert.equal(of(64, 32, 4, false).textures.length, 1); const t = of(64, 32, 4, true); assert.equal(t.textures.length, 3, 'anime: three pictures'); assert.equal(of(80, 40, 4, true), t, 'resized in place'); assert.equal(of(80, 40, 4, false).textures.length, 1); of(80, 40, 0, false); assert.deepEqual([...new Set(freed)], ['64,32,4,false', '64,32,4,true', '80,40,4,false'], 'each freed as the next is made'); }
+  for (const kind of [{}, { floor: true }, { fig: true }]) { const s = { uniforms: {}, vertexShader: '#include <common>', fragmentShader: '#include <common>\n#include <map_fragment>\n#include <dithering_fragment>' }; hdMaterial({}, kind).onBeforeCompile(s); whole(s.fragmentShader, JSON.stringify(kind)); assert.ok(s.fragmentShader.includes(`.xy, ${kind.fig ? '1.' : '0.'},`), 'a figure says it is one'); }
+}
 assert.deepEqual([30, '60', 45, null, 'x'].map(hdFpsOf), [30, 60, 30, 30, 30]);
 assert.deepEqual(['low', 'high', 'ultra', undefined].map(hdQualityOf), ['low', 'high', 'medium', 'medium']);
 assert.ok(hasHD('tier2') && !hasHD('no such world'), 'a world without HD art is drawn in 3D');
@@ -26,6 +41,41 @@ assert.ok(hasHD('tier2') && !hasHD('no such world'), 'a world without HD art is 
   const { makeCam } = await import('./cam3d.js'), c = makeCam({ addEventListener() {} });
   c.follow({ yaw: 1, pitch: 0.5, dist: 333, target: [5, 6, 7], hall: 'a' }); assert.deepEqual([c.cam.dist, c.cam.target], [333, [5, 6, 7]]);
   c.follow({ yaw: 2, pitch: 1, dist: 0, target: [0, 0, 0], hall: '' }); assert.deepEqual([c.cam.dist, c.cam.yaw], [333, 1], 'the 3D view never drew: the saved camera stands');
+}
+
+// what is written on the north wall (the Hall of Honours) is never drawn from a point at the camera's eye: its letters covered the screen
+{
+  const { makeCam, viewAt, WALL_NEAR } = await import('./cam3d.js'), { WALL } = await import('./layout.js'), c = makeCam({ addEventListener() {}, clientWidth: 1200 });
+  const at = u => { c.drawn({ mvp: viewAt([130, 24, 24], 90, 1.45, 0.12, 1200 / 700), W: 1200, H: 700, north: true, face: 6 }); return c.projectWall(u / 2, WALL - 12); }; // looking west along the wall from u 219
+  assert.equal(at(300), null, 'behind the eye'); assert.equal(at(219 - WALL_NEAR / 2), null, 'at the eye'); assert.ok(at(219 - 2 * WALL_NEAR), 'further on: written');
+}
+
+// the floor's tints: a quiet colour as it is, a neon nearer its grey; a cable of the world's own ironwork, its clips on it
+{
+  const { dyed, cablesOf } = await import('./hd/room.js'), { HALL } = await import('./hd/look.js'), spread = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return Math.max(...c) - Math.min(...c); };
+  assert.equal(dyed('#8a8f98'), '#8a8f98'); assert.equal(dyed('rgb(1,2,3)'), 'rgb(1,2,3)');
+  assert.ok(spread(dyed('#ff2fa0')) < 0.75 * spread('#ff2fa0') && spread(dyed('#ff2fa0')) > 60, 'a neon quieter, still its colour');
+  const L = [{ segs: [[[0, 100], [60, 100]], [[60, 100], [60, 96]]] }], own = JSON.stringify(cablesOf(L, { ...HALL, iron: '#646a78' })), base = JSON.stringify(cablesOf(L, HALL));
+  assert.ok(own !== base, 'its own ironwork');
+}
+
+// from afar: a window keeps its fine model (its leading), a desk does not; a brazier carries the world's fire
+{
+  const { makeInstances } = await import('./hd/instances.js'), THREE = await import('./hd/three.js'), meshes = [];
+  const geo = n => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); g.setIndex(new Array(n).fill(0)); return g; }, model = { box: [0, 1, 0, 1, 0, 1], lods: [geo(6), geo(3)] };
+  const m = makeInstances({ add: o => meshes.push(o), remove() {} }, { models: { WINDOW: model, TABLE: model, BRAZIER: model } }, { stone: new THREE.ShaderMaterial() });
+  m.begin([0, 0, 9000], 700, 1.7, new Map(), undefined, 0xff3a96); for (const n of ['WINDOW', 'TABLE', 'BRAZIER']) m.put(n, { u: 0, v: 0 });
+  assert.deepEqual(meshes.map(x => x.geometry.index.count), [6, 3, 3], 'the window fine, the rest far');
+  assert.deepEqual(meshes.map(x => x.geometry.attributes.iFx.getZ(0)), [0, 0, 0xff3a96], 'the fire on the brazier alone');
+}
+
+// the gate's fires in the colour the world says, its style's shifted as its palette; the others burn as modelled
+{
+  const { lookOf } = await import('./hd/look.js'), { THEMES, resolve } = await import('./theme.js'); await import('./themes.js');
+  const { SHIPPED, addHD } = await import('./hd/worlds.js'); for (const id of SHIPPED) addHD(id, async () => new Uint8Array(), JSON.parse(read(`./hd/worlds/${id}/hd.json`)));
+  const fire = id => { const l = lookOf(resolve(THEMES[id])); assert.equal(!!l.brazier, !!l.light.brazier, `${id}: its fire and the light it throws`); return l.brazier; };
+  assert.equal(fire('cyber'), 0xff3a96); assert.equal(fire('orbital'), 0x5ad8ff); assert.equal(fire('tier2'), 0); assert.equal(fire('tower'), 0);
+  assert.ok(fire('matrix') && fire('matrix') !== fire('cyber'), 'a style of it: its own colour');
 }
 
 // its worlds: each has its look, every colour a number; the first one is the models' own
@@ -109,9 +159,10 @@ for (const [name, m] of Object.entries(models)) for (const [i, l] of m.lods.entr
 // every piece the hall stands has its model, in both plans, small and grown
 const { setTheme } = await import('./theme.js'); await import('./themes.js');
 const { loadAllArt } = await import('./sprites.js'); await loadAllArt(); const { THEMES: ALL } = await import('./theme.js');
-const { setHallPlan } = await import('./hallplan.js'), { hallOf } = await import('./layout.js'), { buildRoom } = await import('./hd/room.js');
+const { setHallPlan } = await import('./hallplan.js'), { hallOf } = await import('./layout.js'), { buildRoom, masterAt } = await import('./hd/room.js');
 for (const world of Object.keys(ALL).filter(hasHD)) for (const plan of ['open', 'rooms']) for (const rows of [1, 2, 5]) {
   setTheme(world); setHallPlan(plan); const room = buildRoom(hallOf(rows)), names = new Set(room.put.map(p => p.name));
+  { const th = room.put.find(p => p.name === 'THRONE'), m = masterAt(room.put); assert.deepEqual([m.u - th.u, m.v - th.v], [20, 10], `${world} ${plan}: its master on the middle of his seat`); }
   for (const n of ['SHELF', 'GATE', 'LORD_DESK', ...(plan === 'open' ? ['COGITATOR'] : [])]) assert.ok(names.has(n), `${plan} ${rows}: ${n} stands`);
   for (const p of room.put) { assert.ok(models[p.name], `${plan} ${rows}: ${p.name} has no HD model`); assert.ok([p.u, p.v].every(Number.isFinite) && p.u >= -20 && p.u <= room.U + 20 && p.v >= -20 && p.v <= room.V + 20, `${plan} ${rows}: ${p.name} is in the hall`); }
 }
@@ -123,4 +174,27 @@ for (const world of Object.keys(ALL).filter(hasHD)) for (const plan of ['open', 
   }
 }
 for (const n of ['desk', 'lectern', 'console', 'roomcog', 'scribe', 'scribe_sit', 'adept', 'watch', 'MAGOS', 'MAILBOX', 'SHELF_ARCHIVE', 'TOWER_0', 'TOWER_1', 'TOWER_2']) assert.ok(models[n], `${n} has its model`);
+// whoever sits is centred on the seat: the head over it (a robot, a staff or a claw beside him does not count), in every world
+{
+  const { SHIPPED } = await import('./hd/worlds.js'), UNIT = 128, UP = 1; // models.js unpack
+  const files = [['shared', './hd/art/models'], ...SHIPPED.map(id => [id, `./hd/worlds/${id}/hd-models`])]; let seen = 0;
+  for (const [id, f] of files) {
+    if (!readdirSync(new URL(f.slice(0, f.lastIndexOf('/') + 1), import.meta.url)).includes(`${f.split('/').at(-1)}.json`)) continue; // a style with no model of its own
+    const J = JSON.parse(readFileSync(new URL(`${f}.json`, import.meta.url))), raw = readFileSync(new URL(`${f}.bin`, import.meta.url)), B = raw[0] === 31 ? gunzipSync(raw) : raw;
+    const corners = (n, keep) => { const m = J.models[n], l = m?.lods[0], out = []; if (l) for (let k = 0; k < l.nv; k++) { const a = l.v + k * 28, q = [...B.subarray(a + 24, a + 28)]; if (keep(q)) out.push([0, 2, 4].map(o => B.readInt16LE(a + o))); } return out; };
+    for (const n of ['MAGOS', 'scribe_sit']) { const H = corners(n, q => q[0] > 200); if (!H.length) continue; const u = H.map(p => p[0]).sort((a, b) => a - b), U = (u[0] + u.at(-1)) / 2 / UNIT; seen++; assert.ok(Math.abs(U) < 1.6, `${id}: ${n}'s head ${U.toFixed(1)} px off the middle of its seat`); }
+    if (id === 'shared') { // the scribe's quill: in its right hand (west of it, facing south), its nib on the page of its ledger
+      const P = corners('scribe_sit', q => q[1] === 255 && q[3] === 255).map(p => p.map(x => x / UNIT)); assert.ok(P.length > 50, 'it holds a quill');
+      const nib = P.reduce((a, b) => (b[UP] < a[UP] ? b : a)); assert.ok(P.every(p => p[0] < -0.5), 'in its right hand'); assert.ok(nib[UP] > 21.4 && nib[UP] < 22.6, `its nib on the page (${nib[UP].toFixed(1)})`);
+    }
+  }
+  assert.ok(seen >= 10, `every world's master and seated scribe looked at (${seen})`);
+}
+{ // a room's or a department's name reads on its plate, whatever its colour, in every world; one that reads already keeps it
+  const { legible, contrastOf, NAME_READS } = await import('./hd/room.js'), { LOOKS, HALL } = await import('./hd/look.js');
+  const plates = new Set([HALL.plate, ...Object.values(LOOKS).map(l => l.hall?.plate).filter(Boolean)]); for (const id of readdirSync(at('./hd/worlds/'))) { const p = JSON.parse(read(`./hd/worlds/${id}/hd.json`)).hall?.plate; if (p) plates.add(p); }
+  assert.ok(plates.size >= 4, 'every plate looked at');
+  for (const plate of plates) for (const ink of ['#3a5ab0', '#1a1a60', '#b04a3a', '#3a9a5a', '#000000', '#ffffff', '#8a8f98', ...Object.values(ALL).flatMap(t => t.sash ?? [])]) assert.ok(contrastOf(legible(ink, plate), plate) >= NAME_READS, `${ink} on ${plate}`);
+  assert.equal(legible('#e0c060', '#15100c'), '#e0c060'); assert.equal(legible('red', '#15100c'), 'red', 'not a hex: left as it is');
+}
 console.log('hdview: ok');

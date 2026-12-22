@@ -2,10 +2,11 @@
 // a kind is one draw call. Three's physical shading, plus: the layers, the models' baked shade, the candles' light read
 // from a map seen from above (light.js), screens drawn by the shader, flames that flicker, figures posed by their part.
 import * as THREE from './three.js';
+import { OUT, GAUGE, MATTER } from './anime.js';
 
 export const makeShared = art => ({
   layC: { value: art.colour }, layN: { value: art.relief }, tLight: { value: null }, tDir: { value: null },
-  uHall: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uPaint: { value: null }, uGlow: { value: null }, uAlive: { value: 1 },
+  uHall: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uPaint: { value: null }, uGlow: { value: null }, uAlive: { value: 1 }, uDrawn: { value: 0 },
   uSkyTop: { value: new THREE.Color() }, uSkyLow: { value: new THREE.Color() }, uNight: { value: 1 }, uSkyT: { value: 0 },
   uAir: { value: new THREE.Vector2(1, 1) }, uDisc: { value: new THREE.Vector4(0, 1, 0, 0) }, uDiscInk: { value: new THREE.Color() }, uDiscLow: { value: new THREE.Color() }, uDiscBand: { value: new THREE.Vector2(0, 1) },
   uOwn: { value: 1 }, uPlate: { value: 0 }, uRed: { value: new THREE.Color() }, uBrass: { value: new THREE.Color() }, uPhos: { value: new THREE.Color() }, uFlame: { value: new THREE.Color(0, 0, 0) }, uRust: { value: 1 }, uStone: { value: new THREE.Color(1, 1, 1) }, // look.js
@@ -14,19 +15,24 @@ export const makeShared = art => ({
 const VERT = `attribute vec4 aCol, aExt, aPart; attribute float aLayer;
 varying vec4 vAlb; varying float vGlow, vSeed; varying vec2 vTx; varying vec3 vW, vIn; flat varying float vLay; uniform float uT, uAlive;
 #ifdef USE_INSTANCING
-attribute vec4 iFx; // lit (0: its flames and screens out), its own seed, its storm's colour (dye), its rank (0 .. 1)
+attribute vec4 iFx; // lit (0: its flames and screens out), its own seed, its storm's colour (a brazier's: its fire's; dye), its rank (0 .. 1)
 #endif
 #ifdef FIG
-attribute vec4 iTint; attribute vec4 iA, iB; // iA: the walk's phase and strength, the head's yaw and pitch; iB: the arms' lift, breath, the shoulders' height
+attribute vec4 iTint; attribute vec4 iA, iB; // iA: the walk's phase and strength (below 0 a writing hand's), the head's yaw and pitch; iB: the arms' lift, breath, the shoulders' height
 // the colour of its livery a part wears (hall.js dye): cloth, cowl, borders, stole
 vec3 undye(float k) { vec3 c = vec3(floor(k / 65536.), floor(mod(k / 256., 256.)), mod(k, 256.)) / 255.; return c * c; }
 vec3 dyed(float slot) { float q = floor(slot * 4. + .5); return q < .5 ? vec3(1.) : undye(q < 1.5 ? iTint.x : q < 2.5 ? iTint.y : q < 3.5 ? iTint.z : iTint.w); }
 void rx(inout vec3 p, float y0, float a) { float c = cos(a), s = sin(a); p.y -= y0; p = vec3(p.x, p.y * c + p.z * s + y0, p.z * c - p.y * s); }
 void pose(inout vec3 p, inout vec3 n) {
-  float sh = iB.w, hem = aPart.w, amt = iA.y, ph = iA.x;
-  float a = aPart.y * iB.x + aPart.z * iB.y + (aPart.y - aPart.z) * sin(ph) * .35 * amt;
+  float sh = iB.w, carried = aPart.y > .002 ? aPart.w : 0., hem = aPart.w - carried, amt = max(iA.y, 0.), pen = max(-iA.y, 0.), ph = iA.x;
+  float a = aPart.y * iB.x * (1. - pen * carried) + aPart.z * iB.y + (aPart.y - aPart.z) * sin(ph) * .35 * amt;
   rx(p, sh - 2., a); rx(n, 0., a);
   float h = aPart.x; if (h > 0.) { rx(p, sh + 1.5, -iA.w * h); rx(n, 0., -iA.w * h); float c = cos(iA.z * h), s = sin(iA.z * h); p = vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); n = vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s); }
+  if (carried > 0.) { // a hand that writes: along its line toward its own right, letter by letter, then up and back to the next
+    float line = fract(ph / 46.), back = smoothstep(.9, 1., line), word = smoothstep(.75, .95, sin(ph * .55)), on = pen * carried;
+    p += on * vec3(2.3 - 4.6 * min(line / .9, 1.) + 4.6 * back + .16 * cos(ph * 1.9), .9 * sin(back * 3.1416) + .25 * word, .24 * sin(ph * 1.9) * (1. - word) * (1. - back));
+    if (carried > .97) { p.x += pen * (p.y - 21.) * .035 * sin(ph * 1.9 + 1.); p.z += pen * (p.y - 21.) * .02 * cos(ph * .95); p *= step(.25, pen); } // the pen itself: in hand only while it writes
+  }
   p.z += hem * amt * (sin(ph + sign(p.x) * smoothstep(0., 3., abs(p.x)) * 1.57) * 2.4 - .8); p.x += hem * amt * cos(ph) * .5;
   p.y += amt * abs(cos(ph)) * .8; p.x += amt * sin(ph) * .4 * p.y / 40.; p.z += amt * p.y * .035;
   p.xz *= 1. + iB.z * .012 * smoothstep(8., 26., p.y);
@@ -107,8 +113,8 @@ float plateK = 0.;
 if (uPlate > .5 && vLay > 7.5) {
   vec2 q = vTx * (vLay > 8.5 ? 3. : 2.), w = fwidth(q), dx = dFdx(vTx) * 1.7, dy = dFdy(vTx) * 1.7; q.x += .5 * mod(floor(q.y), 2.); vec2 id = floor(q), f = fract(q) - .5, e = abs(f); float far = clamp(1.4 - max(w.x, w.y) * 8., 0., 1.);
   vec2 edge = smoothstep(.45, .49, e) * sign(f); vec2 rp = (e - .39) * sign(f); float rd = length(rp), rivet = smoothstep(.034, .026, rd); float tone = .72 + .5 * hs(id + .5);
-  vec4 mt = textureGrad(layN, vec3(vTx * 1.7 + id * .37, 2.), dx, dy); vec3 mc = textureGrad(layC, vec3(vTx * 1.7 + id * .37, 2.), dx, dy).rgb;
-  float rust = smoothstep(.5, .95, ns(vTx * 9.) * .45 + ns(vTx * 31. + 5.) * .25 + hs(id) * .3 + .25 * smoothstep(.25, .5, max(e.x, e.y))) * uRust;
+  vec4 mt = textureGrad(layN, vec3(vTx * 1.7 + id * .37, 2.), dx, dy); vec3 mc = textureGrad(layC, vec3(vTx * 1.7 + id * .37, 2.), dx, dy).rgb; if (uDrawn > .5) mc = textureLod(layC, vec3(.5, .5, 2.), 6.).rgb;
+  float rust = smoothstep(.5, .95, ns(vTx * 9.) * .45 + ns(vTx * 31. + 5.) * .25 + hs(id) * .3 + .25 * smoothstep(.25, .5, max(e.x, e.y))) * uRust; if (uDrawn > .5) { float w = clamp(fwidth(rust), .02, .2); rust = .6 * uRust * smoothstep(.34 - w, .34 + w, rust); } // drawn: one flat patch
   diffuseColor.rgb = vAlb.rgb * mc * tone * mix(vec3(1.5, 1.42, 1.36), vec3(1.5, .72, .38), rust * .8) * (1. - .75 * far * max(smoothstep(.472, .492, e.x), smoothstep(.472, .492, e.y)));
   rel.xy = clamp(mix(mt.xy, vec2(.5) + edge * .3 + rivet * rp / .034 * .42, far * max(rivet, max(abs(edge.x), abs(edge.y)))), 0., 1.); rough = mix(.42, .8, rust); plateK = .55 - .4 * rust;
 }`;
@@ -131,13 +137,19 @@ function inject(s, shared, { fig, floor, depth }) {
   s.vertexShader = s.vertexShader
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${fig ? 'vec3 posed = position; pose(posed, objectNormal);' : ''}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>\n${fig ? 'transformed = posed;' : ''}${MOVE}
-      vAlb = vec4(aExt.z > .5 ? aCol.rgb * aCol.rgb : recolour(aCol.rgb * aCol.rgb, aLayer, aExt.x), aCol.a); vGlow = aExt.x * on; vTx = uv; vLay = aLayer;
+      vAlb = vec4(aExt.z > .5 ? aCol.rgb * aCol.rgb : recolour(aCol.rgb * aCol.rgb, aLayer, aExt.x), aCol.a);
+#if defined(USE_INSTANCING) && !defined(FIG)
+      if (iFx.z > 0. && aExt.x > .01 && aCol.r >= aCol.g && aCol.g >= aCol.b) { vec3 fire = vec3(floor(iFx.z / 65536.), floor(mod(iFx.z / 256., 256.)), mod(iFx.z, 256.)) / 255.; float m = aCol.r * aCol.r, hot = pow(aCol.b / max(aCol.r, .01), 2.); vAlb.rgb = mix(fire * fire, vec3(1.), .7 * hot) * m; } // the world's own fire (look.js brazier), its heart nearer white
+#endif
+      vGlow = aExt.x * on; vTx = uv; vLay = aLayer;
       ${fig ? 'vAlb.rgb *= dyed(aExt.y); vIn = position; if (aExt.x > .65 && aExt.x < .75) vAlb.rgb = undye(iFx.z);' : ''}`)
     .replace('#include <project_vertex>', `#include <project_vertex>\n${PLACE}`);
-  s.fragmentShader = (floor ? '#define FLOOR\n' : '') + s.fragmentShader
+  s.fragmentShader = OUT + 'uniform float uDrawn;\n' + (floor ? '#define FLOOR\n' : '') + s.fragmentShader
     .replace('#include <common>', `#include <common>\n${SKY_AT}${FRAG}`)
     .replace('#include <map_fragment>', `vec4 rel = texture(layN, vec3(vTx, vLay)); float rough = rel.z, wetK = 1.;
-      diffuseColor.rgb = vAlb.rgb * texture(layC, vec3(vTx, vLay)).rgb; vec3 glow = vec3(0.);${PLATES}
+      diffuseColor.rgb = vAlb.rgb * texture(layC, vec3(vTx, vLay)).rgb;
+      ${MATTER}
+      vec3 glow = vec3(0.);${PLATES}
       #ifdef FLOOR
       vec2 fq = vec2(vW.x / uHall.x, 1. - vW.z / uHall.y); vec4 paint = texture2D(uPaint, fq); vec3 weave = texture(layC, vec3(vW.xz / 40., 3.)).rgb;
     
@@ -150,7 +162,7 @@ function inject(s, shared, { fig, floor, depth }) {
       else if (vGlow > .01) glow = vAlb.rgb * vGlow * 6.;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough, .24, 1.);')
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vLay > 1.5 && vLay < 2.5 ? .88 : plateK;')
-    .replace('#include <normal_fragment_maps>', `{ vec2 m = rel.xy * 2. - 1.;
+    .replace('#include <normal_fragment_maps>', `{ vec2 m = (rel.xy * 2. - 1.) * (1. - uDrawn);
       #ifdef FLOOR
       m *= mix(.35, 1., wetK);
       #endif
@@ -162,6 +174,7 @@ function inject(s, shared, { fig, floor, depth }) {
     .replace('#include <aomap_fragment>', AO)
     // the mist the city stands in, thicker toward its foot
     .replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, skyAt(normalize(vW - cameraPosition)), vGlow > .01 ? smoothstep(-200., -800., vW.y) : smoothstep(-60., -700., vW.y));')
+    .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${GAUGE(fig)}`)
     // a mirror's glint is bright, never endless: the glow round it would veil the picture
     .replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(10.));\n#include <opaque_fragment>');
   // a screen's own switch: its glow byte is 0, so its lit flag comes apart

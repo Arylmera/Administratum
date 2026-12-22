@@ -13,7 +13,7 @@
     "pipes": true, "pilasters": true,
     "pattern": { "kind": "checker", "size": 11, "hex": "#221c16", "to": "#7e7560", "alpha": 0.8 },
     "channel": ["#7a5a22", "#3a2a10", "#d8a83a"], "fringe": true, "ring": "none", "motif": "diamond", "font": "serif", "rail": "bars",
-    "window": { "kind": "sky", "shape": "rect", "w": 28, "y0": 14, "y1": 84, "low": "#8aa870", "top": "#8ab4d8", "light": 0.8 }
+    "window": { "kind": "sky", "shape": "rect", "w": 28, "y0": 14, "y1": 84, "low": "#8aa870", "top": "#8ab4d8", "light": 0.6 }
   },
   "lights": {
     "desk": [[52, 30, 9, "fire", 0.8, 0.3]], "lectern": [[35, 30, 9, "fire", 0.8, 0.3]], "console": [[20, 16, 9, "fire", 0.45, 0.3]], "roomcog": [[16, 17, 14, "fire", 0.4, 0.3]],

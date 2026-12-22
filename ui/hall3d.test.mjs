@@ -311,14 +311,15 @@ setHallPlan('open');
 }
 
 
-// ---- a room's name (rooms plan, 3D): in its cell's bottom right corner, inside the cell, where layout.js keeps it ----
+// ---- a room's name (rooms plan, 3D): in its cell's bottom corner on the Sanctum side, inside the cell, where layout.js keeps it ----
 {
   const Z = [100, 80, 120, 60], [w, h] = [40, 9];
-  const [ex, ey] = H3.roomNameAt(Z, w, h);
-  assert.deepEqual([ex + w, ey + h], [100 + 120 - H3.ROOM_NAME_IN, 80 + 60 - H3.ROOM_NAME_IN], 'its name in the bottom right corner');
+  const { roomNameRect } = await import('./layout.js'), name = 'ADMINISTRATUM', nw = 4 * name.length + 8, I = H3.ROOM_NAME_IN;
+  const [ex, ey] = H3.roomNameAt([...Z, false], w, h), [lx, ly] = H3.roomNameAt([...Z, true], w, h);
+  assert.deepEqual([ex + w, ey + h], [100 + 120 - I, 80 + 60 - I], 'west of the Sanctum: in the bottom right corner');
+  assert.deepEqual([lx, ly + h], [100 + I, 80 + 60 - I], 'east of it: in the bottom left corner, as far in');
   // the layout's rect of it (layout.js roomNameRect, the blocks kept clear of it) is the drawn plaque at full size
-  const { roomNameRect } = await import('./layout.js'), name = 'ADMINISTRATUM', nw = 4 * name.length + 8;
-  assert.deepEqual(roomNameRect(name, ...Z), [...H3.roomNameAt(Z, nw, 9), nw, 9], 'the layout keeps the drawn plaque clear');
+  for (const left of [false, true]) assert.deepEqual(roomNameRect(name, ...Z, left), [...H3.roomNameAt([...Z, left], nw, 9), nw, 9], 'the layout keeps the drawn plaque clear');
   // the tallest name plaque (6 px type + 3, hall3d.js floorDecal) and its margin within the band the room's queue keeps clear
   const { ROOM_NAME_BAND } = await import('./layout.js');
   assert.ok(H3.ROOM_NAME_IN + 6 + 3 <= ROOM_NAME_BAND, 'the room name inside the band its computer queue stops over');

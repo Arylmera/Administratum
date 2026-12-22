@@ -89,20 +89,26 @@ export const ROOM_CX = 13, ROOM_LAMP_X = 25.5, ROOM_LAMP_STEP = 16;
 // computer's queue stops over it
 export const ROOM_NAME_BAND = 12;
 // The 3D name plaque's rect in its cell [x, y, w, h] (hall3d.js: VT323 6 px with 1 px letter spacing, 4 px a char, 4 px
-// padding each side, 9 px high; in the cell's bottom right corner, ROOM_NAME_IN = 3 in from both edges)
-export const roomNameRect = (name, zx, zy, zw, zh) => { const w = 4 * [...name].length + 8; return [zx + zw - w - 3, zy + zh - 12, w, 9]; };
+// padding each side, 9 px high; in the cell's bottom corner on the Sanctum side, ROOM_NAME_IN = 3 in from both edges:
+// the right one west of it, the left one (`left`) east of it)
+export const roomNameRect = (name, zx, zy, zw, zh, left = false) => { const w = 4 * [...name].length + 8; return [left ? zx + 3 : zx + zw - w - 3, zy + zh - 12, w, 9]; };
+// The 3D views' rooms (hallPlan.deep), a row of a room from its top: 2 px, the rug (`foot` short of the row) with the
+// desks and consoles `in` px further in and the consoles `gap` px further apart, so all of it stands on the rug and the
+// helpers have room; the name's band (ROOM_NAME_BAND), then the gap to the next room. `computer`: how much further down
+// the room's computer stands, clear of the name of the room above. The flat views keep the name over the first desks.
+export const DEEP = { row: 76, top: 2, foot: 20, in: 2, gap: 3, computer: 6 };
 export const HORS_COLOR = '#8a8f98'; // Hors zones: the departments in no rule
 export const MIN_H = WALL + 18 + 4 * SLOT_H + 30;
 function mirrorHall(bays, size) {
-  const mb = hallMailbox.on, w = Math.max(MAX_W, Math.round(size.w)), baseH = Math.max(SCENE.h, MIN_H, Math.round(size.h)), key = `m:${w}x${baseH}:${bays}${mb ? ':mb' : ''}`;
+  const mb = hallMailbox.on, w = Math.max(MAX_W, Math.round(size.w)), baseH = Math.max(SCENE.h, MIN_H, Math.round(size.h)), key = `m:${w}x${baseH}:${bays}${mb ? ':mb' : ''}${hallPlan.deep ? ':deep' : ''}`;
   let H = halls.get(key);
   if (H) return H;
   if (halls.size > 64) halls.clear();
-  const dy = bays * BAY_H, h = baseH + dy;
+  // deep: as many rows as the flat hall holds, each taller: the same rooms, desks and bays, on a deeper floor
+  const dy = bays * BAY_H, h0 = baseH + dy, R = hallPlan.deep ? DEEP.row : ROOM_SLOT_H, rows = Math.floor((h0 - 30 - WALL - 18 + 8) / ROOM_SLOT_H), h = h0 + rows * (R - ROOM_SLOT_H);
   const sw = w - 8, rx = w; // the scriptorium is 0..sw, its east wall sw..w
   const D = WALL_DY, x0 = 3, x1 = sw - 3, y0 = WALL + 18, y1 = h - 30, aisleY = h - 20, corridorX = sw - 10;
   const entry = { x: x0 + Math.floor((x1 - x0) / 2), y: h - 2 }, dx = entry.x - 100, hy = h - SCENE.h + D;
-  const R = ROOM_SLOT_H, rows = Math.floor((y1 - y0 + 8) / R); // slot rows the hall holds
   const sanct = { x0: entry.x - SANCT_W / 2, x1: entry.x + SANCT_W / 2 }, corridors = [sanct.x0 - 6, sanct.x1 + 6];
   const sides = { L: { x0, x1: corridors[0] - 6 }, R: { x0: corridors[1] + 6, x1 } };
   const magos = { x: entry.x, y: WALL + 34 }, ox = magos.x - 276, sd = magos.y - 120, split = sd + 110, sb = sd;
@@ -113,7 +119,7 @@ function mirrorHall(bays, size) {
     x0, x1, y0, y1, aisleY, corridorX, entry, sanct, corridors, sides, magos,
     // Walk lanes: horizontal ones above the desks, in the gap under each slot row (desk-free in every layout,
     // see layoutDepartments: slot rows start at y0 + 64k) and the bottom aisle.
-    lanes: [y0, ...Array.from({ length: rows }, (_, k) => y0 + R - 4 + k * R), aisleY], slotH: R,
+    lanes: [y0, ...Array.from({ length: rows }, (_, k) => y0 + R - 4 + k * R), aisleY], slotH: R, deep: hallPlan.deep,
     doorOut: null, doorIn: null, refOut: null, refIn: null, recaff: null, refectory: [], cogSpots: [],
     queue,
   };
@@ -207,24 +213,25 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
   const seats = new Map();
   const consoles = [];
   const consoleSeats = new Map();
+  const M = hallOf(bays, size), deep = M.sanct && M.deep ? DEEP : null, FOOT = deep ? deep.foot : 8, IN = deep ? deep.in : 0, CH = CONSOLE_CELL.h + (deep ? deep.gap : 0); // FOOT: from a block's foot to its next row
   const geom = (d, COLS, RH = SLOT_H) => { // RH: the hall's row height (the rooms plan's: ROOM_SLOT_H) // an empty room's placeholder: one slot, no desk
     const helpers = d.helpers ?? [], slotsOf = d.desks ?? d.ids.map(id => ({ key: id, id })), n = slotsOf.length;
     const slots = d.empty ? 1 : n + Math.max(d.cons ?? 0, Math.ceil(helpers.length / 4));
-    return { helpers, slotsOf, n, w: Math.min(COLS, slots) * SLOT_W + 2, h: Math.ceil(slots / COLS) * RH - 8 };
+    return { helpers, slotsOf, n, w: Math.min(COLS, slots) * SLOT_W + 2, h: Math.ceil(slots / COLS) * RH - FOOT };
   };
   // A department's block at (x, y): its desks and consoles, COLS slots a row.
   const place = (d, { helpers, slotsOf, n, w, h }, x, y, COLS, RH = SLOT_H) => {
-    blocks.push({ name: d.name, color: d.color, x, y, w, h, ...(RH !== SLOT_H && { rowH: RH }), ...(d.temp && { temp: true }), ...(d.room && !d.temp && { room: d.room, roomColor: d.roomColor }), ...(d.empty && { empty: true }) });
+    blocks.push({ name: d.name, color: d.color, x, y, w, h, ...(RH !== SLOT_H && { rowH: RH }), ...(deep && { rug: 0 }), ...(d.temp && { temp: true }), ...(d.room && !d.temp && { room: d.room, roomColor: d.roomColor }), ...(d.empty && { empty: true }) });
     const slot = i => ({ x: x + (i % COLS) * SLOT_W, y: y + Math.floor(i / COLS) * RH });
     slotsOf.forEach((k, i) => {
-      const s = slot(i), desk = { ...k, dept: d.name, x: s.x + 5, y: s.y + 8, ...(compact && { compact }) };
+      const s = slot(i), desk = { ...k, dept: d.name, x: s.x + 5, y: s.y + 8 + IN, ...(compact && { compact }) };
       desks.push(desk);
       if (k.id) seats.set(k.id, { x: desk.x + G.desk / 2, y: desk.y + 30 });
     });
     helpers.forEach((id, k) => {
       if (id == null) return;
       const s = slot(n + (k >> 2)), c = k & 3;
-      const con = { id, dept: d.name, x: s.x + CONSOLE_CELL.x0 + (c & 1) * CONSOLE_CELL.w, y: s.y + CONSOLE_CELL.y0 + (c >> 1) * CONSOLE_CELL.h };
+      const con = { id, dept: d.name, x: s.x + CONSOLE_CELL.x0 + (c & 1) * CONSOLE_CELL.w, y: s.y + CONSOLE_CELL.y0 + IN + (c >> 1) * CH };
       consoles.push(con);
       const seat = { x: con.x + 7, y: con.y + 22 };
       // An upper console's adept would walk down through the console below: step into the gap between the columns first.
@@ -232,7 +239,6 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
       consoleSeats.set(id, seat);
     });
   };
-  const M = hallOf(bays, size);
   if (M.sanct) return packMirror(M); // the rooms plan
   let overflow = 0;
   // The west wing: room by room in rule order, each from the grid row after the last one's (hallOf), its
@@ -296,7 +302,7 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
   // a room). The hall's spare rows are shared out among each side's rooms, the last one down to the bottom aisle; the
   // break-out room (temp) keeps its rows at the right side's bottom. Each block carries its cell (zone).
   function packMirror(H) {
-    const R = H.slotH; // its rows: ROOM_SLOT_H
+    const R = H.slotH, top0 = deep ? deep.top : 0; // its rows: ROOM_SLOT_H
     const computers = new Map(), list = depts.map(d => (d.temp || d.room ? d : { ...d, room: 'hors', roomColor: HORS_COLOR }));
     if (!list.some(d => d.room === 'hors' && !d.temp)) list.push({ name: 'room:hors', room: 'hors', roomColor: HORS_COLOR, empty: true, ids: [], desks: [] });
     const ruleIds = [...new Set(list.filter(d => d.room && d.room !== 'hors' && !d.temp).map(d => d.room))];
@@ -308,19 +314,19 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
       const places = mirrorPlaces(ruleIds).filter(q => q.side === side);
       const cellOf = (key, top) => { // its blocks' places from row top, and the rows they take
         const at = [];
-        let x = bx0, y = top, rh = 0;
+        let x = bx0, y = top + top0, rh = 0;
         for (const d of list.filter(d => d.room === key && !d.temp)) {
           const gm = geom(d, cols, R);
-          if (x > bx0 && x + gm.w > bx1 + 1) { x = bx0; y += (rh || R - 8) + 8; rh = 0; }
+          if (x > bx0 && x + gm.w > bx1 + 1) { x = bx0; y += (rh || R - FOOT) + FOOT; rh = 0; }
           at.push([d, gm, x, y]); x += gm.w + 4; rh = Math.max(rh, gm.h);
         }
-        return { at, rows: Math.max(1, Math.round((y + rh + 8 - top) / R)), used: y + rh - top };
+        return { at, rows: Math.max(1, Math.round((y - top0 + rh + FOOT - top) / R)), used: y + rh - top };
       };
       // a room's blocks clear of its name's plaque (roomNameRect) in a cell from top down to bottom
       const clear = (c, key, top, bottom) => { // c: cellOf(key, 0)
         const n = roomName(key);
         if (!n) return true;
-        const [nx, ny, nw, nh] = roomNameRect(n, S.x0 + 2, top, S.x1 - S.x0 - 4, bottom - top);
+        const [nx, ny, nw, nh] = roomNameRect(n, S.x0 + 2, top, S.x1 - S.x0 - 4, bottom - top, deep && side === 'R');
         return c.at.every(([, gm, bx, by]) => bx >= nx + nw || bx + gm.w <= nx || by + top >= ny + nh || by + top + gm.h <= ny);
       };
       // its rows: its blocks', one more while a block would cover its name (the cell R - 6 a row)
@@ -329,8 +335,8 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
       let trows = 0;
       if (side === 'R' && temps.length) { // the break-out room's rows, kept under the right side's rooms
         let x = bx0, rh = 0, rows = 1;
-        for (const d of temps) { const gm = geom(d, cols, R); if (x > bx0 && x + gm.w > bx1 + 1) { rows += Math.round((rh + 8) / R); x = bx0; rh = 0; } x += gm.w + 4; rh = Math.max(rh, gm.h); }
-        trows = rows - 1 + Math.round((rh + 8) / R);
+        for (const d of temps) { const gm = geom(d, cols, R); if (x > bx0 && x + gm.w > bx1 + 1) { rows += Math.round((rh + FOOT) / R); x = bx0; rh = 0; } x += gm.w + 4; rh = Math.max(rh, gm.h); }
+        trows = rows - 1 + Math.round((rh + FOOT) / R);
       }
       const spare = Math.max(0, H.rows - need.reduce((n, k) => n + k, 0) - trows);
       need.forEach((k, r) => { need[r] = k + Math.floor(spare / places.length) + (r === places.length - 1 ? spare % places.length : 0); });
@@ -340,13 +346,13 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
         // its blocks, clear of its name, must fit: the last room down to the bottom aisle, the others in their rows; else
         // it overflows (the hall grows)
         const fits = last ? y + cells[r].used <= aisleY - 6 && clear(cells[r], q.key, y, aisleY - 6) : y + cells[r].rows * R - 6 <= aisleY;
-        const zone = { x: S.x0 + 2, y, w: S.x1 - S.x0 - 4, h: last ? (fits ? aisleY - 6 - y : Math.max(rows * R - 6, aisleY - 6 - y)) : rows * R - 6 };
+        const zone = { side, x: S.x0 + 2, y, w: S.x1 - S.x0 - 4, h: last ? (fits ? aisleY - 6 - y : Math.max(rows * R - 6, aisleY - 6 - y)) : rows * R - 6 };
         const cx = side === 'L' ? S.x1 - ROOM_CX : S.x0 + ROOM_CX, lx = side === 'L' ? S.x1 - ROOM_LAMP_X : S.x0 + ROOM_LAMP_X;
         // its spots: the first at the computer, the others its queue down the strip below it, 14 px apart, down to the
         // band its name lies in (3D: hall3d.js roomNameAt, ROOM_NAME_BAND), three at least (a one-row cell, R - 6 high), so
         // its shells stand in line, not on one another (actors.js)
-        const room = zone.y + zone.h - ROOM_NAME_BAND - (y + 15);
-        computers.set(q.key, Array.from({ length: Math.max(3, Math.floor(room / 14) + 1) }, (_, k) => ({ x: cx, y: y + 15 + 14 * k })));
+        const c0 = y + 15 + (deep ? deep.computer : 0), room = zone.y + zone.h - ROOM_NAME_BAND - c0;
+        computers.set(q.key, Array.from({ length: Math.max(3, Math.floor(room / 14) + 1) }, (_, k) => ({ x: cx, y: c0 + 14 * k })));
         const placed = [];
         if (!fits) full = true;
         for (const [d, gm, bx, by] of cellOf(q.key, y).at) {
@@ -365,7 +371,7 @@ export function layoutDepartments(depts, { compact = false, bays = 0, size = SCE
         let x = bx0, rh = 0;
         for (const d of temps) {
           const gm = geom(d, cols, R), live = gm.slotsOf.filter(k => k.id).length;
-          if (x > bx0 && x + gm.w > bx1 + 1) { x = bx0; y += (rh || R - 8) + 8; rh = 0; }
+          if (x > bx0 && x + gm.w > bx1 + 1) { x = bx0; y += (rh || R - FOOT) + FOOT; rh = 0; }
           if (full || y + gm.h > y1) { full = true; overflow += live; continue; }
           place(d, gm, x, y, cols, R); x += gm.w + 4; rh = Math.max(rh, gm.h);
         }
@@ -537,7 +543,7 @@ export function zonesOf(blocks, H) {
   for (const b of blocks) if (!b.temp && b.zone) (cells.get(b.room) ?? cells.set(b.room, []).get(b.room)).push(b);
   for (const [id, bs] of cells) {
     const Z = bs[0].zone;
-    out.push({ kind: 'room', id, color: bs[0].roomColor, empty: bs.every(b => b.empty), open: true, x: Z.x, y: Z.y, w: Z.w, h: Z.h, gates: [] });
+    out.push({ kind: 'room', id, color: bs[0].roomColor, empty: bs.every(b => b.empty), open: true, side: Z.side, x: Z.x, y: Z.y, w: Z.w, h: Z.h, gates: [] });
   }
   return out;
 }
@@ -598,7 +604,7 @@ export function roomOf(p, H = hallOf(0)) {
 // A block is solid row by row: the 8 px gap under each of its slot rows holds a lane and is open. A `solid` one (a
 // zone, to anyone outside it) is solid all through.
 const crosses = (x, y0, y1, blocks) => blocks.some(b => x > b.x && x < b.x + b.w && (b.solid ? y0 < b.y + b.h && y1 > b.y :
-  Array.from({ length: (b.h + 8) / (b.rowH ?? SLOT_H) }, (_, k) => b.y + k * (b.rowH ?? SLOT_H)).some(ry => y0 < ry + (b.rowH ?? SLOT_H) - 8 && y1 > ry)));
+  Array.from({ length: Math.ceil((b.h + 8) / (b.rowH ?? SLOT_H)) }, (_, k) => b.y + k * (b.rowH ?? SLOT_H)).some(ry => y0 < ry + (b.rowH ?? SLOT_H) - 8 && y1 > ry)));
 // Lanes a hall point can step onto straight up or down without walking through a department block.
 // Going down, the stretch to the first lane below is always clear (it's the point's own slot gap).
 // Zs (zonesOf): a point inside a zone takes only its own lane in there (it leaves along it, through that lane's gate);

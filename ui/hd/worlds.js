@@ -50,7 +50,7 @@ const disc = obj({ dir: tup(3, num(-1, 1)), size: num(0.01, 1), hex, low: hex, b
 const hour = obj({ top: hex, low: hex, fog: hex, sun: tup(3, num(0, 2)), power: num(0, 6), dir: tup(3, num(-1, 1)), sky: hex, ground: hex, amb: num(0, 4), env: num(0, 3), expo: num(0.3, 2.5), cloud: num(0, 2), stars: num(0, 6), disc });
 export const LOOK_KEYS = {
   format: v => (v === 1 ? '' : 'must be 1'), like: v => (FIVE.includes(v) || SHIPPED.includes(v) ? '' : 'must be a world the app ships in HD'), notes: v => (typeof v === 'string' || (Array.isArray(v) && v.every(x => typeof x === 'string')) ? '' : 'must be a text or a list of texts'),
-  repaint: bool, stone: hex, plate: num(0, 1), rust: num(0, 1), glass: tup(3, num(0, 3)), flame: hex, wash: rgba, mark: rgba, room: rgba, carpet: tup(2, hex), beam: tup(3, num(0, 3)), night: hour, day: hour,
+  repaint: bool, stone: hex, plate: num(0, 1), rust: num(0, 1), glass: tup(3, num(0, 3)), flame: hex, brazier: hex, wash: rgba, mark: rgba, room: rgba, carpet: tup(2, hex), beam: tup(3, num(0, 3)), night: hour, day: hour,
   light: obj({ fire: hex, ember: hex, green: hex, flow: hex }),
   lights: v => (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length > 60 ? 'must be an object' : Object.entries(v).map(([k, l]) => { const e = list(8, lamp)(l); return e && `${k.slice(0, 40)}: ${e}`; }).find(Boolean) ?? ''),
   shoulder: obj(Object.fromEntries(PEOPLE.map(p => [p, num(8, 60)]))),

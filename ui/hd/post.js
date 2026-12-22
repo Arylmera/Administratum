@@ -1,6 +1,7 @@
 // The HD view's last passes: a glow round what is bright (a pyramid of half-size copies), then the film curve, the
 // corners' shade and the screen's colour space. Low quality: the curve only.
 import * as THREE from './three.js';
+import { ANIME, SMOOTH } from './anime.js';
 
 const VS = 'varying vec2 q; void main() { q = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
 const DOWN = `uniform sampler2D t; uniform vec2 px; uniform float cut; varying vec2 q;
@@ -18,23 +19,30 @@ void main() { vec3 c = texture2D(t, q).rgb + texture2D(b, q).rgb * glow; vec2 v 
 export function makePost(renderer) {
   const mat = (f, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: f, uniforms: Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])), depthTest: false, depthWrite: false });
   const down = mat(DOWN, { t: null, px: new THREE.Vector2(), cut: 0 }), up = mat(UP, { t: null, px: new THREE.Vector2(), k: 1 }), last = mat(LAST, { t: null, b: null, expo: 1, glow: 0, day: 0 });
+  const drawn = mat(ANIME, { tC: null, tB: null, tN: null, tA: null, px: new THREE.Vector2(), expo: 1, glow: 0, day: 0, T: 0 }), smooth = mat(SMOOTH, { tC: null, px: new THREE.Vector2() }); // the 3D Anime view
   up.transparent = true; up.blending = THREE.CustomBlending; up.blendSrc = up.blendDst = THREE.OneFactor;
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), last), scene = new THREE.Scene(), cam = new THREE.Camera(); quad.frustumCulled = false; scene.add(quad);
   const O = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
-  let main = null, samples = -1; const mips = Array.from({ length: 5 }, () => new THREE.WebGLRenderTarget(4, 4, O));
+  let main = null, samples = -1, sheet = null; const mips = Array.from({ length: 5 }, () => new THREE.WebGLRenderTarget(4, 4, O));
   const pass = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(scene, cam); };
   return {
-    target(W, H, ms) {
-      if (samples !== ms) { main?.dispose(); main = new THREE.WebGLRenderTarget(W, H, { ...O, depthBuffer: true, samples: ms }); samples = ms; }
+    // anime: two more pictures at once (anime.js OUT)
+    target(W, H, ms, anime) {
+      const count = anime ? 3 : 1; if (samples !== ms || main.textures.length !== count) { main?.dispose(); main = new THREE.WebGLRenderTarget(W, H, { ...O, depthBuffer: true, samples: ms, count }); samples = ms; if (anime) main.textures[2].type = THREE.UnsignedByteType; else { sheet?.dispose(); sheet = null; } }
       main.setSize(W, H); // nothing when it already has that size
       if (mips[0].width !== W >> 1 || mips[0].height !== H >> 1) mips.forEach((r, i) => r.setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1))));
       return main;
     },
-    finish({ glow, expo, day }) {
+    finish({ glow, expo, day, anime, t }) {
       renderer.autoClear = false;
       if (glow) {
         mips.forEach((r, i) => { const s = i ? mips[i - 1] : main; down.uniforms.t.value = s.texture; down.uniforms.px.value.set(1 / s.width, 1 / s.height); down.uniforms.cut.value = i ? 0 : 1; pass(down, r); });
         for (let i = mips.length - 1; i > 0; i--) { up.uniforms.t.value = mips[i].texture; up.uniforms.px.value.set(1 / mips[i].width, 1 / mips[i].height); pass(up, mips[i - 1]); }
+      }
+      if (anime) {
+        const u = drawn.uniforms, [c, n, a] = main.textures; sheet ??= new THREE.WebGLRenderTarget(4, 4, { ...O, type: THREE.UnsignedByteType }); sheet.setSize(main.width, main.height); u.px.value.set(1 / main.width, 1 / main.height);
+        for (const [k, value] of Object.entries({ tC: c, tB: mips[0].texture, tN: n, tA: a, expo, glow, day, T: t })) u[k].value = value;
+        pass(drawn, sheet); smooth.uniforms.tC.value = sheet.texture; smooth.uniforms.px.value.copy(u.px.value); pass(smooth, null); return;
       }
       Object.assign(last.uniforms.t, { value: main.texture }); last.uniforms.b.value = mips[0].texture; last.uniforms.glow.value = glow; last.uniforms.expo.value = expo; last.uniforms.day.value = day; pass(last, null);
     },

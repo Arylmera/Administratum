@@ -1,6 +1,6 @@
 # A world in the HD view
 
-The HD view (View > 3D HD) draws the same hall as the 3D view, in fine models. This is the recipe for giving one more
+The HD view (View > 3D HD) draws the same hall as the 3D view, in fine models. The 3D Anime view draws these same models with an ink line and flat colours (`ui/hd/anime.js`): a world needs nothing more for it. This is the recipe for giving one more
 world its HD art, whether the app ships the world or a [theme pack](theme-packs.md) brings it. You need Blender 5.2 or
 later and a clone of this repository; the models are Python scripts, nothing is modelled by hand.
 
@@ -36,9 +36,11 @@ Five models: `scribe` (a session, standing), `scribe_sit` (the same one seated),
 
 `ext(part=(head, left arm, right arm, hem))` says what moves, 0 to 1 each, also as a function of the corners (`add(..., part=fn)`): the head turns
 and nods, the arms lift from the shoulder, the hem swings with the step. Legs in trousers use the hem: 0 at the hip, 1 at the foot; each side goes its
-own way. The arms turn at the shared heights (`SHOULDER` in `ui/hd/figures.js`): `scribe` 31, `scribe_sit` 28.5, `adept` 21.4, `watch` 31.8, `MAGOS` 33;
+own way. On the left arm the last number is how much a writing hand carries it (sleeve and hand up to .9), 1 the pen itself: the app moves it along
+its line and shows the pen only while the session works (`figures.py` `scribe_sit`). The arms turn at the shared heights (`SHOULDER` in `ui/hd/figures.js`): `scribe` 31, `scribe_sit` 28.5, `adept` 21.4, `watch` 31.8, `MAGOS` 33;
 say yours in `hd.json` `shoulder` when they differ. Figures stand at u 0, v 0, feet on z 0, facing south (+v). Heights: scribe about 42, adept 28 to 30,
-watch 44 to 50. `scribe_sit` has its seat at z 11 to 12, its hands forward at z 21 to 23 on the desk. `MAGOS` sits inside its box. The left hand of `watch` holds a light.
+watch 44 to 50. `scribe_sit` has its seat at z 11 to 12, its hands forward at z 21 to 23 on the desk. `MAGOS` sits inside its box, his origin on the middle of the
+throne's seat (`THRONE` u 20, v 10): his head over u 0, his back to the cushion. The left hand of `watch` holds a light.
 A glow of exactly `STORM` (.7) on a face or a visor shows a storm in the model's colour: good for a visor, not needed. Only the people may use .65 to .75.
 
 ## The pieces
@@ -82,7 +84,7 @@ Names after it build only these pieces (quick, to try); end with a whole build.
   and a `disc` in the sky: a sun, a moon, a planet, with `bands` a sunset's. What you leave out is the first world's (`SKY` in `ui/hd/look.js`).
 - `hall`: the walls (`stone`, `pale`, `dark`, `iron`, `brass`, `wall`, `trim`, `seams` (one, or a list of up to four), `dado`, `pipes`, `tube`, `pilasters`), the floor (`floor`, `pattern`, `channel`), the windows (`window`: `stained`, `plain` or `sky`, `arch`, `rect` or `round`), the
   master's carpet (`motif`, `ring`, `fringe`), the lettering (`font`), the rails (`rail`), and what is outside (`city`, `mass`, `ground`: a plain to the horizon, with a grid of light).
-- `light`: the colours of what the pieces throw (`fire`, `ember`, `green`: the screens, `flow`: the channels). `lights`: where, piece by piece.
+- `light`: the colours of what the pieces throw (`fire`, `ember`, `green`: the screens, `flow`: the channels). `lights`: where, piece by piece. `brazier`: the colour of the gate's fires, when they do not burn as the model does.
 - `carpet`, `wash`, `mark`, `room`: the floor's paint. `plate`, `rust`: walls and floor of metal plates. `glass`: the stained glass' tint.
 
 ## Looking at it
