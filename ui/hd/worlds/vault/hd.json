@@ -10,7 +10,7 @@
     "dado": { "h": 26, "hex": "#4c5560", "layer": "metal", "tile": 40, "cap": "#e0b038" },
     "tube": { "hex": "#e8b62c", "glow": 0.08, "r": 2.6 }, "pipes": true, "pilasters": true,
     "pattern": { "kind": "tiles", "size": 32, "hex": "#4a5058", "wide": 0.7, "alpha": 0.45 },
-    "channel": ["#6a7078", "#3a3e44", "#5a4010"], "plate": "#2a2e32", "fringe": false, "ring": "cog", "motif": "none", "font": "mono", "rail": "panel",
+    "channel": ["#6a7078", "#3a3e44", "#5a4010"], "plate": "#2a2e32", "fringe": false, "ring": "cog", "motif": "grid", "font": "mono", "rail": "panel",
     "city": "towers", "mass": true, "ground": { "hex": "#2e261c", "y": -300 },
     "window": { "kind": "sky", "shape": "rect", "w": 24, "y0": 20, "y1": 84, "low": "#b8935a", "top": "#4c4030", "light": 0.7 }
   },
