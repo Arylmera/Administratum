@@ -37,7 +37,7 @@ if __name__ == '__main__':
         fn, tris, box = MODELS[n]
         try:
             model(n, fn, tris[:1] if n in FAR else tris, box, ao=60 if n.startswith('TOWER') else 9, figure=fn.__module__ == 'figures')
-            if n in FAR: model(n, FAR[n], tris[1:], box); far = OUT.pop(); OUT[-1][2].extend(far[2])  # its far shape drawn by hand, not thinned
+            if n in FAR: model(n, FAR[n], tris[1:], box, whole=True); far = OUT.pop(); OUT[-1][2].extend(far[2])  # its far shape drawn by hand, not thinned
         except AssertionError as e: bad.append(e); print('AssertionError', e, flush=True)
     if bad: sys.stdout.flush(); os._exit(1)  # nothing written: a piece out of its box would stand in its neighbour
     write(a[0], keep=True)

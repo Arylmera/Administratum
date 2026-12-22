@@ -41,6 +41,9 @@ vec3 recolour(vec3 c, float lay, float glow) {
   if (glow > .01 || lay == 7.) return c.g > c.r * 1.3 && c.g > c.b ? uPhos * m : c;
   if (lay == 0. || lay > 7.5) c *= uStone;
   if (lay == 2.) return mix(c, uBrass * m * 1.7, smoothstep(.5, .7, (c.r - c.b) / m));
+#ifndef FIG
+  if (lay == 3.) c = mix(c, uBrass * m * 1.4, smoothstep(.7, .85, (c.r - c.b) / m) * (1. - smoothstep(.6, .72, (c.r - c.g) / m))); // a hanging's gold trim
+#endif
   return mix(c, uRed * m * 3.8, smoothstep(.74, .9, (c.r - max(c.g, c.b)) / m));
 }
 `;
