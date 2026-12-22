@@ -35,10 +35,10 @@ export const LOOKS = {
 
   // Ordo Hereticus
   contrast: {
-    plate: 0, stone: '#a8a6aa', glass: [1.2, 0.9, 0.6], wash: 'rgba(20,4,2,.5)', mark: 'rgba(224,176,64,.4)',
-    models: [],
-    night: {},
-    day: {},
+    plate: 0, stone: '#e4ebff', glass: [1.2, 0.9, 0.6], wash: 'rgba(20,4,2,.5)', mark: 'rgba(224,176,64,.4)',
+    models: ['COGITATOR', 'roomcog', 'RECAFF', 'TOWER_0', 'TOWER_1', 'TOWER_2'], // tools/hd_art/contrast.py
+    night: { top: '#0a090e', low: '#362628', fog: '#221e22', sun: [0.72, 0.82, 1], power: 2.0, sky: '#8c94b0', ground: '#46424a', amb: 1.55, env: 0.8, expo: 1.3 },
+    day: { top: '#48444e', low: '#877872', fog: '#6e6464', sun: [1, 0.97, 0.93], power: 3.4, sky: '#dce0ec', ground: '#8a8482', amb: 1.6, env: 1.0, expo: 0.86 },
   },
 };
 // The fields: plate 1: walls and floor of metal plates (rust: 0 clean .. 1), 0: of stone; stone: their tint; glass: the windows'
