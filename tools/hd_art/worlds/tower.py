@@ -31,15 +31,9 @@ def rune(u, v, z, s, col=TEAL, e=.5):  # an arcane sigil in a cell s wide, 1.5 s
     y = z+.75*s; w = s*.17
     def dot(x, z_, r=.17):
         with ext(e=e): prism('smooth', [(u+x*s, z_+r*s), (u+(x+r)*s, z_), (u+x*s, z_-r*s), (u+(x-r)*s, z_)], v, v+.35, 0, col, 0)
-    def shape(*P):
-        for (x0, z0), (x1, z1) in zip(P, P[1:]+P[:1]): stroke(u+x0*s, y+z0*s, u+x1*s, y+z1*s, v, w, col, e)
-    k = Rn.randrange(4)
-    if k == 0: shape((0, .7), (.48, 0), (0, -.7), (-.48, 0)); dot(0, y)
-    elif k == 1: shape((0, .65), (.5, -.2), (-.5, -.2)); dot(0, y-.58*s, .2); dot(0, y+.08*s, .12)
-    elif k == 2:
-        for x, h in ((0, .5), (-.38, -.45), (.38, -.45)): dot(x, y+h*s, .25)
-        stroke(u-.5*s, y, u+.5*s, y, v, w, col, e)
-    else: shape((-.4, .4), (.4, .4), (-.4, -.4), (.4, -.4)); dot(0, y+.72*s); dot(0, y-.72*s)
+    k = Rn.randrange(4)  # solid lozenges only: strokes and outlines thin into letters at a distance
+    for x, h, r in (((0, 0, .48),), ((0, .4, .3), (0, -.3, .4)), ((0, .45, .27), (-.3, -.3, .27), (.3, -.3, .27)),
+                    ((0, .55, .22), (-.33, 0, .22), (.33, 0, .22), (0, -.55, .22)))[k]: dot(x, y+h*s, r)
 def crystal(u, v, z, h, r, col=TEAL, e=.45, lean=0, turn=0):
     with at(tr(u, v, z), rot('y', lean), rot('z', turn)):
         with ext(e=e): lathe('smooth', [(r*.55, 0), (r, h*.22), (r*.92, h*.66), (.05, h)], 6, col=col, jit=.04)
@@ -153,9 +147,9 @@ def roomcog():  # a department's: a cabinet and its speaking mirror, 32 x 10 x 2
         for z in (5.4, 10.6): cyl('metal', (u+3, 8.6, z), .7, .6, 10, .15, GOLD, 'v'); rune(u+1.3, 8.45, z-.7, .8, TEAL)
     P = [(x+16, z) for x, z in [(-6, 3), (-6, 13)] + [(-6*math.cos(math.pi*i/10), 13+6*math.sin(math.pi*i/10)) for i in range(1, 10)] + [(6, 13), (6, 3)]]
     I = [(16+(x-16)*.8, 11+(z-11)*.82) for x, z in P]
-    prism('smooth', P, 7.8, 8.3, 0, TEALD); ring('metal', P, I, 8.2, 9.6, GOLD)
-    with ext(e=.3): quad('screen', [(11.4, 8.45, 5), (20.6, 8.45, 5), (20.6, 8.45, 16), (11.4, 8.45, 16)], col=TEAL)
-    knob(16, 8.5, 18.7, 1.4)  # on the arch's crown
+    prism('smooth', P, 8.6, 9.15, 0, TEALD); ring('metal', P, I, 9.05, 9.9, GOLD)
+    with ext(e=.3): quad('screen', [(11.4, 9.3, 5), (20.6, 9.3, 5), (20.6, 9.3, 16), (11.4, 9.3, 16)], col=TEAL)
+    knob(16, 9.4, 18.7, 1.4)  # on the arch's crown
     for u in (3.4, 28.6): lathe('metal', [(1.8, 0), (1.9, .5), (1, 1.2)], 10, (u, 4.6, 16.4), GOLD); crystal(u, 4.6, 17.4, 6, 1.2)
 
 # ---- storage
@@ -668,6 +662,8 @@ def cogitator_far():
         def head(r, z0): return [(cu-r, z0)] + [(cu-r*math.cos(math.pi*i/6), zs+r*math.sin(math.pi*i/6)) for i in range(7)] + [(cu+r, z0)]
         prism('metal', head(r, z0), 8, 10.6, 0, GOLD)
         with ext(e=.22): prism('smooth', head(r-2.6, z0+2.6), 10.6, 11.2, 0, TEALD, 0)
+        h = r-3.2
+        with ext(e=.22): quad('screen', [(cu-h, 11.35, z0+3.2), (cu+h, 11.35, z0+3.2), (cu+h, 11.35, zs), (cu-h, 11.35, zs)], col=TEAL)
         box('wood', cu-r-1, cu+r+1, 8, 14.4, z0-2, z0+.2, OAK, 0)
     with ext(e=.55):
         O = [(82+6.6*math.cos(a), 70+6.6*math.sin(a)) for a in np.linspace(1.2, 5.1, 7)]; I = [(83.6+5*math.cos(a), 70.4+5*math.sin(a)) for a in np.linspace(1.6, 4.7, 7)]
@@ -684,4 +680,17 @@ def cogitator_far():
     gem('metal', 82, 6.4, 88, 9.6, GOLD, 8)
     with ext(e=.55): gem('smooth', 82, 7, 88, 4, TEAL)
 
-FAR = {'SHELF_ARCHIVE': archive_far, 'desk': desk_far, 'lectern': lambda: desk_far(True), 'COGITATOR': cogitator_far, 'SHELF': shelf_far, 'SHELF_B': lambda: shelf_far(True)}
+def throne_far():  # unbevelled and whole: decimation tears the carving, the arms and the finials
+    c = 20
+    box('wood', 3, 37, 1, 23.4, 0, 2.4, OAKD, 0)
+    for u in (7, 33):
+        for v in (5, 19.6): box('wood', u-1.7, u+1.7, v-1.7, v+1.7, 2.4, 9, OAK, 0)
+    box('wood', 5, 35, 3, 21.6, 9, 11.2, OAK, 0); box('cloth', 8, 32, 5.4, 21.4, 11, 13, '#5a3aa0', 0)
+    def crest(w, top): return [(c-w/2, 9), (c-w/2, top-6), (c-w/4, top-3), (c, top), (c+w/4, top-3), (c+w/2, top-6), (c+w/2, 9)]
+    prism('wood', crest(25, 38), 2, 4.6, 0, OAK); prism('leather', crest(17, 33.6), 4.4, 5.4, 0, '#3e2448')
+    gem('metal', c, 5.2, 25.6, 4.6, GOLD)
+    for u in (6, 34):
+        box('wood', u-1.7, u+1.7, 2, 5.4, 9, 33.4, OAKD, 0); crystal(u, 3.7, 33, 6.6, 1.7, VIO)
+        box('wood', u-1.6, u+1.6, 4, 21.6, 17, 19.4, OAK, 0); box('wood', u-1.3, u+1.3, 17.6, 20.4, 11, 17, OAKL, 0)
+
+FAR = {'THRONE': throne_far, 'SHELF_ARCHIVE': archive_far, 'desk': desk_far, 'lectern': lambda: desk_far(True), 'COGITATOR': cogitator_far, 'SHELF': shelf_far, 'SHELF_B': lambda: shelf_far(True)}
