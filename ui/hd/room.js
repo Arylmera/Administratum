@@ -144,7 +144,7 @@ export function paintFloor(room, view, stands, lords, ink) { // ink: look.js pai
   for (const b of blocks) {
     if (b.empty || b.cell) continue;
     const top = b.zone ? 11 : b.room && hall.wx ? 8 : 0, x = 2 * b.x + 2, y = fy(b.y + top) + 2, w = 2 * b.w - 4, h = 2 * (b.h - top) - 4; if (w < 20 || h < 20) continue;
-    g.fillStyle = 'rgba(24,16,14,.72)'; g.fillRect(x, y, w, h); g.fillStyle = hexA(b.color, 0.26); g.fillRect(x, y, w, h);
+    g.fillStyle = ink.room; g.fillRect(x, y, w, h); g.fillStyle = hexA(b.color, 0.26); g.fillRect(x, y, w, h);
     frame(x + 3, y + 3, w - 6, h - 6, hexA(b.color, 0.85), 1.8); frame(x + 7, y + 7, w - 14, h - 14, hexA(b.color, 0.4), 0.8);
     g.strokeStyle = 'rgba(190,170,130,.55)'; g.lineWidth = 0.7; g.beginPath(); for (let u = x + 1; u < x + w; u += 2.4) { g.moveTo(u, y); g.lineTo(u, y - 2.6); g.moveTo(u, y + h); g.lineTo(u, y + h + 2.6); } g.stroke(); // its fringe
   }
