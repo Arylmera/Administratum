@@ -33,6 +33,7 @@ import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncTags, syncH
 import { rooms } from './rooms.js';
 import { makeHall3D } from './hall3d.js';
 import { hasHD, loadHD, makeSwitch } from './hd/view.js';
+import { makeMeter } from './fpsmeter.js';
 import { initStripWin, switchStrip, stripHit, setThrough, growStrip, toggleStrip, showMenu, applyColumn, colScale, colHeight } from './stripwin.js';
 
 // The saved theme first: everything below draws in its colours and words (Settings changes it, adm.theme).
@@ -274,6 +275,13 @@ onTheme(() => margins());
 // rate (settings, 6-30 fps): only the slow ambient loops (flicker, cogitator, Zs) run then. Every animation is
 // time-based (steps capped at 0.25 s, above a 6 fps frame), so only smoothness changes.
 const FPS = 30;
+// The frame counter in the hall's corner (settings, off at first; never over the strip)
+const fpsEl = document.getElementById('fps'), meter = makeMeter();
+function count(now, idle) {
+  if (fpsEl.hidden === perf.showFps) { fpsEl.hidden = !perf.showFps; fpsEl.textContent = ''; meter.reset(); }
+  if (!perf.showFps) return;
+  const s = meter.tick(now, idle); if (s) fpsEl.textContent = s;
+}
 function busy(now) {
   if (drag?.on || pan.to || Math.abs(pan.vx) + Math.abs(pan.vy) > 0.02 || lag.x || lag.y || gliding(now) || sceneBusy()) return true;
   for (const a of cast.actors.values()) {
@@ -316,12 +324,13 @@ const draw = guarded(now => {
   margins(); // with the pan: the world moves every display frame (viewport.js setPan), the scene below at its own rate
   // 3D, the camera moving (hall3d.js moving): every display frame, a turn at 12 or 30 fps judders
   // HD: at most the rate chosen for it, the camera moving too
-  const fps = three() && hdOn() ? (hd.view.moving() || busy(now) ? perf.hdFps : perf.idleFps) : busy(now) ? FPS : perf.idleFps, step = three() && !hdOn() && hall3d.moving() ? 0 : 1 / fps;
+  const active = busy(now) || (three() && hdOn() && hd.view.moving()), fps = !active ? perf.idleFps : three() && hdOn() ? perf.hdFps : FPS, step = three() && !hdOn() && hall3d.moving() ? 0 : 1 / fps;
   // Keep the remainder (a 60 Hz pair of 16.6 ms vsyncs counts as one 1/30 step, not three), backlog capped at a step.
   if (acc < step - 0.004) return;
   acc = Math.min(acc - step, step);
   const dt = Math.min(0.25, (now - drawn) / 1000);
   drawn = now;
+  count(now, step && !active); // step 0: the 3D camera turning, every display frame
   cast.update(dt);
   const k = AMOUNT[settings.liveliness];
   stepMood(mood, dt, moodOf(roster), k); // both views: the 3D one's air moves with the same pace (hall3d.js live)
