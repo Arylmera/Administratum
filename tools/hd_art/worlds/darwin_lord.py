@@ -8,7 +8,6 @@ def lord_desk():  # 88 x 26 x 22, top 17.5: two pedestals, green baize; drawers 
     T = 17.5
     box('wood', 0, 88, .4, 25.6, T-1.8, T, WAL, .5); box('wood', 1.2, 86.8, 1.6, 24.4, T-3, T-1.8, WALD, .3)
     box('leather', 5, 83, 4, 22, T-.05, T+.2, GREEN, 0)  # the baize
-    ring('metal', [(4.3, 0), (4.3, 1), (83.7, 1), (83.7, 0), (4.3, 0)], [(4.8, .4), (4.8, .6), (83.2, .6), (83.2, .4), (4.8, .4)], 3.4, 3.9) if False else None
     for v in (3.7, 22.3): box('metal', 4.6, 83.4, v-.2, v+.2, T, T+.3, BRASS, 0)
     for u in (4.8, 83.2): box('metal', u-.2, u+.2, 3.9, 22.1, T, T+.3, BRASS, 0)
     for a, b in ((2.4, 27), (61, 85.6)):
@@ -75,7 +74,6 @@ def throne():  # the armchair: oxblood buttoned leather, rolled arms and wings, 
         for k in range(12): ball('metal', u+2.7*math.cos(k*math.pi/6), 23.8, 18.4+2.7*math.sin(k*math.pi/6), .36, BRASS, 5, 3)
         ball('metal', u, 24, 18.4, .6, BRASSH, 8, 4)
     for k in range(17): ball('metal', 5+k*1.875, 22.5, 6.8, .4, BRASS, 5, 3)
-    tube('wood', [(c+13.4*math.cos(a), 4.6, 36.2+3.4*math.sin(a)) for a in np.linspace(math.pi, 0, 9)], .7, 6, WALD, n=2) if False else None
 
 def cog_mech():  # the tree of life in brass behind him, 36 x 3 x 36
     c = 20
@@ -103,6 +101,9 @@ def table():  # the refectory's oak table, laid for tea, 92 x 22 x 21
     tube('smooth', [(22.4, 11, T+1.6), (24.4, 11, T+3), (25.4, 11, T+4.4)], .55, 5, '#2a3e6a', n=3); hoop('smooth', 17, 11, T+2.4, 1.3, .35, '#2a3e6a', 10, 4)
     for u, v in ((30, 15), (38, 7), (58, 15.6), (66, 7)):
         cyl('smooth', (u, v, T+.2), 2.2, .3, 10, .08, IVORY); lathe('smooth', [(.8, 0), (1.25, 1.2), (1.4, 2)], 8, (u, v, T+.4), IVORY)
+    # the oil lamp
+    lathe('metal', [(2.4, 0), (2.6, .4), (.9, .9), (1.8, 1.5), (1.3, 2)], 10, (10, 11, T), BRASS)
+    with ext(e=.55): lathe('smooth', [(.8, 0), (1.5, .9), (1.2, 1.8), (.5, 2.7)], 8, (10, 11, T+2), '#f8d8a0', jit=0)
     cyl('wood', (49, 11, T+.4), 4.6, .8, 14, .2, OAKL)
     for k in range(3): ball('smooth', 47+k*2.3, 11+(k-1)*.8, T+2, 1.5, ('#b07a3a', '#c08a44', '#a86e30')[k], 8, 6)
     for k, c in enumerate((RED, GREEN)): tome(78, 11, T+k*1.8, 9-k, 6.4-k, 1.8, .2-k*.4, c)

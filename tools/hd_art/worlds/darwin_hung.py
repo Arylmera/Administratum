@@ -15,25 +15,26 @@ def chart(col, trim):  # 26 x 100: a linen chart between two turned rollers, hun
 
 def skeleton():
     chart('#37507e', '#d8ccaa'); B = '#e8e0c8'; v = 2.3
-    ball('parch', 13, v, 81, 4.2, B, 12, 9); box('parch', 11, 15, 1.7, 4, 74.4, 78.4, B, 1)
+    with at(tr(13, 3.5, 81), sc(1, .7, 1)): ball('smooth', 0, 0, 0, 4.2, B, 12, 9)  # flattened, clear of the wall
+    box('smooth', 11, 15, 1.7, 4, 74.4, 78.4, B, 1)
     for s in (-1, 1): disc('smooth', 13+s*1.7, 5.6, 80.6, 1.15, .9, INK, 8, .1)
     prism('smooth', [(12.4, 77.8), (13.6, 77.8), (13, 79.2)], 5.6, 6.4, 0, INK)
     for k in range(8): box('smooth', 11.2+k*.48, 11.5+k*.48, 3.9, 4.3, 75.6, 77.2, INK, 0)
-    for k in range(14): box('parch', 12, 14, 1.5, 3, 72.6-k*2.05, 74.2-k*2.05, B, .35)
+    for k in range(14): box('smooth', 12, 14, 1.5, 3, 72.6-k*2.05, 74.2-k*2.05, B, .35)
     for s in (-1, 1):
         for k in range(6):
             z = 70-k*3; w = (6, 7, 7.4, 7.2, 6.4, 5)[k]
-            tube('parch', [(13, v, z), (13+s*w*.7, v+.4, z+.5), (13+s*w, v+.2, z-1.8), (13+s*w*.55, v+.2, z-3.8)], .42, 4, B, n=3)
-        tube('parch', [(13, v, 72.6), (13+s*7.6, v+.3, 72)], .55, 5, B, smooth=False)
+            tube('smooth', [(13, v, z), (13+s*w*.7, v+.4, z+.5), (13+s*w, v+.2, z-1.8), (13+s*w*.55, v+.2, z-3.8)], .42, 4, B, n=3)
+        tube('smooth', [(13, v, 72.6), (13+s*7.6, v+.3, 72)], .55, 5, B, smooth=False)
         P = [(13+s*8.4, 70), (13+s*9.6, 57), (13+s*9.2, 44.6)]
         for (a, b), (c, d) in zip(P, P[1:]):
-            tube('parch', [(a, v, b), (c, v, d)], .6, 5, B, smooth=False); ball('parch', a, v, b, 1, B, 7, 5)
-        ball('parch', P[-1][0], v, P[-1][1], .85, B, 7, 5)
-        for k in range(4): tube('parch', [(13+s*9.2, v, 44.4), (13+s*(8+k*.8), v, 39.6-(k in (1, 2)))], .24, 3, B, smooth=False)
-        prism('parch', [(13+s*.4, 44), (13+s*5.6, 47.4), (13+s*5, 41.6), (13+s*1.6, 38.6)][::s], 1.5, 3, .4, B)
-        tube('parch', [(13+s*3.6, v, 41), (13+s*4, v, 26)], .75, 6, B, smooth=False); ball('parch', 13+s*4, v, 25.6, 1.15, B, 8, 5)
-        tube('parch', [(13+s*4, v, 25), (13+s*4.2, v, 12.6)], .55, 5, B, smooth=False)
-        prism('parch', [(13+s*3.6, 12.8), (13+s*4.8, 12.8), (13+s*6.8, 10), (13+s*3.4, 10.4)][::s], 1.5, 3, .3, B)
+            tube('smooth', [(a, v, b), (c, v, d)], .6, 5, B, smooth=False); ball('smooth', a, v, b, 1, B, 7, 5)
+        ball('smooth', P[-1][0], v, P[-1][1], .85, B, 7, 5)
+        for k in range(4): tube('smooth', [(13+s*9.2, v, 44.4), (13+s*(8+k*.8), v, 39.6-(k in (1, 2)))], .24, 3, B, smooth=False)
+        prism('smooth', [(13+s*.4, 44), (13+s*5.6, 47.4), (13+s*5, 41.6), (13+s*1.6, 38.6)][::s], 1.5, 3, .4, B)
+        tube('smooth', [(13+s*3.6, v, 41), (13+s*4, v, 26)], .75, 6, B, smooth=False); ball('smooth', 13+s*4, v, 25.6, 1.15, B, 8, 5)
+        tube('smooth', [(13+s*4, v, 25), (13+s*4.2, v, 12.6)], .55, 5, B, smooth=False)
+        prism('smooth', [(13+s*3.6, 12.8), (13+s*4.8, 12.8), (13+s*6.8, 10), (13+s*3.4, 10.4)][::s], 1.5, 3, .3, B)
 
 def beaks():
     chart('#d8ccaa', REDD)

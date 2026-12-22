@@ -24,7 +24,7 @@ def typewriter(c, v, z, s=1., lite=False):  # centred at u c, its front (keys) t
             tube('metal', [(-6.2, -3.6, 5.4), (-8, -3, 6), (-8.6, -1.6, 6.4)], .24, 5, IRONL); ball('smooth', -8.6, -1.6, 6.4, .55, IVORY, 8, 5)  # the return lever
             # the sheet: up behind the platen and curling back at its head
             path = [(-2.2, 4.4), (-3.2, 5.9), (-4.6, 5.6), (-4.9, 7.6), (-4.8, 10.4), (-5.2, 12.4), (-6, 13.2)]
-            sweep('parch', [(0, v_, z_) for v_, z_ in path], [(-.09, -4.6), (.09, -4.6), (.09, 4.6), (-.09, 4.6)], (1, 0, 0), IVORY)
+            sweep('smooth', [(0, v_, z_) for v_, z_ in path], [(-.09, -4.6), (.09, -4.6), (.09, 4.6), (-.09, 4.6)], (1, 0, 0), IVORY)
             for k in range(4): box('smooth', -3.6, 3.6-Rn.random()*2.4, -4.82, -4.7, 7+k*1.05, 7.3+k*1.05, '#4a3c2c', 0)
             box('metal', -6, 6, -2.15, -1.95, 5.5, 5.75, BRASS, 0)  # the paper bail
             box('metal', -3, 3, 1.6, 1.75, .9, 1.9, BRASS, 0)  # its maker's plate, unmarked

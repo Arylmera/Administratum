@@ -63,20 +63,24 @@ def left_bay():
     for u, h, r, c in ((11, 8.6, 2.5, '#8aa070'), (17.4, 6.4, 2.2, '#b08a5a'), (24, 9.4, 2.8, '#9a9a60'), (33, 5.6, 2.6, '#7a9a90')): jar(u, 7.4, 48, h, r, c, int(u) % 2)
     for k in range(4):  # little specimen drawers with their labels
         for r in range(2):
-            a = 7.4+k*7.5; drawer(a, a+7, 31+r*7, 37.4+r*7, 9, OAK, 0) if False else None
+            a = 7.4+k*7.5
             box('wood', a, a+7, 3, 9, 31+r*7, 37.6+r*7, OAKD, .3); box('wood', a+.7, a+6.3, 8.8, 9.6, 31.7+r*7, 36.9+r*7, OAK, .35)
             box('parch', a+1.8, a+5.2, 9.5, 9.75, 34.6+r*7, 36+r*7, IVORY, 0); box('metal', a+2.8, a+4.2, 9.5, 10.3, 32.6+r*7, 33.4+r*7, BRASS, .15)
 
 def right_bay():
     box('wood', 126, 158, 3, 11.4, 46.4, 48, OAK, .3); box('wood', 126, 158, 3, 4, 29, 46.4, WALD, 0)
-    # the still: a retort on its burner, the copper coil, the receiver
-    lathe('metal', [(3.4, 0), (3.6, .8), (1.2, 1.6), (1, 5), (1.8, 5.6)], 10, (133, 12, 29), BRASS)
-    with ext(e=1): lathe('smooth', [(.3, 0), (1.1, 1.2), (.7, 2.6), (.08, 4)], 7, (133, 12, 34.7), '#78b0ff', jit=0)
-    lathe('smooth', [(2.2, 0), (4.6, 1.8), (5, 3.8), (4.2, 6), (1.8, 7.6), (1.2, 10)], 12, (133, 12, 38.6), GLASS)
-    tube('smooth', [(133, 12, 48), (136, 11, 52), (141, 10, 51), (145, 10, 49)], .8, 6, GLASS, n=3)
-    P = [(149+4*math.cos(a), 10+3.4*math.sin(a), 49-a*.52) for a in np.linspace(math.pi, math.pi*11, 76)]
-    tube('metal', P, .7, 5, COPPER, smooth=False)
-    jar(155, 12, 29, 8.4, 2.8, '#c8a050', 1); jar(128, 7, 48, 9.4, 2.6, '#9a6a8a'); jar(136, 7, 48, 6.6, 2.4, '#7a9a60', 1)
+    # the still, out in front of the shelf: a burner, the flask on its brass tripod, the copper coil, the receiver
+    lathe('metal', [(3.4, 0), (3.6, .8), (1.2, 1.6), (1, 5), (1.8, 5.6)], 10, (133, 15, 29), BRASS)
+    with ext(e=1): lathe('smooth', [(.3, 0), (1.1, 1.2), (.7, 2.6), (.08, 4)], 7, (133, 15, 34.7), '#78b0ff', jit=0)
+    flat('metal', 133, 15, 39.2, 3.5, .35, BRASS, 16, 4)
+    for k in range(3):
+        a = math.radians(90+k*120)
+        tube('metal', [(133+3.5*math.cos(a), 15+3.5*math.sin(a), 39.2), (133+5*math.cos(a), 15+5*math.sin(a), 29)], .4, 5, BRASS, smooth=False)
+    lathe('smooth', [(2.2, 0), (4.6, 1.8), (5, 3.8), (4.2, 6), (1.8, 7.6), (1.2, 10)], 12, (133, 15, 38.6), GLASS)
+    tube('smooth', [(133, 15, 48), (136, 15, 52), (141, 15, 50.5), (145, 15, 47.4)], .8, 6, GLASS, n=3)
+    P = [(149+4*math.cos(a), 15+3.2*math.sin(a), 47.4-(a-math.pi)*.5) for a in np.linspace(math.pi, math.pi*6, 44)]
+    tube('metal', P+[(154.6, 15, 37.4), (155, 15, 34.6)], .7, 5, COPPER, smooth=False)
+    jar(155, 15, 29, 8.4, 2.8, '#c8a050', 1); jar(128, 7, 48, 9.4, 2.6, '#9a6a8a'); jar(136, 7, 48, 6.6, 2.4, '#7a9a60', 1)
     for k, c in enumerate((RED, GREEN, BLUE, OAKD, REDD)): upright(142+k*2.9, 7.6, 48, 2.5, 6, 9+(k*5) % 4, c, .16 if k == 4 else 0)
     dial(150, 5, 69, 5, 1.1)
 
@@ -93,7 +97,7 @@ def top():
     lathe('metal', [(3.6, 0), (3.8, .7), (1, 1.4), (.6, 9.6), (1.1, 10.2), (.2, 12)], 9, (30, 8, 84), BRASS)
     tube('metal', [(19, 8, 93), (30, 8, 94.6), (41, 8, 93)], .4, 5, BRASS, n=4)
     for x in (19, 41):
-        for dx in (-3, 3): tube('metal', [(x, 8, 93), (x+dx, 8, 87.4)], .14, 3, BRASSD, smooth=False)
+        for dx in (-3, 3): tube('metal', [(x, 8, 93), (x+dx, 8, 87.4)], .26, 4, BRASSH, smooth=False)
         lathe('metal', [(.4, 0), (3.6, .9), (3.8, 1.4), (3.3, 1.1)], 10, (x, 8, 86.2), BRASS)
     jar(131, 8, 84, 12, 3.4, '#8aa070'); jar(141, 8.6, 84, 8, 2.6, '#b08a5a', 1)
     for k, col in enumerate((BLUE, RED, GREEN)): tome(153, 7.6, 84+k*2.4, 13-k*1.6, 8-k*.7, 2.4, .1-k*.13, col)
@@ -109,9 +113,10 @@ def cog_far():
     box('wood', 45, 119, 3, 7.4, 33, 76, WALL, 0); box('smooth', 48, 116, 7, 8, 36, 73, CHALKG, 0)
     for u, z in ((66, 52), (83, 49), (103, 55)): box('smooth', u-6, u+6, 8, 8.3, z-5, z+5, '#6a8a74', 0)
     for u, z, r in ((16, 66, 6), (31.6, 69, 3.4), (31.6, 58.6, 3.4), (150, 69, 5)): prism('smooth', [(u+r*math.cos(k*math.pi/4), z+r*math.sin(k*math.pi/4)) for k in range(8)], 3.4, 6, 0, IVORY)
-    for u, z, c in ((11, 48, '#8aa070'), (24, 48, '#9a9a60'), (33, 48, '#7a9a90'), (128, 48, '#9a6a8a'), (133, 34, GLASS), (149, 33, COPPER), (131, 84, '#8aa070'), (153, 84, RED)):
+    for u, z, c in ((11, 48, '#8aa070'), (24, 48, '#9a9a60'), (33, 48, '#7a9a90'), (128, 48, '#9a6a8a'), (131, 84, '#8aa070'), (153, 84, RED)):
         box('smooth', u-3, u+3, 5, 11, z, z+9, c, 0)
     for u in (7.4, 14.9, 22.4, 29.9): box('wood', u, u+7, 3, 9.6, 31, 45, OAK, 0)
+    for u, z, c in ((133, 34, GLASS), (133, 40, GLASS), (149, 37, COPPER), (155, 29, '#c8a050')): box('smooth', u-3, u+3, 12, 18, z, z+8, c, 0)
     box('metal', 66, 98, 7, 9, 90.6, 92, BRASS, 0); box('metal', 80, 84, 6, 10, 84, 96, BRASS, 0); box('metal', 19, 41, 7.6, 8.4, 92.6, 94, BRASS, 0); box('metal', 29, 31, 7, 9, 84, 93, BRASS, 0)
     for u in (41, 123):
         with ext(e=.55): box('smooth', u-1.8, u+1.8, 13, 16, 65, 69, '#f8d8a0', 0)

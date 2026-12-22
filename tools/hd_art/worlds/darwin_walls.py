@@ -64,7 +64,7 @@ def gate():  # 64 x 20 x 60: a walnut doorcase; its opening 32 wide (u 16..48), 
         # a gas bracket on each jamb
         disc('metal', x, 7.4, 33.6, 1.7, .6, BRASS, 8, .1); tube('metal', [(x, 8, 33.6), (x, 11.4, 33.4), (x, 11.8, 35.4)], .4, 5, BRASS, n=3)
         with ext(e=.55): lathe('smooth', [(.8, 0), (1.7, 1.2), (1.5, 2.4), (.5, 3.2)], 8, (x, 11.8, 35.8), '#f8d8a0', jit=0)
-    box('wood', 14.4, 49.6, 0, 6.6, 45.8, 47.8, WALL, .5)  # the transom
+    box('wood', 14.4, 49.6, 0, 6.6, 46.9, 48.6, WALL, .5)  # the transom
     # the fanlight: its glass, the white spokes, the arched head
     prism('smooth', arc(c, 47.6, 14.4, 8.4), 1, 2.4, 0, '#5a7a82')
     for k in range(1, 6):
