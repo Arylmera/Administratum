@@ -1,7 +1,7 @@
 // The sky of the 3D Anime view: each world paints its own, in vista/<id>.js (sky: GLSL that defines `vec3 skyAt(vec3 n)`, n
 // the way looked). A style without one takes its base's; a world with none at all, the shared sea of clouds.
 import { SKY_AT } from './material.js';
-import { chainOf } from './worlds.js';
+import { chainOf, lookIn } from './worlds.js';
 import { sky as contrast } from './vista/contrast.js';
 import { sky as corpo } from './vista/corpo.js';
 import { sky as cyber } from './vista/cyber.js';
@@ -30,8 +30,8 @@ const CLOUDS = `vec3 skyAt(vec3 n) {
 const PUFF = `float puff(vec2 p) { float a = 0., w = .5; for (int i = 0; i < 5; i++) { a += w * (1. - abs(2. * ns(p) - 1.)); p = p * 2.03 + 17.; w *= .5; } return a; }
 `;
 const vistaOf = id => (Object.hasOwn(VISTAS, id) ? id : chainOf(id).find(w => Object.hasOwn(VISTAS, w)) ?? '');
-// -> { id, glsl: SKY_AT with this world's sky in it, paints(what) }. A world like another (a pack's) keeps the towers it asks for.
+// -> { id, glsl: SKY_AT with this world's sky in it, paints(what) }. A style (a pack's) keeps the towers or the plain its own hd.json asks for.
 export function vistaFor(id) {
   const v = vistaOf(id);
-  return { id: `vista ${v}`, glsl: SKY_AT.replace('vec3 skyAt(vec3 n)', () => `${PUFF}${VISTAS[v] ?? CLOUDS}\nvec3 skyWas(vec3 n)`), paints: what => !!PAINTED[id]?.includes(what) };
+  return { id: `vista ${v}`, glsl: SKY_AT.replace('vec3 skyAt(vec3 n)', () => `${PUFF}${VISTAS[v] ?? CLOUDS}\nvec3 skyWas(vec3 n)`), paints: what => !!PAINTED[v]?.includes(what) && (id === v || lookIn(id)?.hall?.[what] === undefined) };
 }

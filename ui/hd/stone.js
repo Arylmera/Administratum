@@ -1,4 +1,4 @@
-// TRIAL: how a drawn hall paints its stone (GLSL, spliced in material.js where diffuseColor is set, floor and walls)
+// How the hall of the 3D Anime view paints its stone (GLSL, spliced in material.js where diffuseColor is set, floor and walls)
 export const STONE = `      #ifdef FLOOR
       bool flat_ = vLay > 5.5 && vLay < 6.5; // a smooth floor: washed and bordered, its own tiles painted over
       #else

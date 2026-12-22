@@ -43,7 +43,7 @@ export function unpack(head, bin, paint, but = {}) {
 
 export async function loadArt(aniso, models = 'models', anime = false) { // models: another build of them (tools/hd_models.html ?art=); anime: the drawn ones laid over them
   const names = Object.keys(LAYER), pics = names.flatMap(n => (n === 'screen' ? [] : [`${n}_c.jpg`, `${n}_n.jpg`]));
-  const pack = n => Promise.all([get(`${n}.json`, 'json'), get(`${n}.bin`, 'arrayBuffer').then(b => gunzip(b))]), drawn = anime ? pack('../anime/models') : null; drawn?.catch(() => {}); // awaited below
+  const pack = n => Promise.all([get(`${n}.json`, 'json'), get(`${n}.bin`, 'arrayBuffer').then(b => gunzip(b))]), drawn = anime ? pack('../anime/models').catch(e => { console.warn('the 3D Anime models', e); return null; }) : null; // without them: the HD ones, in the anime pen
   const [head, bin, glass, ...imgs] = await Promise.all([get(`${models}.json`, 'json'), get(`${models}.bin`, 'arrayBuffer').then(b => gunzip(b)), image('glass.jpg'), ...pics.map(image)]);
   const c = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }), g = c.getContext('2d', { willReadFrequently: true });
   g.setTransform(1, 0, 0, -1, 0, SIZE); // the first row of a texture is its foot

@@ -83,6 +83,7 @@ export function checkModels(head, bin, known) {
   const isInt = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi, n = bin.byteLength;
   if (!head || head.stride !== STRIDE || !head.models || typeof head.models !== 'object' || Array.isArray(head.models)) return ['hd-models.json: not a models file of this version'];
   const bad = []; let tris = 0;
+  if (head.shoulder !== undefined) { const e = obj(Object.fromEntries(PEOPLE.map(p => [p, num(8, 60)])))(head.shoulder); if (e) bad.push(`shoulder: ${e}`); }
   for (const [name, m] of Object.entries(head.models)) {
     const no = why => bad.push(`${name.slice(0, 40)}: ${why}`);
     if (known && !known.has(name)) { no('not a piece of the hall'); continue; }
@@ -119,9 +120,11 @@ export async function readSet(id, known, anime = false) {
   if (!looks.get(id).like && !THEMES[id]?.artOf) for (const p of PEOPLE) if (!head?.models?.[p]) bad.push(`${p}: a world of its own brings its people`);
   if (bad.length) throw new Error(`${id}: ${bad.slice(0, 6).join('; ')}`);
   if (!h || !anime || !DRAWN.includes(id)) return h ? { head, bin } : null;
-  const drawn = { head: text(await read('hd-anime.json')), bin: await gunzip(await read('hd-anime.bin'), RAW_MAX) }, wrong = checkModels(drawn.head, drawn.bin, known);
-  if (wrong.length) throw new Error(`${id}, 3D Anime: ${wrong.slice(0, 6).join('; ')}`);
-  return { head, bin, drawn };
+  try { // its drawn models cannot be used: its HD ones, in the anime pen; the world is not lost for that
+    const drawn = { head: text(await read('hd-anime.json')), bin: await gunzip(await read('hd-anime.bin'), RAW_MAX) }, wrong = checkModels(drawn.head, drawn.bin, known);
+    if (wrong.length) throw new Error(wrong.slice(0, 6).join('; '));
+    return { head, bin, drawn };
+  } catch (e) { console.warn(`${id}: its 3D Anime models`, e); return { head, bin }; }
 }
 // A style's colours over its base's models: the same hue ranges its palette moved by (theme.json bands). Colours are stored as
 // the square roots of their linear parts.

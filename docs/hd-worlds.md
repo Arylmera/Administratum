@@ -1,6 +1,6 @@
 # A world in the HD view
 
-The HD view (View > 3D HD) draws the same hall as the 3D view, in fine models. The 3D Anime view has drawn models, a drawn hall and a painted sky of its own; a world without them (every theme pack) is drawn with its HD models in the anime pen, under the sky of the world it is a style of, or a sea of clouds: it needs nothing more ([below](#the-3d-anime-view)). This is the recipe for giving one more
+The HD view (View > 3D HD) draws the same hall as the 3D view, in fine models. The 3D Anime view has drawn models, a drawn hall and a painted sky of its own; a world without them (a theme pack brings none) is drawn with its own HD models in the anime pen, the drawn ones of the world it is a style of for the rest, under the sky of the world it is a style of, or a sea of clouds: it needs nothing more ([below](#the-3d-anime-view)). This is the recipe for giving one more
 world its HD art, whether the app ships the world or a [theme pack](theme-packs.md) brings it. You need Blender 5.2 or
 later and a clone of this repository; the models are Python scripts, nothing is modelled by hand.
 

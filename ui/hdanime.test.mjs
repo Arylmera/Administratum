@@ -46,11 +46,23 @@ assert.equal((await readSet('cyber', known)).drawn, undefined); assert.ok((await
   assert.deepEqual([...new Set([...Object.keys(under), ...Object.keys(over)])].sort(), Object.keys({ ...head.models, ...drawn.head.models }).sort(), 'no piece lost');
 }
 
+// a drawn set that cannot be read or used costs the drawing, not the world; a height out of range is refused, a pack's too
+{
+  const warn = console.warn; let said = 0; console.warn = () => { said++; };
+  for (const bad of [async () => { throw new Error('gone'); }, async n => (n.endsWith('.json') ? new TextEncoder().encode('{"stride":28,"models":{"nothing":{}}}') : new Uint8Array(read('./hd/worlds/cyber/hd-anime.bin')))]) {
+    addHD('cyber', async n => (n.startsWith('hd-anime') ? bad(n) : new Uint8Array(read(`./hd/worlds/cyber/${n}`))), json('./hd/worlds/cyber/hd.json'));
+    const s = await readSet('cyber', known, true); assert.ok(s.head.models.scribe && !s.drawn && hasHD('cyber'));
+  }
+  console.warn = warn; assert.equal(said, 2, 'and it is said'); addHD('cyber', async n => new Uint8Array(read(`./hd/worlds/cyber/${n}`)), json('./hd/worlds/cyber/hd.json'));
+  const s = await readSet('cyber', known); for (const shoulder of [{ scribe: 1e30 }, { scribe: 'x' }, { other: 20 }, []]) assert.ok(checkModels({ ...s.head, shoulder }, s.bin, known).length, JSON.stringify(shoulder));
+}
+
 // the skies: each shipped world paints its own; a style of one without takes its base's; a world like nothing, the clouds
 const { VISTAS, vistaFor } = await import('./hd/vista.js'), { SKY_AT, hdMaterial } = await import('./hd/material.js');
 assert.deepEqual(readdirSync(at('./hd/vista/')).map(f => f.slice(0, -3)).sort(), Object.keys(VISTAS).sort(), 'every painted sky is in the list');
 for (const id of [...FIVE, ...SHIPPED]) { const v = vistaFor(id); assert.equal(v.id, `vista ${id}`); assert.ok(v.glsl.includes(VISTAS[id]), id); assert.equal(v.glsl.match(/vec3 skyAt\(vec3 n\)/g).length, 1, `${id}: one sky`); }
-THEMES.styled = { id: 'styled', artOf: 'cyber', bands: [] }; addHD('styled', () => {}, { format: 1 }); assert.equal(vistaFor('styled').id, 'vista cyber'); assert.ok(!vistaFor('styled').paints('city'));
+THEMES.styled = { id: 'styled', artOf: 'cyber', bands: [] }; addHD('styled', () => {}, { format: 1 }); assert.equal(vistaFor('styled').id, 'vista cyber');
+for (const [id, hall, plain] of [['bunker', undefined, true], ['field', { ground: { hex: '#101010' } }, false]]) { THEMES[id] = { id, artOf: 'vault', bands: [] }; addHD(id, () => {}, { format: 1, ...(hall && { hall }) }); assert.equal(vistaFor(id).paints('ground'), plain, `${id}: the plain its base's sky replaces, unless it asks for one`); }
 THEMES.alone = { id: 'alone' }; addHD('alone', () => {}, { format: 1 }); const lone = vistaFor('alone'); assert.equal(lone.id, 'vista '); assert.equal(lone.glsl.match(/vec3 skyAt\(vec3 n\)/g).length, 1); assert.ok(lone.glsl.includes('puff('));
 assert.ok(vistaFor('vault').paints('ground') && vistaFor('tower').paints('city') && !vistaFor('tier2').paints('city'));
 
@@ -69,7 +81,7 @@ assert.ok(vistaFor('vault').paints('ground') && vistaFor('tower').paints('city')
   const { loadAllArt } = await import('./sprites.js'); await loadAllArt();
   const { setHallPlan } = await import('./hallplan.js'), { hallOf } = await import('./layout.js'), { buildRoom } = await import('./hd/room.js'), { lookOf } = await import('./hd/look.js');
   for (const world of WORLDS.filter(id => THEMES[id].px || THEMES[id].ink || id === 'tier2')) for (const plan of ['tier2', 'vault'].includes(world) ? ['open', 'rooms'] : ['open']) { // one gothic, one panelled: both plans
-    if (world === 'styled' || world === 'alone') continue; setTheme(world); setHallPlan(plan); const hall = hallOf(2), S = lookOf(T, true).hall, a = buildRoom(hall, S), b = buildRoom(hall, S, true), set = r => r.put.filter(p => p.name !== 'PILASTER').map(p => [p.name, p.u, p.v, p.y]);
+    setTheme(world); setHallPlan(plan); const hall = hallOf(2), S = lookOf(T, true).hall, a = buildRoom(hall, S), b = buildRoom(hall, S, true), set = r => r.put.filter(p => p.name !== 'PILASTER').map(p => [p.name, p.u, p.v, p.y]);
     assert.deepEqual([a.U, a.V, set(a)], [b.U, b.V, set(b)], `${world} ${plan}: the same hall`); assert.ok(!a.drawn && !a.always.grade && b.drawn, `${world}: which of the two`);
     const off = (w, u, v) => ({ north: v, west: u, south: b.V - v, east: b.U - u })[w]; // how far in from its own side
     for (const w of ['north', 'west', 'south', 'east']) { assert.ok(b.wall[w].v.length > a.wall[w].v.length, `${world} ${plan}: its ${w} wall is drawn`); assert.ok(b.wall[w].v.every(([p, n]) => Number.isFinite(p[1] + n[0] + n[1] + n[2]) && off(w, p[0], p[2]) > -12 && off(w, p[0], p[2]) < 14), `${world} ${plan}: its ${w} wall stands where it should`); }
