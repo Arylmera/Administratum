@@ -78,7 +78,7 @@ def right_bay():
         tube('metal', [(133+3.5*math.cos(a), 15+3.5*math.sin(a), 39.2), (133+5*math.cos(a), 15+5*math.sin(a), 29)], .4, 5, BRASS, smooth=False)
     lathe('smooth', [(2.2, 0), (4.6, 1.8), (5, 3.8), (4.2, 6), (1.8, 7.6), (1.2, 10)], 12, (133, 15, 38.6), GLASS)
     tube('smooth', [(133, 15, 48), (136, 15, 52), (141, 15, 50.5), (145, 15, 47.4)], .8, 6, GLASS, n=3)
-    P = [(149+4*math.cos(a), 15+3.2*math.sin(a), 47.4-(a-math.pi)*.5) for a in np.linspace(math.pi, math.pi*6, 44)]
+    P = [(149+4*math.cos(a), 15+2.8*math.sin(a), 47.4-(a-math.pi)*.5) for a in np.linspace(math.pi, math.pi*6, 44)]
     tube('metal', P+[(154.6, 15, 37.4), (155, 15, 34.6)], .7, 5, COPPER, smooth=False)
     jar(155, 15, 29, 8.4, 2.8, '#c8a050', 1); jar(128, 7, 48, 9.4, 2.6, '#9a6a8a'); jar(136, 7, 48, 6.6, 2.4, '#7a9a60', 1)
     for k, c in enumerate((RED, GREEN, BLUE, OAKD, REDD)): upright(142+k*2.9, 7.6, 48, 2.5, 6, 9+(k*5) % 4, c, .16 if k == 4 else 0)

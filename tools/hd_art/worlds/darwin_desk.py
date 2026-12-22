@@ -89,7 +89,7 @@ def desk_far(lectern=False):
     for u in (3, W-3):
         for v in (3, 20.4): box('wood', u-1.4, u+1.4, v-1.4, v+1.4, 0, T-6.4, WAL, 0)
     box('smooth', c-8, c+8, 8, 18, T, T+2.8, BLACK, 0); box('smooth', c-7, c+7, 8, 10.4, T+2.8, T+5.6, BLACK, 0)
-    box('parch', c-4.6, c+4.6, 7.2, 7.6, T+5, T+13, IVORY, 0)
+    box('smooth', c-4.6, c+4.6, 7.2, 7.6, T+5, T+13, IVORY, 0)
     gx = 35 if lectern else 52; box('metal', gx-.7, gx+.7, 8.3, 9.7, T, T+9, BRASS, 0)
     with ext(e=.5): box('smooth', gx-1.8, gx+1.8, 7.4, 10.6, T+9, T+11.6, '#f4d8a0', 0)
     if not lectern:
