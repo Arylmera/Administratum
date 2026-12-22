@@ -21,6 +21,6 @@ def body(h, w=7, z0=0, rank=True):
     return f
 
 PEOPLE = {
-    'scribe': (scribe, (10500, 1100)), 'scribe_sit': (scribe_sit, (10000, 1000)), 'adept': (body(28, 5), (900, 250)),
+    'scribe': (scribe, (10500, 1200)), 'scribe_sit': (scribe_sit, (10000, 1200)), 'adept': (body(28, 5), (900, 250)),
     'watch': (body(46, rank=False), (900, 250)), 'MAGOS': (body(56, 10, rank=False), (900, 250)),
 }

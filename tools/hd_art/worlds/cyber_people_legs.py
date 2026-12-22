@@ -50,7 +50,7 @@ def scribe_sit():
     P = [((s*2.6, .2, 15.4), (s*3.7, -8.4, 15.0), (s*3.8, -8.9, 3.3)) for s in (-1, 1)]
     legs(P, 0, None)
     for s in (-1, 1):
-        with at(tr(s*5.5, 3.6, 15.2), rot('x', math.pi/2)): box('cloth', -.55, .55, -1.7, 1.7, -2.0, 1.4, '#66687e', .35)
+        box('cloth', s*5.45-.28, s*5.45+.28, 2.6, 6.2, 13.7, 16.0, '#5a5c70', .22); box('cloth', s*5.55-.3, s*5.55+.3, 2.5, 6.3, 15.4, 16.3, '#474859', .18)  # its cargo pockets, along the thighs
         shoe(s*3.8, -8.9, still)
     with at(tr(0, 0, dz)):
         upper(dz); ranks(False)

@@ -77,7 +77,7 @@ def ranks(tails=True):
         with ext(tint=1/4): sdf('cloth', col_, (-8, -2, 29), (8, 8, 36), .26, colf=white, ratio=.14)
         with ext(tint=3/4, e=.2): sweep('smooth', [(r*1.15*math.sin(a), -(.7+r*math.cos(a)), 31.6+1.5*float(ramp(.7+r*math.cos(a), -1, 4))) for r in (4.1,) for a in np.linspace(-1.9, 1.9, 21)], circ(.24, 5), None, '#ffffff')
         for s in (-1, 1): cable([(s*2.2, y-1.4, 22.4), (s*3.6, -6.4, 26), (s*2.4, -6.0, 29.4), (s*1.6, -4.6, 31.5)], BLK, .5, 6, 5)
-        tube('metal', [(3.0, y-1.6, 22), (5.6, -5.6, 29), (6.6, -5.0, 39)], .28, 6, LITE, 4)
+        tube('metal', [(3.0, y-1.6, 22), (5.6, -5.6, 29), (6.6, -5.0, 39)], .42, 6, LITE, 4)
         with ext(e=STORM): lathe('smooth', [(.05, 0), (.85, .3), (1.15, 1.15), (.85, 2.0), (.05, 2.3)], 10, (6.6, -5.0, 38.6), '#ffffff', jit=0)  # the model's storm at its tip
     if tails:
         for s in (-1, 1):
