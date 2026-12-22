@@ -215,8 +215,8 @@ def confessor():  # a room's confession-recorder, 32 x 10 x 24: its pane, its gr
         for z in (9.3, 18.7): lathe('metal', [(.42, 0), (.25, .35)], 5, (u, 9, z), GOLD, 'v')
     box('smooth', 4.6, 21.4, 7, 7.55, 2.6, 8.2, INK, 0)
     ring('metal', [(3.6, 2), (22.4, 2), (22.4, 8.6), (3.6, 8.6), (3.6, 2)], [(4.9, 3), (21.1, 3), (21.1, 7.6), (4.9, 7.6), (4.9, 3)], 7.2, 9, BLACK)
-    for j in range(8): tube('metal', [(5.9+j*2.02, 8.5, 2.8), (5.9+j*2.02, 8.5, 7.8)], .3, 5, BRASS, smooth=False)
-    for z in (4.5, 6.2): tube('metal', [(4.7, 8, z), (21.3, 8, z)], .24, 6, BRASS, smooth=False)
+    for j in range(8): tube('metal', [(5.9+j*2.02, 8.7, 2.8), (5.9+j*2.02, 8.7, 7.8)], .42, 5, BRASS, smooth=False)
+    for z in (4.5, 6.2): tube('metal', [(4.7, 8.2, z), (21.3, 8.2, z)], .34, 6, BRASS, smooth=False)
     lathe('metal', [(.9, 0), (1.6, 2.2), (2.7, 3.3), (4.1, 3.85), (4.45, 4.2), (4.15, 4.4), (3.4, 4.05), (1.6, 2.4), (.5, 1.2)], 17, (26.8, 6, 13.8), GOLD, 'v', jit=0)  # the horn: a flared lip, a hollow throat
     disc(26.8, 7.45, 13.8, 1.05, .5, INK, 8); disc(26.8, 7, 13.8, 1.7, 1.2, BRASS, 10, 'metal')
     tube('leather', [(26.8, 7.3, 13), (27, 8.4, 9), (24.6, 8.2, 4.4), (23, 7.2, 3.8)], .5, 5, DARK, n=2)
