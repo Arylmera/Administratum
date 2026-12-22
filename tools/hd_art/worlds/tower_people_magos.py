@@ -10,7 +10,7 @@ def beard(z, see):  # z: the chin. Locks from the cheeks down the breast, lying 
     def mass(X):
         x, y, h = X[0], -X[1], X[2]-z; t = np.clip(-h/13, 0, 1); w = 3.3*(1-t**2)+.4; yc = 2.3+3.6*np.sqrt(t)
         q = (np.sqrt((x/w)**2+((y-yc)/(1.5*(1-.5*t)))**2)-1)*1.1-.16*np.sin(5.5*x+1.3*np.sin(h))*np.clip(-h, 0, 1); return smax(smax(q, h-1.6+1.5*np.exp(-(x/1.3)**2), .5), -13-h, .5)
-    sdf('cloth', mass, (-4.2, -9, z-14), (4.2, 0, z+3), .25, '#d4d2ca', ratio=.14)
+    sdf('cloth', mass, (-4.2, -9, z-14), (4.2, 0, z+3), .27, '#d4d2ca', ratio=.1)
     for i, u in enumerate(np.linspace(-2.7, 2.7, 11)):
         k = 1-(u/3.4)**2; L = 6+9*k+1.2*math.sin(i*2.6); w = .45*math.sin(i*1.9)
         P = [(u, 2.4+.4*k, z+1.3-1.2*k)]
@@ -26,7 +26,7 @@ def locks_behind(z):  # long white hair over the collar
         x, y, h = X[0], X[1], X[2]-z; a = np.arctan2(x, -y)
         q = ell(X, (0, .9, z+3.9), (3.5, 3.3, 4.3))-.16*np.sin(13*a+h*.8)*ramp(y, -1, 1)
         q = smin(q, ell(X, (0, 2.6, z), (3.6, 1.8, 4)), 1.2); return smax(q, -ell(X, (0, -2.6, z+2.6), (3.4, 3.2, 4.2)), .35)
-    sdf('cloth', f, (-5, -3.6, z-5), (5, 5.4, z+9), .28, '#d4d2ca', ratio=.12)
+    sdf('cloth', f, (-5, -3.6, z-5), (5, 5.4, z+9), .3, '#d4d2ca', ratio=.07)
     for i, a in enumerate(np.linspace(1.6, 2*math.pi-1.6, 9)):
         s, c = math.sin(a), math.cos(a); w = .4*math.sin(i*1.7)
         lock([(3.1*s, 3.1*c-.8, z+4), (3.7*s+w, 3.9*c-1.0, z+1), (3.6*s-w, 4.5*c-1.0, z-2.5), (3.9*s+w, 4.7*c-1.0, z-5)], .6, WHITE)
@@ -37,20 +37,20 @@ MLAP = ((0, 18.2, 9.3, 7.6), (-1.0, 17.0, 9.6, 6.6), (-3.8, 15.8, 9.7, 3.5), (-7
 def magos():
     sh, bz = 33., 18.
     with at(tr(0, -.5, 0)):
-        o = tailor(((-10.6, -10.6, 21.4), (13.2, -7.4, 27)), sh, 1.3, True, bz, 1.2, cape=10, gap=26); lap(o, MLAP); p, V = o['skirt'], o['skirtV']; hem = o['hem']; trunk = o['trunk']
+        o = tailor(((-10.6, -10.6, 21.4), (13.2, -7.4, 27)), sh, 1.3, True, bz, 1.2, cape=10, gap=26); lap(o, MLAP, ((7.2, 15.0), (4.4, 12.4))); p, V = o['skirt'], o['skirtV']; hem = o['hem']; trunk = o['trunk']
         sk, U = p, V; n = sk.n-1
-        C.sew(sk, U, col=ROBE, part=hem, shade=shaded(.35), inside=4, thick=.4)
+        C.sew(sk, U, col=ROBE, part=hem, shade=shaded(.35), inside=2, thick=.4)
         C.sew(sk, U, col=GOLD_, part=hem, rows=(n-2, n), proud=.14, thick=.4, inside=False); C.sew(sk, U, col=GOLD_, part=hem, rows=(n-4, n-3), proud=.16, thick=.25, inside=False)
-        for i, c, r in ((3, 2, .9), (3, -3, .8), (6, 7, 1.0), (6, -7, 1.1), (7, 0, .7), (3, 10, .8), (3, -11, .9), (8, 5, 1.0), (8, -6, .9)):
+        for i, c, r in ((3, 2, .9), (3, -2, .8), (6, 6, 1.0), (6, -6, 1.1), (7, 0, .7), (3, 8, .8), (3, -9, .9), (8, 4, 1.0), (8, -5, .9)):
             M.append(M[-1] @ onto(U, sk, i, c % sk.m, .2)); star(r, .3); M.pop()
-        sdf('cloth', lambda X: smax(trunk(X)-.14*np.sin(9*np.arctan2(X[0], -X[1]))*np.exp(-((X[2]-bz-2)/2)**2), np.maximum(bz-1-X[2], X[2]-sh-1.6), .3), (-13, -9, bz-1.2), (13, 9, sh+2.2), .45, ROBE, ratio=.13)
+        sdf('cloth', lambda X: smax(trunk(X)-.14*np.sin(9*np.arctan2(X[0], -X[1]))*np.exp(-((X[2]-bz-2)/2)**2), np.maximum(bz-1-X[2], X[2]-sh-1.6), .3), (-13, -9, bz-1.2), (13, 9, sh+2.2), .45, ROBE, ratio=.07)
         for s, q, W_, S, E, Wr, d in o['arms']:
             a, A = thin(q, W_, [0, 2, 5, 9, 13, 16, 19, 22, 25, 27, 29], list(range(0, q.m, 2)))
             C.sew(a, A, col=ROBE, part=o['sleeve'](s, S), shade=shaded(.2), thick=.35, rows=(0, a.n-2), inside=2); C.sew(a, A, col=GOLD_, part=o['sleeve'](s, S), shade=shaded(.4), thick=.4, proud=.14, rows=(a.n-2, a.n-1))
-        cp, CV = thin(o['cape'], o['capeV'], [0, 3, 7, 11, 16, 21, 26, 29, 31], every(o['cape'].m, 3)); n, m = cp.n-1, cp.m-1; lift = o['lift']
+        cp, CV = thin(o['cape'], o['capeV'], [0, 3, 7, 11, 16, 21, 26, 29, 31], every(o['cape'].m, 4)); n, m = cp.n-1, cp.m-1; lift = o['lift']
         C.sew(cp, CV, col=MANTLE, part=lift, shade=shaded(.45), thick=.4, inside=3); C.sew(cp, CV, col=GOLD_, part=lift, rows=(n-1, n), proud=.2, thick=.4, inside=False)
         for c in ((0, 1), (m-1, m)): C.sew(cp, CV, col=GOLD_, part=lift, cols=c, proud=.18, thick=.4, inside=False)
-        for i, c in ((5, 7), (5, m-7), (6, 14), (6, m-14), (4, m//2), (6, m//2-7), (6, m//2+7)):
+        for i, c in ((5, 5), (5, m-5), (6, 11), (6, m-11), (4, m//2), (6, m//2-5), (6, m//2+5)):
             M.append(M[-1] @ onto(CV, cp, i, c, .25)); star(1.0, .3); M.pop()
         see = Seen(*o['on'], C.solid(trunk, (-13, -9, bz-1), (13, 9, sh+3), .5))
         th = np.linspace(0, 2*math.pi, 33)[:-1]; sweep('leather', [(1.05*9.1*math.sin(a), .93*9.1*math.cos(a)-.1, bz-.1) for a in th], [(-.3, -1.1), (.3, -1.1), (.5, 0), (.3, 1.1), (-.3, 1.1)], (0, 0, 1), '#8a6418', closed=True)
@@ -74,4 +74,4 @@ def magos():
             with ext(e=.45): lathe('smooth', [(.02, -3.2), (1.75, -.6), (1.45, 1.6), (.02, 4.2)], 6, (X, Y, 53.2), '#35d8c4', jit=0)
     for s in (-1, 1):  # slippers, their points curled
         x = s*4.0; a = (x, -12.6, 1.5); b = (x+s*.6, -17.4, 1.4); e = (x+s*.9, -18.6, 3.0)
-        sdf('leather', lambda X: smax(smin(cap(X, a, b, 1.9, 1.3), cap(X, b, e, 1.1, .25), .5), .05-X[2], .15), (x-3, -20, -.1), (x+3.5, -10, 5), .35, '#8a6418', ratio=.16)
+        sdf('leather', lambda X: smax(smin(cap(X, a, b, 1.9, 1.3), cap(X, b, e, 1.1, .25), .5), .05-X[2], .15), (x-3, -20, -.1), (x+3.5, -10, 5), .35, '#8a6418', ratio=.1)

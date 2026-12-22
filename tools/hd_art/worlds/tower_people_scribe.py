@@ -50,7 +50,7 @@ def hair(z):  # brown locks under the brim: a mass behind, strands to the nape, 
         x, y, h = X[0], X[1], X[2]-z; a = np.arctan2(x, -y)
         q = ell(X, (0, .75, z+4.7), (3.35, 3.4, 3.35))-.14*np.sin(11*a+h*.9)*ramp(y, -1, 1)-.1*np.sin(23*a-h)
         q = smax(q, -ell(X, (0, -2.6, z+2.9), (3.3, 3.2, 3.9)), .35); return smax(q, z+1.9+1.2*np.exp(-((y-.5)/1.5)**2)*ramp(np.abs(x), 1.5, 3)-X[2], .25)
-    sdf('cloth', f, (-4, -3.6, z), (4, 4.6, z+8.6), .24, HAIR, ratio=.11)
+    sdf('cloth', f, (-4, -3.6, z), (4, 4.6, z+8.6), .26, HAIR, ratio=.07)
     for i, a in enumerate(np.linspace(1.75, 2*math.pi-1.75, 15)):
         s, c = math.sin(a), math.cos(a); k = 1+.09*math.sin(i*2.3); w = .35*math.sin(i*1.7)
         lock([(3.0*s, 3.1*c-.7, z+4.6), (3.45*s+w*.3, 3.55*c-.75, z+2.6), (3.2*s+w, 3.3*c-.9, z+1.1*k), (3.55*s+w*.6, 3.7*c-1.0, z+.2*k)], .55, HAIR if i % 3 else '#6e462a')
@@ -63,11 +63,12 @@ def hair(z):  # brown locks under the brim: a mass behind, strands to the nape, 
 LAP = ((0, 18.2, 6.5, 5.6), (-.8, 16.8, 7.0, 5.2), (-3.0, 14.7, 7.3, 3.3), (-6.0, 14.4, 7.3, 3.1), (-9.2, 14.2, 7.3, 3.2), (-11.2, 13.2, 7.3, 3.2),
        (-11.9, 11.2, 7.2, 2.9), (-11.9, 8.4, 7.4, 2.7), (-12.0, 6.0, 7.8, 2.9), (-12.2, 4.8, 8.1, 3.1), (-12.3, 4.0, 8.35, 3.25), (-12.4, 3.3, 8.6, 3.4), (-12.5, 2.6, 8.9, 3.6))
 
-def lap(o, rows=LAP, m=44):  # the seated skirt in place of the fallen one, for what is laid on it after too
+def lap(o, rows=LAP, rear=((5.6, 14.0), (3.4, 10.6)), m=36):  # rear: where the seat's back comes down, rows 1 and 2  # the seated skirt in place of the fallen one, for what is laid on it after too
     def at_(r, c):
         i = int(round(r*(len(rows)-1))); y, z, rx, ry = rows[i]; t = np.subtract(rows[min(i+1, len(rows)-1)][:2], rows[max(i-1, 0)][:2]); t = t/np.linalg.norm(t)
         a = 2*math.pi*(1-c); s, f = math.sin(a), math.cos(a); x = math.copysign(abs(s)**.7, s)*rx; d = math.copysign(abs(f)**.7, f)*ry
         k = 1+.07*math.sin(11*a)*min(1, i/5); d -= .7*math.exp(-(x/1.7)**2)*max(0, f)*(2 <= i <= 5)  # the folds; the dip between the knees
+        if f < 0 and i in (1, 2): g = abs(f)**.7; return (x*k, y+(rear[i-1][0]-y)*g, z+(rear[i-1][1]-z)*g)
         return (x*k, y+t[1]*d*k, z-t[0]*d*k)  # the front of a row turns up along the lap
     p = C.Panel(len(rows), m, at_, True); V = p.V
     V[:, :, 1:] = np.minimum.accumulate(V[:, :, 1:], 0)  # no fold back on itself in the angle of the lap
@@ -82,11 +83,11 @@ def body(sh=31., seat=False):  # the robe, the mantle, the stole, the belt, the 
     sk, U = (p, V) if seat else thin(p, V, [0, 3, 7, 11, 15, 20, 25, 30, 31, 33, 34, 37, 39], list(range(0, p.m, 3)))
     n = sk.n-1
     with ext(tint=MA):
-        C.sew(sk, U, part=hem, shade=shaded(.35), rows=(0, n-1), inside=4, thick=.35)
+        C.sew(sk, U, part=hem, shade=shaded(.35), rows=(0, n-1), inside=2 if seat else 4, thick=.35)
         def chest(X):  # the trunk, its creases at the waist and from the shoulders
             a = np.arctan2(X[0], -X[1]); h = X[2]-bz
             return smax(trunk(X)-.16*np.sin(7*a+h*1.7)*np.exp(-((h-1.8)/1.7)**2)-.12*np.sin(13*a)*np.exp(-((h-.6)/1.1)**2), np.maximum(bz-1-X[2], X[2]-sh-1.6), .25)
-        sdf('cloth', chest, (-10, -7, bz-1.2), (10, 7, sh+2.2), .42, colf=lambda P: np.ones((len(P), 3)), ratio=.13)
+        sdf('cloth', chest, (-10, -7, bz-1.2), (10, 7, sh+2.2), .42, colf=lambda P: np.ones((len(P), 3)), ratio=.07)
         for s, q, W_, S, E, Wr, d in o['arms']:
             a, A = thin(q, W_, [0, 2, 5, 9, 12, 14, 16, 18, 21, 24, 26, 27, 29], list(range(0, q.m, 2))); C.sew(a, A, part=o['sleeve'](s, S), shade=shaded(.22), thick=.3, rows=(0, 11), inside=2)
             with ext(tint=TR): C.sew(a, A, part=o['sleeve'](s, S), shade=shaded(.4), thick=.34, proud=.1, rows=(11, 12))
@@ -94,7 +95,7 @@ def body(sh=31., seat=False):  # the robe, the mantle, the stole, the belt, the 
     with ext(tint=RO, rank=2): C.sew(sk, U, part=hem, rows=(n-3, n-2), proud=.22, thick=.2, inside=False)
     with ext(tint=TR, rank=3): C.sew(sk, U, part=hem, rows=(n-5, n-4), proud=.2, thick=.2, inside=False)
     # the mantle, in the second colour, short over the shoulders
-    cp, CV = thin(o['cape'], o['capeV'], [0, 3, 7, 11, 16, 21, 26, 29, 31], every(o['cape'].m, 3)); n, m = cp.n-1, cp.m-1; lift = o['lift']
+    cp, CV = thin(o['cape'], o['capeV'], [0, 3, 7, 11, 16, 21, 26, 29, 31], every(o['cape'].m, 4)); n, m = cp.n-1, cp.m-1; lift = o['lift']
     with ext(tint=RO): C.sew(cp, CV, part=lift, shade=shaded(.45), rows=(0, n-1), thick=.36, proud=.06, inside=3)
     with ext(tint=TR):
         C.sew(cp, CV, part=lift, rows=(n-1, n), proud=.2, thick=.36)
@@ -104,7 +105,7 @@ def body(sh=31., seat=False):  # the robe, the mantle, the stole, the belt, the 
     def collar(X):
         a = np.arctan2(X[0], -X[1]); r = np.sqrt(X[0]**2+(X[1]-.45)**2); h = X[2]-sh-1.3
         return smax(smax(np.abs(r-2.45-.45*np.maximum(h, 0))-.2, np.maximum(-h-1, h-1-.9*np.clip(-np.cos(a)+.2, 0, 1)), .15), .5-np.abs(a)*(1+.3*h), .15)
-    with ext(tint=RO): sdf('cloth', collar, (-4.6, -4.2, sh), (4.6, 5, sh+4), .2, ratio=.16)
+    with ext(tint=RO): sdf('cloth', collar, (-4.6, -4.2, sh), (4.6, 5, sh+4), .22, ratio=.1)
     with ext(e=STORM): ball((0, see.front(0, sh-1.6)+.5, sh-1.6), .72, '#ffffff', 'smooth', 10, 7)
     for s in (-1, 1): loop([(s*1.5, see.front(s*1.5, sh+1.4)+.25, sh+1.4), (s*.8, see.front(s*.8, sh-.1)+.3, sh-.1), (0, see.front(0, sh-1.5)+.3, sh-1.5)], .17, GOLDEN, 'metal')
     # the stole: a strip each side from the neck down the breast, two short tails behind
@@ -160,14 +161,14 @@ def body(sh=31., seat=False):  # the robe, the mantle, the stole, the belt, the 
             x = s*2.7
             def shoe(X):
                 q = smin(cap(X, (x, -.2, 1.2), (x+s*.5, -5.0, 1.0), 1.55, 1.15), cap(X, (x+s*.5, -5.0, 1.0), (x+s*.75, -6.9, 1.75), 1.0, .35), .5); return smax(smin(q, cap(X, (x, .2, 1), (x, .2, 4.5), 1.3, 1.4), .7), .05-X[2], .15)
-            sdf('leather', shoe, (x-2.6, -8, -.1), (x+2.8, 2.6, 6), .3, '#4a2e1a', ratio=.16)
+            sdf('leather', shoe, (x-2.6, -8, -.1), (x+2.8, 2.6, 6), .3, '#4a2e1a', ratio=.1)
     return o
 
 def arms(o, curl=1.1):
     for s, q, U, S, E, W, d in o['arms']:
         with ext(part=(0, 1, 0, 0) if s < 0 else (0, 0, 1, 0)):
             hand(W+d*1.0, d, (-s, 0, .25), curl)
-            a = W-d*1.6; b = W+d*.9; sdf('cloth', lambda X: cap(X, a, b, 1.15, .9), np.minimum(a, b)-1.8, np.maximum(a, b)+1.8, .3, '#e8dcc0', ratio=.12)  # the shirt's cuff
+            a = W-d*1.6; b = W+d*.9; sdf('cloth', lambda X: cap(X, a, b, 1.15, .9), np.minimum(a, b)-1.8, np.maximum(a, b)+1.8, .3, '#e8dcc0', ratio=.08)  # the shirt's cuff
 
 def person(sh=31., seat=False):
     o = body(sh, seat); arms(o, .7 if seat else 1.1)
