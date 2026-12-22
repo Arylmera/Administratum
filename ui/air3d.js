@@ -56,9 +56,10 @@ const SHOWN = 0.35;
 export const sparkSpots = (fires, t, k) => !k ? [] : fires.flatMap(([u, z, v]) => sparks(`${u},${v}`, t, Math.round(SPARK_N * k))
   .filter(p => p.a > SHOWN).map(p => [Math.round(u + 2 * (p.u - 0.5) * (4 + 10 * p.v)), Math.round(z + 2 * RISE * p.v), v]));
 
-// The floor channels' pulses (ambience.js flowLights) at art px: [{ u, v, s (its size, 1 the full pulse) }]
+// The floor channels' pulses (ambience.js flowLights) at art px, in the middle of their channel (10 px wide, 3 px
+// further than the flat view's light, which sits on its upper half): [{ u, v, s (its size, 1 the full pulse) }]
 export const pulseSpots = (hall, flow, k) => flowLights(hall, flow, k).filter(l => l.r > 0)
-  .map(l => ({ u: 2 * l.x, v: 2 * (l.y - WALL), s: l.r / PULSE_R }));
+  .map(l => ({ u: 2 * l.x, v: 2 * (l.y - WALL) + 3, s: l.r / PULSE_R }));
 
 // By day, the beams of the windows on the walls in sight: triangles of [x, y, z (GL: u, up, v), alpha, kind (0 the
 // shaft, 1 its patch), s, t (the patch's own -1..1)], 7 floats a vertex. The shaft (lighting.js beamOf): its top along

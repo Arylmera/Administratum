@@ -1,7 +1,7 @@
 # The HD view's models (docs/superpowers/specs/2026-12-22-hd-view-design.md): the geometry kit. Runs in Blender's Python.
 # A model is authored in art px in its piece's own space: u right, v south (its front), z up; box() and friends take
 # bounds in it. Inside the kit Blender's axes are x = u, y = -v, z. Colours are sRGB hex.
-import bpy, bmesh, math, random, hashlib, os, struct, json
+import bpy, bmesh, math, random, hashlib, os, struct, json, gzip
 import numpy as np
 from contextlib import contextmanager
 from mathutils import Vector
@@ -10,7 +10,8 @@ import openvdb as vdb
 
 LAYERS = ['stone', 'wood', 'metal', 'cloth', 'leather', 'parch', 'smooth', 'screen']  # tex.py's texture layers; screen: drawn by the shader
 R = random.Random(40); M = [np.eye(4)]; OUT = []
-EXT = [dict(e=0, tint=0, part=(0, 0, 0, 0))]  # e: glow 0..1 (above .5 a flame: it flickers), tint: takes the figure's colour, part: head, left arm, right arm, hem
+EXT = [dict(e=0, tint=0, part=(0, 0, 0, 0), rank=0)]  # e: glow 0..1 (above .5 a flame: it flickers), tint: takes the figure's colour, part: head, left arm, right arm, hem
+STORM = .7  # the glow of the glass a figure has for a face: material.js draws a storm there (ui/livery.test.mjs keeps the two together)
 
 def hexc(h):
     c = np.array([int(h[i:i+2], 16) for i in (1, 3, 5)]) / 255
@@ -44,7 +45,7 @@ def add(mat, V, F, UV, col='#ffffff', jit=.12, part=None):
         for f in F: o += UV[k:k+len(f)][::-1]; k += len(f)
         F = [f[::-1] for f in F]; UV = o
     e = EXT[-1]; n = b.n; b.v.append(W); b.c.append(c); b.f += [tuple(i + n for i in f) for f in F]; b.uv.append(np.asarray(UV, float).reshape(-1, 2)); b.n += len(V)
-    b.x.append(np.tile((e['e'], e['tint']), (len(V), 1))); b.p.append(np.tile(e['part'], (len(V), 1)) if part is None else part(W)); b.m += [LAYERS.index(mat)] * len(F)
+    b.x.append(np.tile((e['e'], e['tint'], 0, e['rank']/3), (len(V), 1))); b.p.append(np.tile(e['part'], (len(V), 1)) if part is None else part(W)); b.m += [LAYERS.index(mat)] * len(F)
 TILE = 1 / 26  # a texture's repeat: 26 px, about a metre
 _c = {}
 def cube(mat, c, s, bev=.35, col='#ffffff', jit=.12, rz=0, seg=1, uv=None):  # centred at (u, v, z), s its sizes
@@ -74,6 +75,7 @@ def fix(V, F, UV):  # outward faces: the signed volume positive
     for f in F: o += UV[k:k+len(f)][::-1]; k += len(f)
     return V, [f[::-1] for f in F], o
 def lathe(mat, prof, seg=16, c=(0, 0, 0), col='#ffffff', ax=None, jit=.1):  # prof: (radius, height) from the foot up
+    if seg < 20 and max(p[0] for p in prof) > .9: seg = min(24, round(seg*1.6))  # what is large enough to show its corners is turned finer
     V = []; F = []; UV = []; n = len(prof); d = 0; D = [0]
     for i in range(1, n): d += math.dist(prof[i], prof[i-1]); D.append(d)
     rm = max(p[0] for p in prof); T = TILE
@@ -150,11 +152,14 @@ def ell(X, c, r):
 def cap(X, a, b, r0, r1=None):
     r1 = r0 if r1 is None else r1; a = np.array(a, float); b = np.array(b, float); d = b - a
     t = np.clip(sum((X[i]-a[i])*d[i] for i in range(3)) / d.dot(d), 0, 1); return np.sqrt(sum((X[i]-a[i]-d[i]*t)**2 for i in range(3))) - (r0 + (r1-r0)*t)
-def sdf(mat, f, lo, hi, h, col='#ffffff', colf=None, part=None, ratio=1):
+def sdf_mesh(f, lo, hi, h):
     ax = [np.arange(lo[i], hi[i] + h, h, dtype=np.float32) for i in range(3)]; X = np.meshgrid(*ax, indexing='ij', sparse=True)
     a = np.broadcast_to(f(X), [len(k) for k in ax]).astype(np.float32).copy(); g = vdb.FloatGrid(); g.copyFromArray(a)
     P, T, Q = g.convertToPolygons(0., 0.); P = np.asarray(P, float) * h + np.array(lo); q = np.asarray(Q); F = [tuple(int(i) for i in t) for t in T] + [tuple(int(i) for i in t) for t in Q]
     if np.einsum('ij,ij->', P[q[:, 0]], np.cross(P[q[:, 1]], P[q[:, 2]])) + np.einsum('ij,ij->', P[q[:, 0]], np.cross(P[q[:, 2]], P[q[:, 3]])) < 0: F = [t[::-1] for t in F]
+    return P, F
+def sdf(mat, f, lo, hi, h, col='#ffffff', colf=None, part=None, ratio=1):
+    P, F = sdf_mesh(f, lo, hi, h)
     if ratio < 1:
         me = bpy.data.meshes.new('t'); me.from_pydata(P.tolist(), [], F); o = bpy.data.objects.new('t', me); bpy.context.collection.objects.link(o)
         d = o.modifiers.new('d', 'DECIMATE'); d.ratio = ratio; e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
@@ -164,16 +169,49 @@ def sdf(mat, f, lo, hi, h, col='#ffffff', colf=None, part=None, ratio=1):
     add(mat, P, F, UV, colf(P) if colf else col, .0, part)
 # ---- a model: authored by fn, one mesh a level of detail, written in one binary (ui/hd/models.js reads it)
 AO_DIRS = [Vector(d) for d in (lambda n: [(math.sqrt(1-z*z)*math.cos(i*2.39996), math.sqrt(1-z*z)*math.sin(i*2.39996), z) for i in range(n) for z in [1 - 2*(i+.5)/n]])(72)]
+def apart(b, move=True):
+    """two pieces' faces in one plane, one over the other, would flicker: the later one set a hair proud. -> how many"""
+    piece = [i for i, v in enumerate(b.v) for _ in range(len(v))]; V = np.concatenate(b.v); L = {}; hits = 0
+    for f, m in zip(b.f, b.m):
+        P = V[list(f)]; ax = next((a for a in range(3) if np.ptp(P[:, a]) < .004), None)
+        if ax is None: continue
+        q = np.delete(P, ax, 1); lo, hi = q.min(0), q.max(0)
+        if (hi-lo).min() < .8 or np.prod(hi-lo) < 2.5: continue
+        up = np.cross(P[1]-P[0], P[2]-P[0])[ax] > 0
+        if ax == 2 and not up: continue  # an underside: nobody sees it
+        L.setdefault((ax, up), []).append([float(P[0, ax]), lo, hi, piece[f[0]], list(f)])
+    for (ax, up), G in L.items():
+        G.sort(key=lambda g: g[3])
+        for i, g in enumerate(G):
+            for h in G[:i]:
+                if h[3] == g[3] or abs(h[0]-g[0]) >= .1 or (np.minimum(g[2], h[2])-np.maximum(g[1], h[1])).min() <= .5: continue
+                hits += 1
+                if move: g[0] = h[0]+(.14 if up else -.14); V[g[4], ax] = g[0]
+    if move: k = 0; b.v = [V[(k := k+len(v))-len(v):k] for v in b.v]
+    return hits
+def soften(me):  # cloth has no hard edge but its hem: a fold's crest stays round
+    c = LAYERS.index('cloth'); w = LAYERS.index('leather'); E = {}
+    for p in me.polygons:
+        if p.material_index in (c, w):
+            for e in p.edge_keys: E.setdefault(e, []).append(p.normal)
+    sharp = me.attributes.get('sharp_edge')
+    for i, e in enumerate(me.edges):
+        n = E.get(e.key)
+        if sharp and n and len(n) == 2 and n[0].dot(n[1]) > -.1: sharp.data[i].value = False
 def model(name, fn, tris=(6000, 800), box=None, ao=9, figure=False, ground=True):
     """tris: the most triangles near and far; box: [u0, u1, v0, v1, z0, z1] what it must stay in; ao: how far a crevice looks (px)"""
     R.seed(hashlib.md5(name.encode()).hexdigest()); CUR[0] = b = Model(); M[:] = [np.eye(4)]; fn()
+    for _ in range(6):
+        if not apart(b): break
+    assert not apart(b, False), (name, 'pieces in one plane')
     V = np.concatenate(b.v); me = bpy.data.meshes.new(name); me.from_pydata(V.tolist(), [], b.f)
     assert len(me.loops) == sum(len(u) for u in b.uv), name
     me.uv_layers.new(name='UV').data.foreach_set('uv', np.concatenate(b.uv).ravel().astype(np.float32))
-    for n, a in (('col', np.hstack([np.concatenate(b.c), np.ones((len(V), 1))])), ('ext', np.hstack([np.concatenate(b.x), np.zeros((len(V), 1)), np.ones((len(V), 1))])), ('part', np.concatenate(b.p))):
+    for n, a in (('col', np.hstack([np.concatenate(b.c), np.ones((len(V), 1))])), ('ext', np.concatenate(b.x)), ('part', np.concatenate(b.p))):
         me.color_attributes.new(n, 'FLOAT_COLOR', 'POINT').data.foreach_set('color', a.ravel().astype(np.float32))
     for l in LAYERS: me.materials.append(bpy.data.materials.get(l) or bpy.data.materials.new(l))
     me.polygons.foreach_set('material_index', b.m); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); me.set_sharp_from_angle(angle=math.radians(42))
+    if figure: soften(me)
     o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); full = sum(len(f) - 2 for f in b.f); lods = []; tree = None
     bb = [float(x) for x in (V[:, 0].min(), V[:, 0].max(), -V[:, 1].max(), -V[:, 1].min(), V[:, 2].min(), V[:, 2].max())]
     if box:
@@ -206,21 +244,26 @@ def model(name, fn, tris=(6000, 800), box=None, ao=9, figure=False, ground=True)
         aoc = ao_[inv.ravel()]
         pos = np.stack([co[vi, 0], co[vi, 2], -co[vi, 1]], 1); nn = np.stack([no[:, 0], no[:, 2], -no[:, 1]], 1)  # to GL: x = u, y = up, z = v
         rec = np.zeros(L, np.dtype([('p', '<i2', 3), ('l', '<i2'), ('n', 'i1', 4), ('uv', '<i2', 2), ('c', 'u1', 4), ('x', 'u1', 4), ('q', 'u1', 4)]))
-        rec['p'] = np.round(pos * 128).clip(-32767, 32767); rec['l'] = lay; rec['n'][:, :3] = np.round(nn * 127).clip(-127, 127); uv = uv - np.floor(uv.min(0)); rec['uv'] = np.round(uv * 1024).clip(-32767, 32767)
+        rec['p'] = np.round(pos * 128).clip(-32767, 32767); rec['l'] = lay; rec['n'][:, :3] = np.round(nn * 127).clip(-127, 127); uv = uv*np.where((lay == 3) | (lay == 4), 1.8, 1)[:, None] if figure else uv; uv = uv - np.floor(uv.min(0)); rec['uv'] = np.round(uv * 1024).clip(-32767, 32767)
         rec['c'][:, :3] = np.round(np.sqrt(A['col'][vi, :3].clip(0, 1)) * 255); rec['c'][:, 3] = np.round(aoc.clip(0, 1) * 255)  # colours stored as their square roots
-        rec['x'][:, :2] = np.round(A['ext'][vi, :2].clip(0, 1) * 255); rec['q'] = np.round(A['part'][vi].clip(0, 1) * 255)
+        rec['x'] = np.round(A['ext'][vi].clip(0, 1) * 255); rec['q'] = np.round(A['part'][vi].clip(0, 1) * 255)
         u, idx = np.unique(rec, return_inverse=True); ix = idx.ravel()[tri]
         order = np.argsort(ix.min(1), kind='stable'); lods.append((u.tobytes(), ix[order].astype(np.uint32 if len(u) > 65535 else np.uint16)))
     bpy.data.objects.remove(o); OUT.append((name, bb, lods)); print(name, full, [len(l[1]) for l in lods], [round(x, 1) for x in bb], flush=True)
-def write(path):
+def read(path):  # a file's models, as model() leaves them in OUT
+    raw = gzip.decompress(open(path + '.bin', 'rb').read())
+    return [(n, m['box'], [(raw[l['v']:l['v']+l['nv']*28], np.frombuffer(raw, np.uint32 if l['w'] == 4 else np.uint16, l['ni'], l['i'])) for l in m['lods']]) for n, m in json.load(open(path + '.json'))['models'].items()]
+def write(path, keep=False):  # keep: the models already there that were not built again stay; the file is then never fresh
+    if keep and os.path.exists(path + '.json'):
+        new = {o[0] for o in OUT}; OUT.extend(o for o in read(path) if o[0] not in new)
     # the sources this was built from (ui/hdview.test.mjs compares: CI has no Blender)
-    here = os.path.dirname(os.path.abspath(__file__)); src = hashlib.sha256(b''.join(open(os.path.join(here, f), 'rb').read().replace(b'\r', b'') for f in ('build.py', 'figures.py', 'forge.py', 'furniture.py', 'kit.py'))).hexdigest()
-    head = {'sources': src, 'stride': 28, 'layers': LAYERS, 'models': {}}; blob = b''
+    here = os.path.dirname(os.path.abspath(__file__)); src = hashlib.sha256(b''.join(open(os.path.join(here, f), 'rb').read().replace(b'\r', b'') for f in ('build.py', 'cloth.py', 'figures.py', 'forge.py', 'furniture.py', 'kit.py'))).hexdigest()
+    head = {'sources': 'a part only' if keep else src, 'stride': 28, 'layers': LAYERS, 'models': {}}; blob = b''
     for name, bb, lods in OUT:
         ls = []
         for v, ix in lods:
             blob += b'\0' * (-len(blob) % 4); a = len(blob); blob += v; blob += b'\0' * (-len(blob) % 4); c = len(blob); blob += ix.tobytes()
             ls.append({'v': a, 'nv': len(v) // 28, 'i': c, 'ni': int(ix.size), 'w': ix.dtype.itemsize})
         head['models'][name] = {'box': [round(x, 2) for x in bb], 'lods': ls}
-    open(path + '.bin', 'wb').write(blob); json.dump(head, open(path + '.json', 'w'), separators=(',', ':'))
-    print(path, len(OUT), 'models', len(blob), 'bytes', sum(l['ni'] // 3 for m in head['models'].values() for l in m['lods']), 'tris')
+    pack = gzip.compress(blob, 9, mtime=0); open(path + '.bin', 'wb').write(pack); json.dump(head, open(path + '.json', 'w'), separators=(',', ':'))
+    print(path, len(OUT), 'models', len(pack), 'bytes packed,', len(blob), 'read,', sum(l['ni'] // 3 for m in head['models'].values() for l in m['lods']), 'tris')

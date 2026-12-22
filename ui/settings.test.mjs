@@ -24,7 +24,7 @@ const FILES = { 'bob__worlds/steam/theme.json': packFile({ name: 'Steam', world:
 replies.theme_packs = () => disk.map(p => ({ ...p }));
 replies.theme_pack_file = ({ path }) => FILES[path] ?? new Error(path === 'mine/broken/theme.json' ? '<b>bad</b> bytes' : 'not found');
 await import('./themes.js'); // every world's styles, as app.js loads them
-const { settings, store, view, quiet, place, initSettings, MONITOR, MAILBOX } = await import('./settings.js');
+const { settings, store, view, quiet, place, perf, initSettings, MONITOR, MAILBOX } = await import('./settings.js');
 const { T, t } = await import('./theme.js');
 
 // Loading: out-of-range values are clamped, unknown choices fall back to the default.
@@ -123,6 +123,9 @@ assert.equal(settings.stripSide, 'right');
   change('hdFps', '60'); change('hdQuality', 'high');
   assert.deepEqual([store.get('adm.hdFps'), store.get('adm.hdQuality')], ['60', 'high'], 'saved');
   change('hdFps', '30'); change('hdQuality', 'medium');
+  assert.equal(field('showFps').checked, false, 'the frame counter: off at first');
+  change('showFps', true); assert.deepEqual([store.get('adm.showFps'), perf.showFps], ['1', true], 'shown at once, and saved');
+  change('showFps', false); assert.deepEqual([store.get('adm.showFps'), perf.showFps], ['0', false]);
   for (const v of ['3d', 'hd']) { setView(v); change('view', 'strip'); assert.equal(store.get('adm.hallView'), v, `${v}: the strip's way back to it`); }
   const { toggleStrip } = await import('./stripwin.js'), { viewName } = await import('./view.js'); // the tray's own way in and out
   for (const v of ['3d', 'hd']) { setView(v); toggleStrip(); assert.equal(store.get('adm.hallView'), v); toggleStrip(); assert.equal(viewName(), v, `${v}: the tray's strip comes back to it`); }
@@ -474,7 +477,7 @@ assert.deepEqual(seen.filter(s => s[0] === 'mode' || s[0] === 'muted'), [['mode'
 // panel removes the rows the backend cannot serve).
 {
   const html = parse(readFileSync(new URL('./index.html', import.meta.url), 'utf8'));
-  const keys = [...Object.keys(settings), ...Object.keys(MONITOR), ...Object.keys(MAILBOX), 'lat', 'lon', 'idleFps', 'hdFps', 'hdQuality', 'pauseHidden', 'questions', 'questionToast',
+  const keys = [...Object.keys(settings), ...Object.keys(MONITOR), ...Object.keys(MAILBOX), 'lat', 'lon', 'idleFps', 'hdFps', 'hdQuality', 'showFps', 'pauseHidden', 'questions', 'questionToast',
     'quietOn', 'quietFrom', 'quietTo', 'vigilDeadline', 'openWith', 'openCmd', 'login', 'updateCheck', 'packCheck', 'orcaActions', 'world', 'theme', 'view',
     'mode', 'chime', 'scale', 'scaleAuto', 'remoteOn', 'remoteActions', 'remotePort'];
   assert.ok(keys.length >= 45 && new Set(keys).size === keys.length, 'the list names each key once');

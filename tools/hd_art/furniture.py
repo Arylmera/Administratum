@@ -1,6 +1,7 @@
 # The hall's furniture and dressing, original designs, each inside the box of the voxel piece it stands for.
 import numpy as np
 from kit import *
+import cloth as C
 OAK, DARK, BRASS, GOLD, IRON, STEEL, BONE, RED, BLOOD, WAX, PAPER, STONE, GREEN, INK = '#6b452c', '#3c2618', '#c08a3e', '#d9a84e', '#3b3e44', '#6c7178', '#cdbf9c', '#7a1a12', '#4c0f0b', '#e6d3a8', '#e2d2aa', '#8b867c', '#45f083', '#17130f'
 BOOKC = ['#6a1b15', '#2f4a33', '#2b3f5e', '#5a3a20', '#3a2a22', '#7a5a2c', '#472036']
 
@@ -12,10 +13,18 @@ def candle(u, v, z, h, r=.75, lit=True):
 def skull(u, v, z, s=1, rz=0):  # s: about its height / 5 px; faces south
     with at(tr(u, v, z), rot('z', rz), sc(s)):
         def f(X):
-            Y = [np.abs(X[0]), X[1], X[2]]; d = ell(X, (0, .35, 3.1), (1.75, 2.15, 1.9)); d = smin(d, ell(X, (0, -.95, 1.6), (1.15, .9, 1.2)), .5); d = smin(d, ell(X, (0, -.7, .7), (.95, .8, .55)), .3)
-            d = smax(d, -ell(Y, (.72, -1.75, 2.55), (.52, .75, .5)), .15); return smax(d, -ell(X, (0, -1.9, 1.7), (.2, .5, .32)), .1)
-        sdf('smooth', f, (-2, -2.2, 0), (2, 2.7, 5.2), .24, BONE, ratio=.5)
-        for k in range(-3, 4): box('smooth', k*.24-.09, k*.24+.09, 1.45, 1.72, .75, 1.25, BONE, 0)
+            Y = [np.abs(X[0]), X[1], X[2]]
+            d = smin(ell(X, (0, .55, 3.35), (1.72, 2.1, 1.72)), ell(X, (0, -.7, 3.2), (1.42, 1.15, 1.35)), .5)  # the vault, the forehead
+            d = smin(d, cap(Y, (.25, -1.72, 2.98), (1.2, -1.35, 3.0), .27, .24), .28)  # the brow
+            d = smin(d, cap(Y, (.75, -1.5, 1.85), (1.5, -.35, 2.05), .33, .2), .25)  # the cheekbones
+            d = smin(d, ell(X, (0, -1.05, 1.55), (.82, .85, .85)), .35)  # the upper jaw
+            d = smax(d, -ell(Y, (.68, -1.95, 2.42), (.47, .95, .44)), .1); d = smax(d, -ell(Y, (.13, -2.05, 1.86), (.15, .6, .3)), .06)  # the sockets, the nose
+            d = smax(d, -ell(Y, (1.75, -.7, 1.35), (.65, 1.1, .75)), .2)  # hollow under the cheek
+            jaw = smin(cap(Y, (0, -1.5, .42), (.85, -.85, .5), .36, .32), cap(Y, (.85, -.85, .5), (1.18, .15, 1.5), .3, .22), .2); return smin(d, jaw, .08)
+        def bone(P): deep = np.clip(np.minimum(ell([np.abs(P[:, 0]), -P[:, 1]*-1, P[:, 2]], (.68, -1.8, 2.42), (.52, .8, .5)), ell([np.abs(P[:, 0]), P[:, 1], P[:, 2]], (.13, -1.9, 1.86), (.2, .5, .34)))*3+.75, .1, 1); return np.tile(hexc(BONE), (len(P), 1))*(deep*(.8+.2*np.clip(P[:, 2]/3, 0, 1)))[:, None]
+        sdf('smooth', f, (-2.1, -2.3, 0), (2.1, 2.8, 5.3), .17, BONE, colf=bone, ratio=.42)
+        for k in range(-3, 4):
+            y = 1.86-.045*k*k; box('smooth', k*.21-.085, k*.21+.085, y-.22, y+.06, .93, 1.32, '#e0d5b4', 0); box('smooth', k*.2-.08, k*.2+.08, y-.26, y+.02, .6, .88, '#d2c6a4', 0)
 def cogskull(u, v, z, r, rz=0):  # the hall's device, an original one: a brass cog round a skull, facing south
     with at(tr(u, v, z), rot('z', rz)):
         prism('metal', gear(r, 14), 0, r*.22, .12, BRASS); prism('metal', [(q*.66, w*.66) for q, w in gear(r, 28, .02)], r*.22, r*.3, .05, IRON)
@@ -133,9 +142,9 @@ def crate():  # 28 x 24 x 24
     for z in (1, 10, 18): box('wood', .2, 27.8, .2, 23.8, z, z+2.4, DARK, .3)
     for u in (1.4, 24.2):
         for v in (.1, 23.3): box('metal', u, u+2.4, v, v+.6, .4, 20.6, IRON, .15)
-    box('parch', 2, 26, 2, 22, 19.6, 20.4, PAPER, 0)
-    for k in range(4): cyl('parch', (6+k*5, 9+R.uniform(-2, 2), 21.4), 1.4, 13, 9, .15, PAPER, 'v')
-    book(14, 17, 20.6, 9, 6.5, 2.2, .3); seal(14, 23.9, 14, 6, 1.2)
+    box('parch', 2, 26, 2, 22, 20, 20.8, PAPER, 0)
+    for k in range(4): cyl('parch', (6+k*5, 9+R.uniform(-2, 2), 22.1), 1.4, 13, 9, .15, PAPER, 'v')
+    book(14, 17, 20.8, 9, 6.5, 2.2, .3); seal(14, 23.9, 14, 6, 1.2)
 def candles():  # a low iron ring of them, 24 x 24 x 18
     lathe('metal', [(10, 0), (11, .6), (11, 1.4), (9.6, 1.8), (2, 1.6)], 20, (12, 12, 0), IRON); lathe('smooth', [(9, 0), (8.6, .5), (3, .8)], 14, (12, 12, 1.6), WAX)
     for k in range(9): a = k*2.4; r = 2.2+k*.72; candle(12+r*math.cos(a), 12+r*math.sin(a), 1.9, R.uniform(4, 12.5)-k*.35, R.uniform(.9, 1.35))
@@ -183,31 +192,23 @@ def cog_mech():  # the great cog behind the throne: 36 x 3 x 36
     c = 20; ring('metal', [(c+x, 18+z) for x, z in gear(17.6, 16, .14)] + [(c+gear(17.6, 16, .14)[0][0], 18+gear(17.6, 16, .14)[0][1])], [(c+12.4*math.cos(2*math.pi*k/64), 18+12.4*math.sin(2*math.pi*k/64)) for k in range(65)], .3, 2.6, BRASS)
     for k in range(6): a = k*math.pi/3; tube('metal', [(c+4*math.cos(a), 1.4, 18+4*math.sin(a)), (c+13*math.cos(a), 1.4, 18+13*math.sin(a))], .9, 6, IRON, smooth=False)
     cyl('metal', (c, 1.5, 18), 5.4, 2.4, 20, .4, IRON, 'v'); skull(c, 1.6, 15.2, 1.15)
-def cloth(w, h, top, u, v, col=RED, tails=2, waves=2.2, amp=.7):  # a hung cloth, swallow-tailed, gold hemmed
-    n, m = 12, 22
-    for hem in (0, 1):
-        V = []; F = []; U = []
-        for j in range(m+1):
-            for i in range(n+1):
-                x = i/n; y = j/m; cut = (abs(2*x-1) if tails == 2 else 1-abs(2*x-1))*w*.28; z = top-y*(h-w*.28+cut); a = amp*(.3+.7*y); X = (x-.5)*w
-                V.append((u+X, -(v+.7+a*math.sin(x*waves*2*math.pi+y*1.7)+hem*.07), z))
-        for j in range(m):
-            for i in range(n):
-                edge = i in (0, n-1) or j >= m-2
-                if hem and not edge: continue
-                f = (j*(n+1)+i, (j+1)*(n+1)+i, (j+1)*(n+1)+i+1, j*(n+1)+i+1); F.append(f); U += [(V[k][0]*TILE, V[k][2]*TILE) for k in f]
-                if not hem: F.append(f[::-1]); U += [(V[k][0]*TILE, V[k][2]*TILE) for k in f[::-1]]
-        with ext(tint=0): add('cloth', V, F, U, GOLD if hem else col, .02)
+def cloth(w, h, top, u, v, col=RED, tails=2, wall=True, full=1.16):  # a hung cloth, swallow-tailed, gold hemmed, let fall from its rod (cloth.py). full: how much wider than its rod it was cut -> where its front is
+    n, m = int(h/1.5)+4, 45; k = 5; A = .5*math.sqrt(full*full-1)*w/(k*2*math.pi)*2
+    def at_(r, c): x = 2*c-1; cut = (abs(x) if tails == 2 else 1-abs(x))*w*.28; return (u+(.5-c)*w, -(v+.9+A*(.5+.5*math.sin(c*k*2*math.pi+.6*math.sin(5*c)))*(1-.35*r)), top-r*(h-w*.28+cut))
+    p = C.Panel(n, m, at_); q = -(v+.12); over = [(np.array([(u-w, q, top+9), (u+w, q, top+9), (u+w, q, top-h-9), (u-w, q, top-h-9)]), [(3, 2, 1, 0)])] if wall else []
+    V = C.fall(p, lambda i, j: float(i == 0), over, 44, stiff=1.6, gap=.2, own=False); C.sew(p, V, col=col, thick=.35, rows=(0, n-4), cols=(3, m-4), inside=not wall, shade=lambda W: np.where(np.arange(len(W)) < len(W)//2, 1., .5)[:, None])
+    for a, b in (((0, n-4), (0, 3)), ((0, n-4), (m-4, m-1)), ((n-4, n-1), (0, m-1))): C.sew(p, V, col=GOLD, proud=.14, thick=.45, rows=a, cols=b)
+    return C.Seen(C.cloth_as(p, V))
 def hanging(b=False):  # 26 x 100, on a wall (v 0), z from its foot
     w = 26; cyl('metal', (w/2, 2, 97.5), .7, w+1, 8, .2, BRASS, 'u'); [lathe('metal', [(.3, 0), (1.1, .8), (.2, 2.4)], 8, (w/2+s*(w/2+.4), 2, 97.5), BRASS) for s in (-1, 1)]
-    cloth(w-3, 92, 97, w/2, 1, RED if not b else BLOOD, 2 if not b else 1); cogskull(w/2, 1.9, 74, 8)
+    s_ = cloth(w-3, 92, 97, w/2, .2, RED if not b else BLOOD, 2 if not b else 1); f = lambda z, q=6: max(s_.front(w/2+x, z+y) for x in np.linspace(-q, q, 7) for y in (-5, 0, 5)); cogskull(w/2, f(74)+.1, 74, 8)
     if b:
-        for k in range(3): seal(w/2+(k-1)*6, 2.6, 52-(k % 2)*4, 14, 1.5)
-    else: quad('parch', [(w/2-6, 2.7, 26), (w/2+6, 2.7, 26), (w/2+6, 2.5, 56), (w/2-6, 2.5, 56)], Q4[1], PAPER); cyl('smooth', (w/2, 2.9, 25), 2, .7, 12, .2, RED, 'v')
+        for k in range(3): seal(w/2+(k-1)*6, f(48)+.2, 52-(k % 2)*4, 14, 1.5)
+    else: y = f(40); quad('parch', [(w/2-6, y+.3, 26), (w/2+6, y+.3, 26), (w/2+6, y+.1, 56), (w/2-6, y+.1, 56)], Q4[1], PAPER); cyl('smooth', (w/2, y+.5, 25), 2, .7, 12, .2, RED, 'v')
     for x in (4, w-4): tube('metal', [(x, .2, 99), (x, 1.8, 99.4), (x, 2, 97.8)], .3, 5, IRON)
 def banner():  # a short one on its stand: 24 x 30
     for u in (2, 22): lathe('metal', [(1.8, 0), (1.8, .5), (.5, 1), (.5, 28), (.9, 28.4), (.1, 30)], 8, (u, 0, 0), BRASS)
-    cyl('metal', (12, 0, 27.6), .45, 20, 7, .1, BRASS, 'u'); cloth(18, 25, 27.4, 12, -.4, RED, 2, 1.6, .4); cogskull(12, .5, 17, 5)
+    cyl('metal', (12, 0, 27.6), .45, 20, 7, .1, BRASS, 'u'); s_ = cloth(18, 25, 27.4, 12, -1.2, RED, 2, False); cogskull(12, max(s_.front(12+x, 17+y) for x in (-4, -2, 0, 2, 4) for y in (-3, 0, 3))+.1, 17, 5)
 def censer():  # 10 x 10 x 20, on its chains from the wall
     tube('metal', [(5, .2, 19.4), (5, 5, 19.8), (5, 5.4, 18.6)], .4, 5, IRON)
     for k in range(3): a = k*2.094; tube('metal', [(5, 5.2, 18.8), (5+2.6*math.cos(a), 5.2+2.6*math.sin(a), 9)], .14, 4, GOLD, smooth=False)
@@ -230,10 +231,10 @@ def pilaster():  # a clustered shaft against a wall, 14 x 8 x 124
 def gate():  # the grand gate against the south wall: 64 x 60, its front turned into the hall (north) by room.js
     c = 32
     for s in (-1, 1):
-        x = c+s*23.6; box('stone', x-7, x+7, 0, 15, 0, 5, STONE, .7); box('stone', x-5.4, x+5.4, 1, 13, 5, 42, STONE, .5); box('stone', x-6.6, x+6.6, .4, 14, 41, 45, STONE, .6)
+        x = c+s*23.6; box('stone', x-7, x+7, 0, 15, 0, 5, STONE, .7); [box('stone', x-5.4-.12*(k % 2), x+5.4+.12*(k % 2), 1, 13-.0+.12*(k % 2), 5.05+k*6.15, 5+(k+1)*6.15-.18, STONE, .5) for k in range(6)]; box('stone', x-5, x+5, 1.4, 12.6, 5, 42, '#4b4943', .2); box('stone', x-6.6, x+6.6, .4, 14, 41, 45, STONE, .6)
         for q in (-1, 1): lathe('stone', [(1.6, 0), (1.3, 1), (1.3, 33), (1.8, 35)], 10, (x+q*4.6, 13, 5.6), '#9a958a')
         lathe('metal', [(4.4, 0), (4.6, 1), (2.6, 3), (3, 4), (1.4, 8), (.2, 14)], 8, (x, 7, 45), BRASS); skull(x, 13, 22, 1.5)
-    o = arch(44, 0, 20, 12, c); i = arch(32, 0, 20, 12, c); ring('stone', o, i, 1, 12, '#9a958a'); ring('metal', [(x, z+.2) for x, z in arch(35, 0, 20, 12, c)], i, 11.6, 13, BRASS); cogskull(c, 12, 53, 6.4)
+    o = arch(44, 0, 20, 12, c); i = arch(32, 0, 20, 12, c); [prism('stone', [tuple(np.array(a)+(np.array(m_)-np.array(a))*.035) for m_ in [np.mean([o[k], o[k+1], i[k+1], i[k]], 0)] for a in (o[k], o[k+1], i[k+1], i[k])], 1, 12+.2*(k % 2), .3, '#9a958a') for k in range(len(o)-1)]; ring('metal', [(x, z+.2) for x, z in arch(35, 0, 20, 12, c)], i, 11.6, 13, BRASS); cogskull(c, 12, 53, 6.4)
     box('stone', 10, 54, 0, 19, 0, 1.6, STONE, .5)
 def leaf():  # one leaf of the gate, 16 x 47, hinged at u 0
     box('wood', 0, 15.8, -1, 1, 1.6, 46, DARK, .3)

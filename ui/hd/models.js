@@ -37,9 +37,12 @@ export function unpack(head, bin) {
   return out;
 }
 
-export async function loadArt(aniso) {
+// models.bin is gzip: under half its size, read by the browser's own decoder
+const gunzip = packed => new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+
+export async function loadArt(aniso, models = 'models') { // models: another build of them (tools/hd_models.html ?art=)
   const names = Object.keys(LAYER), pics = names.flatMap(n => (n === 'screen' ? [] : [`${n}_c.jpg`, `${n}_n.jpg`]));
-  const [head, bin, glass, ...imgs] = await Promise.all([get('models.json', 'json'), get('models.bin', 'arrayBuffer'), image('glass.jpg'), ...pics.map(image)]);
+  const [head, bin, glass, ...imgs] = await Promise.all([get(`${models}.json`, 'json'), get(`${models}.bin`, 'arrayBuffer').then(gunzip), image('glass.jpg'), ...pics.map(image)]);
   const c = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }), g = c.getContext('2d', { willReadFrequently: true });
   g.setTransform(1, 0, 0, -1, 0, SIZE); // the first row of a texture is its foot
   const stack = (sfx, srgb) => {

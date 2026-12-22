@@ -73,7 +73,7 @@ export function buildRoom(hall) {
     if (s.u1 >= U - 1 && s.u0 >= U - 20 && s.v1 - s.v0 > V - 10) continue; // the east wall's own cut foot
     const rail = s.name === 'sanctum rail', jamb = s.name === 'jamb', h = s.z1 - (jamb ? 0 : 1.4);
     if (rail) { always.box(s.u0, s.u1, 0, 2, s.v0, s.v1, { hex: DARK }); always.rod([(s.u0 + s.u1) / 2, 9, s.v0], [(s.u0 + s.u1) / 2, 9, s.v1], 0.8, { hex: BRASS }); for (let v = s.v0 + 1; v <= s.v1; v += 9) always.rod([(s.u0 + s.u1) / 2, 0, v], [(s.u0 + s.u1) / 2, 10.6, v], 0.6, { hex: BRASS, n: 6 }); continue; }
-    always.box(s.u0, s.u1, 0, h, s.v0, s.v1, { hex: jamb ? PALE : STONE }); if (!jamb) always.box(s.u0 - 0.7, s.u1 + 0.7, h, s.z1, s.v0 - 0.7, s.v1 + 0.7, { hex: PALE, layer: 'stone' });
+    always.box(s.u0, s.u1, 0, h, s.v0, s.v1, { hex: jamb ? PALE : STONE }); if (!jamb) always.box(s.u0 - 0.7, s.u1 + 0.7, h, s.z1, s.v0 - 0.7, s.v1 + 0.7, Math.min(s.u1 - s.u0, s.v1 - s.v0) > 60 ? { hex: PALE, layer: 'flag', tile: 112 } : { hex: PALE, layer: 'stone' }); // a mass that fills a corner is paved
   }
   // the gate, its front turned into the hall, its leaves shut
   const g0 = G.u0 ?? E.gate[0], mid = (d0 + d1 + 1) / 2;

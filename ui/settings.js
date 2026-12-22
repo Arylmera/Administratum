@@ -106,7 +106,8 @@ export const place = { lat: coord('lat', store.get('adm.lat', '')), lon: coord('
 const IDLE_FPS = [6, 8, 12, 30];
 const fpsOf = v => (IDLE_FPS.includes(+v) ? +v : 12);
 // The HD view's own: its frame rate (adm.hdFps) and its quality (adm.hdQuality).
-export const perf = { idleFps: fpsOf(store.get('adm.idleFps', 12)), pauseHidden: store.get('adm.pauseHidden', '1') !== '0', hdFps: hdFpsOf(store.get('adm.hdFps', 30)), hdQuality: hdQualityOf(store.get('adm.hdQuality', 'medium')) };
+export const perf = { idleFps: fpsOf(store.get('adm.idleFps', 12)), pauseHidden: store.get('adm.pauseHidden', '1') !== '0', hdFps: hdFpsOf(store.get('adm.hdFps', 30)), hdQuality: hdQualityOf(store.get('adm.hdQuality', 'medium')), showFps: store.get('adm.showFps', '0') === '1' };
+const setShowFps = on => { perf.showFps = on; store.set('adm.showFps', on ? '1' : '0'); }; // the frame counter (fpsmeter.js)
 const setHD = (fps, quality) => { perf.hdFps = hdFpsOf(fps); perf.hdQuality = hdQualityOf(quality); store.set('adm.hdFps', String(perf.hdFps)); store.set('adm.hdQuality', perf.hdQuality); };
 const setPerf = (idleFps, pauseHidden) => {
   Object.assign(perf, { idleFps: fpsOf(idleFps), pauseHidden });
@@ -618,7 +619,7 @@ function syncForm(form, field, hooks, login) {
   for (const e of form.querySelectorAll('.hd-none')) e.hidden = !viewMode.hd || art;
   [...field('view').querySelectorAll('option')].find(o => o.value === 'hd').hidden = REMOTE;
   field('hdFps').value = String(perf.hdFps); field('hdQuality').value = perf.hdQuality;
-  field('idleFps').value = String(perf.idleFps);
+  field('idleFps').value = String(perf.idleFps); field('showFps').checked = perf.showFps;
   field('pauseHidden').checked = perf.pauseHidden;
   field('openWith').value = store.get('adm.openWith', 'explorer');
   if (document.activeElement !== field('openCmd')) field('openCmd').value = store.get('adm.openCmd', '');
@@ -680,6 +681,7 @@ function onChange(e, { field, hooks, setPlace, readLogin, applyRemote, readStatu
   else if (k === 'cardOnClick') { settings.cardOnClick = el.checked; save(); }
   else if (k === 'chime') hooks.setMuted(!el.checked);
   else if (k === 'idleFps' || k === 'pauseHidden') setPerf(field('idleFps').value, field('pauseHidden').checked);
+  else if (k === 'showFps') setShowFps(el.checked);
   else if (k === 'hdFps' || k === 'hdQuality') setHD(field('hdFps').value, field('hdQuality').value);
   else if (k === 'questions' || k === 'questionToast') { setQuestions(field('questions').checked, field('questionToast').checked); pushQuestions(); }
   else if (k === 'quietOn' || k === 'quietFrom' || k === 'quietTo') {
@@ -714,7 +716,7 @@ const RESET_ARM_MS = 4000; // the window for the second click
 function resetAll(hooks, setPlace) {
   Object.assign(settings, DEFAULTS);
   setPlace(NaN, NaN);
-  setPerf(12, true);
+  setPerf(12, true); setShowFps(false);
   setQuestions(true, true);
   setQuiet(false, 1320, 480);
   store.set('adm.openWith', 'explorer');

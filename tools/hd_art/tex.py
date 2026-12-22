@@ -8,19 +8,33 @@ rng = np.random.default_rng(7); O = sys.argv[1] + '/'; N = 512
 def noise(n, beta, ax=1, ay=1, lo=0):
     f = np.sqrt((np.fft.fftfreq(n)[:, None]*n*ay)**2+(np.fft.rfftfreq(n)[None]*n*ax)**2); f[0, 0] = 1; a = np.fft.rfft2(rng.normal(size=(n, n)))*f**-beta; a[f < lo] = 0; a[0, 0] = 0
     a = np.fft.irfft2(a, (n, n)); return a/a.std()
-def save(name, a, q=88): Image.fromarray((np.clip(a, 0, 1)*255).astype(np.uint8)).save(O+name+'.jpg', quality=q)
+def save(name, a, q=80): Image.fromarray((np.clip(a, 0, 1)*255).astype(np.uint8)).save(O+name+'.jpg', quality=q)
 def mat(name, h, s, col, rough):
     x = (np.roll(h, -1, 1)-np.roll(h, 1, 1))*s; y = (np.roll(h, -1, 0)-np.roll(h, 1, 0))*s; k = 1/np.sqrt(x*x+y*y+1)
-    save(name+'_n', np.stack([-x*k*.5+.5, y*k*.5+.5, np.clip(rough, .05, 1)], -1), 90); save(name+'_c', col)
+    save(name+'_n', np.stack([-x*k*.5+.5, y*k*.5+.5, np.clip(rough, .05, 1)], -1), 80); save(name+'_c', col)
 def tint(v, a, b): v = np.clip(v, 0, 1)[..., None]; return np.array(a)*(1-v)+np.array(b)*v
 W = lambda a, s: gf(a, s, mode='wrap')
 b = noise(N, 1.5, lo=2); f = noise(N, .7); pits = np.clip(W(noise(N, .2), 1)*5-1.6, 0, 2); crack = np.exp(-(noise(N, 1.7, lo=3)/.02)**2)*np.clip(noise(N, 1.6)+.1, 0, 1)
-stone = tint(.5+b*.17+f*.06-pits*.16-crack*.4, (.50, .49, .47), (1, .98, .94)); hs = b*.5+f*.22-pits*.5-crack*1.5; rs = np.clip(.74+f*.05-b*.06, .35, 1); mat('stone', hs, .8, stone, rs)
-g = noise(N, 1.35, ax=.09, ay=1.0, lo=1); g2 = noise(N, .9, ax=.03); w = g*.6+g2*.35; mat('wood', w, .5, tint(.5+w*.23, (.42, .36, .32), (1, .95, .88)), np.clip(.5-w*.07, .25, 1))
-b = noise(N, 1.6); s = noise(N, .8, ax=.05)+noise(N, .8, ay=.05); mat('metal', b*.3+s*.12, .3, tint(.62+b*.2, (.45, .40, .33), (1, 1, 1)), np.clip(.36+b*.10+s*.035, .12, .9))
-y, x = np.mgrid[:N, :N]; k = 2*math.pi*64/N; wv = np.maximum(np.sin(x*k)*np.sign(np.sin(y*k/2)+.01), np.sin(y*k)*np.sign(np.sin(x*k/2+1)+.01)); b = noise(N, 1.4)
-mat('cloth', wv*.35+b*.3, .45, tint(.6+wv*.12+b*.16, (.5, .5, .5), (1, 1, 1)), np.clip(.88+b*.03, .6, 1))
-b = noise(N, 1.3); f = noise(N, .5); mat('leather', b*.35+W(f, 1.2)*1.2, .5, tint(.55+b*.2, (.5, .5, .5), (1, 1, 1)), np.clip(.55+b*.08, .3, .9))
+stone = tint(.5+b*.17+f*.06-pits*.16-crack*.4, (.50, .49, .47), (1, .98, .94)); hs = b*.8+f*.26-pits*.9-crack*2.4; rs = np.clip(.74+f*.05-b*.06, .35, 1); mat('stone', hs, 1, stone, rs)
+y, x = np.mgrid[:N, :N]
+# wood: boards sawn through the rings, the grain bent round knots, its pores along it; turned to run along the texture's x, a piece's
+# length in kit.py
+def wood():
+    r = np.random.default_rng(11); bend = noise(N, 2.0, ax=.7, ay=2.2, lo=1)*6; near = np.zeros((N, N)); push = np.zeros((N, N))
+    for _ in range(3):
+        kx, ky, s = r.uniform(0, N), r.uniform(0, N), r.uniform(6, 11); dx = (x-kx+N/2) % N-N/2; dy = ((y-ky+N/2) % N-N/2)*.42; q = np.sqrt(dx*dx+dy*dy)/s; near = np.maximum(near, np.exp(-q*q*1.4)); push += np.sign(dx)*s*1.5*np.exp(-q*q*.35)*np.tanh(np.abs(dx)/3)
+    c = (x+bend+push)*2*math.pi/N; ring = c*17+1.5*np.sin(c*2)+1.1*np.sin(c*5); saw = (ring/(2*math.pi)) % 1; late = np.where(saw < .8, saw/.8, (1-saw)/.2)**2.2
+    pore = np.clip(noise(N, .35, ax=.03, ay=1)-.9, 0, 2); streak = noise(N, .9, ax=.06, ay=1); return late, pore, streak, near
+late, pore, streak, near = (a.T for a in wood()); w = -late*.5-pore*.5+streak*.12-near*.6
+mat('wood', w, 1.2, tint(.82-late*.22-pore*.2+streak*.07-near*.62, (.34, .27, .22), (1, .95, .87)), np.clip(.42+late*.12+pore*.12, .25, 1))
+# metal: brushed one way, scratched every way, a patina gathered in the low spots
+im = Image.new('L', (N*2, N*2), 0); d = ImageDraw.Draw(im); q = random.Random(9)
+for _ in range(150): a = q.uniform(0, 6.3); l = q.uniform(20, 150); u, v = q.uniform(0, 2*N), q.uniform(0, 2*N); [d.line((u+i, v+j, u+i+l*math.cos(a), v+j+l*math.sin(a)), fill=q.randint(60, 230), width=1) for i in (0, -2*N, 2*N) for j in (0, -2*N, 2*N)]
+scr = np.asarray(im.resize((N, N), Image.LANCZOS))/255.; b = noise(N, 1.5, lo=2); s = noise(N, .55, ax=.02, ay=1); dent = W(noise(N, .4), 16); dent /= dent.std(); pat = np.clip(b*.5+dent*.25-.35, 0, 1)
+mat('metal', dent*.45+s*.05-scr*.9, .5, tint(.86+s*.018+dent*.05+scr*.35-pat*.42, (.44, .38, .31), (1, .99, .97)), np.clip(.25+pat*.4+s*.02+scr*.12, .12, .9))
+k = 2*math.pi/N; twill = np.abs(((x*96+y*96)/N) % 1-.5)*2; thread = np.sin(x*k*64)*.5+np.sin(y*k*64)*.5; b = noise(N, 1.4); slub = noise(N, .5, ax=.05)*.5+noise(N, .5, ay=.05)*.5
+mat('cloth', twill*.45+thread*.2+slub*.2+b*.4, .5, tint(.66+(twill-.5)*.12+slub*.06+b*.10, (.46, .46, .47), (1, 1, 1)), np.clip(.9-twill*.08+b*.03, .6, 1))
+b = noise(N, 1.3); f = noise(N, .5); mat('leather', b*.35+W(f, .9)*1.0-np.clip(np.abs(W(noise(N, .6), 2.2))*-9+.5, 0, 1)*.5, .5, tint(.55+b*.2, (.5, .5, .5), (1, 1, 1)), np.clip(.55+b*.08, .3, .9))
 b = noise(N, 1.4); mat('smooth', b*.2, .3, tint(.7+b*.12, (.62, .6, .56), (1, 1, 1)), np.clip(.46+b*.06, .2, .9))
 # the walls' blocks (four courses, a bond of half a block) and the floor's flags, mortar sunk between them
 def blocks(rows, cols, joint, dressed, jitter, seed):
@@ -29,10 +43,10 @@ def blocks(rows, cols, joint, dressed, jitter, seed):
         e = (np.arange(cols)+(.5 if i % 2 else 0)+r.uniform(-jitter, jitter, cols))*N/cols; yy = (y-i*H) % N; inrow = yy < H
         for j in range(cols):
             a, c = e[j], e[(j+1) % cols]+(N if j == cols-1 else 0); xx = (x-a) % N; m = inrow & (xx < c-a); dd = np.minimum.reduce([xx, c-a-xx, yy, H-yy]); d[m] = dd[m]; ident[m] = i*cols+j
-    e = np.clip((d-joint)/dressed, 0, 1); lift = r.normal(0, 1, rows*cols)[ident]; return e*e*(3-2*e), lift, d < joint
+    chip = np.clip(noise(N, 1.1, lo=4)-.7, 0, 2)*4+np.clip(noise(N, .8, lo=9), -1, 1)*.7; d = np.where(d > joint, np.maximum(d-chip*np.exp(-np.clip(d-joint, 0, 99)/9), joint*.8), d); e = np.clip((d-joint)/dressed, 0, 1); lift = r.normal(0, 1, rows*cols)[ident]; return e*e*(3-2*e), lift, d < joint
 def slabs(name, rows, cols, joint, dressed, jitter, seed, polish):
     e, lift, gap = blocks(rows, cols, joint, dressed, jitter, seed); n = noise(N, 1.2, lo=2); col = stone*(1+.09*lift+.03*n)[..., None]*(.55+.45*e)[..., None]; col[gap] *= .42
-    mat(name, e*2.6+hs*.35+lift*.12, .8, col, np.where(gap, .95, np.clip(rs-polish+.05*n, .22, 1)))
+    mat(name, e*3.6+hs*.45+lift*.12, .95, col, np.where(gap, .95, np.clip(rs-polish+.05*n, .22, 1)))
 slabs('block', 5, 3, 2.4, 6, .08, 3, 0); slabs('flag', 4, 4, 2, 4, .05, 5, .30)
 # parchment: a 2 x 2 atlas of written sheets, glyphs of no script
 P = N; b = noise(P, 1.6); e = noise(P, .8); im = Image.fromarray((np.clip(tint(.62+b*.16+e*.03, (.62, .50, .32), (.98, .92, .76)), 0, 1)*255).astype(np.uint8)); d = ImageDraw.Draw(im); r = random.Random(3)

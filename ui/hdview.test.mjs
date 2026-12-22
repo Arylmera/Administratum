@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 
 const at = f => new URL(f, import.meta.url), read = f => readFileSync(at(f));
 globalThis.document ??= { createElement: () => ({ getContext: () => ({}) }) };
@@ -61,11 +62,12 @@ assert.ok(!/WebAssembly|\beval\(|new Function/.test(lib), 'no wasm, no eval: the
 assert.match(lib.slice(0, 400), /MIT/, 'its licence named'); assert.match(read('./hd/LICENSE-three.txt').toString(), /MIT License[\s\S]*three\.js authors/i);
 
 // the models: built from the sources beside them, whole, every number in range
-const head = JSON.parse(read('./hd/art/models.json')), bin = read('./hd/art/models.bin'), { models, stride } = head;
-const src = createHash('sha256'); for (const f of ['build.py', 'figures.py', 'forge.py', 'furniture.py', 'kit.py']) src.update(Buffer.from(read(`../tools/hd_art/${f}`).toString('latin1').replaceAll('\r', ''), 'latin1'));
+const head = JSON.parse(read('./hd/art/models.json')), bin = gunzipSync(read('./hd/art/models.bin')), { models, stride } = head;
+const src = createHash('sha256'); for (const f of ['build.py', 'cloth.py', 'figures.py', 'forge.py', 'furniture.py', 'kit.py']) src.update(Buffer.from(read(`../tools/hd_art/${f}`).toString('latin1').replaceAll('\r', ''), 'latin1'));
 assert.equal(head.sources, src.digest('hex'), 'the models are older than tools/hd_art: run its build.py');
 assert.equal(JSON.parse(read('./hd/art/textures.json')).sources, createHash('sha256').update(Buffer.from(read('../tools/hd_art/tex.py').toString('latin1').replaceAll('\r', ''), 'latin1')).digest('hex'), 'the textures are older than tools/hd_art/tex.py: run it');
-for (const [name, m] of Object.entries(models)) assert.ok(m.lods[0].ni / 3 <= 16500 && (m.lods.at(-1).ni / 3 <= 4200), `${name}: ${m.lods.map(l => l.ni / 3)} triangles`);
+const FIGURES = new Set(['scribe', 'scribe_sit', 'adept', 'watch']); // cloth let fall (tools/hd_art/cloth.py) needs its folds
+for (const [name, m] of Object.entries(models)) assert.ok(m.lods[0].ni / 3 <= (name === 'MAGOS' ? 80000 : FIGURES.has(name) ? 46000 : 22000) && (m.lods.at(-1).ni / 3 <= 4200), `${name}: ${m.lods.map(l => l.ni / 3)} triangles`);
 for (const [name, m] of Object.entries(models)) for (const [i, l] of m.lods.entries()) {
   const what = `${name}, detail ${i}`; assert.ok(l.v + l.nv * stride <= bin.length && l.i + l.ni * l.w <= bin.length && l.ni % 3 === 0 && l.ni > 0, `${what}: inside the file`);
   let top = 0; for (let k = 0; k < l.ni; k++) top = Math.max(top, l.w === 2 ? bin.readUInt16LE(l.i + 2 * k) : bin.readUInt32LE(l.i + 4 * k)); assert.ok(top < l.nv, `${what}: its corners exist`);

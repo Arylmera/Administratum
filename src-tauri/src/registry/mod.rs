@@ -18,7 +18,7 @@ pub(crate) use helpers::helper_meta;
 pub use helpers::{active_helpers, read_helper, Completions};
 pub use prompt::{claude_desktop_link, parse_agy_prompt, parse_permission_prompt, valid_claude_web_url, valid_opencode_id, valid_orca_handle, Prompt};
 pub use risk::risk_of;
-pub use sessions::{adopt, dept_of, merge, scan, temp_dept, track_compaction};
+pub use sessions::{adopt, dept_of, keep_context, merge, scan, temp_dept, track_compaction};
 pub(crate) use tail::{clip, clip_to, iso_utc_ms};
 pub use tail::{read_tail, Tail};
 pub use tracker::{Tracker, STALE_MS};

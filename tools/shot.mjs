@@ -3,7 +3,7 @@
 //   node tools/shot.mjs <out dir> <name>=<preview query> [<name>=<query> ...] [--size 1024x768] [--secs 8] [--eval js]
 //   e.g. node tools/shot.mjs /tmp/a hall='view=3d&theme=tier2&mode=candles&n=12'
 // --secs: the virtual seconds played before the picture. --eval: an expression read from the page after it, printed.
-// --eval @file: the expression is that file's text.
+// --eval @file: the expression is that file's text. --page: another page than the preview (tools/hd_models.html: the HD models).
 // CHROME: the browser's path when it is not in its usual place.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -25,7 +25,7 @@ const server = createServer((q, r) => {
   try { const b = readFileSync(f); r.writeHead(200, { 'content-type': MIME[extname(f)] ?? 'application/octet-stream', 'cache-control': 'no-store' }); r.end(b); } catch { r.writeHead(404); r.end(); }
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
-const base = `http://127.0.0.1:${server.address().port}/tools/preview.html`, sleep = ms => new Promise(ok => setTimeout(ok, ms));
+const base = `http://127.0.0.1:${server.address().port}/${opt.page ?? 'tools/preview.html'}`, sleep = ms => new Promise(ok => setTimeout(ok, ms));
 // the page's clock and timers, stood still until __play(ms) runs them in order
 const CLOCK = `(() => {
   if (window.__play) return;
