@@ -63,7 +63,7 @@ function makeHD() {
 let hdShown = false;
 function showHD() { // the canvas of the view that draws, the camera carried from one to the other
   const on = hdOn();
-  if (on !== hdShown) { hdShown = on; (on ? hd : hall3d || null)?.camera?.follow((on ? hall3d : hd)?.camera?.cam ?? {}); }
+  if (on !== hdShown) { hdShown = on; const from = (on ? hall3d : hd)?.camera, to = (on ? hd : hall3d)?.camera; if (from && to) to.follow(from.cam); }
   canvasHD.hidden = !on; canvas3d.hidden = on || !viewMode.three;
 }
 const drag3d = () => !!cur3()?.dragging?.();
