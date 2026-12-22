@@ -184,7 +184,7 @@ def archive():  # the petitions' shelf: scrolls in their pigeonholes, 32 x 6 x 4
         for a in (1.8, 11.8, 21.8):
             for k, (x, h) in enumerate(((1.9, 0), (4.4, 0), (6.9, 0), (3.1, 2.1), (5.6, 2.1))):
                 if k < 3 or Rn.random() < .6:
-                    cyl('parch', (a+x, 3, z+1.25+h), 1.2, 4.6, 8, .15, Rn.choice([PARCH, PARCHD, '#d8c89c']), 'v'); cyl('smooth', (a+x, 5.45, z+1.25+h), .45, .3, 6, 0, Rn.choice([VIO, VIO, TEAL, OAKD]), 'v')
+                    cyl('parch', (a+x, 3, z+1.25+h), 1.2, 4.6, 7, 0, Rn.choice([PARCH, PARCHD, '#d8c89c']), 'v'); cyl('smooth', (a+x, 5.45, z+1.25+h), .45, .3, 6, 0, Rn.choice([VIO, VIO, TEAL, OAKD]), 'v')
 
 # ---- clutter
 def paper_stack():  # grimoires and rune pages, 16 x 14 x 24
@@ -393,7 +393,8 @@ def banner():  # the tower's own, on its stand, 24 x 30
     box('smooth', 11.3, 12.7, v+.6, v+.9, 12, 14.6, INK, 0); star(12, v, 22.2, 2.2, .6, GOLDH, 4)
 def censer():  # a hanging lantern on its bracket, 10 x 10 x 20
     tube('metal', [(5, .3, 19), (5, 4, 19.6), (5, 5.2, 18.2)], .4, 6, IRON); box('metal', 3.6, 6.4, 0, .6, 16.4, 20, IRON, .2)
-    for k in range(3): flat('metal', 5, 5.2, 17.2-k*1.3, .7, .2, GOLDD, 8, 4)
+    for k in range(4):  # its chain: links turned in and out of each other, from the arm to the cap
+        with at(tr(5, 5.2, 17.7-k*1.22), rot('z', (k % 2)*math.pi/2)): hoop('metal', 0, 0, 0, .72, .2, GOLD, 10, 5)
     lathe('metal', [(.4, 13.8), (1.4, 13.4), (3.8, 11.4), (3.6, 10.8)], 8, (5, 5.2, 0), GOLD)
     with ext(e=.62): lathe('smooth', [(2.6, 5), (2.9, 8), (2.6, 10.8)], 8, (5, 5.2, 0), '#ffb050', jit=0)
     for k in range(8):
@@ -513,6 +514,13 @@ def cogitator():  # the orrery wall, 164 x 24 x 98: three scrying mirrors over t
         with ext(e=.22): quad('screen', [(cu-r+3.2, 11.15, z0+3.2), (cu+r-3.2, 11.15, z0+3.2), (cu+r-3.2, 11.15, zs), (cu-r+3.2, 11.15, zs)], col=TEAL)
         box('wood', cu-r-1, cu+r+1, 8, 14.4, z0-2, z0+.2, OAK, .5); crystal(cu, 13, z0-7.4, 5.4, 1.6, VIO, .5)
         for d in (-r+.6, r-.6): ball('metal', cu+d, 13.4, zs, 1.4, GOLDH, 10, 6)
+    for u in (63, 101):  # gilt colonnettes between the mirrors
+        lathe('metal', [(2.2, 0), (2.4, 1), (1.5, 1.8), (1.1, 3), (1.25, 16), (1, 34), (1.7, 35), (1.3, 36), (2.3, 38), (2.4, 39.4)], 14, (u, 10, 30), GOLD)
+        for z in (42, 56): flat('metal', u, 10, z, 1.35, .35, GOLDD, 14, 5)
+        crystal(u, 10, 69.4, 6, 1.4, VIO, .45)
+    for cu, top in ((46, 77.5), (82, 85), (118, 77.5)):  # keystones
+        if cu != 82: prism('metal', [(cu-1.8, top-3), (cu+1.8, top-3), (cu+2.8, top+1.6), (cu-2.8, top+1.6)], 9, 13.6, .3, GOLD); star(cu, 13.6, top-.6, 1.3, .3, TEALH, 4, .45)
+    for k in range(29): box('wood', 25+k*4, 27+k*4, 20.6, 21.8, 24.4, 26, OAKL, .2)  # dentils under the counter
     with ext(e=.55):  # the crescent in the middle mirror, the sparks of the others
         prism('smooth', [(82+6.6*math.cos(a), 70+6.6*math.sin(a)) for a in np.linspace(1.2, 5.1, 14)] + [(83.6+5*math.cos(a), 70.4+5*math.sin(a)) for a in np.linspace(4.7, 1.6, 10)], 11.2, 11.7, 0, TEALH, 0)
     for u, z in ((41, 66), (50, 58), (43, 52), (90, 62), (76, 52), (88, 44), (114, 68), (123, 56), (112, 50)): star(u, 11.2, z, 1, .3, TEALH, 4, .55, mat='smooth')
@@ -583,7 +591,7 @@ def tower(k):  # at a fifth of its size: a coordinate holds 255 at most
 
 MODELS = {  # name: (function, triangles near and far)
     'desk': (desk, (3200, 500)), 'lectern': (lambda: desk(True), (2600, 420)), 'console': (console, (1300, 220)), 'roomcog': (roomcog, (1700, 260)),
-    'SHELF': (shelf, (3800, 600)), 'SHELF_B': (lambda: shelf(True), (3800, 600)), 'SHELF_ARCHIVE': (archive, (1700, 260)), 'PAPER_STACK': (paper_stack, (600, 120)),
+    'SHELF': (shelf, (3800, 600)), 'SHELF_B': (lambda: shelf(True), (3800, 600)), 'SHELF_ARCHIVE': (archive, (9000, 700)), 'PAPER_STACK': (paper_stack, (600, 120)),
     'SCROLL_PILE': (scroll_pile, (1500, 240)), 'BOOKS': (books, (600, 120)), 'LOOSE_A': (loose_a, (130, 30)), 'LOOSE_B': (loose_b, (130, 30)), 'CRATE': (crate, (1100, 200)),
     'CANDLES': (candles, (1500, 260)), 'BRAZIER': (brazier, (1600, 260)), 'RECAFF': (recaff, (2000, 300)), 'BENCH': (bench, (300, 80)), 'TABLE': (table, (1700, 250)),
     'LORD_DESK': (lord_desk, (4200, 600)), 'SEAL': (sealprop, (220, 60)), 'THRONE': (throne, (3000, 420)), 'COG_MECH': (cog_mech, (2600, 320)),
@@ -593,3 +601,8 @@ MODELS = {  # name: (function, triangles near and far)
     'TOWER_0': (lambda: tower(0), (900, 300)), 'TOWER_1': (lambda: tower(1), (900, 300)), 'TOWER_2': (lambda: tower(2), (900, 300)),
 }
 MODELS.update(PEOPLE)
+def archive_far():  # the case and a block of scrolls in each hole: decimation would tear the near one
+    case(32, 6, 40, [2.4, 11.6, 20.8, 30])
+    for z in (2.4, 11.6, 20.8, 30):
+        for a in (2, 12, 22): box('parch', a, a+7.6, 1, 5.2, z, z+4, PARCHD, 0)
+FAR = {'SHELF_ARCHIVE': archive_far}
