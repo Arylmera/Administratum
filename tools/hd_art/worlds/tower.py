@@ -617,4 +617,71 @@ def archive_far():  # the case and a block of scrolls in each hole: decimation w
     case(32, 6, 40, [2.4, 11.6, 20.8, 30])
     for z in (2.4, 11.6, 20.8, 30):
         for a in (2, 12, 22): box('parch', a, a+7.6, 1, 5.2, z, z+4, PARCHD, 0)
-FAR = {'SHELF_ARCHIVE': archive_far}
+def desk_far(lectern=False):
+    W = 44 if lectern else 64; T = 21
+    box('wood', 0, W, 0, 24, T-1.6, T, OAK, 0); box('wood', 1.2, W-1.2, 1.2, 22.8, T-4, T-1.6, OAKD, 0)
+    for u in (3.4, W-3.4):
+        for v in (3.4, 20.6): box('wood', u-1.7, u+1.7, v-1.7, v+1.7, 0, T-4, OAK, 0)
+        box('wood', u-.8, u+.8, 5.2, 18.8, 3, 4.6, OAKD, 0)
+    box('wood', 6, W-6, 1.6, 2.4, 11, T-4, OAKD, 0)
+    c = 16 if lectern else 24; hw = 9 if lectern else 10.5
+    box('wood', c-1, c+1, 5, 6.2, T, T+9, OAKD, 0)
+    with at(tr(c, 9, T+1.2), rot('x', .24)):
+        box('leather', -hw-.6, hw+.6, -1.4, -.5, 0, 12.6, '#4a2a6a', 0)
+        for a in (-hw, .15): box('parch', a, a+hw-.15, -.5, .3, .5, 12, PARCH, 0)
+        with ext(e=.5): box('smooth', hw/2-2, hw/2+2, .3, .5, 5.4, 9.4, TEAL, 0)
+    x = c+hw+4.4
+    box('smooth', x+.4, x+2.8, 5.4, 7.8, T, T+5.4, VIO, 0)
+    k = W-(9 if lectern else 12)
+    box('metal', k-2.6, k+2.6, 8.4, 13.6, T, T+1, GOLD, 0); box('smooth', k-.95, k+.95, 10, 11.9, T+1, T+10.4, BONE, 0)
+    with ext(e=.9): box('smooth', k-.4, k+.4, 10.5, 11.3, T+10.4, T+12.6, '#ffb862', 0)
+    if not lectern: box('cloth', 3, 11, 5.8, 12.2, T, T+5, '#2a3a6a', 0)
+
+def shelf_far(b=False):
+    rows = [2.4, 15, 27.6] if not b else [2.4, 14, 28]
+    box('wood', .3, 63.7, 0, .8, 0, 40.6, DARK, 0)
+    box('wood', 0, 64, .3, 9.4, 0, 2.4, OAK, 0); box('wood', 0, 64, .3, 9.4, 39.6, 41.6, OAK, 0)
+    for u in (0, 21, 42, 62.4): box('wood', u, u+1.5, .5, 9, 2.4, 39.6, OAK, 0)
+    cols = ['#4a2a6a', '#2a5a4a', '#6a2430', '#2a3a6a', TEAL, '#ff8a40', GOLDH, VIO]
+    for i, z in enumerate(rows):
+        if i: box('wood', 1.6, 62.4, .6, 8.6, z-1, z, OAKL, 0)
+        hm = (rows[i+1]-1 if i < 2 else 39.6)-z-.6
+        for j, (a, c) in enumerate(((1.8, 21), (22.6, 42), (43.6, 62))):
+            u = a
+            for k in range(3):
+                w = (c-a)/3; n = (i*5+j*3+k*(3 if b else 1)) % 8; h = hm*(.9, .7, .8)[(i+j+k) % 3]
+                if n < 4: box('leather', u+.2, u+w-.2, 1.6, 7.2, z, z+h, cols[n], 0)
+                else:
+                    with ext(e=.22): box('smooth', u+w*.3, u+w*.7, 4.4, 6.8, z, z+h*.7, cols[n], 0)
+                u += w
+
+def gem(mat, u, v, z, r, col, n=4):  # a flat stone on a front
+    prism(mat, [(u+r*math.sin(j*2*math.pi/n), z+r*math.cos(j*2*math.pi/n)) for j in range(n)], v, v+.6, 0, col, 0)
+def cogitator_far():
+    box('wood', 0, 164, 0, 22, 0, 3.4, NAVYD, 0); box('wood', 24, 140, .4, 17, 3.4, 26, '#242a4c', 0)
+    box('wood', 23, 141, .4, 21, 26, 29, OAK, 0); box('wood', 24, 140, .2, 8, 29, 78, NAVY, 0); box('wood', 23, 141, .3, 10, 78, 81, OAK, 0)
+    for k in range(3):
+        u = 27+k*37.4; box('wood', u, u+35, 16.6, 18, 5.6, 23.4, NAVYD, 0)
+        with ext(e=.45): gem('smooth', u+17.5, 18, 14.5, 5, VIO, 6)
+    for cu, w, z0, zs in ((46, 27, 44, 64), (82, 34, 33, 68), (118, 27, 44, 64)):
+        r = w/2
+        def head(r, z0): return [(cu-r, z0)] + [(cu-r*math.cos(math.pi*i/6), zs+r*math.sin(math.pi*i/6)) for i in range(7)] + [(cu+r, z0)]
+        prism('metal', head(r, z0), 8, 10.6, 0, GOLD)
+        with ext(e=.22): prism('smooth', head(r-2.6, z0+2.6), 10.6, 11.2, 0, TEALD, 0)
+        box('wood', cu-r-1, cu+r+1, 8, 14.4, z0-2, z0+.2, OAK, 0)
+    with ext(e=.55):
+        O = [(82+6.6*math.cos(a), 70+6.6*math.sin(a)) for a in np.linspace(1.2, 5.1, 7)]; I = [(83.6+5*math.cos(a), 70.4+5*math.sin(a)) for a in np.linspace(1.6, 4.7, 7)]
+        for k in range(6): prism('smooth', [O[k], O[k+1], I[k+1], I[k]], 11.2, 11.7, 0, TEALH, 0)
+    for s in (0, 1):
+        u0 = 1 if s == 0 else 141; c = u0+11
+        box('wood', u0, u0+22, .6, 19, 3.4, 26, '#2a3052', 0); box('wood', u0+1.4, u0+20.6, .6, 16, 26, 78, '#2a3052', 0)
+        box('wood', u0-.6, u0+22.6, .4, 20, 26, 29, OAK, 0); box('wood', u0-.6, u0+22.6, .4, 19, 77, 80.6, OAK, 0)
+        for k, z in enumerate((42, 63)):
+            gem('metal', c, 16.2, z, 9, GOLD, 8)
+            with ext(e=.5): gem('smooth', c, 16.8, z, 3, VIO if k else TEAL)
+        crystal(c, 9, 80.6, 16.8, 2.9, TEAL, .5)
+    for cu in (46, 118): gem('metal', cu, 6, 87, 5, GOLD)
+    gem('metal', 82, 6.4, 88, 9.6, GOLD, 8)
+    with ext(e=.55): gem('smooth', 82, 7, 88, 4, TEAL)
+
+FAR = {'SHELF_ARCHIVE': archive_far, 'desk': desk_far, 'lectern': lambda: desk_far(True), 'COGITATOR': cogitator_far, 'SHELF': shelf_far, 'SHELF_B': lambda: shelf_far(True)}
