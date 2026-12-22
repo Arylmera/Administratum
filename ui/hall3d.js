@@ -988,8 +988,8 @@ export function makeHall3D(canvas) {
     for (const L of runs) cableInto(b, L.segs.map(([a, c]) => [uv(a), uv(c)]), uv(L.segs.at(-1)[1]), art);
     return linksM = upload(meshOf([{ b }], colourOf(T.px)));
   }
-  // a spark (air3d.js sparkSpots): one glowing voxel in the flame's ink; a floor channel's pulse: a glowing disc on the
-  // floor in the channel light's green (ambience.js flowLights), scaled by the pulse's size; flowTint its light's colour
+  // a spark (air3d.js sparkSpots): one glowing voxel in the flame's ink; a floor channel's pulse: a glowing streak between
+  // its rails (never wider than the channel: air3d.js pulseSpots) in the channel light's green (ambience.js flowLights), scaled by the pulse's size; flowTint its light's colour
   let sparkM = null, flowM = null; // dropped with the theme (newTheme)
   const flowHex = () => '#' + T.light.green.match(/[\d.]+/g).slice(0, 3).map(x => (+x).toString(16).padStart(2, '0')).join('');
   const flowTint = () => rgb(flowHex()).map(x => x / 255);
@@ -1001,7 +1001,7 @@ export function makeHall3D(canvas) {
   function flowMesh() {
     if (flowM) return flowM;
     const b = new VoxBuf();
-    for (let u = -6; u <= 6; u++) for (let v = -6; v <= 6; v++) if (u * u + v * v <= 36) b.put(u, v, 0, 'G', 0, 1, true);
+    for (let u = -10; u <= 10; u++) for (let v = -3; v < 3; v++) if ((u / 10.5) ** 2 + ((v + .5) / 3.2) ** 2 <= 1) b.put(u, v, 0, 'G', 0, 1, true);
     return flowM = upload(meshOf([{ b }], colourOf({ G: flowHex() })));
   }
   // the links' pulse: a phosphor bead 4 art px wide, its glint on top (scene.js drawLinks' 2 and 1 logical px)

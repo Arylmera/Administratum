@@ -83,6 +83,8 @@ for (const plan of ['rooms', 'open']) for (const th of ['tier2', 'darwin', 'cybe
   assert.equal(A.pulseSpots(rooms, 120, 1).length, 0, 'A3: no channel, no pulse in the rooms plan');
   const p = A.pulseSpots(open, 120, 1);
   assert.ok(p.length >= 2 && p.every(x => x.s > 0 && x.s <= 1 && x.u >= 0 && x.u <= 2 * open.w && x.v > 0), `A3: pulses on the open plan's channels (${JSON.stringify(p)})`);
+  const beds = H3.roomOf(open).b.floors.filter(f => f.v1 - f.v0 === 10 && f.u1 - f.u0 > 100);
+  assert.ok(beds.length >= p.length && p.every(x => beds.some(f => x.v === (f.v0 + f.v1) / 2)), `A3: each pulse in the middle of a channel (${p.map(x => x.v)}; ${beds.map(f => [f.v0, f.v1])})`);
   assert.notDeepEqual(A.pulseSpots(open, 150, 1).map(x => x.u), p.map(x => x.u), 'A3: they run with the flow');
 }
 
