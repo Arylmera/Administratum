@@ -39,9 +39,9 @@ def knob(u, v, z, r=1.2, col=GOLD):  # a finial
     lathe('metal', [(r*.8, 0), (r*.5, r*.4), (r*.35, r*.7), (r, r*1.4), (r*.9, r*2), (r*.25, r*2.5), (.05, r*3.2)], 10, (u, v, z), col)
 def turned(u, v, z, h, r, col=OAK):  # a turned leg
     lathe('wood', [(r*.75, 0), (r, h*.06), (r*.55, h*.14), (r*.9, h*.3), (r*.62, h*.55), (r*.95, h*.74), (r*.6, h*.84), (r, h*.9), (r, h)], 10, (u, v, z), col)
-def potion(u, v, z, h, r, col=VIO, kind=0, e=.4):
+def potion(u, v, z, h, r, col=VIO, kind=0, e=.22):
     with ext(e=e):
-        if kind == 0: lathe('smooth', [(r*.7, 0), (r, h*.2), (r*.92, h*.42), (r*.3, h*.62), (r*.26, h*.82)], 10, (u, v, z), col, jit=.04)
+        if kind == 0: lathe('smooth', [(r*.6, 0), (r*.88, h*.07), (r, h*.2), (r*.98, h*.34), (r*.82, h*.46), (r*.5, h*.56), (r*.28, h*.64), (r*.26, h*.78), (r*.34, h*.82)], 14, (u, v, z), col, jit=.04)
         elif kind == 1: lathe('smooth', [(r, 0), (r*.9, h*.62), (r*.3, h*.74), (r*.3, h*.82)], 8, (u, v, z), col, jit=.04)
         else: lathe('smooth', [(r*.3, 0), (r*.5, h*.08), (r, h*.34), (r*.8, h*.55), (r*.22, h*.7), (r*.22, h*.82)], 10, (u, v, z), col, jit=.04)
     lathe('wood', [(r*.36, 0), (r*.4, h*.1), (r*.28, h*.18)], 7, (u, v, z+h*.82), OAKL)
@@ -86,6 +86,8 @@ def desk(lectern=False):
     for k, (u, c) in enumerate(((9, '#2a5a4a'), (W-11, '#4a2a6a'))): tome(u, 6.8, 4.4, 7, 4.4, 1.6, .15-k*.3, c)
     box('wood', 6, W-6, 1.6, 2.4, 11, T-4, OAKD, .2)
     for u in np.linspace(12, W-12, 3): star(u, 2.4, 14, 1.5, .25, GOLDD)
+    for u in np.linspace(12, W-12, 3):  # lozenges on the far face
+        prism('wood', [(u-4, T-7.6), (u, T-9.8), (u+4, T-7.6), (u, T-5.4)], 1.1, 1.65, .15, OAKL); prism('metal', [(u-1.4, T-7.6), (u, T-8.8), (u+1.4, T-7.6), (u, T-6.4)], .85, 1.15, .1, GOLD)
     # the grimoire, open on its stand, facing the apprentice
     c = 16 if lectern else 24; hw = 9 if lectern else 10.5
     box('wood', c-4, c+4, 4.4, 9.4, T, T+.9, OAKD, .3); box('wood', c-1, c+1, 5, 6.2, T+.9, T+9, OAKD, .25)
@@ -94,6 +96,9 @@ def desk(lectern=False):
         for s in (-1, 1):
             with at(tr(0, 0, .6), rot('z', s*.1)):
                 box('leather', min(0, s*(hw+.6)), max(0, s*(hw+.6)), -1.4, -.5, 0, 12.6, '#4a2a6a', .25)
+                x0, x1 = sorted((s*1.4, s*(hw-.6)))  # its tooled back
+                ring('metal', [(x0, 1.2), (x0, 11.4), (x1, 11.4), (x1, 1.2), (x0, 1.2)], [(x0+.45, 1.65), (x0+.45, 10.95), (x1-.45, 10.95), (x1-.45, 1.65), (x0+.45, 1.65)], -1.65, -1.38, GOLDD)
+                m = (x0+x1)/2; prism('metal', [(m-2.2, 6.3), (m, 3.4), (m+2.2, 6.3), (m, 9.2)], -1.7, -1.38, .1, GOLD); prism('cloth', [(m-1.1, 6.3), (m, 4.9), (m+1.1, 6.3), (m, 7.7)], -1.9, -1.6, 0, VIO)
                 box('parch', min(.15*s, s*hw), max(.15*s, s*hw), -.6, .3, .5, 12, PARCH, .25)
                 for x, z in ((s*(hw+.3), 0), (s*(hw+.3), 12)): box('metal', x-.6, x+.6, -1.45, -.35, z-.1, z+.9, GOLD, 0)
                 if s < 0:
@@ -128,9 +133,7 @@ def console():  # a familiar's: the scrying orb on its carved foot, 28 x 14 x 20
     for a in range(4):
         k = a*1.571+.79; c, s = math.cos(k), math.sin(k)
         tube('metal', [(11+4*c, 7+4*s, 8.2), (11+5.4*c, 7+5.4*s, 10.6), (11+4.6*c, 7+4.6*s, 13)], .45, 6, GOLD)
-    with ext(e=.25): ball('screen', 11, 7, 13.6, 5.4, TEAL, 20, 12)
-    for k in range(9):
-        a = k*2.3; q = 1+k*.42; ball('smooth', 11+q*math.cos(a)*.9, 7+5.3*math.cos(q/6), 13.6+q*math.sin(a)*.9, .28, TEALH, 6, 4)
+    with ext(e=.25): ball('screen', 11, 7, 13.6, 5.4, TEAL, 28, 18)
     box('wood', 17, 27.5, 4, 11, 0, 1.2, OAKD, .3); box('wood', 17.6, 27, 4.6, 10.4, 1.2, 2.2, OAK, .25)
     tome(22.5, 7.4, 2.2, 7.6, 5, 1.6, .1, '#4a2a6a'); rune(22.4, 9.9, 2.4, .7, GOLDH, 0); crystal(25.4, 5.4, 3.8, 4, 1, VIO, .45, .2)
 
@@ -238,9 +241,12 @@ def brazier():  # a cauldron over its log fire, 14 x 14 x 26, from u 2
     for k in range(3): a = k*2.094+1.6; tube('metal', [(9+6.2*math.cos(a), 7+6.2*math.sin(a), 0), (9+5.6*math.cos(a), 7+5.6*math.sin(a), 8), (9+4*math.cos(a), 7+4*math.sin(a), 10.4)], .55, 6, IRON)
     lathe('metal', [(1, 7.6), (4.4, 8.4), (6.4, 11.6), (6.6, 14.6), (5.6, 17.4), (5.8, 19), (6.6, 19.6), (6.4, 20.4), (5.4, 20), (5.2, 18.8), (.5, 18.4)], 24, (*c, 0), '#343a58')
     flat('metal', 9, 7, 14.4, 6.65, .3, STONEL, 24, 4)
+    for k in range(10):  # rivets under the belly band, and two rings to lift it by
+        a = k*.628+.3; ball('metal', 9+6.55*math.cos(a), 7+6.55*math.sin(a), 13.2, .42, GOLDD, 6, 4)
+    for q in (-1, 1): tube('metal', [(9+q*(6.3+1.5*math.sin(t)), 7, 16.4-1.9*(1-math.cos(t))) for t in np.linspace(0, math.pi, 8)], .34, 6, GOLD)
     with ext(e=.55): lathe('smooth', [(5.5, 0), (3, .5), (.2, .7)], 18, (9, 7, 19), TEAL, jit=0)
     for u, v, z, r in ((7, 6, 20.4, 1.1), (10.6, 8.4, 20.2, .8), (9.6, 5, 21, .6), (8, 8.6, 23, .7), (10, 6.6, 25, .5)):
-        with ext(e=.45): ball('smooth', u, v, z, r, TEALH, 8, 5)
+        with ext(e=.3): ball('smooth', u, v, z, r, TEAL, 12, 8)
 def recaff():  # the kitchen stove and its brass kettle, 32 x 16 x 36
     for u in (1.4, 27.4):
         for v in (2, 12): box('metal', u, u+2.6, v, v+2.6, 0, 3, NAVYD, .4)
@@ -285,9 +291,14 @@ def lord_desk():  # 88 x 26 x 22
     box('wood', 0, 88, 0, 26, T-1.8, T, OAK, .7); box('metal', -.0, 88, 25.7, 26, T-1.4, T-.5, GOLD, 0)
     box('wood', 1, 87, 1.4, 24.6, T-3, T-1.8, OAKD, .35); box('wood', 1, 87, 1.4, 24.8, 0, 1.8, OAKD, .5)
     for a, b in ((3, 29), (59, 85)):
-        box('wood', a, b, 2, 23.4, 1.8, T-3, OAK, .45); box('wood', a+2, b-2, 23.2, 23.9, 3.4, 12.6, DARK, .25)
+        box('wood', a, b, 2, 23.4, 1.8, T-3, OAK, .45); box('wood', a+2, b-2, 23.2, 23.9, 3.4, 12.6, OAK, .25)
         ring('metal', [(a+2, 3.4), (a+2, 12.6), (b-2, 12.6), (b-2, 3.4), (a+2, 3.4)], [(a+2.6, 4), (a+2.6, 12), (b-2.6, 12), (b-2.6, 4), (a+2.6, 4)], 23.8, 24.2, GOLDD)
-        for k in range(5): rune(a+5.2+k*3.9, 23.9, 6.2, 2.1, TEAL)
+        m = (a+b)/2  # a carved lozenge with its star, two signs beside it
+        prism('wood', [(m-7, 8), (m, 4.8), (m+7, 8), (m, 11.2)], 23.6, 24.3, .25, OAKL)
+        prism('cloth', [(m-4.6, 8), (m, 5.9), (m+4.6, 8), (m, 10.1)], 24, 24.5, 0, VIOD)
+        star(m, 24.4, 8, 2.3, .35, GOLD)
+        for x in (a+5.4, b-5.4):
+            star(x, 24, 8, 1.7, .3, GOLDD); ball('smooth', x, 24.3, 8, .45, TEAL, 8, 5)
     box('wood', 29, 59, 21, 22.4, 2, T-3, OAKD, .25)
     hoop('metal', 44, 22.6, 8.2, 4.6, .4, GOLD); hoop('metal', 44, 22.6, 8.2, 3.2, .24, GOLDD, 20, 5)
     star(44, 22.4, 8.2, 4.2, .5, GOLD, 8, 0, .34); ball('smooth', 44, 23.2, 8.2, 1.1, VIO, 10, 6)
@@ -319,13 +330,21 @@ def throne():  # the Archmage's high seat, 36 x 24 x 40, from u 2
     for u in (7, 33):
         for v in (5, 19.6): turned(u, v, 2.4, 6.6, 1.9)
     box('wood', 5, 35, 3, 21.6, 9, 11.2, OAK, .5); box('metal', 5.2, 34.8, 21.5, 21.9, 9.6, 10.5, GOLD, 0)
-    box('cloth', 8, 32, 5.4, 21.2, 11, 12.8, '#5a3aa0', .8, seg=2); box('metal', 8, 32, 21.1, 21.5, 11.3, 11.8, GOLD, 0)
+    box('cloth', 8, 32, 5.4, 21.4, 11, 13, '#5a3aa0', 1, seg=3)  # the cushion, piped and tasselled
+    tube('cloth', [(8.6, 6, 12), (8.6, 21.3, 12), (31.4, 21.3, 12), (31.4, 6, 12)], .34, 6, GOLD, smooth=False)
+    for u in (8.4, 31.6):
+        ball('metal', u, 21.9, 11.8, .7, GOLD, 8, 5); lathe('cloth', [(.95, 0), (.8, 1.2), (.35, 2), (.2, 2.4)], 9, (u, 22.2, 9), GOLD)
+    for u in (11, 20, 29):  # the apron's carving
+        prism('wood', [(u-3.4, 10.1), (u, 9.3), (u+3.4, 10.1), (u, 10.9)], 21.5, 22.1, .2, OAKL); star(u, 22.2, 10.1, .8, .25, GOLD)
     def crest(w, top, n=9): return [(c-w/2, 9)] + [(c-w/2*math.cos(math.pi*i/(2*n)), top-6+6*math.sin(math.pi*i/(2*n))**2) for i in range(n+1)] + [(c+w/2*math.sin(math.pi*i/(2*n)), top-6*math.sin(math.pi*i/(2*n))**2) for i in range(1, n+1)] + [(c+w/2, 9)]
     prism('wood', crest(25, 38), 2, 4.6, .4, OAK); prism('leather', crest(17, 33.6), 4.4, 5.4, .3, '#3e2448')
     tube('metal', [(x, 5.3, z) for x, z in crest(18.4, 34.6)], .42, 6, GOLD, smooth=False)
     star(c, 5.4, 25.6, 4.6, .4, GOLD, 4, 0, .26); hoop('metal', c, 5.6, 25.6, 2.6, .24, GOLD, 18, 4)
     for u, z in ((15, 18), (25, 18), (14.6, 31), (25.4, 31)): star(u, 5.4, z, 1.4, .35, GOLDD)
     knob(c, 3.4, 37.4, .8)
+    a = np.linspace(.7, 2*math.pi-.7, 17)  # a waxing moon under the arch, piece by piece (it is hollow)
+    out = [(c-.2+2*math.cos(t), 31.7+2*math.sin(t)) for t in a]; inn = [(c+.55+1.42*math.cos(t), 31.7+1.53*math.sin(t)) for t in a]
+    for k in range(16): prism('metal', [out[k], out[k+1], inn[k+1], inn[k]], 5.2, 5.9, 0, GOLDH)
     for u in (6, 34):
         box('wood', u-1.7, u+1.7, 2, 5.4, 9, 33, OAKD, .4); flat('metal', u, 3.7, 33.2, 1.5, .35, GOLD, 10, 4); crystal(u, 3.7, 33.2, 6.4, 1.5, VIO)
         box('wood', u-1.6, u+1.6, 4, 21, 17, 19, OAK, .6); turned(u, 19, 11, 6, 1.4, OAKL); ball('metal', u, 21, 18, 1.3, GOLD, 10, 6)
@@ -419,12 +438,15 @@ def window():  # round-headed, leaded, in moulded stone: it covers the hall's po
         x = 18+s*(R+1.3); box('stone', x-2.4, x+2.4, 2, 5, S-1.6, S+.6, STONEL, .45); box('stone', x-2.2, x+2.2, 2, 4.6, 6, 9, STONEL, .45)
     prism('stone', [(15.4, 82.6), (20.6, 82.6), (22.4, 92), (13.6, 92)], 2, 5, .5, STONEL); star(18, 5, 87.6, 2.6, .5, GOLD)
     box('stone', -1.6, 37.6, 0, 6.2, 2.4, 5.6, STONEL, .6); box('stone', .4, 35.6, 0, 4.6, -1.6, 2.4, STONED, .5)
-    # the leading: a middle mullion, two transoms, diamonds under the head
+    # the leading: diamond quarries, an iron mullion and two saddle bars
+    inside = lambda x, z: 4.2 <= x <= 31.8 and 7 <= z and (z <= S or (x-18)**2+(z-S)**2 <= (R-.3)**2)
+    for k in (-1.7, 1.7):
+        for c in range(-60, 150, 9):
+            P = [(x, k*x+c) for x in np.linspace(4.2, 31.8, 140) if inside(x, k*x+c)]
+            if len(P) > 1: tube('metal', [(P[0][0], 1.2, P[0][1]), (P[-1][0], 1.2, P[-1][1])], .22, 4, INK, smooth=False)
     box('metal', 17.6, 18.4, 1, 1.9, 7, 83.6, INK, 0)
-    for z in (26, 48, S): box('metal', 4.2, 31.8, 1, 1.8, z-.35, z+.35, INK, 0)
-    for u in (11, 25): box('metal', u-.25, u+.25, 1, 1.5, 7, S+R*.86, INK, 0)
-    for r in (7,): tube('metal', [(18-r*math.cos(math.pi*i/14), 1.4, S+r*math.sin(math.pi*i/14)) for i in range(15)], .3, 4, INK, smooth=False)
-    for a in (.25, .75): stroke(18-7*math.cos(math.pi*a), S+7*math.sin(math.pi*a), 18-R*math.cos(math.pi*a), S+R*math.sin(math.pi*a), 1, .5, INK, 0, .6)
+    for z in (34, S): box('metal', 4.2, 31.8, 1, 1.8, z-.35, z+.35, INK, 0)
+    tube('metal', [(18-R*math.cos(math.pi*i/20), 1.4, S+R*math.sin(math.pi*i/20)) for i in range(21)], .4, 5, INK)
     candlestick(31, 4.2, 5.6, 5, 1.7, .65); tome(8, 4.2, 5.6, 6, 3.6, 1.6, .1, '#4a2a6a'); potion(8.6, 4, 7.2, 3.6, 1.1, TEAL)
 
 def pilaster():  # a stone half-column carrying the oak beam, 14 x 8 x 124
