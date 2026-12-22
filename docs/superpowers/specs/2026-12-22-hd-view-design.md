@@ -153,6 +153,7 @@ Measured by the spike on the user's PC (RX 9070 XT, about 1024 x 768): today's 3
   60 % of each budget, the rest being kept for stage 2. The whole scene is held to the full budget from stage 2.
 - JavaScript: at most 4 ms a frame at Medium. With 40 scribes, at most twice the 12-scribe figures.
 - First picture within 3 s of picking the view, from disk. Shipped files at most 10 MB, library included.
+- **Amended 2026-12-22 (every world in HD)**: 10 MB for what all worlds share, 2 MiB of models for each world with a set of its own, 22 MB in all. A world's set is read when it is picked and freed when it is left.
 - **If the art outgrows 10 MB**: smaller textures first, then lighter models, then fewer variants. The spike's one corner
   is about 12 MB with compression HD cannot use, so pieces must be instanced and textures shared from the start. The cap
   is raised, or a separate download added, only by the user's decision. Stage 1 reports the size and a forecast.
