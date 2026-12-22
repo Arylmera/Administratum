@@ -26,6 +26,7 @@ export const lookIn = id => looks.get(id);
 
 // ---- hd.json ----
 export const PEOPLE = ['scribe', 'scribe_sit', 'adept', 'watch', 'MAGOS'];
+const oneOrMore = (n, ok) => v => (Array.isArray(v) ? list(n, ok)(v) : ok(v));
 const LAYERS = ['stone', 'wood', 'metal', 'cloth', 'leather', 'parch', 'smooth', 'block', 'flag'];
 const num = (lo, hi) => v => (typeof v === 'number' && v >= lo && v <= hi ? '' : `must be a number from ${lo} to ${hi}`);
 const hex = v => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? '' : 'must be a #rrggbb colour');
@@ -54,7 +55,7 @@ export const LOOK_KEYS = {
   hall: obj({
     stone: hex, pale: hex, dark: hex, iron: hex, brass: hex, // the walls; their caps; their plinth; the bars and bands; the pipes and rails
     wall: skin, trim: skin, floor: skin,
-    seams: obj({ u: num(8, 200), at: list(8, num(8, 118)), hex, wide: num(0.2, 8), deep: num(0.1, 4), glow: num(0, 1), layer: one(...LAYERS) }), // battens on the walls: a pitch along them, heights across
+    seams: oneOrMore(4, obj({ u: num(8, 200), at: list(8, num(8, 118)), hex, wide: num(0.2, 8), deep: num(0.1, 4), glow: num(0, 1), layer: one(...LAYERS) })), // battens on the walls: a pitch along them, heights across
     dado: obj({ h: num(10, 80), hex, layer: one(...LAYERS), tile: num(8, 400), cap: hex }, 'h'), // another matter up to a height
     pipes: bool, tube: obj({ hex, glow: num(0, 1), r: num(0.4, 4) }), pilasters: bool, // tube: the upper pipe as a light
     pattern: obj({ kind: one('grid', 'checker', 'tiles', 'planks'), size: num(6, 120), hex, to: hex, wide: num(0.2, 6), alpha: num(0, 1), glow: num(0, 1) }), // painted on the floor

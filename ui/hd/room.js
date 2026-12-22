@@ -43,7 +43,7 @@ export function buildRoom(hall, S = HALL) {
       b.box(x0 - (x0 ? 0 : THICK), x1 + (x1 === L ? THICK : 0), 0, H, -THICK, 0.5, { ...WALLS, foot: 0.55 });
       b.box(x0, x1, 0, 7, 0.5, 3, { hex: DARK, foot: 0.5 }); b.box(x0, x1, 7, 8.4, 0.5, 2, { hex: PALE });
       if (S.dado) { const D = S.dado; b.box(x0, x1, 8.4, D.h, 0.5, 1.2, { hex: DARK, ...D, foot: 1 }); b.box(x0, x1, D.h, D.h + 2.2, 0.5, 2.6, { hex: D.cap ?? PALE, layer: 'smooth' }); }
-      if (S.seams) { const Q = S.seams, w = (Q.wide ?? 1) / 2, d = 0.5 + (Q.deep ?? 0.8), o = { hex: Q.hex ?? DARK, layer: Q.layer ?? 'metal', tile: 40, glow: Q.glow ?? 0 }; for (let x = Math.ceil((x0 + 2) / Q.u) * Q.u; Q.u && x < x1 - 2; x += Q.u) b.box(x - w, x + w, 8.4, H - 5, 0.5, d, o); for (const y of Q.at ?? []) b.box(x0, x1, y - w, y + w, 0.5, d + 0.05, o); }
+      for (const Q of [S.seams ?? []].flat()) { const w = (Q.wide ?? 1) / 2, d = 0.5 + (Q.deep ?? 0.8), o = { hex: Q.hex ?? DARK, layer: Q.layer ?? 'metal', tile: 40, glow: Q.glow ?? 0 }; for (let x = Math.ceil((x0 + 2) / Q.u) * Q.u; Q.u && x < x1 - 2; x += Q.u) b.box(x - w, x + w, 8.4, H - 5, 0.5, d, o); for (const y of Q.at ?? []) b.box(x0, x1, y - w, y + w, 0.5, d + 0.05, o); }
     }
     b.box(-THICK, L + THICK, H, H + 5, -THICK - 1, 3.4, { tile: 60, hex: PALE, ...TRIM }); b.box(0, L, H - 5, H, 0.5, 2.2, { tile: 60, hex: DARK, ...TRIM, ...(TRIM.hex && { hex: DARK }) });
     const clear = (x0, x1) => !holes.some(([h0, h1]) => x0 < h1 + 14 && h0 - 14 < x1);
