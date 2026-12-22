@@ -56,13 +56,13 @@ def scribe_sit():
     # the coat's skirts laid either side of the stool
     for s in (-1, 1):
         def t(r, c, s=s):
-            a = s*(math.pi-.3-1.25*c); cc = c if s > 0 else 1-c; R_ = 5.4+2.6*r+.6*r*math.sin(cc*15)
+            cc = c if s > 0 else 1-c; a = s*(math.pi-.3-1.25*cc); R_ = 5.4+2.6*r+.6*r*math.sin(cc*15)
             return (R_*math.sin(a), -R_*.85*math.cos(a)+1.4*r, 19.6-r*11)
         p = C.Panel(12, 18, t)
         under = C.solid(lambda X: np.minimum(np.minimum(ell(X, (0, .4, 16), (5.2, 4, 3.4)), cap(X, (0, .8, 1), (0, .8, 12.4), 4.6)), np.minimum(cap(X, (-2.6, .2, 15.4), (-3.7, -8.4, 15), 2.6), cap(X, (2.6, .2, 15.4), (3.7, -8.4, 15), 2.6))), (-7, -11, 0), (7, 7, 21), .6)
         U = C.fall(p, lambda i, j: float(i == 0), [under], 36)
         with ext(rank=3, tint=1/4): C.sew(p, U, thick=.4, shade=lambda W: np.where(np.arange(len(W)) < len(W)//2, 1., .4)[:, None])
-        with ext(rank=3, tint=3/4, e=.3): C.sew(p, U, rows=(p.n-3, p.n-1), proud=.2, thick=.3, mat='smooth')
+        with ext(rank=3, tint=3/4, e=.18): C.sew(p, U, rows=(p.n-2, p.n-1), proud=.2, thick=.3, mat='smooth')
     for s in (-1, 1):
         S = (s*5.7, .4, 29.0+dz)
         arm(S, (s*7.6, -2.6, 21.4), (s*3.7, -11.6, 21.0), 0., s, 0, .55)

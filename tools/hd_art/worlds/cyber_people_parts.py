@@ -9,16 +9,16 @@ def hand(Wr, d, side, curl=.9, glove='#22222c', tip=SKIN):
     """a hand in a fingerless glove from the wrist Wr along d, its thumb toward side"""
     Wr, d, side = (np.array(x, float) for x in (Wr, d, side)); d = d/np.linalg.norm(d); side = side-d*side.dot(d); side /= np.linalg.norm(side)
     up = np.cross(side, d); up = up*np.sign(round(up[2], 4) or 1); p = lambda a, b, c: Wr+d*a+side*b+up*c
-    F = [(p(1.7, b, .1), p(2.8+l*.4, b*1.14, .15-.3*curl), p(3.1+l*.9-curl*.5, b*1.18, -.5-curl)) for b, l in ((-.95, .5), (-.33, .9), (.3, .95), (.92, .7))]
+    F = [(p(1.7, b, .1), p(2.8+l*.4, b*1.25, .15-.3*curl), p(3.1+l*.9-curl*.5, b*1.4, -.5-curl)) for b, l in ((-.95, .5), (-.33, .9), (.3, .95), (.92, .7))]
     T = (p(.7, .9, -.1), p(1.7, 1.8, -.35), p(2.6, 1.75, -.9))
     def f(X):
         L = [sum((X[i]-Wr[i])*b[i] for i in range(3)) for b in (d, side, up)]
         o = smin(ell(L, (.9, 0, 0), (1.6, 1.3, .66)), cap(X, p(-1.6, 0, 0), p(.2, 0, 0), .9, .95), .5)
-        for a, b, c in F: o = smin(o, smin(cap(X, a, b, .38, .35), cap(X, b, c, .34, .28), .1), .12)
+        for a, b, c in F: o = smin(o, smin(cap(X, a, b, .3, .27), cap(X, b, c, .26, .21), .1), .05)
         return smin(o, smin(cap(X, T[0], T[1], .44, .38), cap(X, T[1], T[2], .36, .29), .1), .2)
     P = np.array([p(-1.8, 0, 0), *[q for t in F for q in t], *T])
     def col(V): a = (V-Wr) @ d; return np.where((a > 2.55)[:, None], hexc(tip), hexc(glove))
-    sdf('smooth', f, P.min(0)-1.2, P.max(0)+1.2, .2, colf=col, ratio=.45)
+    sdf('smooth', f, P.min(0)-1.2, P.max(0)+1.2, .14, colf=col, ratio=.45)
 
 def sleeve(S, E, Wr, r=(2.45, 1.95, 1.5)):
     """a hoodie's sleeve: full at the elbow, gathered into its cuff, creased where the arm bends -> its field"""
