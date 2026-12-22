@@ -64,7 +64,7 @@ for boxy machines a thinning would break. In the app: `tools/hd_art/worlds/<id>.
 - `ext(e=x)`: glows in its colour, up to .63. Above .9: a flame, which flickers. The lights the glow throws are `LIT` in [`ui/hd/light.js`](../ui/hd/light.js), at the first world's candles and screens: say
   your own in `hd.json` `lights` for each lit piece you move (`[]`: none).
 - Colours are painted as you write them. No two faces in one plane, nothing floating, no hole one can see into, nothing behind the wall (v below 0).
-- At most 2 MiB packed and 260 000 triangles in all: about 130 000 triangles. A figure of 9 000 to 13 000 is fine, the master 16 000, a desk 1 500 to 2 500, the great machine 6 000 to 8 000.
+- At most 25 000 triangles for one detail of a piece, 5 000 for a tower, 80 000 for a person; 2 MiB packed and 260 000 triangles in all: about 130 000 triangles. A figure of 9 000 to 13 000 is fine, the master 16 000, a desk 1 500 to 2 500, the great machine 6 000 to 8 000.
 
 ```
 blender -b --factory-startup --python tools/hd_art/worlds/build.py -- <id>                       # an app's world
@@ -78,7 +78,7 @@ Names after it build only these pieces (quick, to try); end with a whole build.
 
 - `night`, `day`: the sky (`top`, `low`, `fog`), the sun or moon (`sun`, `power`, `dir`), what fills the shadows (`sky`, `ground`, `amb`), the mirrors (`env`), the exposure (`expo`), `cloud`, `stars`,
   and a `disc` in the sky: a sun, a moon, a planet, with `bands` a sunset's. What you leave out is the first world's (`SKY` in `ui/hd/look.js`).
-- `hall`: the walls (`stone`, `pale`, `dark`, `iron`, `brass`, `wall`, `trim`, `seams`, `dado`, `pipes`, `tube`, `pilasters`), the floor (`floor`, `pattern`, `channel`), the windows (`window`: `stained`, `plain` or `sky`, `arch`, `rect` or `round`), the
+- `hall`: the walls (`stone`, `pale`, `dark`, `iron`, `brass`, `wall`, `trim`, `seams` (one, or a list of up to four), `dado`, `pipes`, `tube`, `pilasters`), the floor (`floor`, `pattern`, `channel`), the windows (`window`: `stained`, `plain` or `sky`, `arch`, `rect` or `round`), the
   master's carpet (`motif`, `ring`, `fringe`), the lettering (`font`), the rails (`rail`), and what is outside (`city`, `mass`, `ground`: a plain to the horizon, with a grid of light).
 - `light`: the colours of what the pieces throw (`fire`, `ember`, `green`: the screens, `flow`: the channels). `lights`: where, piece by piece.
 - `carpet`, `wash`, `mark`, `room`: the floor's paint. `plate`, `rust`: walls and floor of metal plates. `glass`: the stained glass' tint.

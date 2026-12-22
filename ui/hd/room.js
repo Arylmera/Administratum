@@ -43,7 +43,7 @@ export function buildRoom(hall, S = HALL) {
       b.box(x0 - (x0 ? 0 : THICK), x1 + (x1 === L ? THICK : 0), 0, H, -THICK, 0.5, { ...WALLS, foot: 0.55 });
       b.box(x0, x1, 0, 7, 0.5, 3, { hex: DARK, foot: 0.5 }); b.box(x0, x1, 7, 8.4, 0.5, 2, { hex: PALE });
       if (S.dado) { const D = S.dado; b.box(x0, x1, 8.4, D.h, 0.5, 1.2, { hex: DARK, ...D, foot: 1 }); b.box(x0, x1, D.h, D.h + 2.2, 0.5, 2.6, { hex: D.cap ?? PALE, layer: 'smooth' }); }
-      if (S.seams) { const Q = S.seams, w = (Q.wide ?? 1) / 2, d = 0.5 + (Q.deep ?? 0.8), o = { hex: Q.hex ?? DARK, layer: Q.layer ?? 'metal', tile: 40, glow: Q.glow ?? 0 }; for (let x = Math.ceil((x0 + 2) / Q.u) * Q.u; Q.u && x < x1 - 2; x += Q.u) b.box(x - w, x + w, 8.4, H - 5, 0.5, d, o); for (const y of Q.at ?? []) b.box(x0, x1, y - w, y + w, 0.5, d + 0.05, o); }
+      for (const Q of [S.seams ?? []].flat()) { const w = (Q.wide ?? 1) / 2, d = 0.5 + (Q.deep ?? 0.8), o = { hex: Q.hex ?? DARK, layer: Q.layer ?? 'metal', tile: 40, glow: Q.glow ?? 0 }; for (let x = Math.ceil((x0 + 2) / Q.u) * Q.u; Q.u && x < x1 - 2; x += Q.u) b.box(x - w, x + w, 8.4, H - 5, 0.5, d, o); for (const y of Q.at ?? []) b.box(x0, x1, y - w, y + w, 0.5, d + 0.05, o); }
     }
     b.box(-THICK, L + THICK, H, H + 5, -THICK - 1, 3.4, { tile: 60, hex: PALE, ...TRIM }); b.box(0, L, H - 5, H, 0.5, 2.2, { tile: 60, hex: DARK, ...TRIM, ...(TRIM.hex && { hex: DARK }) });
     const clear = (x0, x1) => !holes.some(([h0, h1]) => x0 < h1 + 14 && h0 - 14 < x1);
@@ -132,7 +132,9 @@ export function paintFloor(room, view, stands, lords, ink, S = HALL) { // ink: l
   const frame = (x, y, w, h, c, lw) => { g.strokeStyle = c; g.lineWidth = lw; g.strokeRect(x, y, w, h); };
   if (S.pattern) { // laid over the whole floor: a lit grid, a checker, tiles, planks
     const P = S.pattern, z = P.size ?? 24, line = P.wide ?? 0.8, k = P.alpha ?? 0.6; g.globalAlpha = k; g.fillStyle = P.hex ?? '#444a52';
-    if (P.kind === 'checker') { for (let v = 0, j = 0; v < V; v += z, j++) for (let u = 0, i = 0; u < U; u += z, i++) { g.fillStyle = (i + j) % 2 ? P.hex ?? '#444a52' : P.to ?? '#c8c4b8'; g.fillRect(u, v, z, z); } } else {
+    if (P.kind === 'checker') { // four squares, repeated
+      const c = document.createElement('canvas'), q = 16, x = c.getContext('2d'); c.width = c.height = 2 * q; x.fillStyle = P.to ?? '#c8c4b8'; x.fillRect(0, 0, 2 * q, 2 * q); x.fillStyle = P.hex ?? '#444a52'; x.fillRect(q, 0, q, q); x.fillRect(0, q, q, q);
+      const f = g.createPattern(c, 'repeat'); f.setTransform(new DOMMatrix().scale(z / q)); g.fillStyle = f; g.fillRect(0, 0, U, V); } else {
       if (P.to) { g.fillStyle = P.to; g.fillRect(0, 0, U, V); g.fillStyle = P.hex ?? '#444a52'; }
       for (const [q, a] of [[g, k], ...(P.glow ? [[e, P.glow]] : [])]) { q.globalAlpha = a; q.fillStyle = P.hex ?? '#444a52'; for (let v = z; v < V; v += z) q.fillRect(0, v - line / 2, U, line); if (P.kind === 'planks') for (let v = 0, j = 0; v < V; v += z, j++) for (let u = 90 * rnd(j); u < U; u += 90) q.fillRect(u, v, line, z); else for (let u = z; u < U; u += z) q.fillRect(u - line / 2, 0, line, V); } }
     g.globalAlpha = e.globalAlpha = 1;
