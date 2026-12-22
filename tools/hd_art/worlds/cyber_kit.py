@@ -2,7 +2,7 @@
 # Neon stays saturated magenta, cyan and violet, the rest near neutral: the four styles move these hues.
 from kit import *
 
-BLK, DARK, BODY, MID, LITE = '#15151c', '#2a2a35', '#3d3e4e', '#5b5d70', '#8b8ea4'
+BLK, DARK, BODY, MID, LITE = '#17171f', '#343441', '#4a4b5d', '#65687e', '#9498ae'
 PINK, CYAN, VIOL, AMBER, RED = '#ff2e88', '#2fe0ff', '#a646ff', '#ffb52a', '#ff2040'
 GLASS, WHITE = '#0b1c24', '#d8dcec'
 
@@ -34,7 +34,7 @@ def fan(u, z, v, r, col=PINK, n=16, blades=5):  # a blower facing south: its shr
     cyl('metal', (u, v-.55, z), r*.82, .4, n, 0, BLK, 'v')
     neonloop(circle(u, z, r*.86, n), v+1.25, col, max(.22, r*.055), .3)
     for j in range(blades):
-        with at(tr(u, v+.15, z), rot('y', 2*math.pi*j/blades), rot('x', .55)): box('metal', r*.18, r*.74, -.12, .12, -r*.17, r*.17, MID, 0)
+        with at(tr(u, v+.15, z), rot('y', 2*math.pi*j/blades), rot('x', .55)): box('metal', r*.18, r*.76, -.14, .14, -r*.2, r*.2, LITE, 0)
     cyl('metal', (u, v+.6, z), r*.22, 1.2, 8, .2, LITE, 'v')
 
 def vents(u0, u1, z0, z1, v, n, col=MID):  # louvres proud of a face at v

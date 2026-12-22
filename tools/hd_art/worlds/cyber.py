@@ -213,8 +213,10 @@ def throne():  # 36 x 24 x 40, from u 2: the master's chair, its seat at z 12
         box('metal', x-2, x+2, 4, 17, 10, 16.4, DARK, .8); box('leather', x-2.3, x+2.3, 4.4, 18.4, 16.4, 18, BLK, .7, seg=2)
         neon([(x, 17.2, 11.4), (x, 17.2, 15.4)], CYAN, .35, .32); leds(x-1.3, 18.4, 16.9, 3, 1)
     prism('metal', [(9, 11), (31, 11), (32, 30), (27.6, 37), (12.4, 37), (8, 30)], 1.6, 4.4, .6, DARK)
-    for i in range(3):
-        for j in range(4): box('leather', 11.4+i*5.8, 16.8+i*5.8, 4.4, 5.8, 14+j*5.2, 18.8+j*5.2, PINK, .9, seg=2, jit=.03)
+    for i in range(5):  # quilted ribs, a yoke across them
+        u = 11.3+i*3.55; h = 33.4 if i in (0, 4) else 35.4
+        box('leather', u, u+3.3, 4.4, 6.2 if i == 2 else 5.8, 13.4, h, PINK, 1.3, seg=3, jit=.03)
+    box('leather', 10.6, 29.4, 5.4, 6.8, 27.6, 30.2, BLK, .6, seg=2); lit(18, 22, 6.8, 7.05, 28.4, 29.4, CYAN, .34)
     neon([(u, 4.8, z) for u, z in ((9.6, 12), (8.8, 30), (12.8, 36.4), (27.2, 36.4), (31.2, 30), (30.4, 12))], CYAN, .5, .32)
     box('metal', 14, 26, 1.2, 5, 36.6, 40, BODY, .9); lit(17, 23, 5, 5.25, 37.8, 38.8, PINK, .3)
     for s in (-1, 1): cable([(c+s*7, 2, 14), (c+s*13, 1, 22), (c+s*11.4, 1.6, 31), (c+s*7, 2.4, 34)], VIOL if s < 0 else BLK, .7, 6)
