@@ -181,7 +181,8 @@ export function paintFloor(room, view, stands, lords, ink, S = HALL) { // ink: l
   for (const [blur, grow] of [[13, 1], [5, -1]]) { g.shadowBlur = blur * K; for (const f of stands) if (f.u1 - f.u0 > 4 && f.u1 - f.u0 < 400) g.fillRect(f.u0 - grow - 10000, f.v0 - grow, f.u1 - f.u0 + 2 * grow, f.v1 - f.v0 + 2 * grow); }
   g.shadowBlur = 16 * K; g.fillRect(-10010, -8, U + 20, 10); g.fillRect(-10010, -8, 12, V + 16); g.restore();
   // the names, as the 3D view places them (hall3d.js floorDecal), engraved on plates
-  const plate = (x, y, w, h, ink, dim) => { g.globalAlpha = dim ? 0.5 : 1; g.fillStyle = S.plate; g.fillRect(x, y, w, h); frame(x + 0.8, y + 0.8, w - 1.6, h - 1.6, ink, 1.3); g.globalAlpha = 1; };
+  room.names = []; // where they lie: the windows' light leaves them readable (air.js names)
+  const plate = (x, y, w, h, ink, dim) => { room.names.push([x, y, x + w, y + h]); g.globalAlpha = dim ? 0.5 : 1; g.fillStyle = S.plate; g.fillRect(x, y, w, h); frame(x + 0.8, y + 0.8, w - 1.6, h - 1.6, ink, 1.3); g.globalAlpha = 1; };
   const line = (t, x, y, px, ink, max, dim) => { for (const [q, a] of [[g, 1], [e, 0.42]]) { q.font = `600 ${px}px ${FONT}`; q.textBaseline = 'middle'; q.letterSpacing = '1px'; q.globalAlpha = a * (dim ? 0.5 : 1); q.fillStyle = ink; q.fillText(t, x, y, max); q.globalAlpha = 1; } };
   const fit = (t, most, px, least) => { do { g.font = `600 ${px}px ${FONT}`; g.letterSpacing = '1px'; if (g.measureText(t).width <= most) break; px -= 0.5; } while (px > least); return [px, Math.min(most, g.measureText(t).width)]; };
   for (const p of view.plaques3d ?? []) {
