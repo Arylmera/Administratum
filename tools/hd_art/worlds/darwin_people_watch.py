@@ -2,7 +2,7 @@
 # and a finch on his west shoulder.
 from darwin_people_human import *
 COAT, TROUS, HAIR = '#2a3450', '#3a3630', '#6a4830'
-Z = 36.0
+Z = 34.7
 
 def trunk(X):
     x, y, z = X; A = np.abs(x)
@@ -55,8 +55,7 @@ def watch():
         u, v = 8.9, 6.6
         hoop('metal', u, v, 21.4, 1.3, .2, IRONL, 14, 5)
         lathe('metal', [(.3, 0), (.9, .2), (2.0, 1.0), (2.1, 1.3), (1.5, 1.5)], 14, (u, v, 18.6), IRON)
-        with ext(e=.7): lathe('smooth', [(1.3, 0), (1.55, 1.4), (1.3, 2.9)], 14, (u, v, 15.7), '#ffc868', jit=0)
-        with ext(e=.95): ball('smooth', u, v, 17.0, .55, '#fff0b0', 8, 6)
+        with ext(e=.97): lathe('smooth', [(1.3, 0), (1.55, 1.4), (1.3, 2.9)], 14, (u, v, 15.7), '#ffc868', jit=0)
         lathe('metal', [(.1, 0), (1.9, .1), (2.0, .6), (1.4, 1.0)], 14, (u, v, 14.8), IRON)
         for a in range(4):
             x, y = math.cos(a*math.pi/2+.78)*1.6, math.sin(a*math.pi/2+.78)*1.6; tube('metal', [(u+x, v+y, 15.6), (u+x, v+y, 18.8)], .17, 4, BRASSD, smooth=False)

@@ -2,7 +2,7 @@
 # The chair is the hall's THRONE: its seat at z 12.7.
 from darwin_people_human import *
 COAT, VEST, TROUS = '#38323a', '#5a4632', '#48424a'
-Z = 36.6  # the chin
+Z = 35.3  # the chin
 
 def trunk(X):
     x, y, z = X; A = np.abs(x)
