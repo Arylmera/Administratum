@@ -70,7 +70,9 @@ vec3 skyAt(vec3 n) {
   if (uDisc.w > 0.) { float a = acos(clamp(dot(n, uDisc.xyz), -1., 1.)), w = fwidth(a) + 1e-4, y = (n.y - uDisc.y) / uDisc.w; hid = 1. - smoothstep(uDisc.w - w, uDisc.w + w, a);
     if (uDiscBand.x > 0. && y < .2) hid *= smoothstep(.0, .06, fract((y + 1.) * uDiscBand.x * .5) - .12 + .35 * (y + .2)); c = mix(c, mix(uDiscLow, uDiscInk, smoothstep(-.8, .8, y)) * uDiscBand.y, hid); c += uDiscInk * uDiscBand.y * .22 * exp(-max(0., a - uDisc.w) * 9.) * (1. - hid); }
   if (n.y < -.02) { vec2 q = n.xz / -n.y * 2.2 + uSkyT * .004; float m = ns(q) * .55 + ns(q * 2.3 + 7.) * .3 + ns(q * 5.1) * .15; c *= mix(1., .35 + 1.35 * m, smoothstep(-.02, -.3, n.y) * uAir.x); }
-  vec3 g = floor(n * 140.); return c + (1. - hid) * uNight * uAir.y * step(.9965, h3(g)) * .5 * mix(smoothstep(.1, .5, n.y), 1., step(1.5, uAir.y)) * h3(g + 1.);
+  // a star is a round point, a pixel or two wide at any size of the window
+  vec3 g = floor(n * 140.); float b = h3(g + 1.), px = length(fwidth(n)), dot_ = 1. - smoothstep(.35, 1., length(n - normalize(g + .5)) / max(.0006 + .0012 * b * b, px * .9));
+  return c + (1. - hid) * uNight * uAir.y * step(.9945, h3(g)) * dot_ * mix(smoothstep(.1, .5, n.y), 1., step(1.5, uAir.y)) * (.25 + .75 * b);
 }
 `;
 const FRAG = `uniform mediump sampler2DArray layC, layN; uniform sampler2D tLight, tDir, uPaint, uGlow; uniform vec2 uHall; uniform float uT, uPlate, uRust;
