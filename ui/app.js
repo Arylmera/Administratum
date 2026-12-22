@@ -1,3 +1,4 @@
+import { setDeep } from './hallplan.js';
 import { WALL, lightLevel, planLayout, hallOf, layoutDepartments, zonesOf } from './layout.js';
 import { stripOf, layoutStrip } from './strip.js';
 import { columnOf, layoutColumn, columnPlaced } from './column.js';
@@ -76,6 +77,7 @@ function make3d() {
   return hall3d;
 }
 function show3d() {
+  setDeep(viewMode.three); // before any layout of this view
   if (viewMode.hd && hd.dead) { queueMicrotask(() => { store.set('adm.view', '3d'); setView('3d'); }); return; } // it failed once this run
   if (viewMode.three && !make3d()) { queueMicrotask(() => { store.set('adm.view', '39'); setView('39'); }); return; } // after the listeners of this switch
   const on = viewMode.three;
@@ -422,7 +424,7 @@ const mood = makeMood(); // the hall's pace and light follow the load (mood.js)
 initCard({ cast, roster: () => roster });
 const colorOf = dept => T.sash[deptOrder.indexOf(dept) % T.sash.length];
 
-const layIso = Object.assign((plan, o) => layoutDepartments(plan, { ...o, clearCog: true, nameLow: viewMode.three }), { hall: true });
+const layIso = Object.assign((plan, o) => layoutDepartments(plan, { ...o, clearCog: true }), { hall: true });
 // A department's custom room (Settings > Rooms; each session's `room`, rooms.rs): the earliest rule among its sessions'
 // rooms; none once any of its sessions is a temp one (the break-out room wins).
 function roomOfDept(name) {

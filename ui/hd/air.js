@@ -7,7 +7,7 @@ import { SKY_AT } from './material.js';
 export const RUN = { channel: [15, 5], link: [6, 2.2] };
 
 // shared: material.js makeShared; glassMap: the stained glass' texture
-const BEAM = 0.042; // the lit air's strength, for each art px of it the eye crosses
+const BEAM = 0.032; // the lit air's strength, for each art px of it the eye crosses
 // how far into the hall the day falls for each art px it comes down
 export const SLOPE = 1.1;
 // a window's glass in its own axes: left, right, foot, top, and its shape (look.js hall.window; the arch: tools/hd_art furniture.py window)
@@ -26,7 +26,7 @@ export function makeAir(scene, shared, glassMap) {
     const g = new THREE.BufferGeometry(), top = ys + w * 0.866, n = P.length; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P.flatMap(([x, y]) => [18 + x, y, 0.9])), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(P.flatMap(([x, y]) => [x / w + 0.5, (y - y0) / (top - y0)])), 2));
     g.setIndex(Array.from({ length: n - 2 }, (_, i) => [0, i + 1, i + 2]).flat()); return g;
   };
-  let shade = 1, glass = null, patches = null;
+  let shade = 1, glass = null;
   // the day through a window: `pane` its glass in its own axes (left, right, foot, top), `shape` 0 a rectangle, 1 a pointed arch, 2 round.
   // inside(q, soft): how much light passes at q (0..1 over the glass), its edge softer the further it falls
   const lightU = { t: { value: glassMap }, pane: { value: new THREE.Vector4() }, shape: { value: 0 }, kind: { value: 0 }, top: { value: new THREE.Color() } };
@@ -34,13 +34,7 @@ export function makeAir(scene, shared, glassMap) {
     float inside(vec2 q, float soft) { vec2 s = pane.yw - pane.xz, p = q * s; float w = s.x, r = min(min(p.x, w - p.x), min(p.y, s.y - p.y)), up = p.y - (s.y - w * .866);
       if (shape > 1.5) r = w * .5 - length(p - s * .5); else if (shape > .5 && up > 0.) r = w - max(length(vec2(p.x, up)), length(vec2(w - p.x, up))); return smoothstep(0., soft * w, r); }
     vec3 stained(vec2 q, float blur) { return kind > .5 ? top * .3 : textureLod(t, q, blur).rgb; }`;
-  const NAMES = 32, plates = Array.from({ length: NAMES }, () => new THREE.Vector4()); // the names on the floor (u0, v0, u1, v1): the picture fades over them
-  const patchM = new THREE.ShaderMaterial({ uniforms: { ...lightU, power: { value: 1 }, names: { value: plates }, named: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    vertexShader: 'varying vec2 q, at; void main() { q = uv; at = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `${THROUGH} uniform float power; uniform vec4 names[${NAMES}]; uniform int named; varying vec2 q, at; void main() { vec3 c = stained(q, 1.5 + 1.5 * q.y); float over = 0.;
-      for (int i = 0; i < ${NAMES}; i++) { if (i >= named) break; vec2 d = max(names[i].xy - at, at - names[i].zw); over = max(over, 1. - smoothstep(0., 5., max(d.x, d.y))); }
-      gl_FragColor = vec4(c * (1. - .88 * over) * inside(q, .08 + .12 * q.y) * (1. - .35 * q.y) * power, 1.); }` });
-  // the air it lights: a body from the glass to its picture on the floor, each point in the colour of the glass the sun crossed to
+  // the air it lights: a body from the glass to the floor, fading on its way, each point in the colour of the glass the sun crossed to
   // reach it, summed along the eye's ray (STEPS points, a little jittered). floor: the hall's floor in the window's axes
   const beamM = new THREE.ShaderMaterial({ uniforms: { ...lightU, ink: { value: new THREE.Vector3() }, time: { value: 0 }, floor_: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec3 at, eye; void main() { at = position; eye = (inverse(modelMatrix * instanceMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
@@ -74,9 +68,6 @@ export function makeAir(scene, shared, glassMap) {
     // where each window's light falls: its glass laid on the floor before it, spreading
     const [x0, x1, y0, y1, shape] = paneBox(S), one = r.glass[0] ?? { y: 16, sy: 0.92 }, foot = -one.y / one.sy, z0 = 1 + (y0 - foot) * SLOPE, z1 = 1 + (y1 - foot) * SLOPE;
     lightU.pane.value.set(x0, x1, y0, y1); lightU.shape.value = shape; beamM.uniforms.floor_.value = foot;
-    drop(patches); const P = [], uv = [], ix = [];
-    for (const w of r.glass) { const c = Math.cos(w.rot), s = Math.sin(w.rot), n = P.length / 3; for (const [x, z, a, b] of [[x0, z0, 0, 0], [x1, z0, 1, 0], [x1, z1, 1, 1], [x0, z1, 0, 1]]) { P.push(w.u + x * c + z * s, 0.5, w.v + z * c - x * s); uv.push(a, b); } ix.push(n, n + 2, n + 1, n, n + 3, n + 2); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); g.setIndex(ix); patches = add(new THREE.Mesh(g, patchM)); patches.renderOrder = 2;
     // the lit air: that glass, that picture, and the four sides between
     drop(shafts); const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.BufferAttribute(new Float32Array([x0, x1].flatMap(x => [x, y0, 1, x, y1, 1, x, foot, z1, x, foot, z0])), 3));
     b.setIndex([0, 3, 2, 0, 2, 1, 4, 5, 6, 4, 6, 7, 1, 2, 6, 1, 6, 5, 0, 4, 7, 0, 7, 3, 3, 7, 6, 3, 6, 2, 0, 1, 5, 0, 5, 4]); shafts = add(new THREE.InstancedMesh(b, beamM, Math.max(1, r.glass.length))); shafts.renderOrder = 3; shafts.visible = false;
@@ -87,7 +78,7 @@ export function makeAir(scene, shared, glassMap) {
     for (const w of list) if (inSight(w.wall)) glass.setMatrixAt(n++, stand(w));
     glass.count = n; glass.instanceMatrix.needsUpdate = true;
   }
-  const glow = (pane, floor) => { glassM.uniforms.power.value = pane; patchM.uniforms.power.value = floor * shade; }, stain = ink => glassM.uniforms.ink.value.setRGB(...ink);
+  const glow = pane => { glassM.uniforms.power.value = pane; }, stain = ink => glassM.uniforms.ink.value.setRGB(...ink);
   // people: figures.js, none when they cast real shadows
   function shades(people) {
     blobs.count = Math.min(128, people.length);
@@ -113,6 +104,5 @@ export function makeAir(scene, shared, glassMap) {
     let n = 0; if (day > 0) for (const w of list) if (inSight(w.wall)) shafts.setMatrixAt(n++, stand(w));
     shafts.count = n; shafts.visible = n > 0 && shade > 0; shafts.instanceMatrix.needsUpdate = true; beamM.uniforms.ink.value.set(...warmth).multiplyScalar(day * shade * BEAM); beamM.uniforms.time.value = t;
   }
-  const names = list => { const n = patchM.uniforms.named.value = Math.min(NAMES, list.length); for (let i = 0; i < n; i++) plates[i].set(...list[i]); };
-  return { room, names, ground, windows, glow, stain, warm, shades, runs, sparks, beams };
+  return { room, ground, windows, glow, stain, warm, shades, runs, sparks, beams };
 }
