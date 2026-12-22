@@ -7,12 +7,31 @@ WHITE, SHADE, GREY, MID, DARK, INK = '#d8dce2', '#c0c4ce', '#a8aeb8', '#5a5e68',
 ORANGE, ORANGE2, BLUE, SKY, NAVY, DEEP = '#ff7a1a', '#b85a10', '#2a5ab8', '#6a9ae0', '#16284e', '#0a1430'
 CYAN, ICE, GREEN, RED, LAND = '#5ad8ff', '#eaffff', '#3aa060', '#e0402a', '#3a8a48'
 R = random.Random(7)
+LOW = False  # the far shape, drawn by hand (FAR): no bevels, no small parts (thinning tears a beveled box)
+_tube = tube
+def tube(*a, **k):  # cables and straps: not drawn far
+    if not LOW: _tube(*a, **k)
+def low(fn):
+    def far():
+        global LOW
+        LOW = True
+        try: fn()
+        finally: LOW = False
+    return far
 
 def B(u0, u1, v0, v1, z0, z1, col=WHITE, bev=.35, mat='smooth', **k):
     if min(u1 - u0, v1 - v0, z1 - z0) < .9: bev = 0  # too thin to show a bevel: 12 triangles, not 44
+    if LOW:
+        a, b, c = sorted((u1 - u0, v1 - v0, z1 - z0)); bev = 0
+        if b < 1.6 and c < 30 or c < 6: return
     box(mat, u0, u1, v0, v1, z0, z1, col, bev, jit=.015, **k)
 def M(u0, u1, v0, v1, z0, z1, col=GREY, bev=.25, **k): B(u0, u1, v0, v1, z0, z1, col, bev, 'metal', **k)
-def C(u, v, z, r, h, col=GREY, ax=None, mat='metal', seg=12, bev=.2): cyl(mat, (u, v, z), r, h, seg, bev, col, ax, .015)
+def C(u, v, z, r, h, col=GREY, ax=None, mat='metal', seg=12, bev=.2):
+    if LOW:
+        if r < 2: return
+        seg, bev = 8, 0
+    if r <= 1.6: return lathe(mat, [(r, -h/2), (r, h/2)], 6, (u, v, z), col, ax, .015)  # a knob, a lamp: ten sides are enough
+    cyl(mat, (u, v, z), r, h, seg, bev, col, ax, .015)
 def glow(u0, u1, v0, v1, z0, z1, col=CYAN, e=.55):
     with ext(e=e): B(u0, u1, v0, v1, z0, z1, col, .1)
 def led(u, v, z, col=CYAN, r=.45):  # a lamp on a front
@@ -27,7 +46,8 @@ def face(u0, u1, z0, z1, v, col=CYAN, k=0, n=1):  # a live screen's glass, facin
     quad('screen', [(u0, v, z0), (u1, v, z0), (u1, v, z1), (u0, v, z1)], ((k, 0), (k+1, 0), (k+1, n), (k, n)), col)
 def dark(u0, u1, z0, z1, v, col=DEEP): B(u0, u1, v - .5, v, z0, z1, col, .1)
 def line(P, r, col, e=.55, seg=4):
-    with ext(e=e): tube('smooth', P, r, seg, col, smooth=False)
+    if LOW: P, seg = P[::2] + [P[-1]], 3
+    with ext(e=e): _tube('smooth', P, r, seg, col, smooth=False)
 def monitor(u, v, z, w, h, k=0, col=CYAN):  # its foot's middle at (u, v, z), the screen south
     C(u, v, z + .4, 2.6, .8, MID); C(u, v - .6, z + 2, .7, 3.4, DARK)
     z0 = z + 2.6; prism('smooth', rr(u, z0, w, h, 1.4, 3)[:-1], v - .8, v + .8, .25, WHITE, .015)
@@ -37,10 +57,12 @@ def monitor(u, v, z, w, h, k=0, col=CYAN):  # its foot's middle at (u, v, z), th
     led(u + w/2 - 1.6, v + .9, z0 + .6, GREEN, .3)
 def keys(u0, u1, v0, v1, z, nu, nv):
     B(u0 - .6, u1 + .6, v0 - .6, v1 + .6, z, z + .5, DARK, .15)
+    if LOW: return
     du, dv = (u1 - u0)/nu, (v1 - v0)/nv
     for i in range(nu):
         for j in range(nv): B(u0 + i*du + .15, u0 + (i+1)*du - .15, v0 + j*dv + .15, v0 + (j+1)*dv - .15, z + .4, z + .85, ORANGE if (i, j) == (nu-1, 0) else SHADE, .12)
 def grate(u0, u1, v0, v1, z=0):  # the foot plate: a dark frame and its bars
+    if LOW: return M(u0, u1, v0, v1, z, z + .9, DARK)
     M(u0, u1, v0, v0 + 1.4, z, z + 1.2, MID); M(u0, u1, v1 - 1.4, v1, z, z + 1.2, MID); M(u0, u1, v0 + 1.4, v1 - 1.4, z, z + .3, INK, 0)
     n = max(2, int((u1 - u0) / 3.2))
     for i in range(n + 1): x = u0 + i*(u1 - u0 - 1)/n; M(x, x + 1, v0 + 1.4, v1 - 1.4, z + .2, z + 1, GREY, .15)
@@ -78,7 +100,10 @@ def desk(lectern=False):
         return
     monitor(23, 8, T, 23, 15.5, 0)
     with at(tr(46, 7.5, T), rot('z', -.16)):  # the instrument panel
-        B(-9, 9, -4, 3.4, 0, 10, GREY, 1, 'metal', seg=2); B(-8, 8, 3.2, 3.9, 1, 9, DARK, .2)
+        B(-9, 9, -4, 3.4, 0, 10, SHADE, 1.4, seg=2); B(-8, 8, 3.2, 3.9, 1, 9, DARK, .2)
+        for k in range(4): B(-6.6, -.6, -4.25, -3.9, 1.8 + k*1.1, 2.3 + k*1.1, DARK, 0)
+        for i in range(3): C(2 + i*2.4, -4.2, 3, .7, .8, MID, 'v', seg=10)
+        tube('leather', [(4.4, -4.3, 3), (6, -5, 1), (8.4, -4, .5)], .4, 5, INK)
         face(-7.2, -.6, 4.4, 8.2, 3.98, GREEN, 2)
         for i in range(3):
             for j in range(2): C(2 + i*2.4, 4.1, 3 + j*3.2, .8, .7, SHADE, 'v', 'smooth', 10); B(1.85 + i*2.4, 2.15 + i*2.4, 4.4, 4.55, 3 + j*3.2, 3.8 + j*3.2, INK, 0)
@@ -168,7 +193,7 @@ def candles():  # a floor light bar: 24 x 24 x 18
     C(12, 12, 6.4, .9, 10, GREY); C(12, 12, 11.4, 1.6, 1.6, DARK)
     B(3, 21, 10.2, 13.8, 12.4, 16.6, GREY, 1.2, 'metal', seg=2)
     for u in (1.6, 20.4): B(u, u + 2, 9.6, 14.4, 11.8, 17.2, DARK, .6)
-    with ext(e=.62): C(12, 13.6, 14.4, 1.5, 17, '#f4f8ff', 'u', 'smooth', 12, .5); C(12, 10.4, 14.4, 1.5, 17, '#f4f8ff', 'u', 'smooth', 12, .5)
+    with ext(e=.45): C(12, 13.6, 14.4, 1.5, 17, '#f4f8ff', 'u', 'smooth', 12, .5); C(12, 10.4, 14.4, 1.5, 17, '#f4f8ff', 'u', 'smooth', 12, .5)
     for u in (8, 12, 16): M(u - .25, u + .25, 9.6, 14.4, 12.6, 16.2, GREY, .1)
     B(10.4, 13.6, 10, 14, 16.4, 17.6, ORANGE, .4)
 def brazier():  # the air scrubber and heater: 2..16 x 0..14 x 0..26
@@ -224,16 +249,17 @@ def lord_desk():  # 88 x 26 x 22, its top at 17.5
     for a, b in ((24, 32), (56, 64)): B(a, b, 8, 18, 3, 15, DARK, .5); face(a + 1, b - 1, 5, 13, 18.1, CYAN, 1)
     B(1.4, 86.6, 4.6, 23, 13.4, 14.8, BLUE, .2); B(0, 88, 3, 25, 14.6, 17, WHITE, 1, seg=2); B(.6, 87.4, 24.6, 25.4, 15.2, 16.2, ORANGE, .15)
     B(2, 86, 5, 23.4, 16.9, 17.5, SHADE, .15)
-    for k, u in enumerate((11, 27, 44, 61, 77)):  # the row of screens, low: the director looks over them
-        ang = (-.28, -.12, 0, .12, .28)[k]
-        with at(tr(u, 21 - abs(k - 2)*1.4, 17.5), rot('z', -ang*.6)):
-            w = 14.4; B(-w/2, w/2, -1.2, 1, .8, 4.5, WHITE, .6); B(-w/2 + .8, w/2 - .8, -1.7, -1.1, 1.2, 4, DARK, .2); face(-w/2 + 1.2, -w/2 + w - 1.2, 1.4, 3.8, 1.06, (CYAN, GREEN, CYAN, ORANGE, CYAN)[k], k)
-            B(-3, 3, -1, 1, 0, 1, MID, .2, 'metal')
-    keys(33, 55, 8, 13, 17.5, 14, 3)
+    for k, u in enumerate((11, 27, 44, 61, 77)):  # the row of screens, reclined so the hall reads them
+        with at(tr(u, 6.6 - abs(k - 2)*.3, 17.5), rot('z', (.2, .1, 0, -.1, -.2)[k])):
+            prism('smooth', [(-7.4, 0), (7.4, 0), (7.4, 1), (-7.4, 1)], -2.6, 3.4, .25, MID, .015)
+            with at(tr(0, 0, 1.6), rot('x', .72)):
+                B(-7.4, 7.4, -.9, .5, -3.6, 3.6, WHITE, .5); B(-6.6, 6.6, .4, .8, -3, 3, INK, 0); face(-6.1, 6.1, -2.6, 2.6, .86, (CYAN, GREEN, CYAN, ORANGE, CYAN)[k], k)
+                B(-3, 3, -1.15, -.85, -.5, .5, ORANGE, 0); led(6.6, .7, -3.2, GREEN, .3)
+    keys(33, 55, 14, 20, 17.5, 14, 3)
     for u in (8, 70):
         for i in range(4):
-            for j in range(2): C(u + i*2.6, 9 + j*3.4, 18, .8, 1.2, (SHADE, ORANGE, SHADE, CYAN)[i], None, 'smooth')
-    paper(24, 11, 17.5, 6, 8, .2); paper(64, 12, 17.5, 6, 8, -.3, BLUE); C(84, 10, 18.6, 1.6, 2.4, WHITE, None, 'smooth'); C(84, 10, 19, 1.65, .7, ORANGE, None, 'smooth')
+            for j in range(2): C(u + i*2.6, 15 + j*3.4, 18, .8, 1.2, (SHADE, ORANGE, SHADE, CYAN)[i], None, 'smooth')
+    paper(24, 18, 17.5, 6, 8, .2); paper(64, 19, 17.5, 6, 8, -.3, BLUE); C(84, 10, 18.6, 1.6, 2.4, WHITE, None, 'smooth'); C(84, 10, 19, 1.65, .7, ORANGE, None, 'smooth')
     C(3.6, 12, 18.6, 1.4, 2.2, DARK); led(3.6, 13.5, 18.6, RED, .7)
 def throne():  # the command chair: 2..38 x 0..24 x 0..40, its seat at 12
     C(20, 13, .8, 9, 1.6, DARK, seg=24); C(20, 13, 1.9, 6.6, 1, GREY, seg=24); C(20, 13, 5.4, 2.6, 6.4, GREY, seg=16); C(20, 13, 8, 3.6, 1.4, MID, seg=16)
@@ -400,12 +426,13 @@ def leaf():  # one leaf of the lock, 16 x 47, hinged at u 0; the two make the ro
 
 # ---- the great machine: the flight-control wall
 def fan(cx, cz, r, v):
-    C(cx, v - .4, cz, r, 1, INK, 'v', seg=24); ring('metal', circle(cx, cz, r + 1.4), circle(cx, cz, r - .2), v - .6, v + 1.6, DARK)
+    if LOW: return C(cx, v, cz, r, 1, INK, 'v')
+    C(cx, v - .4, cz, r, 1, INK, 'v', seg=24); ring('metal', circle(cx, cz, r + 1.4, n=18), circle(cx, cz, r - .2, n=18), v - .6, v + 1.6, DARK)
     for k in range(7):
         a = k*math.tau/7; P = lambda q, b: (cx + q*math.cos(a + b), cz + q*math.sin(a + b))
         prism('metal', [P(1.6, 0), P(r*.6, -.1), P(r*.9, .15), P(r*.88, .7), P(r*.5, .62)], v + .1, v + .6, .1, MID, .015)
     C(cx, v + .9, cz, 2.2, 1.4, GREY, 'v')
-    for q in (r*.45, r*.8): ring('metal', circle(cx, cz, q + .25), circle(cx, cz, q - .25), v + 1.2, v + 1.7, GREY)
+    for q in (r*.45, r*.8): ring('metal', circle(cx, cz, q + .25, n=14), circle(cx, cz, q - .25, n=14), v + 1.2, v + 1.7, GREY)
     for a in (0, math.pi/2): tube('metal', [(cx - r*math.cos(a), v + 1.6, cz - r*math.sin(a)), (cx + r*math.cos(a), v + 1.6, cz + r*math.sin(a))], .35, 5, GREY, smooth=False)
 def cogitator():  # 164 x 24 x 98
     grate(2, 162, 10, 24)
@@ -475,14 +502,15 @@ def tower(k):  # nothing of it is seen (city: none): a distant module, small
         cyl('metal', (50, 50, 600 + k*100), 40, 300, 10, 4, GREY)
         for z in (500, 700): box('metal', -60, 160, 45, 55, z + k*100, z + k*100 + 40, BLUE, 2)
 
+FAR = {'desk': low(desk), 'lectern': low(lambda: desk(True)), 'LORD_DESK': low(lord_desk), 'COGITATOR': low(cogitator)}
 MODELS = {
-    'desk': (desk, (3800, 650)), 'lectern': (lambda: desk(True), (3200, 550)), 'console': (console, (1700, 350)), 'roomcog': (roomcog, (1600, 350)),
+    'desk': (desk, (4200, 1300)), 'lectern': (lambda: desk(True), (3200, 1000)), 'console': (console, (1700, 350)), 'roomcog': (roomcog, (1600, 350)),
     'SHELF': (shelf, (3200, 550)), 'SHELF_B': (lambda: shelf(True), (3200, 550)), 'PAPER_STACK': (paper_stack, (900, 200)), 'SCROLL_PILE': (scroll_pile, (1400, 280)),
     'BOOKS': (books, (800, 180)), 'LOOSE_A': (loose_a, (200, 40)), 'LOOSE_B': (loose_b, (200, 40)), 'CRATE': (crate, (1600, 300)),
     'CANDLES': (candles, (1100, 250)), 'BRAZIER': (brazier, (1300, 280)), 'RECAFF': (recaff, (2000, 400)), 'BENCH': (bench, (500, 140)), 'TABLE': (table, (1600, 320)),
     'LORD_DESK': (lord_desk, (3600, 650)), 'SEAL': (sealprop, (220, 80)), 'THRONE': (throne, (2600, 450)), 'COG_MECH': (cog_mech, (1500, 350)),
     'HANGING': (hanging, (1800, 350)), 'HANGING_B': (lambda: hanging(True), (1800, 350)), 'BANNER': (banner, (1000, 220)), 'CENSER': (censer, (600, 160)),
-    'HONOURS': (honours, (2200, 450)), 'WINDOW': (window, (1700, 380)), 'GATE': (gate, (2800, 500)), 'LEAF': (leaf, (700, 160)), 'COGITATOR': (cogitator, (7600, 1400)),
+    'HONOURS': (honours, (2200, 450)), 'WINDOW': (window, (1700, 380)), 'GATE': (gate, (2800, 500)), 'LEAF': (leaf, (700, 160)), 'COGITATOR': (cogitator, (7200, 2900)),
     'PILASTER': (pilaster, (900, 220)), 'MAILBOX': (mailbox, (1100, 250)), 'SHELF_ARCHIVE': (archive, (1300, 260)),
     'TOWER_0': (lambda: tower(0), (100, 40)), 'TOWER_1': (lambda: tower(1), (100, 40)), 'TOWER_2': (lambda: tower(2), (100, 40)),
     **PEOPLE,
