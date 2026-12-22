@@ -18,6 +18,10 @@ const toHall = (wall, U, V, u, v) => ({ north: [u, v], west: [v, V - u], east: [
 const SILL = 16, SQUASH = 0.92; // a window's frame (WINDOW, 97 high) over the floor, under the pipes
 const meets = (a, b) => a.u0 < b.u1 && b.u0 < a.u1 && a.v0 < b.v1 && b.v0 < a.v1;
 
+// where the master sits: on his throne's middle (it is 36 wide from u 2), its seat 10 before its back in every world. His
+// model's origin is there (docs/hd-worlds.md), so its author measures from the seat and nothing else.
+export const masterAt = put => { const t = put.find(p => p.name === 'THRONE'); return t ? { u: t.u + 20, v: t.v + 10 } : null; };
+
 // -> { U, V, face, feet, fires, always: Boxes, wall: { north.. : Boxes }, low: { south, east }, put: [{ name, u, y, v, rot, sy, wall }],
 //      floors, glass: [{ wall, u, y, v, rot }], gate }
 export function buildRoom(hall, S = HALL) {

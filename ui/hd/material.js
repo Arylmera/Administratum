@@ -17,16 +17,21 @@ varying vec4 vAlb; varying float vGlow, vSeed; varying vec2 vTx; varying vec3 vW
 attribute vec4 iFx; // lit (0: its flames and screens out), its own seed, its storm's colour (dye), its rank (0 .. 1)
 #endif
 #ifdef FIG
-attribute vec4 iTint; attribute vec4 iA, iB; // iA: the walk's phase and strength, the head's yaw and pitch; iB: the arms' lift, breath, the shoulders' height
+attribute vec4 iTint; attribute vec4 iA, iB; // iA: the walk's phase and strength (below 0 a writing hand's), the head's yaw and pitch; iB: the arms' lift, breath, the shoulders' height
 // the colour of its livery a part wears (hall.js dye): cloth, cowl, borders, stole
 vec3 undye(float k) { vec3 c = vec3(floor(k / 65536.), floor(mod(k / 256., 256.)), mod(k, 256.)) / 255.; return c * c; }
 vec3 dyed(float slot) { float q = floor(slot * 4. + .5); return q < .5 ? vec3(1.) : undye(q < 1.5 ? iTint.x : q < 2.5 ? iTint.y : q < 3.5 ? iTint.z : iTint.w); }
 void rx(inout vec3 p, float y0, float a) { float c = cos(a), s = sin(a); p.y -= y0; p = vec3(p.x, p.y * c + p.z * s + y0, p.z * c - p.y * s); }
 void pose(inout vec3 p, inout vec3 n) {
-  float sh = iB.w, hem = aPart.w, amt = iA.y, ph = iA.x;
-  float a = aPart.y * iB.x + aPart.z * iB.y + (aPart.y - aPart.z) * sin(ph) * .35 * amt;
+  float sh = iB.w, carried = aPart.y > .002 ? aPart.w : 0., hem = aPart.w - carried, amt = max(iA.y, 0.), pen = max(-iA.y, 0.), ph = iA.x;
+  float a = aPart.y * iB.x * (1. - pen * carried) + aPart.z * iB.y + (aPart.y - aPart.z) * sin(ph) * .35 * amt;
   rx(p, sh - 2., a); rx(n, 0., a);
   float h = aPart.x; if (h > 0.) { rx(p, sh + 1.5, -iA.w * h); rx(n, 0., -iA.w * h); float c = cos(iA.z * h), s = sin(iA.z * h); p = vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); n = vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s); }
+  if (carried > 0.) { // a hand that writes: along its line toward its own right, letter by letter, then up and back to the next
+    float line = fract(ph / 46.), back = smoothstep(.9, 1., line), word = smoothstep(.75, .95, sin(ph * .55)), on = pen * carried;
+    p += on * vec3(2.3 - 4.6 * min(line / .9, 1.) + 4.6 * back + .16 * cos(ph * 1.9), .9 * sin(back * 3.1416) + .25 * word, .24 * sin(ph * 1.9) * (1. - word) * (1. - back));
+    if (carried > .97) { p.x += pen * (p.y - 21.) * .035 * sin(ph * 1.9 + 1.); p.z += pen * (p.y - 21.) * .02 * cos(ph * .95); p *= step(.25, pen); } // the pen itself: in hand only while it writes
+  }
   p.z += hem * amt * (sin(ph + sign(p.x) * smoothstep(0., 3., abs(p.x)) * 1.57) * 2.4 - .8); p.x += hem * amt * cos(ph) * .5;
   p.y += amt * abs(cos(ph)) * .8; p.x += amt * sin(ph) * .4 * p.y / 40.; p.z += amt * p.y * .035;
   p.xz *= 1. + iB.z * .012 * smoothstep(8., 26., p.y);

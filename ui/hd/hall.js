@@ -15,7 +15,7 @@ import { makeSets } from './sets.js';
 import { hdMaterial, hdDepth, makeShared } from './material.js';
 import { makeLights, LIT } from './light.js';
 import { makePost } from './post.js';
-import { buildRoom, railsOf, cablesOf, paintFloor } from './room.js';
+import { buildRoom, masterAt, railsOf, cablesOf, paintFloor } from './room.js';
 import { Boxes } from './boxes.js';
 import { makeInstances } from './instances.js';
 import { makeFigures, rnd } from './figures.js';
@@ -64,7 +64,7 @@ export async function makeHallHD(canvas, { quality = 'medium', onLost, onWorld }
     room = buildRoom(hall, look.hall); built = { always: mason(room.always), ...Object.fromEntries(Object.entries(room.wall).map(([w, b]) => [w, mason(b)])), lowS: mason(room.low.south), lowE: mason(room.low.east) };
     const f = new Boxes(); f.box(0, room.U, -1, 0, 0, room.V, { ...look.hall.floor, faces: 't' }); built.floor = mason(f, floorM); built.floor.castShadow = false;
     air.room(room, look.hall.window); air.ground(look.hall.ground, room.U, room.V);
-    room.magos = magosVox(hall); shared.uHall.value.set(room.U, room.V); dirty = true; paintKey = railKey = '';
+    room.magos = masterAt(room.put); shared.uHall.value.set(room.U, room.V); dirty = true; paintKey = railKey = '';
     // the city: towers standing in the fog all round, far lower than the floor
     const R = Math.hypot(room.U, room.V) / 2, city = room.city = [];
     if (look.hall.city === 'towers') for (let k = 0; k < 110; k++) { const a = 2.39996 * k + rnd(k) * 0.5, r = R * (1.75 + 6 * Math.sqrt((k + 1) / 110)), wide = 1 + rnd(k + 9) * 1.1, sy = 0.95 + 0.5 * rnd(k + 7), top = -260 + 620 * rnd(k + 5) + 40 * r / R; city.push(['TOWER_' + k % 3, { u: room.U / 2 + r * Math.cos(a), y: top - 1194 * wide * sy, v: room.V / 2 + r * Math.sin(a), rot: Math.floor(4 * rnd(k + 2)) * Math.PI / 2 + 0.2 * rnd(k), s: 5 * wide, sy }]); }

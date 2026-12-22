@@ -10,7 +10,7 @@ import openvdb as vdb
 
 LAYERS = ['stone', 'wood', 'metal', 'cloth', 'leather', 'parch', 'smooth', 'screen']  # tex.py's texture layers; screen: drawn by the shader
 R = random.Random(40); M = [np.eye(4)]; OUT = []
-EXT = [dict(e=0, tint=0, part=(0, 0, 0, 0), rank=0)]  # e: glow 0..1 (above .5 a flame: it flickers), tint: takes the figure's colour, part: head, left arm, right arm, hem
+EXT = [dict(e=0, tint=0, part=(0, 0, 0, 0), rank=0)]  # e: glow 0..1 (above .5 a flame: it flickers), tint: takes the figure's colour, part: head, the arm at -u, the arm at +u, hem; on the arm at -u the last is how much a writing hand carries it, 1 its pen
 STORM = .7  # the glow of the glass a figure has for a face: material.js draws a storm there (ui/livery.test.mjs keeps the two together)
 
 def hexc(h):
