@@ -2,6 +2,8 @@
 # the adept, the watchman and the master are still CRUDE stand-ins.
 from cyber_kit import *
 from cyber_people_legs import scribe, scribe_sit
+from cyber_people_magos import magos
+from cyber_people_watch import watch
 
 def body(h, w=7, z0=0, rank=True):
     def f():
@@ -22,5 +24,5 @@ def body(h, w=7, z0=0, rank=True):
 
 PEOPLE = {
     'scribe': (scribe, (10500, 1200)), 'scribe_sit': (scribe_sit, (10000, 1200)), 'adept': (body(28, 5), (900, 250)),
-    'watch': (body(46, rank=False), (900, 250)), 'MAGOS': (body(56, 10, rank=False), (900, 250)),
+    'watch': (watch, (7500, 750)), 'MAGOS': (magos, (9400, 950)),
 }
