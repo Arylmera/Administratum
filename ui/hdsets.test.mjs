@@ -7,7 +7,8 @@ import { makeSets } from './hd/sets.js';
 
 const tick = () => new Promise(ok => setTimeout(ok));
 for (const id of ['one', 'two', 'three']) { THEMES[id] = { id }; addHD(id, () => {}, { format: 1 }); }
-THEMES.dyed = { id: 'dyed', artOf: 'one', bands: ['d'] }; THEMES.twice = { id: 'twice', artOf: 'dyed', bands: ['t'] }; addHD('dyed', () => {}, { format: 1 });
+THEMES.dyed = { id: 'dyed', artOf: 'one', bands: ['d'] }; THEMES.twice = { id: 'twice', artOf: 'dyed', bands: ['t'] }; addHD('dyed', () => {}, { format: 1 }); addHD('twice', () => {}, { format: 1 });
+THEMES.thrice = { id: 'thrice', artOf: 'twice', bands: ['h'] }; THEMES.gilt = { id: 'gilt', artOf: 'forge', bands: ['g'] }; for (const id of ['four', 'five']) { THEMES[id] = { id }; addHD(id, () => {}, { format: 1 }); }
 function stage() {
   const s = { asked: [], in: new Set(), made: [], ready: 0, failed: [] };
   s.sets = makeSets({ known: new Set(), read: w => new Promise((ok, no) => s.asked.push({ w, ok, no })), make: (set, bands) => { s.made.push(bands); return set; },
@@ -31,11 +32,19 @@ const people = { scribe: 1, LEAF: 1 };
   s.sets.want('two'); s.sets.want('three'); await s.land('two', people); assert.ok(!s.in.has('two'), 'passed over'); await s.land('three', people); assert.deepEqual([...s.in], ['three']);
 }
 { // a style: its base's models in its colours, each style between moving them in turn; all of them freed, those it covers too
-  const s = stage(); s.sets.want('twice'); await s.land('dyed', people); await s.land('one', people);
-  assert.deepEqual(s.made, [[['d'], ['t']], [['t']]]); assert.equal(s.sets.own.get('scribe'), 'scribe dyed'); assert.deepEqual([...s.in].sort(), ['dyed', 'one']); s.sets.want('xenos'); assert.equal(s.in.size, 0);
+  const s = stage(); s.sets.want('thrice'); await s.land('twice', {}); await s.land('dyed', people); await s.land('one', people);
+  assert.deepEqual(s.made, [[['d'], ['t'], ['h']], [['t'], ['h']], [['h']]]); assert.equal(s.sets.own.get('scribe'), 'scribe dyed'); assert.deepEqual([...s.in].sort(), ['dyed', 'one', 'twice']); s.made.length = 0;
+  s.sets.want('dyed'); await s.land('dyed', people); await s.land('one', people); assert.deepEqual(s.made, [[['d']], []], 'itself once'); s.sets.want('xenos'); assert.equal(s.in.size, 0);
 }
 { // the view gone: a late set is dropped, a late failure not told
   const s = stage(); s.sets.want('one'); s.sets.end(); await s.land('one', people); assert.deepEqual([s.in.size, s.ready], [0, 0]);
+  const t = stage(); t.sets.want('four'); t.sets.end(); t.asked[0].no(new Error('late')); await tick(); assert.deepEqual([t.failed, hasHD('four')], [[], true], 'the next view asks again');
+}
+{ // picked, left, picked again before it landed: read once, told once
+  const s = stage(); s.sets.want('five'); s.sets.want('two'); s.sets.want('five'); assert.deepEqual(s.asked.map(a => a.w), ['five', 'two']); s.asked[0].no(new Error('torn')); await tick(); assert.deepEqual(s.failed, [['five', 'torn']]);
+}
+{ // a style that cannot be drawn: it alone, for good, in the next view too
+  const s = stage(); assert.ok(s.sets.want('gilt')); s.sets.refuse('gilt', new Error('a draw')); assert.deepEqual([hasHD('gilt'), hasHD('forge'), s.failed.length], [false, true, 1]);
 }
 { // one that fails is told once, never asked again; its styles have no HD either
   const s = stage(); s.sets.want('one'); s.asked[0].no(new Error('torn')); await tick(); assert.deepEqual(s.failed, [['one', 'torn']]); assert.ok(!s.sets.want('one')); assert.equal(s.asked.length, 1);

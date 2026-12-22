@@ -11,8 +11,9 @@ export const LOOK_ALONE = ['corpo', 'rain', 'matrix', 'synth']; // styles with n
 const readers = new Map(SHIPPED.map(id => [id, async name => { if (LOOK_ALONE.includes(id) && name !== 'hd.json') throw Object.assign(new Error('not found'), { code: 'ENOENT' }); const r = await fetch(new URL(`./worlds/${id}/${name}`, import.meta.url)); if (!r.ok) throw new Error(`${id}/${name}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); }]));
 const looks = new Map(); // id -> its hd.json, checked
 // read: name -> its bytes. look: its hd.json when it is known already (a pack's, read at start)
-export const addHD = (id, read, look) => { readers.set(id, read); if (look) looks.set(id, look); };
-export const dropHD = id => { readers.delete(id); looks.delete(id); };
+const dropped = new Set(); // failed: none until the app restarts, whatever it is a style of
+export const addHD = (id, read, look) => { dropped.delete(id); readers.set(id, read); if (look) looks.set(id, look); };
+export const dropHD = id => { dropped.add(id); readers.delete(id); looks.delete(id); };
 
 // Where a world's pieces and look come from, its own first: itself, what it is a style of, what its hd.json is like.
 export function chainOf(id) {
@@ -22,7 +23,7 @@ export function chainOf(id) {
 }
 // a world of its own needs its own people: with none of them it stays in 3D, never drawn with another's; so does a style
 // whose base brings none, or failed
-export const hasHD = id => chainOf(id).some(w => FIVE.includes(w) || !(looks.get(w)?.like ?? THEMES[w]?.artOf));
+export const hasHD = id => !dropped.has(id) && chainOf(id).some(w => FIVE.includes(w) || !(looks.get(w)?.like ?? THEMES[w]?.artOf));
 export const lookIn = id => looks.get(id);
 
 // ---- hd.json ----
