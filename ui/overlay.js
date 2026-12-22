@@ -158,7 +158,9 @@ export function honoursLines(h) {
 }
 function syncHonours() {
   // 3D: on the north wall's face (hall3d.js projectWall), none while that wall is cut away or behind the camera
-  const at3 = view.three ? wallAt : null, p0 = !strip() && honoursAt(hall()), p = p0 && (!at3 || at3(p0[0], p0[1])) ? p0 : null, A = PROP_AT.HONOURS;
+  const at3 = view.three ? wallAt : null, p0 = !strip() && honoursAt(hall()), A = PROP_AT.HONOURS;
+  // all of it: a corner at the camera's eye would draw letters over the whole screen
+  const p = p0 && (!at3 || !A || [A.title, A.row3].every(([x, y, w, h]) => [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].every(([a, b]) => at3(p0[0] + a, p0[1] + b)))) ? p0 : null;
   if (board && board.hidden !== !p) board.hidden = !p;
   if (!p || !A) return;
   if (!board) {
