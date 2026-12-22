@@ -1,6 +1,7 @@
 # Orbital Station's crew. Stage HALL: stand-ins that hold the colours and the moving parts; the people's stage finishes them.
 # Slots: 1 = hbody (yoke, panels), 2 = the flight suit, 3 = borders, 4 = the department's sash.
 from kit import *
+from orbital_people_scribe import scribe, scribe_sit
 
 SKIN, HAIR, WHITE, GREY, DARK = '#e0a888', '#141822', '#d8dce2', '#a8aeb8', '#2e3038'
 
@@ -46,10 +47,6 @@ def person(seat=False, scale=1, white=False, lamp=False):
                 cyl('metal', (9, 3.4, 15.4), 1.2, 3, 10, .3, DARK, 'v')
                 with ext(e=.62): cyl('smooth', (9, 5.2, 15.4), 1.1, .6, 10, .1, '#f4f8ff', 'v')
 
-def scribe(): person()
-def scribe_sit():
-    cyl('metal', (0, -.6, 5), 1.4, 10, 12, .3, GREY); cyl('metal', (0, -.6, .7), 4.6, 1.4, 16, .4, DARK); box('leather', -5, 5, -5, 3, 10, 11.6, DARK, .6)
-    person(seat=True)
 def adept():
     with ext(part=(0, 0, 0, 0)):
         lathe('smooth', [(.3, 13), (4, 14), (6.4, 17.6), (6.6, 20), (6, 23), (3.6, 25.6), (.3, 26.4)], 24, (0, 0, 0), WHITE)
@@ -69,4 +66,4 @@ def magos():
     for u, v, z in ((-19, 4, 22), (-16, 2, 40), (-10, 6, 48)): cyl('smooth', (u, v, z), 2.6, 4.4, 14, .6, '#ff7a1a', 'v')
     cyl('metal', (-19, 4, 1), 4.6, 2, 18, .5, DARK)
 
-PEOPLE = {'scribe': (scribe, (7000, 1600)), 'scribe_sit': (scribe_sit, (7000, 1600)), 'adept': (adept, (4000, 900)), 'watch': (watch, (7000, 1600)), 'MAGOS': (magos, (9000, 2000))}
+PEOPLE = {'scribe': (scribe, (11000, 900)), 'scribe_sit': (scribe_sit, (11000, 900)), 'adept': (adept, (4000, 900)), 'watch': (watch, (7000, 1600)), 'MAGOS': (magos, (9000, 2000))}
