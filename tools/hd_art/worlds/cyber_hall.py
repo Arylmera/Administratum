@@ -160,7 +160,7 @@ def gate():  # 64 x 60 x 20: the shutter gate, its opening u 16..48 under z 47
     for i in range(3):
         for j in range(3): bx(54+i*1.8, 55.2+i*1.8, 13, 13.6, 19+j*1.7, 20.2+j*1.7, LITE, 'smooth')
     box('metal', 54.4, 58.6, 11, 14, 38, 41, MID, .5); cyl('metal', (56.5, 14.6, 39.5), 1.1, 1.6, 10, .2, BLK, 'v'); lit(56, 57, 15.3, 15.6, 39, 40, RED, .5)
-    box('metal', 0, 64, 0, 13, 48, 58, BODY, .9)
+    box('metal', 0, 64, .8, 13, 48, 58, BODY, .9)
     stripes(2, 62, 50.6, 55.6, 13.4, 4)
     box('metal', -.0, 64, 0, 14.4, 57, 60, DARK, .5)
     for u in (3, 61): box('metal', u-2, u+2, 13, 15, 56.4, 59.6, BLK, .4); lit(u-1, u+1, 15, 15.6, 57.2, 58.8, RED, .5)
@@ -168,6 +168,18 @@ def gate():  # 64 x 60 x 20: the shutter gate, its opening u 16..48 under z 47
     box('metal', 15.6, 48.4, 2, 13, 0, 1.2, MID, .3)
     for k in range(10): bx(17+k*3.1, 18.4+k*3.1, 6, 9, 1.2, 1.5, BLK)
     neon([(19, 13.3, .7), (45, 13.3, .7)], CYAN, .35, .3)
+
+    gate_back()
+
+def gate_back():  # what is seen from the street side: panels, conduits, two light bars
+    for a in (2, 50.4):
+        box('metal', a, a+11.6, .3, 1.3, 6, 44, BODY, .35)
+        for k in range(7): bx(a+1.4, a+10.2, 0, .4, 9+k*2.4, 10.2+k*2.4, BLK)
+        neon([(a+1.6, .15, 30), (a+10, .15, 30)], PINK, .15, .3); box('metal', a+2, a+9.6, .05, .4, 33, 42, DARK, .1)
+        leds(a+3.4, 0, 39, 4, 1.4)
+        for u in (a+3, a+8.6): tube('metal', [(u, .8, 44), (u, .8, 48.6)], .7, 6, MID, smooth=False)
+    for k in range(9): box('metal', 2.6+k*6.6, 8.4+k*6.6, .25, 1, 49.4, 56.6, DARK if k % 2 else MID, .3)
+    neon([(3, .15, 48.6), (61, .15, 48.6)], CYAN, .15, .3); neon([(3, .15, 57.2), (61, .15, 57.2)], PINK, .15, .3)
 
 def leaf():  # one leaf of the shutter, 16 x 47, hinged at u 0
     bx(0, 15.8, -.6, .4, 1.4, 46, BLK)
