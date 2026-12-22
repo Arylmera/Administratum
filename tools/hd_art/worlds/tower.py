@@ -155,7 +155,7 @@ def roomcog():  # a department's: a cabinet and its speaking mirror, 32 x 10 x 2
     I = [(16+(x-16)*.8, 11+(z-11)*.82) for x, z in P]
     prism('smooth', P, 7.8, 8.3, 0, TEALD); ring('metal', P, I, 8.2, 9.6, GOLD)
     with ext(e=.3): quad('screen', [(11.4, 8.45, 5), (20.6, 8.45, 5), (20.6, 8.45, 16), (11.4, 8.45, 16)], col=TEAL)
-    knob(16, 4.6, 19.4, 1.4)
+    knob(16, 8.5, 18.7, 1.4)  # on the arch's crown
     for u in (3.4, 28.6): lathe('metal', [(1.8, 0), (1.9, .5), (1, 1.2)], 10, (u, 4.6, 16.4), GOLD); crystal(u, 4.6, 17.4, 6, 1.2)
 
 # ---- storage
