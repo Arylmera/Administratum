@@ -163,14 +163,17 @@ Measured by the spike on the user's PC (RX 9070 XT, about 1024 x 768): today's 3
 | | GPU a frame | JavaScript a frame | Triangles |
 |---|---|---|---|
 | Today's 3D, 12 scribes | 0.47 ms | 0.4 ms | 421 000 |
-| HD Low, 12 scribes | 0.32 ms | 0.6 ms | 138 000 |
-| HD Medium, 12 scribes | 0.58 ms | 0.7 ms | 268 000 |
-| HD High, 12 scribes | 0.86 ms | 0.8 ms | 462 000 |
+| HD Low, 12 scribes | 0.39 ms | 0.6 ms | 182 000 |
+| HD Medium, 12 scribes | 0.65 ms | 0.7 ms | 293 000 |
+| HD High, 12 scribes | 0.94 ms | 0.7 ms | 507 000 |
 | HD Medium, 40 scribes | 0.68 ms | 1.0 ms | 338 000 |
 | HD Medium, Rooms, day | 0.58 ms | 0.7 ms | 271 000 |
 | HD Medium, Ordo Machinum | 0.50 ms | 0.7 ms | 164 000 |
 
-Close-ups cost more (up to 0.89 ms and 680 000 triangles seen at Medium). A 1.5 pixel ratio and a PC with no graphics card
+The 12-scribe HD rows were measured again after the figures' cloth was simulated (46 000 triangles a figure near, 80 000 the
+master); the last three rows are from before. A close-up of the scribes: Low 0.80 ms and 474 000 triangles, Medium 1.56 ms and
+1.09 million, High 2.35 ms and 2.66 million, over this design's 1.2 million at High: accepted for the folds, Low keeps
+the light models. A 1.5 pixel ratio and a PC with no graphics card
 are not measured.
 
 ## Stages

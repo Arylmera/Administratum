@@ -29,13 +29,13 @@ const fake = `
     window: { getCurrentWindow: () => ({ setAlwaysOnTop: async () => {}, setSkipTaskbar: async () => {} }) },
     app: { getVersion: async () => 'preview' },
   };
-  const t0 = Date.now() - 60_000, DEPTS = ['Terra', 'Geneseed', 'Hololith', 'Noosphere'], MODELS = ['claude-opus-5-5', 'claude-sonnet-5', 'claude-haiku-4-5-20251001'];
+  const t0 = Date.now() - 60_000, DEPTS = ['Terra', 'Geneseed', 'Hololith', 'Noosphere'], MODELS = ['claude-opus-5-5', 'claude-sonnet-5', 'claude-haiku-4-5-20251001', 'claude-fable-5', null], MIX = ${q.get('models') === 'all'}; // ?models=all: Fable and a model not known yet too
   const STATUS = ['busy', 'busy', 'shell', 'idle', 'waiting', 'busy', 'busy', 'idle', 'busy'];
   const roster = () => Array.from({ length: window.__ROSTER_N }, (_, i) => ({
     id: 's' + i, pid: 0, name: DEPTS[i % 4].toLowerCase() + '-' + (10 + i), dept: DEPTS[i % 4], cwd: 'C:/git/' + DEPTS[i % 4],
     status: STATUS[i % STATUS.length], waitingFor: 'approve Bash', sinceMs: t0 + i * 1000, task: 'Edit · app.js', title: null, asks: null,
     helpers: i % 3 === 0 ? [{ id: 'h' + i, kind: 'Explore', task: 'grep', model: 'haiku', context: { tokens: 20000, model: MODELS[2] } }] : [],
-    context: { tokens: 60000 + 90000 * i, model: MODELS[i % 3] }, orca: ORCA ? 'term_' + i : null, web: null, background: false, compactedAt: null,
+    context: { tokens: 60000 + 90000 * i, model: MIX ? MODELS[i % 5] : MODELS[i % 3] }, orca: ORCA ? 'term_' + i : null, web: null, background: false, compactedAt: null,
     question: null, branch: 'main', limit: null, turn: null, temp: TEMP && i % 4 === 3,
     parent: i === 4 || i === 8 ? 's0' : null, // s0 forked s4 and s8: a Suzerain on its plinth
     stuck: i === 1 ? { kind: 'silent', sinceMs: t0 - 960_000, tool: null, count: 0 } : i === 6 ? { kind: 'loop', sinceMs: t0, tool: 'Bash', count: 5 } : null, // monitor.rs

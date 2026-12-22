@@ -11,12 +11,15 @@ export const makeShared = art => ({
 });
 
 const VERT = `attribute vec4 aCol, aExt, aPart; attribute float aLayer;
-varying vec4 vAlb; varying float vGlow, vSeed; varying vec2 vTx; varying vec3 vW; flat varying float vLay; uniform float uT, uAlive;
+varying vec4 vAlb; varying float vGlow, vSeed; varying vec2 vTx; varying vec3 vW, vIn; flat varying float vLay; uniform float uT, uAlive;
 #ifdef USE_INSTANCING
-attribute vec4 iFx; // lit (0: its flames and screens out), its own seed, the brightness of its colours
+attribute vec4 iFx; // lit (0: its flames and screens out), its own seed, its storm's colour (dye), its rank (0 .. 1)
 #endif
 #ifdef FIG
-attribute vec3 iTint; attribute vec4 iA, iB; // iA: the walk's phase and strength, the head's yaw and pitch; iB: the arms' lift, breath, the shoulders' height
+attribute vec4 iTint; attribute vec4 iA, iB; // iA: the walk's phase and strength, the head's yaw and pitch; iB: the arms' lift, breath, the shoulders' height
+// the colour of its livery a part wears (hall.js dye): cloth, cowl, borders, stole
+vec3 undye(float k) { vec3 c = vec3(floor(k / 65536.), floor(mod(k / 256., 256.)), mod(k, 256.)) / 255.; return c * c; }
+vec3 dyed(float slot) { float q = floor(slot * 4. + .5); return q < .5 ? vec3(1.) : undye(q < 1.5 ? iTint.x : q < 2.5 ? iTint.y : q < 3.5 ? iTint.z : iTint.w); }
 void rx(inout vec3 p, float y0, float a) { float c = cos(a), s = sin(a); p.y -= y0; p = vec3(p.x, p.y * c + p.z * s + y0, p.z * c - p.y * s); }
 void pose(inout vec3 p, inout vec3 n) {
   float sh = iB.w, hem = aPart.w, amt = iA.y, ph = iA.x;
@@ -47,7 +50,7 @@ wp0 = instanceMatrix * wp0;
 vW = (modelMatrix * wp0).xyz;`;
 const MOVE = `
 #ifdef USE_INSTANCING
-vSeed = iFx.y; float on = iFx.x;
+vSeed = iFx.y; float on = iFx.x; if (aExt.w > iFx.w + .1) transformed *= 0.; // what only a higher rank wears
 #else
 vSeed = 0.; float on = 1.;
 #endif
@@ -64,7 +67,7 @@ vec3 skyAt(vec3 n) {
 }
 `;
 const FRAG = `uniform mediump sampler2DArray layC, layN; uniform sampler2D tLight, tDir, uPaint, uGlow; uniform vec2 uHall; uniform float uT, uPlate;
-varying vec4 vAlb; varying float vGlow, vSeed; varying vec2 vTx; varying vec3 vW; flat varying float vLay;
+varying vec4 vAlb; varying float vGlow, vSeed; varying vec2 vTx; varying vec3 vW, vIn; flat varying float vLay; uniform float uAlive;
 float hs(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 // a screen's page: rows of marks rising, a brighter line, a wave on every other one
 vec3 screenAt(vec2 q, vec3 ink) {
@@ -75,6 +78,18 @@ vec3 screenAt(vec2 q, vec3 ink) {
   float k = mod(floor(id), 2.) < .5 ? mix(.17, mark, soft) : mix(.1, wave + .1 * step(.92, fract(x * 8.)) + .1 * step(.92, fract(y * 6.)), soft);
   vec2 e = abs(vec2(x, clamp(y, 0., 1.)) - .5); float edge = smoothstep(.5, .38, max(e.x, y < 1. ? e.y : 0.));
   return ink * (.07 + .95 * k) * (.6 + .4 * edge);
+}
+// a storm behind black glass: two banks of cloud turning one before the other, lightning now and then. p: on the globe
+float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); vec2 o = vec2(0., 1.);
+  return mix(mix(mix(h3(i), h3(i + o.yxx), f.x), mix(h3(i + o.xyx), h3(i + o.yyx), f.x), f.y), mix(mix(h3(i + o.xxy), h3(i + o.yxy), f.x), mix(h3(i + o.xyy), h3(i + 1.), f.x), f.y), f.z); }
+vec3 stormAt(vec3 p, vec3 eye, vec3 ink, float facing) {
+  float t = uT * .22 * step(.001, uAlive), s = vSeed * 37.; vec3 a = p * .34 + vec3(s, t * .7, t), b = (p - eye * 2.2) * .5 + vec3(-t, s, t * .5);
+  float w = n3(a * 1.3 + 4.), w2 = n3(a * 2.6 + w * 1.4); vec3 f = a + vec3(w, w2, w * w2) * 1.5; // the clouds drawn out by their own wind
+  float far = n3(f * 1.2) * .46 + n3(f * 2.9 + w) * .27 + n3(f * 6.3 - w2) * .17 + n3(f * 13. + w) * .1, near = n3(b + w * 2.) * .5 + n3(b * 2.3 - w2) * .3 + n3(b * 6. + w) * .2;
+  float bank = smoothstep(.4, .7, far), veil = smoothstep(.45, .75, near), when = uT * .8 + s, beat = floor(when), at = fract(when), hit = step(.93, hs(vec2(beat, s))) * (max(0., 1. - at * 7.) + .7 * max(0., 1. - abs(at - .24) * 14.)) * step(.001, uAlive);
+  float bolt = pow(1. - abs(2. * n3(b * 1.5 + w2 * .6 + beat) - 1.), 30.);
+  vec3 c = ink * (.03 + 1.5 * bank * bank) + mix(ink, vec3(dot(ink, vec3(.3, .6, .1))), .45) * veil * .3 + (ink + .5) * (hit * (bolt * 5. + bank * .8));
+  return c * smoothstep(.0, .65, facing) + vec3(.2, .23, .27) * pow(1. - facing, 3.);
 }
 `;
 // a forge's walls and floor: plates, their joints sunk, a rivet at each corner. q: the slab's own uv (n plates a tile)
@@ -108,7 +123,7 @@ function inject(s, shared, { fig, floor, depth }) {
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${fig ? 'vec3 posed = position; pose(posed, objectNormal);' : ''}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>\n${fig ? 'transformed = posed;' : ''}${MOVE}
       vAlb = vec4(aExt.z > .5 ? aCol.rgb * aCol.rgb : recolour(aCol.rgb * aCol.rgb, aLayer, aExt.x), aCol.a); vGlow = aExt.x * on; vTx = uv; vLay = aLayer;
-      ${fig ? 'vAlb.rgb *= mix(vec3(1.), iTint, aExt.y);' : ''}`)
+      ${fig ? 'vAlb.rgb *= dyed(aExt.y); vIn = position; if (aExt.x > .65 && aExt.x < .75) vAlb.rgb = undye(iFx.z);' : ''}`)
     .replace('#include <project_vertex>', `#include <project_vertex>\n${PLACE}`);
   s.fragmentShader = (floor ? '#define FLOOR\n' : '') + s.fragmentShader
     .replace('#include <common>', `#include <common>\n${SKY_AT}${FRAG}`)
@@ -121,6 +136,7 @@ function inject(s, shared, { fig, floor, depth }) {
       glow = texture2D(uGlow, fq).rgb; glow *= glow * 3.2 * (.85 + .15 * sin(uT * 1.3 + vW.x * .02 + vW.z * .015));
       #endif
       if (vLay > 6.5 && vLay < 7.5) { glow = screenAt(vTx, vAlb.rgb) * 2.2 * step(.001, vGlow + 1.) * vSOn; diffuseColor.rgb = vec3(.008, .012, .01); rough = .25; }
+      else if (vGlow > .65 && vGlow < .75) { vec3 to = normalize(cameraPosition - vW); glow = stormAt(vIn, to, vAlb.rgb, clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.)); diffuseColor.rgb = vec3(.004); rough = .12; }
       else if (vGlow > .9) { float f = .82 + .18 * sin(uT * 11. + vSeed * 50.) * sin(uT * 7.3 + vSeed * 23.); glow = vAlb.rgb * 9. * f; }
       else if (vGlow > .01) glow = vAlb.rgb * vGlow * 6.;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough, .24, 1.);')
