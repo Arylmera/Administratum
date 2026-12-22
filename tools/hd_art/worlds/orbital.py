@@ -102,11 +102,11 @@ def desk(lectern=False):
     with at(tr(46, 7.5, T), rot('z', -.16)):  # the instrument panel
         B(-9, 9, -4, 3.4, 0, 10, SHADE, 1.4, seg=2); B(-8, 8, 3.2, 3.9, 1, 9, DARK, .2)
         for k in range(4): B(-6.6, -.6, -4.25, -3.9, 1.8 + k*1.1, 2.3 + k*1.1, DARK, 0)
-        for i in range(3): C(2 + i*2.4, -4.2, 3, .7, .8, MID, 'v', seg=10)
+        for i in range(3): LOW or lathe('metal', [(.7, -.4), (.7, .4)], 10, (2 + i*2.4, -4.2, 3), MID, 'v', .015)
         tube('leather', [(4.4, -4.3, 3), (6, -5, 1), (8.4, -4, .5)], .4, 5, INK)
         face(-7.2, -.6, 4.4, 8.2, 3.98, GREEN, 2)
         for i in range(3):
-            for j in range(2): C(2 + i*2.4, 4.1, 3 + j*3.2, .8, .7, SHADE, 'v', 'smooth', 10); B(1.85 + i*2.4, 2.15 + i*2.4, 4.4, 4.55, 3 + j*3.2, 3.8 + j*3.2, INK, 0)
+            for j in range(2): LOW or lathe('smooth', [(.8, -.35), (.8, .35)], 10, (2 + i*2.4, 4.1, 3 + j*3.2), SHADE, 'v', .015); B(1.85 + i*2.4, 2.15 + i*2.4, 4.4, 4.55, 3 + j*3.2, 3.8 + j*3.2, INK, 0)
         for i, c in enumerate((GREEN, GREEN, CYAN, ORANGE, RED)): led(-6.6 + i*1.6, 3.9, 2.4, c, .4)
         B(-8.6, 8.6, -4.3, -3.9, 6.4, 7.6, ORANGE, .1)
     C(58, 9, T + .4, 2.2, .8, DARK)  # the desk microphone
@@ -164,10 +164,12 @@ def paper_stack():  # 16 x 14 x 24: flight plans and their binders
         binder(8 + R.uniform(-.6, .6), 7 + R.uniform(-.5, .5), z, 11.5, 9.5, h, col, R.uniform(-.14, .14)); z += h + .05
     paper(8, 7, z, 8, 10, .3); tube('smooth', [(5, 4, z + .7), (10.6, 9.6, z + .7)], .35, 6, DARK, smooth=False)
 def scroll_pile():  # sample canisters on their sides: 36 x 10 x 14
-    def can(u, v, z, col, l=14):
-        C(u, v, z, 3.6, l, WHITE, 'u', 'smooth', 16, .8)
-        for x in (u - l/2 + 1.2, u + l/2 - 1.2): C(x, v, z, 3.85, 1.4, GREY, 'u', seg=16)
-        C(u - 1, v, z, 3.72, 3, col, 'u', 'smooth', 16); C(u + l/2 + .6, v, z, 1.3, 1.4, DARK, 'u'); C(u + 3.4, v, z, 3.68, .8, DARK, 'u', 'smooth', 16)
+    def can(u, v, z, col, l=14):  # plain two-ring drums: a thinning tears rounded ones
+        def drum(x, r, h, c, mat='smooth'):
+            if not (LOW and r < 2): lathe(mat, [(r, -h/2), (r, h/2)], 8, (x, v, z), c, 'u', .015)
+        drum(u, 3.6, l, WHITE)
+        for x in (u - l/2 + 1.2, u + l/2 - 1.2): drum(x, 3.85, 1.4, GREY, 'metal')
+        drum(u - 1, 3.72, 3, col); drum(u + l/2 + .6, 1.3, 1.4, DARK, 'metal'); drum(u + 3.4, 3.68, .8, DARK)
     can(9, 4.6, 3.9, ORANGE); can(26, 5, 3.9, BLUE); can(17.4, 4.8, 10, GREEN, 13)
     for u in (8, 27): M(u, u + 1.6, 1, 9, 0, .8, DARK)
 def books():  # manuals in a strapped row: 20 x 14 x 18
@@ -331,7 +333,7 @@ def hanging(b=False):  # the mission banner: 26 x 100, z from its foot
     sheet(3, 23, 9, 96.4, 3, NAVY, .55, 11)
     for z0, z1, c, f in ((92, 94.4, ORANGE, .55), (12, 14.4, ORANGE, .55), (45, 46.6, WHITE, .55)): sheet(3, 23, z0, z1, 3 + .32, c, .55*(1 if z0 < 20 else .9), 11)
     emblem(13, 70, 9, 4.1, .8)
-    word('ISS' if b else 'LEO', 13, 48.6, 1.55, 4.6)
+    word('SOL' if b else 'LEO', 13, 48.6, 1.55, 4.6)
     for i, c in enumerate((ORANGE, WHITE, SKY, BLUE) if not b else (BLUE, SKY, WHITE, ORANGE)): B(5.6 + i*3.7, 8.8 + i*3.7, 3.7, 4.2, 18, 42, c, .2, 'cloth')
     C(13, 3, 8.6, .8, 22, GREY, 'u'); tube('cloth', [(13, 3, 8), (13, 3.4, 4), (13.4, 3.6, 2)], .5, 5, ORANGE)
 def banner():  # the station's poster on its stand: 24 x 30
@@ -422,7 +424,7 @@ def leaf():  # one leaf of the lock, 16 x 47, hinged at u 0; the two make the ro
     ring('metal', [(min(x, 15.8), z) for x, z in arc(7.4)], [(min(x, 15.8), z) for x, z in arc(5)], .8, 2, GREY)
     for a in (110, 160, 200, 250): C(16 + 6.2*math.cos(math.radians(a)), 2.1, 26 + 6.2*math.sin(math.radians(a)), .5, .4, DARK, 'v', seg=8)
     C(4, 1.5, 36.6, 1.8, 1, MID, 'v'); C(4, 2, 36.6, .8, .6, INK, 'v')
-    M(6.4, 12, 1, 2, 11.6, 14, DARK, .4); hazard(0, 14, 3.4, 8, .7, 1.45, 4); M(0, 15.8, .7, 1.5, 1.4, 3, GREY)
+    M(6.4, 12, 1, 2, 11.6, 14, DARK, .4); hazard(0, 12.4, 3.4, 8, .7, 1.45, 4); M(0, 15.8, .7, 1.5, 1.4, 3, GREY)
 
 # ---- the great machine: the flight-control wall
 def fan(cx, cz, r, v):
