@@ -84,10 +84,10 @@
    one row per setting (its label left, its control right), a hint under the row it explains, the card's buttons in its
    foot. Every colour and the title font come from the theme (T.ui), so the panel follows it. */
 #prefs { --row-line: color-mix(in srgb, var(--paper-line) 55%, transparent); --card-edge: color-mix(in srgb, var(--paper-shade) 80%, transparent);
-  z-index: var(--z-prefs); top: 1em; width: min(44em, calc(100% - 12px)); max-height: calc(100% - 2em);
+  z-index: var(--z-prefs); top: 1em; width: min(max(44em, min(58vw, 60em)), calc(100% - 12px)); /* wider and taller where the window has the room */ max-height: calc(100% - 2em);
   transition: grid-template-rows .3s cubic-bezier(.3,.7,.3,1), opacity .2s; color: var(--paper-ink); }
 #prefs .top { padding: var(--spe-50) var(--spe-90) var(--spe-30); border-bottom: 2px solid var(--paper-line); }
-#prefs form { flex: 1 1 auto; height: 34em; min-height: 0; display: grid; grid-template-columns: 10em minmax(0, 1fr); } /* one height for every tab: no jump between them */
+#prefs form { flex: 1 1 auto; height: max(34em, min(76vh, 54em)); min-height: 0; display: grid; grid-template-columns: 10em minmax(0, 1fr); } /* one height for every tab: no jump between them */
 #prefs .cat-tabs { display: flex; flex-direction: column; flex: 1 1 auto; }
 #prefs .cats { display: flex; flex-direction: column; padding: var(--spe-40) 0; background: var(--paper-tab); border-right: 1px solid var(--paper-line); overflow-y: auto; scrollbar-width: thin; }
 #prefs .cats [data-cat] { display: flex; align-items: center; gap: var(--spe-50); min-height: 2.6em; padding: 0 var(--spe-75); background: none; border: none; border-left: 3px solid transparent; color: var(--paper-ink-3); font: inherit; font-size: var(--fse-110); text-align: left; cursor: pointer; }
