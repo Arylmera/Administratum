@@ -35,6 +35,7 @@ import { rooms } from './rooms.js';
 import { makeHall3D } from './hall3d.js';
 import { hasHD, loadHD, makeSwitch } from './hd/view.js';
 import { makeMeter } from './fpsmeter.js';
+import { stepCss } from './cssanim.js';
 import { initStripWin, switchStrip, stripHit, setThrough, growStrip, toggleStrip, showMenu, applyColumn, colScale, colHeight } from './stripwin.js';
 
 // The saved theme first: everything below draws in its colours and words (Settings changes it, adm.theme).
@@ -336,6 +337,7 @@ const draw = guarded(now => {
   const dt = Math.min(0.25, (now - drawn) / 1000);
   drawn = now;
   count(now, step && !active); // step 0: the 3D camera turning, every display frame
+  stepCss(dt); // the labels' glow and the dozers' z's
   cast.update(dt);
   const k = AMOUNT[settings.liveliness];
   stepMood(mood, dt, moodOf(roster), k); // both views: the 3D one's air moves with the same pace (hall3d.js live)
