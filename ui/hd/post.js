@@ -33,18 +33,20 @@ export function makePost(renderer) {
       if (mips[0].width !== W >> 1 || mips[0].height !== H >> 1) mips.forEach((r, i) => r.setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1))));
       return main;
     },
-    finish({ glow, expo, day, anime, t }) {
+    finish({ glow, expo, day, anime, t, light }) { // light: the edges smoothed on the finished picture (SMOOTH), as the anime view always does
       renderer.autoClear = false;
       if (glow) {
         mips.forEach((r, i) => { const s = i ? mips[i - 1] : main; down.uniforms.t.value = s.texture; down.uniforms.px.value.set(1 / s.width, 1 / s.height); down.uniforms.cut.value = i ? 0 : 1; pass(down, r); });
         for (let i = mips.length - 1; i > 0; i--) { up.uniforms.t.value = mips[i].texture; up.uniforms.px.value.set(1 / mips[i].width, 1 / mips[i].height); pass(up, mips[i - 1]); }
       }
+      const steps = () => { smooth.uniforms.tC.value = sheet.texture; smooth.uniforms.px.value.set(1 / main.width, 1 / main.height); pass(smooth, null); };
+      if (anime || light) { sheet ??= new THREE.WebGLRenderTarget(4, 4, { ...O, type: THREE.UnsignedByteType }); sheet.setSize(main.width, main.height); }
       if (anime) {
-        const u = drawn.uniforms, [c, n, a] = main.textures; sheet ??= new THREE.WebGLRenderTarget(4, 4, { ...O, type: THREE.UnsignedByteType }); sheet.setSize(main.width, main.height); u.px.value.set(1 / main.width, 1 / main.height);
+        const u = drawn.uniforms, [c, n, a] = main.textures; u.px.value.set(1 / main.width, 1 / main.height);
         for (const [k, value] of Object.entries({ tC: c, tB: mips[0].texture, tN: n, tA: a, expo, glow, day, T: t })) u[k].value = value;
-        pass(drawn, sheet); smooth.uniforms.tC.value = sheet.texture; smooth.uniforms.px.value.copy(u.px.value); pass(smooth, null); return;
+        pass(drawn, sheet); steps(); return;
       }
-      Object.assign(last.uniforms.t, { value: main.texture }); last.uniforms.b.value = mips[0].texture; last.uniforms.glow.value = glow; last.uniforms.expo.value = expo; last.uniforms.day.value = day; pass(last, null);
+      Object.assign(last.uniforms.t, { value: main.texture }); last.uniforms.b.value = mips[0].texture; last.uniforms.glow.value = glow; last.uniforms.expo.value = expo; last.uniforms.day.value = day; pass(last, light ? sheet : null); if (light) steps();
     },
   };
 }

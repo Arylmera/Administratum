@@ -4,6 +4,8 @@ export { hasHD } from './worlds.js';
 export const FPS_CHOICES = [30, 60], QUALITIES = ['low', 'medium', 'high'];
 export const hdFpsOf = v => (FPS_CHOICES.includes(+v) ? +v : 30);
 export const hdQualityOf = v => (QUALITIES.includes(v) ? v : 'medium');
+// the edges: 'full', four samples a pixel (none at low quality); 'light', the finished picture's steps smoothed, for far less
+export const SMOOTHINGS = ['full', 'light'], hdSmoothOf = v => (SMOOTHINGS.includes(v) ? v : 'full');
 
 // -> the view (hall3d.js makeHall3D's shape, with dispose), or null: no WebGL2, a missing file, a shader refused.
 export async function loadHD(canvas, opts) {

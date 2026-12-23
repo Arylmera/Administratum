@@ -97,11 +97,11 @@ export async function makeHallHD(canvas, { quality = 'medium', anime = false, on
   // what a world hangs in its sky: a sun, a moon, a planet (worlds.js disc), more or fewer stars and clouds
   function skies(S) { shared.uAir.value.set(S.cloud ?? 1, S.stars ?? 1); const d = S.disc, n = d && Math.hypot(...d.dir); if (!d || !n) { shared.uDisc.value.w = 0; return; } shared.uDisc.value.set(...d.dir.map(x => x / n), d.size); shared.uDiscInk.value.set(d.hex); shared.uDiscLow.value.set(d.low ?? d.hex); shared.uDiscBand.value.set(d.bands ?? 0, d.glow ?? 1); }
 
-  let mode = quality, dayK = null, sent = 0;
+  let mode = quality, light = false, dayK = null, sent = 0;
   function draw(view, actors, now = performance.now()) {
     if (!sets.want(T.id)) return;
     const hall = view.hall, live = view.live ?? { k: 0, flow: 0, t: now / 1000 }, t = live.t, dt = Math.min(0.25, Math.max(0, t - lastT)), night = Math.min(1, Math.max(0, ((view.level?.dark ?? 0.18) - 0.18) / 0.6)), day = view.level?.beams ? 1 : 1 - night; lastT = t;
-    dayK = dayK === null ? day : dayK + (day - dayK) * Math.min(1, dt * 1.5); q = QUALITY[mode] ?? QUALITY.medium; 
+    dayK = dayK === null ? day : dayK + (day - dayK) * Math.min(1, dt * 1.5); q = QUALITY[mode] ?? QUALITY.medium; const soft = light && q.ms > 0, ms = soft ? 0 : q.ms;
     const dpr = Math.min(q.dpr, devicePixelRatio || 1), W = Math.max(1, canvas.clientWidth * dpr | 0); H = Math.max(1, canvas.clientHeight * dpr | 0);
     if (canvas.width !== W || canvas.height !== H) renderer.setSize(W, H, false);
     C3.step(view, W, H, now); eye = C3.eye();
@@ -150,13 +150,13 @@ export async function makeHallHD(canvas, { quality = 'medium', anime = false, on
     cam.aspect = W / H; cam.near = Math.max(0.5, C3.cam.dist / 60); cam.far = C3.cam.dist * 4 + 9000; cam.position.set(...eye); cam.lookAt(...C3.cam.target); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const cast = q.cast ? people.length : 0; // the frame the last one leaves too, or its shadow would stay
     if (dirty || cast || castWas) { castWas = cast; renderer.shadowMap.needsUpdate = true; dirty = false; }
-    renderer.autoClear = true; back?.draw(cam, W, H); renderer.setClearColor(0, anime ? 0 : 1); renderer.setRenderTarget(post.target(W, H, anime && dpr > 1.5 ? Math.min(2, q.ms) : q.ms, anime)); /* three pictures of a dense screen: half the samples, or their memory doubles */ renderer.render(scene, cam);
-    post.finish({ glow: q.glow, expo: mix(A.expo, B.expo, k), day: k, anime, t: live.k ? t % 600 : 0 });
+    renderer.autoClear = true; back?.draw(cam, W, H); renderer.setClearColor(0, anime ? 0 : 1); renderer.setRenderTarget(post.target(W, H, anime && dpr > 1.5 ? Math.min(2, ms) : ms, anime)); /* three pictures of a dense screen: half the samples, or their memory doubles */ renderer.render(scene, cam);
+    post.finish({ glow: q.glow, expo: mix(A.expo, B.expo, k), day: k, anime, t: live.k ? t % 600 : 0, light: soft });
     if (refused) { const e = refused; refused = null; throw Object.assign(new Error(`hd shader: ${e}`), { anime }); } // anime: its own shaders may be what was refused: the HD view is tried
     sent++; C3.drawn({ mvp: C3.mvp(W / H), W, H, spots: st.figures, north: sight.north, mail: st.mail, face: room.face + 3.6 });
   }
   const { actorAt, mailAt, project, projectWall, dragged, dragging, moving } = C3;
   // freed whole: every buffer and texture goes with the context
   const dispose = () => { if (gone) return; gone = true; sets.end(); clearTimeout(wait); renderer.dispose(); if (!gl.isContextLost()) renderer.forceContextLoss(); };
-  return { draw, dispose, readyFor: sets.want, refuse: sets.refuse, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3, quality: m => { mode = m; }, stats: () => ({ tris: renderer.info.render.triangles, calls: renderer.info.render.calls, models: models.tris(), frames: sent }) };
+  return { draw, dispose, readyFor: sets.want, refuse: sets.refuse, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3, quality: (m, smoothing) => { mode = m; light = smoothing === 'light'; }, stats: () => ({ tris: renderer.info.render.triangles, calls: renderer.info.render.calls, models: models.tris(), frames: sent }) };
 }

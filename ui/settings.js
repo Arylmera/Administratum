@@ -10,7 +10,7 @@ import { invoke, listen, tauri, REMOTE } from './bridge.js';
 import { T, THEMES, WORLDS, switchTheme, t } from './theme.js';
 import { PACKS } from './themes.js';
 import { minutesOf, hhmmOf } from './quiet.js';
-import { hasHD, hdFpsOf, hdQualityOf } from './hd/view.js';
+import { hasHD, hdFpsOf, hdQualityOf, hdSmoothOf } from './hd/view.js';
 import { view as viewMode, viewName, setView, onView, stripKind } from './view.js';
 import { rooms, roomsOf, setRooms, MAX_ROOMS } from './rooms.js';
 import { PLANS, setHallPlan, setHallMailbox } from './hallplan.js';
@@ -105,10 +105,10 @@ export const place = { lat: coord('lat', store.get('adm.lat', '')), lon: coord('
 // Performance (adm.idleFps, adm.pauseHidden): read live by app.js's frame loop.
 const IDLE_FPS = [6, 8, 12, 30];
 const fpsOf = v => (IDLE_FPS.includes(+v) ? +v : 12);
-// The HD view's own: its frame rate (adm.hdFps) and its quality (adm.hdQuality).
-export const perf = { idleFps: fpsOf(store.get('adm.idleFps', 12)), pauseHidden: store.get('adm.pauseHidden', '1') !== '0', hdFps: hdFpsOf(store.get('adm.hdFps', 30)), hdQuality: hdQualityOf(store.get('adm.hdQuality', 'medium')), showFps: store.get('adm.showFps', '0') === '1' };
+// The HD view's own: its frame rate (adm.hdFps), its quality (adm.hdQuality) and its edges (adm.hdSmooth).
+export const perf = { idleFps: fpsOf(store.get('adm.idleFps', 12)), pauseHidden: store.get('adm.pauseHidden', '1') !== '0', hdFps: hdFpsOf(store.get('adm.hdFps', 30)), hdQuality: hdQualityOf(store.get('adm.hdQuality', 'medium')), hdSmooth: hdSmoothOf(store.get('adm.hdSmooth', 'full')), showFps: store.get('adm.showFps', '0') === '1' };
 const setShowFps = on => { perf.showFps = on; store.set('adm.showFps', on ? '1' : '0'); }; // the frame counter (fpsmeter.js)
-const setHD = (fps, quality) => { perf.hdFps = hdFpsOf(fps); perf.hdQuality = hdQualityOf(quality); store.set('adm.hdFps', String(perf.hdFps)); store.set('adm.hdQuality', perf.hdQuality); };
+const setHD = (fps, quality, smooth) => { perf.hdFps = hdFpsOf(fps); perf.hdQuality = hdQualityOf(quality); store.set('adm.hdFps', String(perf.hdFps)); store.set('adm.hdQuality', perf.hdQuality); perf.hdSmooth = hdSmoothOf(smooth); store.set('adm.hdSmooth', perf.hdSmooth); };
 const setPerf = (idleFps, pauseHidden) => {
   Object.assign(perf, { idleFps: fpsOf(idleFps), pauseHidden });
   store.set('adm.idleFps', String(perf.idleFps)); store.set('adm.pauseHidden', pauseHidden ? '1' : '0');
@@ -618,7 +618,7 @@ function syncForm(form, field, hooks, login) {
   for (const e of form.querySelectorAll('.hd-only')) e.hidden = !viewMode.hd || !art;
   for (const e of form.querySelectorAll('.hd-none')) e.hidden = !viewMode.hd || art;
   for (const o of field('view').options) if (o.value === 'hd' || o.value === 'anime') o.hidden = REMOTE;
-  field('hdFps').value = String(perf.hdFps); field('hdQuality').value = perf.hdQuality;
+  field('hdFps').value = String(perf.hdFps); field('hdQuality').value = perf.hdQuality; field('hdSmooth').value = perf.hdSmooth;
   field('idleFps').value = String(perf.idleFps); field('showFps').checked = perf.showFps;
   field('pauseHidden').checked = perf.pauseHidden;
   field('openWith').value = store.get('adm.openWith', 'explorer');
@@ -682,7 +682,7 @@ function onChange(e, { field, hooks, setPlace, readLogin, applyRemote, readStatu
   else if (k === 'chime') hooks.setMuted(!el.checked);
   else if (k === 'idleFps' || k === 'pauseHidden') setPerf(field('idleFps').value, field('pauseHidden').checked);
   else if (k === 'showFps') setShowFps(el.checked);
-  else if (k === 'hdFps' || k === 'hdQuality') setHD(field('hdFps').value, field('hdQuality').value);
+  else if (k === 'hdFps' || k === 'hdQuality' || k === 'hdSmooth') setHD(field('hdFps').value, field('hdQuality').value, field('hdSmooth').value);
   else if (k === 'questions' || k === 'questionToast') { setQuestions(field('questions').checked, field('questionToast').checked); pushQuestions(); }
   else if (k === 'quietOn' || k === 'quietFrom' || k === 'quietTo') {
     setQuiet(field('quietOn').checked, minutesOf(field('quietFrom').value) ?? quiet.from, minutesOf(field('quietTo').value) ?? quiet.to);

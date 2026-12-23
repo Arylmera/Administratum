@@ -115,14 +115,14 @@ assert.equal(settings.stripSide, 'right');
   assert.equal(settings.backdrop, 'off', 'the choice kept for 39°');
   // HD: its two rows in a world with HD art, the reason why not in another
   const hd = [...form.querySelectorAll('.hd-only')], none = form.querySelector('.hd-none');
-  assert.deepEqual([hd.length, hd.every(e => e.hidden), none.hidden], [2, true, true], '3D: no HD row');
+  assert.deepEqual([hd.length, hd.every(e => e.hidden), none.hidden], [3, true, true], '3D: no HD row');
   setView('hd');
   assert.deepEqual([hd.some(e => e.hidden), none.hidden], T.id === 'tier2' ? [false, true] : [true, false], 'HD: its rows, or why it is drawn in 3D');
   assert.equal(field('view').value, 'hd');
-  assert.deepEqual([field('hdFps').value, field('hdQuality').value], ['30', 'medium'], 'the defaults');
-  change('hdFps', '60'); change('hdQuality', 'high');
-  assert.deepEqual([store.get('adm.hdFps'), store.get('adm.hdQuality')], ['60', 'high'], 'saved');
-  change('hdFps', '30'); change('hdQuality', 'medium');
+  assert.deepEqual([field('hdFps').value, field('hdQuality').value, field('hdSmooth').value], ['30', 'medium', 'full'], 'the defaults');
+  change('hdFps', '60'); change('hdQuality', 'high'); change('hdSmooth', 'light');
+  assert.deepEqual([store.get('adm.hdFps'), store.get('adm.hdQuality'), store.get('adm.hdSmooth')], ['60', 'high', 'light'], 'saved');
+  change('hdFps', '30'); change('hdQuality', 'medium'); change('hdSmooth', 'full');
   assert.equal(field('showFps').checked, false, 'the frame counter: off at first');
   change('showFps', true); assert.deepEqual([store.get('adm.showFps'), perf.showFps], ['1', true], 'shown at once, and saved');
   change('showFps', false); assert.deepEqual([store.get('adm.showFps'), perf.showFps], ['0', false]);
@@ -477,7 +477,7 @@ assert.deepEqual(seen.filter(s => s[0] === 'mode' || s[0] === 'muted'), [['mode'
 // panel removes the rows the backend cannot serve).
 {
   const html = parse(readFileSync(new URL('./index.html', import.meta.url), 'utf8'));
-  const keys = [...Object.keys(settings), ...Object.keys(MONITOR), ...Object.keys(MAILBOX), 'lat', 'lon', 'idleFps', 'hdFps', 'hdQuality', 'showFps', 'pauseHidden', 'questions', 'questionToast',
+  const keys = [...Object.keys(settings), ...Object.keys(MONITOR), ...Object.keys(MAILBOX), 'lat', 'lon', 'idleFps', 'hdFps', 'hdQuality', 'hdSmooth', 'showFps', 'pauseHidden', 'questions', 'questionToast',
     'quietOn', 'quietFrom', 'quietTo', 'vigilDeadline', 'openWith', 'openCmd', 'login', 'updateCheck', 'packCheck', 'orcaActions', 'world', 'theme', 'view',
     'mode', 'chime', 'scale', 'scaleAuto', 'remoteOn', 'remoteActions', 'remotePort'];
   assert.ok(keys.length >= 45 && new Set(keys).size === keys.length, 'the list names each key once');

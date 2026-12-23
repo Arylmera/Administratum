@@ -5,11 +5,11 @@
 // The real ui/ in a browser, without the backend: a fake window.__TAURI__ (settings from localStorage, every other
 // command refused) and a fixed roster sent every second, for screenshots of the hall.
 // Serve the repo root (python -m http.server 8123) and open /tools/preview.html?mode=candles&theme=vault
-// (mode: auto|full|candles, theme: a theme id, n: scribes, 1..40, view: flat|39|3d|hd, 39 being 2.5D, hdq: low|medium|high, hdfps: 30|60, plan: open|rooms, backdrop: vista|plates, live: off|subtle|full, walls=1: the rooms plan's low walls, rooms=1: a named room for each project but one,
+// (mode: auto|full|candles, theme: a theme id, n: scribes, 1..40, view: flat|39|3d|hd, 39 being 2.5D, hdq: low|medium|high, hdfps: 30|60, hds: full|light, plan: open|rooms, backdrop: vista|plates, live: off|subtle|full, walls=1: the rooms plan's low walls, rooms=1: a named room for each project but one,
 // temp=1: the Noosphere scribes are temp sessions, in the break-out room; orca=1: every session in an Orca terminal, so
 // its petitions get Approve / Deny and a click goes the Orca way, the terminal's opening refused).
 const q = new URLSearchParams(location.search);
-for (const [k, key] of [['mode', 'adm.mode'], ['theme', 'adm.theme'], ['scale', 'adm.scale'], ['view', 'adm.view'], ['hdq', 'adm.hdQuality'], ['hdfps', 'adm.hdFps']]) {
+for (const [k, key] of [['mode', 'adm.mode'], ['theme', 'adm.theme'], ['scale', 'adm.scale'], ['view', 'adm.view'], ['hdq', 'adm.hdQuality'], ['hdfps', 'adm.hdFps'], ['hds', 'adm.hdSmooth']]) {
   if (q.has(k)) localStorage.setItem(key, q.get(k));
 }
 for (const [k, key] of [['plan', 'hallPlan'], ['backdrop', 'backdrop'], ['live', 'liveliness'], ['walls', 'roomWalls']]) { // these live in one saved object (settings.js load)
