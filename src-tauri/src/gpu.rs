@@ -1,4 +1,4 @@
-//! How busy the graphics card is, for the frame counter (Settings > System > Performance): the whole machine's load,
+//! How busy the graphics card is, for the frame counter (Settings > Appearance > View and size): the whole machine's load,
 //! not this app's. Linux with the amdgpu driver only, which publishes it as a file; anywhere else there is no figure.
 use std::{fs, path::Path};
 

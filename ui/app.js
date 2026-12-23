@@ -281,9 +281,12 @@ onTheme(() => margins());
 // rate (settings, 6-30 fps): only the slow ambient loops (flicker, cogitator, Zs) run then. Every animation is
 // time-based (steps capped at 0.25 s, above a 6 fps frame), so only smoothness changes.
 const FPS = 30;
-// The frame counter in the hall's corner (settings, off at first; never over the strip)
+// The frame counter: always at the top of Settings > Appearance > View and size, to see what a choice costs, and in the
+// hall's corner (settings, off at first; never over the strip)
+const nowEl = document.querySelector('#prefs .now-load'), nowIn = [nowEl.closest('section'), document.getElementById('prefs')];
+let counting = false;
 const fpsEl = document.getElementById('fps'), meter = makeMeter(), load = makeLoad();
-// The graphics card's load, asked once a second while the counter shows; not again once the machine has none to tell
+// The graphics card's load, asked once a second while a counter shows; not again once the machine has none to tell
 const LOAD_MS = 1000;
 let askAt = 0;
 function askLoad(now) {
@@ -292,10 +295,15 @@ function askLoad(now) {
   invoke('gpu_load').then(p => { if (p != null) { load.add(p); askAt = performance.now() + LOAD_MS; } }, () => {});
 }
 function count(now, idle) {
-  if (fpsEl.hidden === perf.showFps) { fpsEl.hidden = !perf.showFps; fpsEl.textContent = ''; meter.reset(); load.reset(); askAt = 0; }
-  if (!perf.showFps) return;
+  const read = nowIn.every(e => !e.hidden), on = perf.showFps || read;
+  if (fpsEl.hidden === perf.showFps) { fpsEl.hidden = !perf.showFps; fpsEl.textContent = ''; }
+  if (on !== counting) { counting = on; nowEl.textContent = '…'; meter.reset(); load.reset(); askAt = 0; }
+  if (!on) return;
   askLoad(now);
-  const s = meter.tick(now, idle); if (s) fpsEl.textContent = s + load.text();
+  const s = meter.tick(now, idle); if (!s) return;
+  const said = s + load.text();
+  if (perf.showFps) fpsEl.textContent = said;
+  if (read) nowEl.textContent = said;
 }
 function busy(now) {
   if (drag?.on || pan.to || Math.abs(pan.vx) + Math.abs(pan.vy) > 0.02 || lag.x || lag.y || gliding(now) || sceneBusy()) return true;

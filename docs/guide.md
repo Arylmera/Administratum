@@ -219,6 +219,7 @@ Open Settings with the gear icon in the header. Changes apply immediately. The p
 | Lighting | Auto | Auto / Full light / Candles (see [Space, lighting, depth and liveliness](#space-lighting-depth-and-liveliness)) |
 | Sprite gallery *(PC only)* | | A button that opens every sprite of every world side by side in a window of its own: animated, zoomable, with a filter, a pixel grid and the backgrounds. Themes added by theme packs show as extra columns after the shipped ones. A second click brings the window forward |
 | Latitude / Longitude *(PC only)* | empty | Coordinates where *Auto* lighting computes civil dawn, sunrise, sunset and dusk (south and west are negative). *Clear* resets both. Empty = fixed clock hours |
+| Right now | shown | At the top of View and size while Settings is open: the frames the hall drew over the last second, *idle* when nothing moves. On Linux with an AMD card, also how busy the graphics card is: the whole machine's load, other apps included, averaged over five seconds. To see what a choice below costs, give it some ten seconds |
 | View | Flat | Flat / 2.5D (39°) / 3D / 3D HD *(PC only)* / 3D Anime *(PC only)* / Desktop strip *(PC only)* / Desktop column *(PC only)* (on Linux, strip and column require a Wayland compositor with `wlr-layer-shell`) |
 | Column side *(column only)* | Right | Left / Right screen edge for the desktop column |
 | Strip size *(strip & column)* | M | S / M / L pixel scale for the desktop strip and column (the column drops a size on a short screen) |

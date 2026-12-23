@@ -129,6 +129,7 @@
 #prefs input[type="checkbox"]:checked::before { transform: translateX(1.05em); }
 #prefs .step { flex: none; width: 1.6em; height: 1.6em; padding: 0; background: none; color: var(--paper-accent); border: 1px solid var(--paper-line); border-radius: var(--r-2); font: inherit; cursor: pointer; }
 #prefs input[type="range"] { flex: 0 1 12em; min-width: 5em; margin: 0; accent-color: var(--paper-accent); }
+#prefs .now-load { font-variant-numeric: tabular-nums; }
 #prefs output[name="scaleOut"] { width: 2.6em; text-align: right; }
 #prefs:has(input[name="scale"]:active) { opacity: .3; } /* see the hall through the panel while dragging the scale */
 #prefs .clear { padding: var(--spe-20) var(--spe-75); background: var(--paper); color: var(--paper-accent); border: 1px solid var(--paper-line); border-radius: var(--r-2); font: inherit; cursor: pointer; }
