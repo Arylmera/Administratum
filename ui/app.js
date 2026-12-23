@@ -15,7 +15,7 @@ import { Cast, isStale, isQuestion, lanternOf, LAMP_S, FRESH_MS, WATCH_ID, RING_
 import { initChronicon } from './chronicon.js';
 import { start as startMailbox, rerender as rerenderMailbox, mailboxDrawn, mailboxHit } from './mailbox.js';
 import { initMailboxPanel, openMailbox } from './mailboxpanel.js';
-import { settings, store, place, perf, quiet, initSettings, renderSettings } from './settings.js';
+import { settings, store, place, perf, tune, quiet, initSettings, renderSettings } from './settings.js';
 import { vistaOn } from './vista.js';
 import { bakeCorners, cutToHall, syncMargins, backdropChanged } from './vistaview.js';
 import { view as viewMode, setView, onView, sceneSize, toScreen, toFloor, hallView, stripKind } from './view.js';
@@ -287,15 +287,15 @@ const nowEl = document.querySelector('#prefs .now-load'), nowIn = [nowEl.closest
 let counting = false;
 const fpsEl = document.getElementById('fps'), meter = makeMeter(), load = makeLoad();
 // The graphics card's load, asked once a second while a counter shows; not again once the machine has none to tell
-const LOAD_MS = 1000;
+const LOAD_MS = 1000, TUNE_MS = 400; // more often while "Find the best settings" measures
 let askAt = 0;
 function askLoad(now) {
   if (now < askAt) return;
   askAt = Infinity;
-  invoke('gpu_load').then(p => { if (p != null) { load.add(p); askAt = performance.now() + LOAD_MS; } }, () => {});
+  invoke('gpu_load').then(p => { if (p != null) { load.add(p); tune.read(p); askAt = performance.now() + (perf.tuner ? TUNE_MS : LOAD_MS); } }, () => {});
 }
 function count(now, idle) {
-  const read = nowIn.every(e => !e.hidden), on = perf.showFps || read;
+  const read = nowIn.every(e => !e.hidden), on = perf.showFps || read || !!perf.tuner;
   if (fpsEl.hidden === perf.showFps) { fpsEl.hidden = !perf.showFps; fpsEl.textContent = ''; }
   if (on !== counting) { counting = on; nowEl.textContent = '…'; meter.reset(); load.reset(); askAt = 0; }
   if (!on) return;
@@ -347,13 +347,18 @@ const draw = guarded(now => {
   margins(); // with the pan: the world moves every display frame (viewport.js setPan), the scene below at its own rate
   // 3D, the camera moving (hall3d.js moving): every display frame, a turn at 12 or 30 fps judders
   // HD: at most the rate chosen for it, the camera moving too
-  const active = busy(now) || (three() && hdOn() && hd.view.moving()), fps = !active ? perf.idleFps : three() && hdOn() ? perf.hdFps : FPS, step = three() && !hdOn() && hall3d.moving() ? 0 : 1 / fps;
+  // "Find the best settings" (hd/tune.js): its look in place of the saved one, at the full rate, or the hall left as it stands
+  if (perf.tuner && !(three() && hdOn())) tune.cancel('Stopped: the view changed.');
+  const trial = perf.tuner?.trial;
+  const active = !!trial || busy(now) || (three() && hdOn() && hd.view.moving()), fps = trial ? trial.fps : !active ? perf.idleFps : three() && hdOn() ? perf.hdFps : FPS, step = three() && !hdOn() && hall3d.moving() ? 0 : 1 / fps;
   // Keep the remainder (a 60 Hz pair of 16.6 ms vsyncs counts as one 1/30 step, not three), backlog capped at a step.
   if (acc < step - 0.004) return;
   acc = Math.min(acc - step, step);
   const dt = Math.min(0.25, (now - drawn) / 1000);
   drawn = now;
   count(now, step && !active); // step 0: the 3D camera turning, every display frame
+  tune?.frame(now);
+  if (trial?.blank) return;
   stepCss(dt); // the labels' glow and the dozers' z's
   cast.update(dt);
   const k = AMOUNT[settings.liveliness];
@@ -363,7 +368,7 @@ const draw = guarded(now => {
     view.hall = hall; view.level = level; view.plaques3d = plaques3d;
     view.live = { k, flow: mood.flow, t: now / 1000 }; // the room's air (ambience.js, backwall.js, lighting.js beams)
     if (viewMode.hd) { wantHD(); if (hdOn() !== hdShown) showHD(); } // the world changed, or a late load landed
-    if (hdOn()) { hd.view.quality(perf.hdQuality, perf.hdSmooth); try { hd.view.draw(view, cast.actors, now); } catch (e) { if (e.anime || (viewMode.anime && !packOf(T.id))) { console.warn('anime view', e); noAnime = true; toHD(); } else if (packOf(T.id)) hd.view.refuse(T.id, e); else hd.fail('3d', e); } } // a pack's world that cannot be drawn: that one alone goes to 3D
+    if (hdOn()) { hd.view.quality(trial?.quality ?? perf.hdQuality, trial?.smooth ?? perf.hdSmooth); try { hd.view.draw(view, cast.actors, now); } catch (e) { if (e.anime || (viewMode.anime && !packOf(T.id))) { console.warn('anime view', e); noAnime = true; toHD(); } else if (packOf(T.id)) hd.view.refuse(T.id, e); else hd.fail('3d', e); } } // a pack's world that cannot be drawn: that one alone goes to 3D
     if (!hdOn()) hall3d.draw(view, cast.actors, now);
     renderPlaques(view.blocks);
     syncLabels();

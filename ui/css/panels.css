@@ -130,6 +130,35 @@
 #prefs .step { flex: none; width: 1.6em; height: 1.6em; padding: 0; background: none; color: var(--paper-accent); border: 1px solid var(--paper-line); border-radius: var(--r-2); font: inherit; cursor: pointer; }
 #prefs input[type="range"] { flex: 0 1 12em; min-width: 5em; margin: 0; accent-color: var(--paper-accent); }
 #prefs .now-load { font-variant-numeric: tabular-nums; }
+/* "Find the best settings" (tunepanel.js): the dial, a candle a look; moved by script and by cssanim.js, never by themselves */
+#prefs .tune { border-top: 1px solid var(--row-line); }
+#prefs .tune-line { padding-top: var(--spe-50); }
+#prefs .tune-run { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 0 var(--spe-90); align-items: center; padding: var(--spe-60) var(--spe-75) 0; }
+#prefs .tune-dial { grid-area: 1 / 1; width: 100%; }
+#prefs .tune-dial path { fill: none; stroke-width: 9; }
+#prefs .tune-back { stroke: color-mix(in srgb, var(--paper-ink) 18%, transparent); }
+#prefs .tune-over { stroke: color-mix(in srgb, var(--wax) 45%, transparent); stroke-dasharray: 0 70 30 200; }
+#prefs .tune-arc { stroke: var(--paper-accent); }
+#prefs .tune-arc.over { stroke: var(--wax); }
+#prefs .tune-dial .tune-needle, #prefs .tune-dial circle { fill: var(--paper-ink); stroke: none; }
+#prefs .tune-figure { grid-area: 2 / 1; text-align: center; font-size: var(--fse-110); font-variant-numeric: tabular-nums; }
+#prefs .tune-looks { grid-area: 1 / 2 / 3; display: flex; justify-content: space-between; gap: var(--spe-30); margin: 0; padding: 0; list-style: none; }
+#prefs .tune-looks li { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--spe-20); text-align: center; font-size: var(--fse-85); line-height: 1.1; color: var(--paper-ink-2); }
+#prefs .tune-looks b { font-weight: 400; }
+#prefs .tune-looks small { white-space: pre-line; min-height: 2.2em; font-size: var(--fse-100); font-variant-numeric: tabular-nums; }
+#prefs .tune-looks i { position: relative; width: .8em; height: 1.8em; margin-top: var(--spe-150); background: linear-gradient(90deg, var(--paper-hi), var(--paper-shade)); border: 1px solid var(--paper-line); border-radius: var(--r-2) var(--r-2) 0 0; }
+#prefs .tune-looks i::before { content: ''; position: absolute; left: calc(50% - .35em); bottom: calc(100% + .1em); width: .7em; height: 1.1em; border-radius: 50% 50% 45% 45% / 70% 70% 30% 30%; background: radial-gradient(ellipse at 50% 75%, var(--flame), #f08a24 75%); transform-origin: 50% 100%; opacity: 0; }
+#prefs .tune-looks [data-state="lit"] { color: var(--paper-accent); }
+#prefs .tune-looks [data-state="lit"] i::before { opacity: 1; animation: flicker .9s ease-in-out infinite paused; }
+#prefs .tune-looks [data-state="best"] { color: var(--paper-accent); }
+#prefs .tune-looks [data-state="best"] i::before { opacity: 1; transform: scale(1.25); box-shadow: 0 0 1em .3em color-mix(in srgb, var(--flame) 80%, transparent); }
+#prefs .tune-looks [data-state="best"] b { text-decoration: underline; text-underline-offset: .2em; }
+#prefs .tune-looks [data-state="out"] i { transform: scaleY(.6); transform-origin: 50% 100%; opacity: .6; }
+#prefs .tune-bar { grid-area: 3 / 1 / 4 / 3; appearance: none; width: 100%; height: .4em; margin-top: var(--spe-50); border: none; border-radius: var(--r-pill); overflow: hidden; background: color-mix(in srgb, var(--paper-ink) 18%, transparent); }
+#prefs .tune-bar::-webkit-progress-bar { background: transparent; }
+#prefs .tune-bar::-webkit-progress-value { background: var(--paper-accent); }
+@keyframes flicker { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(.88, 1.14) rotate(-3deg); } 65% { transform: scale(1.08, .9) rotate(3deg); } }
+@media (max-width: 600px) { #prefs .tune-run { grid-template-columns: minmax(0, 1fr); } #prefs .tune-run > * { grid-area: auto; } #prefs .tune-dial { max-width: 9em; margin: 0 auto; } }
 #prefs output[name="scaleOut"] { width: 2.6em; text-align: right; }
 #prefs:has(input[name="scale"]:active) { opacity: .3; } /* see the hall through the panel while dragging the scale */
 #prefs .clear { padding: var(--spe-20) var(--spe-75); background: var(--paper); color: var(--paper-accent); border: 1px solid var(--paper-line); border-radius: var(--r-2); font: inherit; cursor: pointer; }

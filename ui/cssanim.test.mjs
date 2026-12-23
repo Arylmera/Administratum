@@ -9,9 +9,9 @@ assert.deepEqual(a.map(x => x.currentTime), [600, 500, 5, 7], 'the endless ones 
 stepCss(0.5, {}); // a browser without getAnimations
 
 // declared paused, or they would run on their own too
-const css = readFileSync(new URL('./css/hall.css', import.meta.url), 'utf8');
-for (const name of ['pulse', 'doze']) {
+const css = ['hall', 'panels'].map(f => readFileSync(new URL(`./css/${f}.css`, import.meta.url), 'utf8')).join('\n');
+for (const name of ['pulse', 'doze', 'flicker']) {
   const uses = css.match(new RegExp(`animation: ${name} [^;]*`, 'g'));
-  assert.ok(uses?.length && uses.every(u => u.endsWith(' paused')), `${name}: paused in hall.css`);
+  assert.ok(uses?.length && uses.every(u => u.endsWith(' paused')), `${name}: declared paused`);
 }
 console.log('cssanim: ok');

@@ -153,6 +153,16 @@
             <label class="hd-only" hidden><span>HD quality</span><select name="hdQuality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
             <label class="hd-only" hidden><span>HD edge smoothing</span><select name="hdSmooth"><option value="full">Full (finest)</option><option value="light">Light (easier on the GPU)</option></select></label>
             <label class="hd-only" hidden><span>HD frame rate</span><select name="hdFps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+            <div class="tune hd-only host-only" hidden>
+              <div class="tune-run" hidden>
+                <svg class="tune-dial" viewBox="0 0 120 68" aria-hidden="true"><path class="tune-back" pathLength="100" d="M10 60A50 50 0 0 1 110 60"></path><path class="tune-over" pathLength="100" d="M10 60A50 50 0 0 1 110 60"></path><path class="tune-arc" pathLength="100" stroke-dasharray="0 200" d="M10 60A50 50 0 0 1 110 60"></path><path class="tune-needle" transform="rotate(-90 60 60)" d="M57.5 60L60 18L62.5 60Z"></path><circle cx="60" cy="60" r="5"></circle></svg>
+                <output class="tune-figure">–</output>
+                <ol class="tune-looks"></ol>
+                <progress class="tune-bar" max="1" value="0" aria-label="Search"></progress>
+              </div>
+              <p class="hint tune-line" role="status">Tries the HD looks on this machine, the finest first, and proposes the first one it carries with ease. Under a minute; nothing is changed until you apply it.</p>
+              <div class="foot"><button type="button" class="clear tune-start">Find the best settings</button><button type="button" class="clear tune-stop" hidden>Stop</button><button type="button" class="clear tune-keep" hidden>Keep mine</button><button type="button" class="clear tune-apply" hidden>Apply</button></div>
+            </div>
             <label class="column-only" hidden><span>Column side</span><select name="stripSide"><option value="left">Left</option><option value="right">Right</option></select></label>
             <label class="strip-only" hidden><span>Strip size</span><select name="stripSize"><option value="S">Small</option><option value="M">Medium</option><option value="L">Large</option></select></label>
             <label class="strip-only" hidden><span>Strip backdrop</span><input type="checkbox" name="stripBackdrop"></label>

@@ -115,7 +115,7 @@ assert.equal(settings.stripSide, 'right');
   assert.equal(settings.backdrop, 'off', 'the choice kept for 39°');
   // HD: its two rows in a world with HD art, the reason why not in another
   const hd = [...form.querySelectorAll('.hd-only')], none = form.querySelector('.hd-none');
-  assert.deepEqual([hd.length, hd.every(e => e.hidden), none.hidden], [3, true, true], '3D: no HD row');
+  assert.deepEqual([hd.length, hd.every(e => e.hidden), none.hidden], [4, true, true], '3D: no HD row');
   setView('hd');
   assert.deepEqual([hd.some(e => e.hidden), none.hidden], T.id === 'tier2' ? [false, true] : [true, false], 'HD: its rows, or why it is drawn in 3D');
   assert.equal(field('view').value, 'hd');
@@ -123,6 +123,23 @@ assert.equal(settings.stripSide, 'right');
   change('hdFps', '60'); change('hdQuality', 'high'); change('hdSmooth', 'light');
   assert.deepEqual([store.get('adm.hdFps'), store.get('adm.hdQuality'), store.get('adm.hdSmooth')], ['60', 'high', 'light'], 'saved');
   change('hdFps', '30'); change('hdQuality', 'medium'); change('hdSmooth', 'full');
+  { // "Find the best settings": nothing saved while it searches, the look proposed saved on Apply only
+    const { tune } = await import('./settings.js'), q = c => form.querySelector(`.tune-${c}`);
+    const search = gpu => { let now = 1000; while (!perf.tuner.done) { now += 33; tune.read(perf.tuner.trial.blank ? 5 : gpu(perf.tuner.trial)); tune.frame(now); } };
+    const saved = () => [perf.hdQuality, perf.hdSmooth, perf.hdFps, store.get('adm.hdSmooth')];
+    q('start').click();
+    assert.deepEqual([q('run').hidden, q('stop').hidden, q('start').hidden, q('looks').children.length], [false, false, true, 5], 'searching');
+    search(l => (l.smooth === 'full' ? 90 : l.quality === 'high' ? 80 : 50));
+    assert.deepEqual([...q('looks').children].map(e => e.dataset.state), ['out', 'out', 'out', 'best', 'wait']);
+    assert.deepEqual([q('apply').hidden, q('keep').hidden, saved()], [false, false, ['medium', 'full', 30, 'full']], 'proposed, not saved');
+    q('keep').click();
+    assert.deepEqual([perf.tuner, q('apply').hidden, saved()[1]], [null, true, 'full'], 'Keep mine');
+    q('start').click(); search(l => (l.smooth === 'full' ? 90 : l.quality === 'high' ? 80 : 50)); q('apply').click();
+    assert.deepEqual([perf.tuner, saved(), field('hdSmooth').value], [null, ['medium', 'light', 30, 'light'], 'light'], 'Apply');
+    q('start').click(); change('hdSmooth', 'full');
+    assert.deepEqual([perf.tuner, q('run').hidden], [null, true], 'a setting changed by hand ends the search');
+    q('start').click(); q('stop').click(); assert.equal(perf.tuner, null, 'Stop');
+  }
   assert.equal(field('showFps').checked, false, 'the frame counter: off at first');
   change('showFps', true); assert.deepEqual([store.get('adm.showFps'), perf.showFps], ['1', true], 'shown at once, and saved');
   change('showFps', false); assert.deepEqual([store.get('adm.showFps'), perf.showFps], ['0', false]);

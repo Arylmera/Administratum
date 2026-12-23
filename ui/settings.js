@@ -11,6 +11,7 @@ import { T, THEMES, WORLDS, switchTheme, t } from './theme.js';
 import { PACKS } from './themes.js';
 import { minutesOf, hhmmOf } from './quiet.js';
 import { hasHD, hdFpsOf, hdQualityOf, hdSmoothOf } from './hd/view.js';
+import { initTune } from './tunepanel.js';
 import { view as viewMode, viewName, setView, onView, stripKind } from './view.js';
 import { rooms, roomsOf, setRooms, MAX_ROOMS } from './rooms.js';
 import { PLANS, setHallPlan, setHallMailbox } from './hallplan.js';
@@ -106,7 +107,8 @@ export const place = { lat: coord('lat', store.get('adm.lat', '')), lon: coord('
 const IDLE_FPS = [6, 8, 12, 30];
 const fpsOf = v => (IDLE_FPS.includes(+v) ? +v : 12);
 // The HD view's own: its frame rate (adm.hdFps), its quality (adm.hdQuality) and its edges (adm.hdSmooth).
-export const perf = { idleFps: fpsOf(store.get('adm.idleFps', 12)), pauseHidden: store.get('adm.pauseHidden', '1') !== '0', hdFps: hdFpsOf(store.get('adm.hdFps', 30)), hdQuality: hdQualityOf(store.get('adm.hdQuality', 'medium')), hdSmooth: hdSmoothOf(store.get('adm.hdSmooth', 'full')), showFps: store.get('adm.showFps', '0') === '1' };
+export const perf = { idleFps: fpsOf(store.get('adm.idleFps', 12)), pauseHidden: store.get('adm.pauseHidden', '1') !== '0', hdFps: hdFpsOf(store.get('adm.hdFps', 30)), hdQuality: hdQualityOf(store.get('adm.hdQuality', 'medium')), hdSmooth: hdSmoothOf(store.get('adm.hdSmooth', 'full')), showFps: store.get('adm.showFps', '0') === '1', tuner: null };
+export let tune = null; // "Find the best settings" (tunepanel.js): app.js feeds it, perf.tuner while it runs
 const setShowFps = on => { perf.showFps = on; store.set('adm.showFps', on ? '1' : '0'); }; // the frame counter (fpsmeter.js)
 const setHD = (fps, quality, smooth) => { perf.hdFps = hdFpsOf(fps); perf.hdQuality = hdQualityOf(quality); store.set('adm.hdFps', String(perf.hdFps)); store.set('adm.hdQuality', perf.hdQuality); perf.hdSmooth = hdSmoothOf(smooth); store.set('adm.hdSmooth', perf.hdSmooth); };
 const setPerf = (idleFps, pauseHidden) => {
@@ -615,7 +617,7 @@ function syncForm(form, field, hooks, login) {
   for (const k in NUM) if (document.activeElement !== field(k)) field(k).value = settings[k];
   for (const k in RANGE) if (document.activeElement !== field(k)) field(k).value = Number.isNaN(place[k]) ? '' : place[k];
   const art = hasHD(T.id);
-  for (const e of form.querySelectorAll('.hd-only')) e.hidden = !viewMode.hd || !art;
+  for (const e of form.querySelectorAll('.hd-only')) e.hidden = !viewMode.hd || !art || (REMOTE && e.classList.contains('host-only'));
   for (const e of form.querySelectorAll('.hd-none')) e.hidden = !viewMode.hd || art;
   for (const o of field('view').options) if (o.value === 'hd' || o.value === 'anime') o.hidden = REMOTE;
   field('hdFps').value = String(perf.hdFps); field('hdQuality').value = perf.hdQuality; field('hdSmooth').value = perf.hdSmooth;
@@ -682,7 +684,7 @@ function onChange(e, { field, hooks, setPlace, readLogin, applyRemote, readStatu
   else if (k === 'chime') hooks.setMuted(!el.checked);
   else if (k === 'idleFps' || k === 'pauseHidden') setPerf(field('idleFps').value, field('pauseHidden').checked);
   else if (k === 'showFps') setShowFps(el.checked);
-  else if (k === 'hdFps' || k === 'hdQuality' || k === 'hdSmooth') setHD(field('hdFps').value, field('hdQuality').value, field('hdSmooth').value);
+  else if (k === 'hdFps' || k === 'hdQuality' || k === 'hdSmooth') { tune.cancel(); setHD(field('hdFps').value, field('hdQuality').value, field('hdSmooth').value); }
   else if (k === 'questions' || k === 'questionToast') { setQuestions(field('questions').checked, field('questionToast').checked); pushQuestions(); }
   else if (k === 'quietOn' || k === 'quietFrom' || k === 'quietTo') {
     setQuiet(field('quietOn').checked, minutesOf(field('quietFrom').value) ?? quiet.from, minutesOf(field('quietTo').value) ?? quiet.to);
@@ -734,7 +736,7 @@ function resetAll(hooks, setPlace) {
   save(); applyTop(); applyTaskbar(); pushStale(); pushQuestions(); pushQuiet();
   hooks.setMode('auto'); hooks.setMuted(false);
   pickTheme('tier2');
-  pickView('flat'); setHD(30, 'medium');
+  tune.cancel(); pickView('flat'); setHD(30, 'medium');
   sync();
   hooks.quieted?.();
 }
@@ -796,6 +798,7 @@ export function initSettings(hooks) {
     for (const k in RANGE) store.set(`adm.${k}`, Number.isNaN(place[k]) ? '' : String(place[k]));
     hooks.placed();
   };
+  tune = initTune(form, { perf, now: () => ({ quality: perf.hdQuality, smooth: perf.hdSmooth, fps: perf.hdFps }), apply: l => { setHD(l.fps, l.quality, l.smooth); sync(); } });
   form.onsubmit = e => e.preventDefault();
   // The slider rescales while it is dragged, not only on release (9 steps: at most 9 relayouts per drag).
   form.oninput = e => { if (e.target.name === 'scale') { setScale(e.target.value); hooks.rescaled(); sync(); } };
