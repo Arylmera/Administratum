@@ -34,7 +34,7 @@ import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncTags, syncH
 import { rooms } from './rooms.js';
 import { makeHall3D } from './hall3d.js';
 import { hasHD, loadHD, makeSwitch } from './hd/view.js';
-import { makeMeter } from './fpsmeter.js';
+import { makeLoad, makeMeter } from './fpsmeter.js';
 import { stepCss } from './cssanim.js';
 import { initStripWin, switchStrip, stripHit, setThrough, growStrip, toggleStrip, showMenu, applyColumn, colScale, colHeight } from './stripwin.js';
 
@@ -282,11 +282,20 @@ onTheme(() => margins());
 // time-based (steps capped at 0.25 s, above a 6 fps frame), so only smoothness changes.
 const FPS = 30;
 // The frame counter in the hall's corner (settings, off at first; never over the strip)
-const fpsEl = document.getElementById('fps'), meter = makeMeter();
+const fpsEl = document.getElementById('fps'), meter = makeMeter(), load = makeLoad();
+// The graphics card's load, asked once a second while the counter shows; not again once the machine has none to tell
+const LOAD_MS = 1000;
+let askAt = 0;
+function askLoad(now) {
+  if (now < askAt) return;
+  askAt = Infinity;
+  invoke('gpu_load').then(p => { if (p != null) { load.add(p); askAt = performance.now() + LOAD_MS; } }, () => {});
+}
 function count(now, idle) {
-  if (fpsEl.hidden === perf.showFps) { fpsEl.hidden = !perf.showFps; fpsEl.textContent = ''; meter.reset(); }
+  if (fpsEl.hidden === perf.showFps) { fpsEl.hidden = !perf.showFps; fpsEl.textContent = ''; meter.reset(); load.reset(); askAt = 0; }
   if (!perf.showFps) return;
-  const s = meter.tick(now, idle); if (s) fpsEl.textContent = s;
+  askLoad(now);
+  const s = meter.tick(now, idle); if (s) fpsEl.textContent = s + load.text();
 }
 function busy(now) {
   if (drag?.on || pan.to || Math.abs(pan.vx) + Math.abs(pan.vy) > 0.02 || lag.x || lag.y || gliding(now) || sceneBusy()) return true;

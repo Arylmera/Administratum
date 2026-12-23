@@ -291,7 +291,7 @@ Open Settings with the gear icon in the header. Changes apply immediately. The p
 | Add desktop icon *(Windows only)* | button | Creates an Administratum shortcut on the Windows desktop |
 | Pause when hidden or covered *(PC only)* | on | Stops canvas redraws while the window is minimised, hidden to the tray or completely covered by other windows (checked every 2 s on Windows); toasts still fire |
 | Idle frame rate *(PC only)* | 12 fps | 6 / 8 / 12 / 30 fps redraw rate while nothing walks or animates (active motion runs at 30 fps) |
-| Show frame rate *(PC only)* | off | The frames the hall drew over the last second, in its bottom right corner, in every hall view. *idle*: nothing moves, the idle rate applies |
+| Show frame rate *(PC only)* | off | The frames the hall drew over the last second, in its bottom right corner, in every hall view. *idle*: nothing moves, the idle rate applies. On Linux with an AMD card, also how busy the graphics card is: the whole machine's load, other apps included, averaged over five seconds |
 | Check for updates at startup *(PC only)* | on | Checks `latest.json` on GitHub Releases at startup. **Check now** checks on demand; **Install and restart** downloads (with progress) and applies an available update |
 
 ### Remote view & Status *(PC only)*
