@@ -29,7 +29,13 @@ setView('anime'); setView('3d'); assert.deepEqual([view.anime, view.hd, viewName
   const three = readFileSync(at('./hd/three.js'), 'utf8'); for (const mark of ['dithering_fragment', 'map_fragment', 'normal_fragment_maps', 'opaque_fragment']) assert.ok(three.includes(`#include <${mark}>`), `three.js still has <${mark}>: material.js writes there`);
   { const { makePost } = await import('./hd/post.js'), freed = [], P = makePost({ setRenderTarget() {}, render() {}, autoClear: true }), of = (...a) => { const t = P.target(...a); if (!t.seen) { t.seen = 1; t.addEventListener('dispose', () => freed.push(a.join())); } return t; };
     assert.equal(of(64, 32, 4, false).textures.length, 1); const t = of(64, 32, 4, true); assert.equal(t.textures.length, 3, 'anime: three pictures'); assert.equal(of(80, 40, 4, true), t, 'resized in place'); assert.equal(of(80, 40, 4, false).textures.length, 1); of(80, 40, 0, false); assert.deepEqual([...new Set(freed)], ['64,32,4,false', '64,32,4,true', '80,40,4,false'], 'each freed as the next is made');
-    for (const anime of [false, true]) assert.equal(P.target(64, 32, 4, anime).resolveDepthBuffer, false, 'no pass reads the depth: not copied out of the samples'); }
+    for (const anime of [false, true]) assert.equal(P.target(64, 32, 4, anime).resolveDepthBuffer, false, 'no pass reads the depth: not copied out of the samples');
+    // the lit picture in 32 bits a pixel where the card draws it, samples included; the drawn view's other two keep their sign and their fourth value
+    const HALF = 1016, RGBA = 1023, SMALL = 35899, RGB = 1022, card = (ext, samples) => ({ setRenderTarget() {}, render() {}, getContext: () => ({ RENDERBUFFER: 1, R11F_G11F_B10F: 2, SAMPLES: 3, getExtension: n => (n === 'EXT_color_buffer_float' ? ext : null), getInternalformatParameter: (a, f, c) => (a === 1 && f === 2 && c === 3 ? samples : null) }) });
+    const kinds = (r, anime) => makePost(r).target(64, 32, 4, anime).textures.map(x => [x.format, x.type].join());
+    assert.deepEqual(kinds(card({}, [8, 4, 2]), false), [[RGB, SMALL].join()]);
+    assert.deepEqual(kinds(card({}, [8, 4, 2]), true), [[RGB, SMALL].join(), [RGBA, HALF].join(), [RGBA, 1009].join()]);
+    for (const [r, why] of [[card(null, [8, 4]), 'not drawn to'], [card({}, [2]), 'too few samples'], [card({}, null), 'a lost context'], [{ setRenderTarget() {}, render() {} }, 'no context']]) assert.deepEqual(kinds(r, false), [[RGBA, HALF].join()], why); }
   for (const kind of [{}, { floor: true }, { fig: true }]) { const s = { uniforms: {}, vertexShader: '#include <common>', fragmentShader: '#include <common>\n#include <map_fragment>\n#include <dithering_fragment>' }; hdMaterial({}, kind).onBeforeCompile(s); whole(s.fragmentShader, JSON.stringify(kind)); assert.ok(s.fragmentShader.includes(`.xy, ${kind.fig ? '1.' : '0.'},`), 'a figure says it is one'); }
 }
 assert.deepEqual([30, '60', 45, null, 'x'].map(hdFpsOf), [30, 60, 30, 30, 30]);
