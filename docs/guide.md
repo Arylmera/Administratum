@@ -2,7 +2,7 @@
 
 Complete reference for what the hall displays, how each supported agent behaves, every feature in daily use, and every setting across all eight tabs. For installation and a quick overview, see the [project README](../README.md). For privacy and security boundaries, see [privacy.md](privacy.md).
 
-**Contents:** [What the hall shows](#what-the-hall-shows) · [Space, lighting, depth and liveliness](#space-lighting-depth-and-liveliness) · [Views](#views) · [Characters and the card](#characters-and-the-card) · [Answering petitions](#answering-petitions) · [Supported agents](#supported-agents) · [Mailbox](#mailbox) · [Remote view](#remote-view) · [Chronicon and Tithe](#chronicon-and-tithe) · [Settings](#settings) · [Tray menu](#tray-menu) · [Night Vigil](#night-vigil) · [Keyboard and panning](#keyboard-and-panning)
+**Contents:** [What the hall shows](#what-the-hall-shows) · [Space, lighting, depth and liveliness](#space-lighting-depth-and-liveliness) · [Views](#views) · [Characters and the card](#characters-and-the-card) · [Answering petitions](#answering-petitions) · [Orca bot items](#orca-bot-items) · [Supported agents](#supported-agents) · [Mailbox](#mailbox) · [Remote view](#remote-view) · [Chronicon and Tithe](#chronicon-and-tithe) · [Settings](#settings) · [Tray menu](#tray-menu) · [Night Vigil](#night-vigil) · [Keyboard and panning](#keyboard-and-panning)
 
 ---
 
@@ -20,6 +20,7 @@ Each running Claude Code, OpenCode or Antigravity session is a **scribe**. Each 
 | Scribe at the recaff dispenser, then asleep on a Refectorium bench (or dozing under `💤 12 min` in the Rooms plan) | Idle for more than 2 min with no background shell. If every bench is taken, it dozes at its desk |
 | Scribe queued in the Sanctum holding a sealed scroll, red label above it | **Petition**: the session is waiting on you. The label says what it wants (`approve Bash`, `input needed`...) and for how long |
 | Scribe queued behind the petitioners with a question scroll, parchment label `question` | **Question**: the turn ended on a question to you. It queues like a petition, behind the real ones, with a toast and a softer chime; the header counter turns parchment-coloured when only questions wait. Both can be turned off in Settings → Alerts |
+| Scribe queued with a question scroll, parchment label with its bot's name and `2 bot items` | **Orca bot items**: its bot has items that need you (Orca's *needs you*). See [Orca bot items](#orca-bot-items) |
 | Beacon on the Sanctum wall sweeping red, servo-skull hovering by the petitioner, header counter flashing | The petition has waited past the stale mark (5 min). You get a second toast and a different chime |
 | Small grey figures at consoles in the department | **Adepts**: the session's active subagents, four consoles per desk slot. One leaves when the parent transcript reports it completed, or when its own transcript has been quiet for 10 min |
 | Desk on a dais, a cable on the floor from it to other scribes' feet | **Suzerain**: a session that forked real child sessions (Claude Code desktop's `start_session`), or dispatched Orca workers (`orca orchestration worker-start`, read from Orca's orchestration database). Its children sit in its department, wherever their own folder is, and the cable runs to each; a pulse runs down it while the Suzerain works. Each world draws its own: a Mechanicus plinth and data cable, a neon plate and optic fibre, a command deck and umbilical, a rune circle and arcane thread, the Overseer's platform and a Vault-Tec pipe, a Persian rug and a hemp rope. Plain subagents stay adepts |
@@ -74,7 +75,7 @@ Settings → Appearance → View switches the hall between these views, live:
 
 The flat and 39° views draw from one art source, and every world has its own 39° art, a tall window on the back wall, and full-height hangings. The remote view keeps its own View.
 
-**Header.** From left to right: petition counter, the [Mailbox](#mailbox) counter (only while it is on), Tithe plaque (`⛁ tokens · working time` today, with the usage-window bar under it), Night Vigil button, Chronicon, Settings, a moon while quiet hours are on, mute chime, then the window buttons: **–** hides to the tray (the window has no taskbar button), **□** maximizes and restores, **✕** quits. Drag the header to move the window.
+**Header.** From left to right: petition counter (petitions, questions and [bot items](#orca-bot-items); hover it for the items no scribe shows), the [Mailbox](#mailbox) counter (only while it is on), Tithe plaque (`⛁ tokens · working time` today, with the usage-window bar under it), Night Vigil button, Chronicon, Settings, a moon while quiet hours are on, mute chime, then the window buttons: **–** hides to the tray (the window has no taskbar button), **□** maximizes and restores, **✕** quits. Drag the header to move the window.
 
 ---
 
@@ -89,6 +90,7 @@ The flat and 39° views draw from one art source, and every world has its own 39
 - **Open in Orca** switches Orca to the session's terminal. Shown only for Claude Code and Antigravity CLI (`agy`) sessions started inside Orca (detected from the `ORCA_TERMINAL_HANDLE` environment variable of the process), and hidden on a card whose click already switched to the terminal (it returns if an answer fails or if the terminal could not be opened).
   A Claude Code session in an **Orca chat** (`ORCA_AGENT_SESSION_ID`) opens too. A bot's chat opens in the bot's tabs (seen with Orca 1.4.320). For a project's chat, Orca has no command to show the chat itself yet: its workspace comes to the front, on whichever tab was active there. A chat in a folder workspace that is not a bot's cannot be opened from outside Orca: the card shows Orca's error. A chat's permission prompts are answered in the chat, never from the widget.
 - **Open on claude.ai** opens the session's `https://claude.ai/code/...` page in your default browser when the session record carries a claude.ai session id (Remote Control on). While the Claude desktop app runs on this PC, the button reads **Open in Claude** and opens the session in the app (`claude://code/<id>`). The remote view always opens the web page on its own device.
+- **Bot items:** the card of a chat whose Orca bot has items that need you lists them one by one, each with its number, title and question. Clicking the character opens the chat, where you answer them.
 - Clicking a petitioner also copies `name path` to the clipboard.
 - **Click a department's plaque** to open its folder (the most recently active session's working directory) in Explorer (Finder on macOS), VS Code or a custom command (Settings → Work). A branch other than `main` / `master` shows under the department's name, read directly from `.git/HEAD` (worktrees included).
 
@@ -114,6 +116,19 @@ When a petition is a **permission prompt** (`approve ...`) in a **Claude Code** 
 Nothing read from the screen is stored or sent anywhere. If the check fails, or if the petition was already answered in the terminal, nothing is typed and the card says *No permission prompt visible — open the terminal*. Free-text petitions (`input needed`, open dialogs) cannot be answered from the widget; use **Open in Orca** for those.
 
 **Risky commands (Watchful pack, always on):** if a petition's pending command matches a risky pattern (`rm -r`, `git push --force` or `+ref`, `git reset --hard`, `DROP TABLE`, `terraform destroy`, `curl … | sh`, `irm … | iex`, `sudo` and others, checked across every line of the command), its label and card turn red with the reason. *Always* is hidden, *Approve* on the PC requires a second click 0.4 to 5 s after the first (a double-click never sends), and the toast, phone page and remote view offer *Deny* only.
+
+---
+
+## Orca bot items
+
+An Orca bot can leave you an item with a question on it: Orca shows it as *needs you*. Administratum counts these items (an item with three questions is one) and shows them where questions already wait:
+
+- The item belongs to the chat it was born in. If that chat is not running, it goes to another running chat of the same bot.
+- That scribe queues in the Sanctum behind the petitioners, once, whatever the number of its items. Its label there has the bot's name instead of the chat's title (the network view keeps the title). While it works it stays at its desk, and joins the queue when its turn ends. It leaves when no item needs you.
+- Items of a bot with no running chat have no scribe. The header counter includes them, and its tooltip names them; the tray icon counts them too.
+- A snoozed item comes back at its hour, as in Orca.
+
+Items are read only: answer them in Orca. They bring no toast and no chime, never turn stale, and do not hold back the Night Vigil. Administratum asks Orca's CLI every 30 s at most (every minute while Orca is closed or has no bot), so an answered item can stay up to about half a minute.
 
 ---
 
@@ -300,14 +315,14 @@ Open Settings with the gear icon in the header. Changes apply immediately. The p
 ### Remote view & Status *(PC only)*
 
 - **Remote view:** controls *Serve on the local network*, *Allow remote actions*, *Port* (default `7770`), Windows Firewall *Allow this port* / *Remove rule*, pairing URLs, QR code, and *Regenerate token* (see [Remote view](#remote-view)).
-- **Status:** live health table for each watched subsystem (notifications, remote view, `gh`, theme packs, strip, Night Vigil, the [Orca plugin](orca-plugin.md): connected or not; **Settings > System > Orca plugin** installs or updates it, showing Orca's approval request before anything is installed), showing an `OK` / `Warning` / `Error` badge, the last masked message and its age, refreshed every 4 s while open.
+- **Status:** live health table for each watched subsystem (notifications, remote view, `gh`, theme packs, strip, Night Vigil, *orca items*, the [bot items](#orca-bot-items) last read, the [Orca plugin](orca-plugin.md): connected or not; **Settings > System > Orca plugin** installs or updates it, showing Orca's approval request before anything is installed), showing an `OK` / `Warning` / `Error` badge, the last masked message and its age, refreshed every 4 s while open.
 - **Reset to defaults** (bottom of the tab list): restores all settings except *Start at login* and custom rooms. Requires two clicks within 4 seconds.
 
 ---
 
 ## Tray menu
 
-The tray icon's tooltip reads `Administratum` when no session waits on you, and `Administratum · N waiting` when `N` petitions or questions are queued.
+The tray icon's tooltip reads `Administratum` when no session waits on you, and `Administratum · N waiting` when `N` petitions, questions or [bot items](#orca-bot-items) wait. A chat's closing question is not counted beside its items.
 
 | Item | Action |
 |---|---|

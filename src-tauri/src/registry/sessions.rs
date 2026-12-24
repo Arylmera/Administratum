@@ -174,6 +174,7 @@ pub fn scan(dir: &Path, alive: impl Fn(u32, Option<&str>) -> bool, mut details: 
             context,
             orca,
             orca_chat: None,
+            bot_items: 0,
             web,
             app: false,
             background,

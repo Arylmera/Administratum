@@ -2,7 +2,8 @@
 import { SCENE, WALL_DY, zonesOf, wingZones, mainSpots, scribeSpots } from './layout.js';
 import { FLOOR, GAP } from './strip.js';
 import { T, t } from './theme.js';
-import { isStale, isQuestion, asleep } from './actors.js';
+import { isStale, isQuestion, isPetitioner, onItems, asleep } from './actors.js';
+import { botName } from './botitems.js';
 import { invoke, listen, REMOTE } from './bridge.js';
 import { sel, filesOf, stuckLine, sameFileLine, canAnswer, answer, pick, isArmed, ciLine } from './card.js';
 import { lampOf, LAMP_SIZE, MAIN_SIZE, scribeLampsAt } from './cilamp.js';
@@ -197,7 +198,7 @@ function syncHonours() {
 // clicking/hovering the sprite itself.
 const labels = new Map();
 export function syncLabels() {
-  const petition = a => !a.h && !a.leaving && a.pose === 'queue' && (a.s.status === 'waiting' || isQuestion(a.s));
+  const petition = a => !a.h && !a.leaving && a.pose === 'queue' && isPetitioner(a.s);
   for (const [id, el] of labels) if (!petition(cast.actors.get(id) ?? {})) { el.remove(); labels.delete(id); }
   for (const a of cast.actors.values()) {
     if (!petition(a)) continue;
@@ -208,9 +209,10 @@ export function syncLabels() {
       overlay.appendChild(el);
       labels.set(a.id, el);
     }
-    const asks = isQuestion(a.s), want = asks ? 'question' : a.s.waitingFor ?? 'input needed';
+    const items = onItems(a.s), asks = items || isQuestion(a.s), want = items ? t('botItems', { n: a.s.botItems }) : asks ? 'question' : a.s.waitingFor ?? 'input needed';
+    const name = (items && botName(a.s)) || a.s.name;
     const risk = asks ? null : riskOfPetition(a.s), armedNow = !!risk && isArmed(a.s);
-    const key = [a.s.name, want, sel === a.id, ago(a.s.sinceMs), canAnswer(a.s), isStale(a.s), risk, armedNow].join('|');
+    const key = [name, want, sel === a.id, ago(a.s.sinceMs), canAnswer(a.s), isStale(a.s), risk, armedNow].join('|');
     if (el.dataset.key !== key) {
       el.dataset.key = key;
       el.classList.toggle('question', asks);
@@ -221,9 +223,9 @@ export function syncLabels() {
       const who = document.createElement('button');
       who.className = 'who';
       who.onclick = () => pick(a.id);
-      who.setAttribute('aria-label', t('petitionLabel', { name: a.s.name, want }));
+      who.setAttribute('aria-label', t('petitionLabel', { name, want }));
       const line = (cls, text) => { const s = document.createElement('span'); if (cls) s.className = cls; s.textContent = text; who.appendChild(s); };
-      line('', a.s.name);
+      line('', name);
       line('sub', armedNow ? t('petition.armed') : risk ? t('risky', { reason: risk }) : `${want} · ${ago(a.s.sinceMs)}`);
       el.replaceChildren(who);
       if (canAnswer(a.s)) {

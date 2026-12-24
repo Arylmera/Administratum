@@ -207,7 +207,7 @@ Each active session is a **scribe** seated in its project's **department** (or a
 | **At the desk, screen & candle lit** | Working (`busy`): arms type, desk screen animates edits, reads, searches or web calls, with occasional thinking gestures |
 | **At the cogitator bank (or room computer)** | Running a shell command (held for 10 s after the command ends; a small brass cog turns on the desk for background shells) |
 | **Dozing at the desk (`z z`) → recaff → Refectorium bench** | Turn finished (`idle`); goes to nap after 2 min of inactivity while its prompt-cache candle burns down |
-| **Queued in the Sanctum with a red or parchment scroll** | **Petition** (`approve Bash`, `input needed`...) or **Question** at the end of a turn. After 5 min, a red beacon sweeps, a servo-skull hovers and a stale toast fires |
+| **Queued in the Sanctum with a red or parchment scroll** | **Petition** (`approve Bash`, `input needed`...) or **Question** at the end of a turn, or items of an Orca bot that need you. After 5 min, for a petition, a red beacon sweeps, a servo-skull hovers and a stale toast fires |
 | **Paper piles & gate brazier** | Context window fill (desk full at 50 %, floor sheets past 50 %, red sheets from 90 %). On **compaction**, the scribe carries its pile to the brazier and burns it |
 | **Robe colour & silhouette** | **Model rank**: *Magos* (Opus, Fable, Gemini 4 Carbon / Orchestrator), *Tech-priest* (Sonnet, Gemini 4 Neon, others), *Novice* (Haiku, Gemini 4 Hydrogen) |
 | **Purity seals, flying skull, desk & department lamps** | `git commit` stamps a seal; `git push` sends a servo-skull out the gate; optional **CI lamps** show the pushed commit's check status by the desk and the default branch's CI on the department beacon |

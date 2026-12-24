@@ -14,7 +14,7 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 const SHOW_CHAT: [&str; 2] = ["reveal", "focus"];
 
 /// One CLI call: its arguments in, the `result` of its JSON answer out.
-type Ask<'a> = &'a dyn Fn(&[&str]) -> Result<Value, String>;
+pub(crate) type Ask<'a> = &'a dyn Fn(&[&str]) -> Result<Value, String>;
 
 /// Shows chat `id` in Orca's window. The outcome is recorded in the `orca` status entry.
 pub fn open(id: &str) -> Result<(), String> {
@@ -30,7 +30,7 @@ pub fn open(id: &str) -> Result<(), String> {
 }
 
 /// The `result` of a `--json` answer, else Orca's error message (masked, one line, clipped). Orca writes both on stdout.
-fn answer(stdout: &[u8]) -> Result<Value, String> {
+pub(crate) fn answer(stdout: &[u8]) -> Result<Value, String> {
     let v: Value = serde_json::from_slice(stdout).map_err(|_| "orca gave no readable answer".to_string())?;
     if v["ok"] == true {
         return Ok(v["result"].clone());
@@ -41,12 +41,12 @@ fn answer(stdout: &[u8]) -> Result<Value, String> {
 
 /// Where Orca shows a chat, from its worktree id: a folder workspace (each bot has one, named after it) or a project's.
 #[derive(Debug, PartialEq)]
-enum Place {
+pub(crate) enum Place {
     Folder { name: String },
     Project { worktree: String },
 }
 
-fn place(shown: &Value) -> Option<Place> {
+pub(crate) fn place(shown: &Value) -> Option<Place> {
     let p = shown["places"].as_array()?.iter().find(|p| p["kind"] == "chat")?;
     let worktree = p["worktreeId"].as_str().filter(|w| !w.is_empty())?;
     if worktree.starts_with("folder:") {

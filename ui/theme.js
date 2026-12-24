@@ -109,6 +109,7 @@ export const TEXT = {
   status: { busy: 'Writing', shell: 'At the cogitator', idle: 'Turn done, awaiting orders', waiting: 'Petition at your door',
     background: 'Idle · background shell running', napping: 'Idle · dozing in the Refectorium' },
   petitions: ['{n} petition', '{n} petitions'], questions: ['{n} question', '{n} questions'], petitioning: '{n} petitioning',
+  botItems: ['{n} bot item', '{n} bot items'], botItemsAsleep: 'No live chat:', // items of Orca's bots that need you; those of bots with no scribe (the header's tooltip)
   petitionLabel: '{name}, petition: {want}', adeptOf: '{kind} · adept of {owner}',
   summonedBy: 'Summoned by', summoned: 'Suzerain of', lineage: 'Lineage today',
   rejectAll: "Deny also refuses this session's other pending requests", // an OpenCode petition's card (OpenCode's rule)

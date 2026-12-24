@@ -54,6 +54,9 @@ pub struct Session {
     pub orca: Option<String>,
     /// The Orca chat it runs in, opened when it has no terminal (orcachat.rs); filled by the poll loop.
     pub orca_chat: Option<String>,
+    /// How many items of its Orca bot need the user (botitems.rs), filled by the poll loop. A number only: the roster
+    /// goes to the network view.
+    pub bot_items: usize,
     pub web: Option<String>,
     /// It has a `web` link and the Claude desktop app runs on this PC: its card opens the session in the app
     /// (`claude://code/<id>`) instead of the browser. Filled by the poll loop (poller.rs `desktop_running`).

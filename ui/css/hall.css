@@ -144,6 +144,8 @@ header > svg, header > [data-tauri-drag-region] { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { #card { animation: none; } }
 #card[hidden], #card .asks[hidden] { display: none; }
 #card .asks { white-space: pre-line; overflow-wrap: anywhere; } #card .asks b { color: var(--blood); }
+#card .items { margin: 0; padding: 0; list-style: none; max-height: 14em; overflow-y: auto; } #card .items[hidden] { display: none; } /* a bot's items that need you */
+#card .items b { color: var(--blood); } #card .items li + li { margin-top: var(--spe-20); }
 #card .turn { color: var(--paper-ink-2); }
 #card .turn[hidden], #card .files[hidden], #card .stuck[hidden] { display: none; }
 #card .stuck { color: var(--blood); }

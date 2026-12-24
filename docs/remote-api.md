@@ -164,7 +164,11 @@ data: [{"name":"...", ...}]
 | `petition-stale` | `Session` |
 | `question` | `Session` |
 | `chronicle` | `Event` |
+| `bot-items` | `{asleep}`, every second: how many Orca bot items need you with no running chat to show them |
 | `ui-command` | `"mute"` or `"light"` (tray) |
+
+`Session.botItems`: how many of its Orca bot's items need you (0 outside Orca). Their titles, questions and bots' names are
+never sent: the PC's own window gets them in its local `bot-items` event.
 
 Fields added by the watchful pack (O11 – O15), all read-only:
 - `Session.sameFile`: `{file, other}` when another live session edited one of its files in the last 20 min: the

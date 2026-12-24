@@ -3,6 +3,7 @@ import { t } from './theme.js';
 import { rankOf } from './sprites.js';
 import { candleOf } from './scene.js';
 import { isQuestion, asleep } from './actors.js';
+import { itemLines } from './botitems.js';
 import { settings } from './settings.js';
 import { vigil, secondsLeft } from './vigil.js';
 import { pad2 } from './quiet.js';
@@ -37,6 +38,7 @@ export function renderCard() {
       ? `Deadline ${hhmmLocale(new Date(vigil.deadline))}` : 'Armed';
     for (const k of ['.ctx', '.task', '.path']) card.querySelector(k).textContent = '';
     renderAsks(card, null);
+    renderItems(card, null);
     renderTurn(card, null);
     renderAnswer(card, null);
     card.querySelector('.noact').hidden = actions; // remote, actions off: no Cancel, the note says why
@@ -55,6 +57,7 @@ export function renderCard() {
     card.querySelector('.task').textContent = a.h.task || 'No task given';
     card.querySelector('.path').textContent = '';
     renderAsks(card, null);
+    renderItems(card, null);
     renderTurn(card, null);
     renderAnswer(card, null);
     renderLinks(card, owner);
@@ -82,6 +85,7 @@ export function renderCard() {
   watch.hidden = !watch.textContent;
   card.querySelector('.path').textContent = s.cwd;
   renderAsks(card, s);
+  renderItems(card, s);
   renderTurn(card, s);
   renderAnswer(card, s);
   renderLinks(card, s);
@@ -137,6 +141,19 @@ function renderAsks(card, s) {
   el.dataset.q = q;
   const b = document.createElement('b'); b.textContent = 'Asks: ';
   el.replaceChildren(b, q);
+}
+// Its bot's items that need you, one by one: they are answered in its chat, which the click opens.
+function renderItems(card, s) {
+  const el = card.querySelector('.items'), list = itemLines(s), key = JSON.stringify(list);
+  el.hidden = !list.length;
+  if (el.dataset.key === key) return;
+  el.dataset.key = key;
+  el.replaceChildren(...list.map(({ title, ask }) => {
+    const li = document.createElement('li'), b = document.createElement('b');
+    b.textContent = title;
+    li.append(b, ...(ask ? [` ${ask}`] : []));
+    return li;
+  }));
 }
 
 // The turn in progress (or the last one, frozen at its newest answer): length, tool calls, files changed (backend `turn`).

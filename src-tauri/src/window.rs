@@ -1,6 +1,5 @@
 //! The main window: the tray icon and its menu, show / hide, and the watcher that tells the UI when the window is seen.
 use crate::{
-    registry::Session,
     strip,
     vigil::app::{vigil_set, VigilBox, VigilItem},
 };
@@ -117,12 +116,7 @@ pub fn set_chime_menu(item: tauri::State<ChimeItem>, on: bool) -> Result<(), Str
 /// The tray's id, to find it again for the tooltip.
 const TRAY_ID: &str = "main";
 
-/// Sessions waiting on the user: a petition (`status` waiting) or a question, each session once.
-pub fn waiting_count(roster: &[Session]) -> usize {
-    roster.iter().filter(|s| s.waits_on_person()).count()
-}
-
-/// The tray tooltip: the app's name, how many sessions wait on a petition or a question, and a silence from the Orca
+/// The tray tooltip: the app's name, how many petitions, questions and bot items wait on the user (`botitems::waiting`), and a silence from the Orca
 /// panel (`silenced`: its end, `hh:mm`).
 pub fn tray_tooltip(waiting: usize, silenced: Option<&str>) -> String {
     let mut t = "Administratum".to_string();
@@ -217,15 +211,6 @@ mod tests {
         assert_eq!(tray_tooltip(7, None), "Administratum · 7 waiting");
         assert_eq!(tray_tooltip(0, Some("14:30")), "Administratum · silenced until 14:30");
         assert_eq!(tray_tooltip(2, Some("14:30")), "Administratum · 2 waiting · silenced until 14:30");
-    }
-
-    #[test]
-    fn a_petition_or_a_question_waits_once_each() {
-        use crate::registry::{tests_session, Session};
-        let s = |id: &str, status: &str, question: Option<&str>| Session { status: status.into(), question: question.map(Into::into), ..tests_session(id) };
-        let roster = [s("a", "waiting", None), s("b", "busy", None), s("c", "idle", Some("Which one?")), s("d", "waiting", Some("both")), s("e", "idle", None)];
-        assert_eq!(super::waiting_count(&roster), 3, "a, c and d; d is one session though it is both");
-        assert_eq!(super::waiting_count(&[]), 0);
     }
 
     #[test]
