@@ -34,7 +34,7 @@ import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncTags, syncH
 import { rooms } from './rooms.js';
 import { makeHall3D } from './hall3d.js';
 import { hasHD, loadHD, makeSwitch } from './hd/view.js';
-import { makeLoad, makeMeter } from './fpsmeter.js';
+import { makeAsk, makeLoad, makeMeter } from './fpsmeter.js';
 import { stepCss } from './cssanim.js';
 import { makeLoop, makePace } from './pace.js';
 import { initStripWin, switchStrip, stripHit, setThrough, growStrip, toggleStrip, showMenu, applyColumn, colScale, colHeight } from './stripwin.js';
@@ -286,19 +286,24 @@ const FPS = 30;
 // hall's corner (settings, off at first; never over the strip)
 const nowEl = document.querySelector('#prefs .now-load'), nowIn = [nowEl.closest('section'), document.getElementById('prefs')];
 let counting = false;
-const fpsEl = document.getElementById('fps'), meter = makeMeter(), load = makeLoad();
-// The graphics card's load, asked once a second while a counter shows; not again once the machine has none to tell
+const fpsEl = document.getElementById('fps'), meter = makeMeter(), load = makeLoad(), ask = makeAsk();
+// The graphics card's load, asked once a second while a counter shows; not again once the machine has none to tell (fpsmeter.js makeAsk)
 const LOAD_MS = 1000, TUNE_MS = 400; // more often while "Find the best settings" measures
 let askAt = 0;
 function askLoad(now) {
   if (now < askAt) return;
   askAt = Infinity;
-  invoke('gpu_load').catch(() => null).then(p => { tune.read(p); if (p != null) { load.add(p); askAt = performance.now() + (perf.tuner ? TUNE_MS : LOAD_MS); } });
+  invoke('gpu_load').catch(() => null).then(p => {
+    const { told, over } = ask.heard(p);
+    if (told) load.add(p); else if (over) load.reset(); // no old figure left standing
+    if (told || over) tune.read(p);
+    if (!over) askAt = performance.now() + (perf.tuner ? TUNE_MS : LOAD_MS);
+  });
 }
 function count(now, idle) {
   const read = nowIn.every(e => !e.hidden), on = perf.showFps || read || !!perf.tuner;
   if (fpsEl.hidden === perf.showFps) { fpsEl.hidden = !perf.showFps; fpsEl.textContent = ''; }
-  if (on !== counting) { counting = on; nowEl.textContent = '…'; meter.reset(); load.reset(); askAt = 0; }
+  if (on !== counting) { counting = on; nowEl.textContent = '…'; meter.reset(); load.reset(); ask.reset(); askAt = 0; }
   if (!on) return;
   askLoad(now);
   const s = meter.tick(now, idle); if (!s) return;

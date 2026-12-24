@@ -32,6 +32,8 @@ export const QUALITY = {
   medium: { dpr: 1.5, ms: 4, shadow: 2048, near: 1.7, glow: 0.16, cast: false },
   high: { dpr: 2, ms: 4, shadow: 4096, near: 0.95, glow: 0.18, cast: true },
 };
+// a quality's edges: samples (none at low), or Light, the finished picture smoothed (post.js), whatever the quality
+export const edgesOf = (q, light) => ({ soft: light, ms: light ? 0 : q.ms });
 const mix = (a, b, k) => a + (b - a) * k;
 
 // anime: the 3D Anime view: models, masonry and skies of its own (docs/superpowers/specs/2026-12-22-anime-cast-design.md), drawn as
@@ -101,7 +103,7 @@ export async function makeHallHD(canvas, { quality = 'medium', anime = false, on
   function draw(view, actors, now = performance.now()) {
     if (!sets.want(T.id)) return;
     const hall = view.hall, live = view.live ?? { k: 0, flow: 0, t: now / 1000 }, t = live.t, dt = Math.min(0.25, Math.max(0, t - lastT)), night = Math.min(1, Math.max(0, ((view.level?.dark ?? 0.18) - 0.18) / 0.6)), day = view.level?.beams ? 1 : 1 - night; lastT = t;
-    dayK = dayK === null ? day : dayK + (day - dayK) * Math.min(1, dt * 1.5); q = QUALITY[mode] ?? QUALITY.medium; const soft = light && q.ms > 0, ms = soft ? 0 : q.ms;
+    dayK = dayK === null ? day : dayK + (day - dayK) * Math.min(1, dt * 1.5); q = QUALITY[mode] ?? QUALITY.medium; const { soft, ms } = edgesOf(q, light);
     const dpr = Math.min(q.dpr, devicePixelRatio || 1), W = Math.max(1, canvas.clientWidth * dpr | 0); H = Math.max(1, canvas.clientHeight * dpr | 0);
     if (canvas.width !== W || canvas.height !== H) renderer.setSize(W, H, false);
     C3.step(view, W, H, now); eye = C3.eye();

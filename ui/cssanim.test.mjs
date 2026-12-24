@@ -14,4 +14,10 @@ for (const name of ['pulse', 'doze', 'flicker']) {
   const uses = css.match(new RegExp(`animation: ${name} [^;]*`, 'g'));
   assert.ok(uses?.length && uses.every(u => u.endsWith(' paused')), `${name}: declared paused`);
 }
+// and none for who asked the system for less motion: every rule that starts one is undone, by its own selector or a wider one
+const still = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{(.*)\}/g)].map(m => m[1]).join(' ');
+for (const [, sel, name] of css.matchAll(/^\s*([^@{}\n]+?) \{[^}]*animation: (pulse|doze|flicker) /gm)) {
+  const end = sel.split(',').map(s => s.trim());
+  assert.ok(end.every(s => [...still.matchAll(/([^{}]+)\{[^}]*animation: none/g)].flatMap(m => m[1].split(',')).some(r => r.trim() && s.includes(r.trim()))), `${name} on ${sel}: still under prefers-reduced-motion`);
+}
 console.log('cssanim: ok');

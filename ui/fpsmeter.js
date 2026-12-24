@@ -26,3 +26,14 @@ export function makeLoad() {
     text: () => (last.length ? ` · GPU ${Math.round(last.reduce((a, b) => a + b, 0) / last.length)} %` : ''),
   };
 }
+
+// Whether to ask the card again: one reading can be missed (a card just woken, a file busy), so only a few missed in a row
+// say that this machine has none to tell. heard(p) -> told: a reading; over: nothing more to ask, until reset()
+const MISSES = 3;
+export function makeAsk() {
+  let missed = 0;
+  return {
+    reset() { missed = 0; },
+    heard(p) { missed = p == null ? missed + 1 : 0; return { told: p != null, over: missed >= MISSES }; },
+  };
+}
