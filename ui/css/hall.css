@@ -10,7 +10,7 @@ header h1 { margin: 0; font: 400 var(--fs-22)/1 var(--display); }
 .count { padding: var(--sp-3) var(--sp-8); border: 1px solid var(--edge); border-radius: var(--r-3); font-size: var(--fs-11); color: var(--dim); white-space: nowrap; }
 .count.on { position: relative; border-color: var(--red); color: var(--pink); }
 /* Petition glow: a fixed shadow on ::after whose opacity pulses (compositor-only, no repaint per frame). */
-.count.on::after, .lbl::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; box-shadow: 0 0 12px 2px color-mix(in srgb, var(--glow) 80%, transparent); opacity: 0; pointer-events: none; animation: pulse 1.8s ease-in-out infinite; }
+.count.on::after, .lbl::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; box-shadow: 0 0 12px 2px color-mix(in srgb, var(--glow) 80%, transparent); opacity: 0; pointer-events: none; animation: pulse 1.8s ease-in-out infinite paused; } /* paused: moved by the hall's frames (cssanim.js), as .lbl.doze */
 .count.alarm::after { display: none; }
 .count.ask { border-color: var(--paper-shade); color: var(--light); } /* questions only: parchment, no glow */
 .count.alarm { background: var(--wax); border-color: var(--alarm); color: var(--flame-on-wax); animation: alarm 1s steps(1) infinite; }
@@ -106,7 +106,7 @@ html.three #scene, html.three #overlay > :not(.lbl):not(#tip):not(.plaque):not(.
 .lbl.same { border-style: dotted; border-color: var(--flame); }
 .lbl.sleep { font-size: calc(var(--fs-8) * var(--k, 1)); opacity: 0.8; }
 /* 3D: a dozer's z's (overlay.js dozeText), rising and fading over its head as actors.js dozing draws them in 2D */
-.lbl.doze { background: none; border: none; box-shadow: none; color: var(--paper); animation: doze 2.4s linear infinite; }
+.lbl.doze { background: none; border: none; box-shadow: none; color: var(--paper); animation: doze 2.4s linear infinite paused; }
 @keyframes doze { from { transform: translate(-50%, -100%); opacity: 1; } to { transform: translate(-20%, -260%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .lbl.doze { animation: none; } }
 .lbl.sheets { font-size: calc(var(--fs-8) * var(--k, 1)); border-color: var(--green); }

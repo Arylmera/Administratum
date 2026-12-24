@@ -114,15 +114,54 @@ assert.equal(settings.stripSide, 'right');
   assert.equal(field('backdrop').value, 'plates', '3D: Off shows as Plates');
   assert.equal(settings.backdrop, 'off', 'the choice kept for 39°');
   // HD: its two rows in a world with HD art, the reason why not in another
+  const { tune } = await import('./settings.js'), seek = form.querySelector('.tune');
+  setView('hd'); assert.equal(seek.hidden, true, 'the card\'s load not told yet: no search offered'); setView('3d');
+  tune.read(40); // this machine tells its card's load (without: below)
   const hd = [...form.querySelectorAll('.hd-only')], none = form.querySelector('.hd-none');
-  assert.deepEqual([hd.length, hd.every(e => e.hidden), none.hidden], [2, true, true], '3D: no HD row');
+  assert.deepEqual([hd.length, hd.every(e => e.hidden), none.hidden], [4, true, true], '3D: no HD row');
   setView('hd');
   assert.deepEqual([hd.some(e => e.hidden), none.hidden], T.id === 'tier2' ? [false, true] : [true, false], 'HD: its rows, or why it is drawn in 3D');
   assert.equal(field('view').value, 'hd');
-  assert.deepEqual([field('hdFps').value, field('hdQuality').value], ['30', 'medium'], 'the defaults');
-  change('hdFps', '60'); change('hdQuality', 'high');
-  assert.deepEqual([store.get('adm.hdFps'), store.get('adm.hdQuality')], ['60', 'high'], 'saved');
-  change('hdFps', '30'); change('hdQuality', 'medium');
+  assert.deepEqual([field('hdFps').value, field('hdQuality').value, field('hdSmooth').value], ['30', 'medium', 'full'], 'the defaults');
+  change('hdFps', '60'); change('hdQuality', 'high'); change('hdSmooth', 'light');
+  assert.deepEqual([store.get('adm.hdFps'), store.get('adm.hdQuality'), store.get('adm.hdSmooth')], ['60', 'high', 'light'], 'saved');
+  change('hdFps', '30'); change('hdQuality', 'medium'); change('hdSmooth', 'full');
+  { // "Find the best settings": nothing saved while it searches, the look proposed saved on Apply only
+    const q = c => form.querySelector(`.tune-${c}`);
+    const search = gpu => { let now = 1000; while (perf.tuner && !perf.tuner.done) { now += 33; tune.read(perf.tuner.trial.blank ? 5 : gpu(perf.tuner.trial)); tune.frame(now); } };
+    const saved = () => [perf.hdQuality, perf.hdSmooth, perf.hdFps, store.get('adm.hdSmooth')];
+    q('start').click();
+    assert.deepEqual([q('run').hidden, q('stop').hidden, q('start').hidden, q('looks').children.length], [false, false, true, 5], 'searching');
+    search(l => (l.smooth === 'full' ? 90 : l.quality === 'high' ? 80 : 50));
+    assert.deepEqual([...q('looks').children].map(e => e.dataset.state), ['out', 'out', 'out', 'best', 'wait']);
+    assert.deepEqual([q('apply').hidden, q('keep').hidden, saved()], [false, false, ['medium', 'full', 30, 'full']], 'proposed, not saved');
+    q('keep').click();
+    assert.deepEqual([perf.tuner, q('apply').hidden, saved()[1]], [null, true, 'full'], 'Keep mine');
+    q('start').click(); search(l => (l.smooth === 'full' ? 90 : l.quality === 'high' ? 80 : 50)); q('apply').click();
+    assert.deepEqual([perf.tuner, saved(), field('hdSmooth').value], [null, ['medium', 'light', 30, 'light'], 'light'], 'Apply');
+    q('start').click(); change('hdSmooth', 'full');
+    assert.deepEqual([perf.tuner, q('run').hidden], [null, true], 'a setting changed by hand ends the search');
+    q('start').click(); q('stop').click(); assert.equal(perf.tuner, null, 'Stop');
+    // the search never outlives its use: perf.tuner is what draws the trial looks and keeps gpu_load asked (app.js)
+    const opener = document.getElementById('prefs-open'), prefs = document.getElementById('prefs');
+    const closed = () => { opener.click(); tick(300); assert.equal(prefs.hidden, true); };
+    const mine = ['medium', 'full', 30, 'full'];
+    q('start').click(); search(() => 40); q('apply').click(); // High · Full, now the saved one
+    q('start').click(); search(() => 40);
+    assert.deepEqual([perf.tuner, q('apply').hidden, q('start').hidden], [null, true, false], 'nothing to choose: over with the verdict');
+    assert.match(q('line').textContent, /already the right ones/);
+    change('hdQuality', 'medium');
+    opener.click(); q('start').click(); tune.frame(1000); assert.ok(perf.tuner.trial); closed();
+    assert.deepEqual([perf.tuner, q('run').hidden, q('start').hidden, saved()], [null, true, false, mine], 'Settings closed half way: over, the saved look back');
+    opener.click(); q('start').click(); search(() => 40); assert.equal(q('apply').hidden, false); closed();
+    assert.deepEqual([perf.tuner, q('apply').hidden, q('keep').hidden, saved()], [null, true, true, mine], 'closed before Apply or Keep mine: as Keep mine');
+    // no figure from the card: no button
+    assert.equal(seek.hidden, false);
+    q('start').click(); tune.read(null);
+    assert.deepEqual([perf.tuner, seek.hidden, field('hdSmooth').closest('label').hidden], [null, true, false], 'the load no longer told: the search over, its block gone, the HD rows still there');
+    setView('flat'); setView('hd'); assert.equal(seek.hidden, true, 'still gone');
+    tune.read(12); assert.equal(seek.hidden, false, 'told again: back');
+  }
   assert.equal(field('showFps').checked, false, 'the frame counter: off at first');
   change('showFps', true); assert.deepEqual([store.get('adm.showFps'), perf.showFps], ['1', true], 'shown at once, and saved');
   change('showFps', false); assert.deepEqual([store.get('adm.showFps'), perf.showFps], ['0', false]);
@@ -477,7 +516,7 @@ assert.deepEqual(seen.filter(s => s[0] === 'mode' || s[0] === 'muted'), [['mode'
 // panel removes the rows the backend cannot serve).
 {
   const html = parse(readFileSync(new URL('./index.html', import.meta.url), 'utf8'));
-  const keys = [...Object.keys(settings), ...Object.keys(MONITOR), ...Object.keys(MAILBOX), 'lat', 'lon', 'idleFps', 'hdFps', 'hdQuality', 'showFps', 'pauseHidden', 'questions', 'questionToast',
+  const keys = [...Object.keys(settings), ...Object.keys(MONITOR), ...Object.keys(MAILBOX), 'lat', 'lon', 'idleFps', 'hdFps', 'hdQuality', 'hdSmooth', 'showFps', 'pauseHidden', 'questions', 'questionToast',
     'quietOn', 'quietFrom', 'quietTo', 'vigilDeadline', 'openWith', 'openCmd', 'login', 'updateCheck', 'packCheck', 'orcaActions', 'world', 'theme', 'view',
     'mode', 'chime', 'scale', 'scaleAuto', 'remoteOn', 'remoteActions', 'remotePort'];
   assert.ok(keys.length >= 45 && new Set(keys).size === keys.length, 'the list names each key once');

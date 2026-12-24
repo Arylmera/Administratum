@@ -15,7 +15,7 @@ import { Cast, isStale, isQuestion, lanternOf, LAMP_S, FRESH_MS, WATCH_ID, RING_
 import { initChronicon } from './chronicon.js';
 import { start as startMailbox, rerender as rerenderMailbox, mailboxDrawn, mailboxHit } from './mailbox.js';
 import { initMailboxPanel, openMailbox } from './mailboxpanel.js';
-import { settings, store, place, perf, quiet, initSettings, renderSettings } from './settings.js';
+import { settings, store, place, perf, tune, quiet, initSettings, renderSettings } from './settings.js';
 import { vistaOn } from './vista.js';
 import { bakeCorners, cutToHall, syncMargins, backdropChanged } from './vistaview.js';
 import { view as viewMode, setView, onView, sceneSize, toScreen, toFloor, hallView, stripKind } from './view.js';
@@ -34,7 +34,8 @@ import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncTags, syncH
 import { rooms } from './rooms.js';
 import { makeHall3D } from './hall3d.js';
 import { hasHD, loadHD, makeSwitch } from './hd/view.js';
-import { makeMeter } from './fpsmeter.js';
+import { makeLoad, makeMeter } from './fpsmeter.js';
+import { stepCss } from './cssanim.js';
 import { initStripWin, switchStrip, stripHit, setThrough, growStrip, toggleStrip, showMenu, applyColumn, colScale, colHeight } from './stripwin.js';
 
 // The saved theme first: everything below draws in its colours and words (Settings changes it, adm.theme).
@@ -280,12 +281,29 @@ onTheme(() => margins());
 // rate (settings, 6-30 fps): only the slow ambient loops (flicker, cogitator, Zs) run then. Every animation is
 // time-based (steps capped at 0.25 s, above a 6 fps frame), so only smoothness changes.
 const FPS = 30;
-// The frame counter in the hall's corner (settings, off at first; never over the strip)
-const fpsEl = document.getElementById('fps'), meter = makeMeter();
+// The frame counter: always at the top of Settings > Appearance > View and size, to see what a choice costs, and in the
+// hall's corner (settings, off at first; never over the strip)
+const nowEl = document.querySelector('#prefs .now-load'), nowIn = [nowEl.closest('section'), document.getElementById('prefs')];
+let counting = false;
+const fpsEl = document.getElementById('fps'), meter = makeMeter(), load = makeLoad();
+// The graphics card's load, asked once a second while a counter shows; not again once the machine has none to tell
+const LOAD_MS = 1000, TUNE_MS = 400; // more often while "Find the best settings" measures
+let askAt = 0;
+function askLoad(now) {
+  if (now < askAt) return;
+  askAt = Infinity;
+  invoke('gpu_load').catch(() => null).then(p => { tune.read(p); if (p != null) { load.add(p); askAt = performance.now() + (perf.tuner ? TUNE_MS : LOAD_MS); } });
+}
 function count(now, idle) {
-  if (fpsEl.hidden === perf.showFps) { fpsEl.hidden = !perf.showFps; fpsEl.textContent = ''; meter.reset(); }
-  if (!perf.showFps) return;
-  const s = meter.tick(now, idle); if (s) fpsEl.textContent = s;
+  const read = nowIn.every(e => !e.hidden), on = perf.showFps || read || !!perf.tuner;
+  if (fpsEl.hidden === perf.showFps) { fpsEl.hidden = !perf.showFps; fpsEl.textContent = ''; }
+  if (on !== counting) { counting = on; nowEl.textContent = '…'; meter.reset(); load.reset(); askAt = 0; }
+  if (!on) return;
+  askLoad(now);
+  const s = meter.tick(now, idle); if (!s) return;
+  const said = s + load.text();
+  if (perf.showFps) fpsEl.textContent = said;
+  if (read) nowEl.textContent = said;
 }
 function busy(now) {
   if (drag?.on || pan.to || Math.abs(pan.vx) + Math.abs(pan.vy) > 0.02 || lag.x || lag.y || gliding(now) || sceneBusy()) return true;
@@ -329,13 +347,19 @@ const draw = guarded(now => {
   margins(); // with the pan: the world moves every display frame (viewport.js setPan), the scene below at its own rate
   // 3D, the camera moving (hall3d.js moving): every display frame, a turn at 12 or 30 fps judders
   // HD: at most the rate chosen for it, the camera moving too
-  const active = busy(now) || (three() && hdOn() && hd.view.moving()), fps = !active ? perf.idleFps : three() && hdOn() ? perf.hdFps : FPS, step = three() && !hdOn() && hall3d.moving() ? 0 : 1 / fps;
+  // "Find the best settings" (hd/tune.js): its look in place of the saved one, at the full rate, or the hall left as it stands
+  if (perf.tuner && !(three() && hdOn())) tune.cancel('Stopped: the view changed.');
+  const trial = perf.tuner?.trial;
+  const active = !!trial || busy(now) || (three() && hdOn() && hd.view.moving()), fps = trial ? trial.fps : !active ? perf.idleFps : three() && hdOn() ? perf.hdFps : FPS, step = three() && !hdOn() && hall3d.moving() ? 0 : 1 / fps;
   // Keep the remainder (a 60 Hz pair of 16.6 ms vsyncs counts as one 1/30 step, not three), backlog capped at a step.
   if (acc < step - 0.004) return;
   acc = Math.min(acc - step, step);
   const dt = Math.min(0.25, (now - drawn) / 1000);
   drawn = now;
   count(now, step && !active); // step 0: the 3D camera turning, every display frame
+  tune?.frame(now);
+  if (trial?.blank) return;
+  stepCss(dt); // the labels' glow and the dozers' z's
   cast.update(dt);
   const k = AMOUNT[settings.liveliness];
   stepMood(mood, dt, moodOf(roster), k); // both views: the 3D one's air moves with the same pace (hall3d.js live)
@@ -344,7 +368,7 @@ const draw = guarded(now => {
     view.hall = hall; view.level = level; view.plaques3d = plaques3d;
     view.live = { k, flow: mood.flow, t: now / 1000 }; // the room's air (ambience.js, backwall.js, lighting.js beams)
     if (viewMode.hd) { wantHD(); if (hdOn() !== hdShown) showHD(); } // the world changed, or a late load landed
-    if (hdOn()) { hd.view.quality(perf.hdQuality); try { hd.view.draw(view, cast.actors, now); } catch (e) { if (e.anime || (viewMode.anime && !packOf(T.id))) { console.warn('anime view', e); noAnime = true; toHD(); } else if (packOf(T.id)) hd.view.refuse(T.id, e); else hd.fail('3d', e); } } // a pack's world that cannot be drawn: that one alone goes to 3D
+    if (hdOn()) { hd.view.quality(trial?.quality ?? perf.hdQuality, trial?.smooth ?? perf.hdSmooth); try { hd.view.draw(view, cast.actors, now); } catch (e) { if (e.anime || (viewMode.anime && !packOf(T.id))) { console.warn('anime view', e); noAnime = true; toHD(); } else if (packOf(T.id)) hd.view.refuse(T.id, e); else hd.fail('3d', e); } } // a pack's world that cannot be drawn: that one alone goes to 3D
     if (!hdOn()) hall3d.draw(view, cast.actors, now);
     renderPlaques(view.blocks);
     syncLabels();

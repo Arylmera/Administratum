@@ -15,3 +15,14 @@ export function makeMeter() {
     },
   };
 }
+
+// The graphics card's load beside it (gpu.rs), where the machine tells: one reading jumps about, so the mean of the last few
+const READINGS = 5;
+export function makeLoad() {
+  let last = [];
+  return {
+    reset() { last = []; },
+    add(percent) { last = [...last, percent].slice(-READINGS); },
+    text: () => (last.length ? ` · GPU ${Math.round(last.reduce((a, b) => a + b, 0) / last.length)} %` : ''),
+  };
+}

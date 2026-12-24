@@ -7,6 +7,7 @@ mod demo;
 #[cfg(windows)]
 mod firewall;
 mod git;
+mod gpu;
 mod mailbox;
 mod mask;
 mod monitor;
@@ -620,6 +621,7 @@ fn main() {
             usage,
             quit,
             platform,
+            gpu::gpu_load,
             #[cfg(windows)]
             desktop_shortcut,
             settings_load,
