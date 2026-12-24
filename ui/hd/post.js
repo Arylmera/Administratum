@@ -28,7 +28,7 @@ export function makePost(renderer) {
   return {
     // anime: two more pictures at once (anime.js OUT)
     target(W, H, ms, anime) {
-      const count = anime ? 3 : 1; if (samples !== ms || main.textures.length !== count) { main?.dispose(); main = new THREE.WebGLRenderTarget(W, H, { ...O, depthBuffer: true, samples: ms, count }); samples = ms; if (anime) main.textures[2].type = THREE.UnsignedByteType; else { sheet?.dispose(); sheet = null; } }
+      const count = anime ? 3 : 1; if (samples !== ms || main.textures.length !== count) { main?.dispose(); main = new THREE.WebGLRenderTarget(W, H, { ...O, depthBuffer: true, resolveDepthBuffer: false /* no pass reads it: only the samples' colours are copied out */, samples: ms, count }); samples = ms; if (anime) main.textures[2].type = THREE.UnsignedByteType; else { sheet?.dispose(); sheet = null; } }
       main.setSize(W, H); // nothing when it already has that size
       if (mips[0].width !== W >> 1 || mips[0].height !== H >> 1) mips.forEach((r, i) => r.setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1))));
       return main;
