@@ -10,7 +10,7 @@ globalThis.document ??= { createElement: () => ({ getContext: () => ({}) }) };
 
 // the door
 const { view, viewName, setView, hallView } = await import('./view.js');
-const { hasHD, hdFpsOf, hdQualityOf, hdSmoothOf, makeSwitch } = await import('./hd/view.js');
+const { hasHD, hdFpsOf, hdQualityOf, hdSmoothOf, makeSwitch, QUALITIES } = await import('./hd/view.js'), { QUALITY, edgesOf } = await import('./hd/hall.js');
 setView('hd');
 assert.deepEqual([view.hd, view.three, view.mode, viewName()], [true, true, '39', 'hd'], 'HD is the 3D view, drawn finer');
 setView('3d'); assert.deepEqual([view.hd, view.three, viewName()], [false, true, '3d']);
@@ -34,6 +34,9 @@ setView('anime'); setView('3d'); assert.deepEqual([view.anime, view.hd, viewName
 assert.deepEqual([30, '60', 45, null, 'x'].map(hdFpsOf), [30, 60, 30, 30, 30]);
 assert.deepEqual(['low', 'high', 'ultra', undefined].map(hdQualityOf), ['low', 'high', 'medium', 'medium']);
 assert.deepEqual(['light', 'none', undefined].map(hdSmoothOf), ['light', 'full', 'full']);
+// Light: no samples, the finished picture smoothed, at every quality, Low too (Full has no samples to smooth with there)
+assert.deepEqual(QUALITIES.map(q => edgesOf(QUALITY[q], true)), QUALITIES.map(() => ({ soft: true, ms: 0 })), 'Light');
+assert.deepEqual(QUALITIES.map(q => edgesOf(QUALITY[q], false)), [0, 4, 4].map(ms => ({ soft: false, ms })), 'Full');
 assert.ok(hasHD('tier2') && !hasHD('no such world'), 'a world without HD art is drawn in 3D');
 
 // the camera carried over: from a view that drew, never from one that did not
