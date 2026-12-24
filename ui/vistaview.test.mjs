@@ -402,7 +402,7 @@ globalThis.devicePixelRatio = 1;
   const draw = app.slice(app.indexOf('const draw = guarded('));
   assert.match(app, /const margins = \(\) => \(level \? syncMargins\(\{ stage, pan, scale, day: level\.beams, hall \}\)/, 'margins() is syncMargins on the live stage, pan, scale, light and hall');
   const call = draw.search(/\n {2}margins\(\);/); // a statement of its own in draw()
-  assert.ok(call > 0 && call < draw.indexOf('if (acc < step'), 'the margins follow every display frame, before the throttle');
+  assert.ok(call > 0 && call < draw.indexOf('if (!due) return'), 'the margins follow every display frame, before the throttle');
   assert.match(app, /backdropChanged: \(\) => backdropChanged\(bg, /, 'the Backdrop setting drops the backgrounds and redraws');
 }
 
