@@ -6,7 +6,7 @@ import { makeTuner, TARGET } from './hd/tune.js';
 
 const NAME = { high: 'High', medium: 'Medium', low: 'Low', full: 'Full', light: 'Light' };
 export const lookName = l => `${NAME[l.quality]} · ${NAME[l.smooth]}`;
-const figures = r => [r.gpu == null ? null : `GPU ${r.gpu} %`, `${r.fps} fps`].filter(Boolean).join(', ');
+const figures = r => `GPU ${r.gpu} %, ${r.fps} fps`;
 const STILL_MS = 1000;
 const BUSY = 40; // %: the other apps' share worth a word
 const sameLook = (a, b) => a.quality === b.quality && a.smooth === b.smooth && a.fps === b.fps;
@@ -16,15 +16,16 @@ export function verdict(tuner, now) {
   const said = !tuner.carried ? `Heavy even at the lightest look, ${lookName(best)}: ${figures(r)}. The 3D or 2.5D view asks far less.`
     : sameLook(best, now) ? `Your settings are already the right ones: ${figures(r)}.`
     : `${lookName(best)} at ${best.fps} fps suits this machine: ${figures(r)}.`;
-  return said + (others > BUSY ? ` The other apps already take ${others} %.` : '') + (r.gpu == null ? " This machine does not tell its GPU's load: judged on the frame rate alone." : '');
+  return said + (others > BUSY ? ` The other apps already take ${others} %.` : '');
 }
 
-// perf: settings.js's live values (perf.tuner is what app.js draws from); now() -> the saved look; apply(look) saves one
-export function initTune(form, { perf, now, apply }) {
+// perf: settings.js's live values (perf.tuner is what app.js draws from, and what keeps it asking for the load: null as
+// soon as nothing is left to choose); now() -> the saved look; apply(look) saves one; told(): `tells` changed
+export function initTune(form, { perf, now, apply, told }) {
   const root = form.querySelector('.tune'), q = s => root.querySelector(s);
   const start = q('.tune-start'), stop = q('.tune-stop'), yes = q('.tune-apply'), no = q('.tune-keep');
   const run = q('.tune-run'), line = q('.tune-line'), row = q('.tune-looks'), needle = q('.tune-needle'), arc = q('.tune-arc'), dial = q('.tune-figure'), bar = q('.tune-bar');
-  let load = 0, shown = 0, known = false, painted = 0;
+  let load = 0, shown = 0, known = false, painted = 0, tells = false;
   const buttons = state => { start.hidden = state === 'run'; stop.hidden = state !== 'run'; yes.hidden = no.hidden = state !== 'choose'; if (state === 'choose') start.hidden = true; };
   const candles = tuner => row.replaceChildren(...tuner.looks.map((l, i) => {
     const li = document.createElement('li'), flame = document.createElement('i'), name = document.createElement('b'), got = document.createElement('small'), r = tuner.results[i];
@@ -44,7 +45,10 @@ export function initTune(form, { perf, now, apply }) {
   const say = tuner => {
     candles(tuner);
     line.textContent = tuner.done ? verdict(tuner, now()) : tuner.at < 0 ? 'Hall at rest: weighing the other apps first…' : `Trying ${lookName(tuner.looks[tuner.at])}…`;
-    if (tuner.done) buttons(sameLook(tuner.best, now()) ? 'idle' : 'choose');
+    if (!tuner.done) return;
+    const right = sameLook(tuner.best, now());
+    if (right) perf.tuner = null;
+    buttons(right ? 'idle' : 'choose');
   };
   const cancel = why => {
     if (!perf.tuner) return;
@@ -60,7 +64,12 @@ export function initTune(form, { perf, now, apply }) {
   no.onclick = () => { perf.tuner = null; line.textContent = 'Your settings are as they were.'; buttons('idle'); };
   return {
     cancel,
-    read(p) { load = p; known = true; perf.tuner?.read(p); },
+    get tells() { return tells; }, // the machine tells its card's load: without it there is no search to offer
+    // p: the card's load in percent, or null where none is told
+    read(p) {
+      if (tells !== (p != null)) { tells = p != null; if (!tells) cancel(); told(); }
+      if (tells) { load = p; known = true; perf.tuner?.read(p); }
+    },
     // once a drawn frame while a search runs
     frame(t) {
       const tuner = perf.tuner;

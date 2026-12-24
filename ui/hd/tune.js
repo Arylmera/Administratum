@@ -14,10 +14,10 @@ export const ladder = fps => (fps === 60
   ? [...LOOKS.slice(0, 4).map(l => [...l, 60]), ['medium', 'light', 30], ['low', 'light', 30]]
   : LOOKS.map(l => [...l, 30])).map(([quality, smooth, rate]) => ({ quality, smooth, fps: rate }));
 
-const mean = a => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null);
-export const carries = (r, look) => (r.gpu == null || r.gpu <= TARGET) && r.fps >= look.fps * NEAR;
+const mean = a => Math.round(a.reduce((x, y) => x + y, 0) / a.length);
+export const carries = (r, look) => r.gpu <= TARGET && r.fps >= look.fps * NEAR;
 
-// tick(now): once a drawn frame. read(percent): the card's load, when the machine tells. trial: what to draw now
+// tick(now): once a drawn frame. read(percent): the card's load; a step without one goes on until it comes. trial: what to draw now
 // ({ blank: true } the hall left as it stands), or null once done.
 export function makeTuner(fps) {
   const looks = ladder(fps), results = [];
@@ -41,13 +41,13 @@ export function makeTuner(fps) {
       last = now;
       const t = now - from;
       if (at < 0) {
-        if (t < REST) return false;
+        if (t < REST || !loads.length) return false;
         others = mean(loads); next(now);
         return true;
       }
       if (t >= SETTLE) frames++;
-      if (t < SETTLE + MEASURE) return false;
-      results.push({ gpu: mean(loads), fps: Math.round((frames - 1) * 1000 / MEASURE) });
+      if (t < SETTLE + MEASURE || !loads.length) return false;
+      results.push({ gpu: mean(loads), fps: Math.round((frames - 1) * 1000 / (t - SETTLE)) });
       if (carries(results.at(-1), looks[at]) || at === looks.length - 1) { best = looks[at]; done = true; } else next(now);
       return true;
     },

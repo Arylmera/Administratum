@@ -114,6 +114,9 @@ assert.equal(settings.stripSide, 'right');
   assert.equal(field('backdrop').value, 'plates', '3D: Off shows as Plates');
   assert.equal(settings.backdrop, 'off', 'the choice kept for 39°');
   // HD: its two rows in a world with HD art, the reason why not in another
+  const { tune } = await import('./settings.js'), seek = form.querySelector('.tune');
+  setView('hd'); assert.equal(seek.hidden, true, 'the card\'s load not told yet: no search offered'); setView('3d');
+  tune.read(40); // this machine tells its card's load (without: below)
   const hd = [...form.querySelectorAll('.hd-only')], none = form.querySelector('.hd-none');
   assert.deepEqual([hd.length, hd.every(e => e.hidden), none.hidden], [4, true, true], '3D: no HD row');
   setView('hd');
@@ -124,8 +127,8 @@ assert.equal(settings.stripSide, 'right');
   assert.deepEqual([store.get('adm.hdFps'), store.get('adm.hdQuality'), store.get('adm.hdSmooth')], ['60', 'high', 'light'], 'saved');
   change('hdFps', '30'); change('hdQuality', 'medium'); change('hdSmooth', 'full');
   { // "Find the best settings": nothing saved while it searches, the look proposed saved on Apply only
-    const { tune } = await import('./settings.js'), q = c => form.querySelector(`.tune-${c}`);
-    const search = gpu => { let now = 1000; while (!perf.tuner.done) { now += 33; tune.read(perf.tuner.trial.blank ? 5 : gpu(perf.tuner.trial)); tune.frame(now); } };
+    const q = c => form.querySelector(`.tune-${c}`);
+    const search = gpu => { let now = 1000; while (perf.tuner && !perf.tuner.done) { now += 33; tune.read(perf.tuner.trial.blank ? 5 : gpu(perf.tuner.trial)); tune.frame(now); } };
     const saved = () => [perf.hdQuality, perf.hdSmooth, perf.hdFps, store.get('adm.hdSmooth')];
     q('start').click();
     assert.deepEqual([q('run').hidden, q('stop').hidden, q('start').hidden, q('looks').children.length], [false, false, true, 5], 'searching');
@@ -139,6 +142,25 @@ assert.equal(settings.stripSide, 'right');
     q('start').click(); change('hdSmooth', 'full');
     assert.deepEqual([perf.tuner, q('run').hidden], [null, true], 'a setting changed by hand ends the search');
     q('start').click(); q('stop').click(); assert.equal(perf.tuner, null, 'Stop');
+    // the search never outlives its use: perf.tuner is what draws the trial looks and keeps gpu_load asked (app.js)
+    const opener = document.getElementById('prefs-open'), prefs = document.getElementById('prefs');
+    const closed = () => { opener.click(); tick(300); assert.equal(prefs.hidden, true); };
+    const mine = ['medium', 'full', 30, 'full'];
+    q('start').click(); search(() => 40); q('apply').click(); // High · Full, now the saved one
+    q('start').click(); search(() => 40);
+    assert.deepEqual([perf.tuner, q('apply').hidden, q('start').hidden], [null, true, false], 'nothing to choose: over with the verdict');
+    assert.match(q('line').textContent, /already the right ones/);
+    change('hdQuality', 'medium');
+    opener.click(); q('start').click(); tune.frame(1000); assert.ok(perf.tuner.trial); closed();
+    assert.deepEqual([perf.tuner, q('run').hidden, q('start').hidden, saved()], [null, true, false, mine], 'Settings closed half way: over, the saved look back');
+    opener.click(); q('start').click(); search(() => 40); assert.equal(q('apply').hidden, false); closed();
+    assert.deepEqual([perf.tuner, q('apply').hidden, q('keep').hidden, saved()], [null, true, true, mine], 'closed before Apply or Keep mine: as Keep mine');
+    // no figure from the card: no button
+    assert.equal(seek.hidden, false);
+    q('start').click(); tune.read(null);
+    assert.deepEqual([perf.tuner, seek.hidden, field('hdSmooth').closest('label').hidden], [null, true, false], 'the load no longer told: the search over, its block gone, the HD rows still there');
+    setView('flat'); setView('hd'); assert.equal(seek.hidden, true, 'still gone');
+    tune.read(12); assert.equal(seek.hidden, false, 'told again: back');
   }
   assert.equal(field('showFps').checked, false, 'the frame counter: off at first');
   change('showFps', true); assert.deepEqual([store.get('adm.showFps'), perf.showFps], ['1', true], 'shown at once, and saved');

@@ -292,7 +292,7 @@ let askAt = 0;
 function askLoad(now) {
   if (now < askAt) return;
   askAt = Infinity;
-  invoke('gpu_load').then(p => { if (p != null) { load.add(p); tune.read(p); askAt = performance.now() + (perf.tuner ? TUNE_MS : LOAD_MS); } }, () => {});
+  invoke('gpu_load').catch(() => null).then(p => { tune.read(p); if (p != null) { load.add(p); askAt = performance.now() + (perf.tuner ? TUNE_MS : LOAD_MS); } });
 }
 function count(now, idle) {
   const read = nowIn.every(e => !e.hidden), on = perf.showFps || read || !!perf.tuner;

@@ -240,7 +240,7 @@ when it loads. One file per module:
 | `liveliness.test.mjs` | Liveliness at the desk: the typing arms, the desk screen, which worlds have glass, the wiring and the Off setting |
 | `air3d.test.mjs` | The 3D view's air: every wall's windows found and their sky glass packed as the shader reads it back (A1); the sparks the 39° view's, over their fires, none with the setting off (A2); the floor pulses in the open plan only (A3); the beams from each window in sight to the floor, still with the setting off, moving with it on (A4); through the real `draw` on a fake WebGL2: a draw a spark and a pulse, the clouds' alpha, the beams by day only (A5) |
 | `ambience.test.mjs` | Ambience: pulses on the channels' lines and faded at the walls, sparks in bounds and faded at both ends, drawn only where they belong, the setting's amounts |
-| `tune.test.mjs` | "Find the best settings" on made-up machines: the finest look carried, too weak, no figure from the card, 60 fps, hidden half way; under a minute |
+| `tune.test.mjs` | "Find the best settings" on made-up machines: the finest look carried, too weak, a figure late to come, 60 fps, hidden half way; under a minute |
 | `cssanim.test.mjs` | The endless CSS animations: moved by the frame's time, the others left alone, all declared paused |
 | `fpsmeter.test.mjs` | The frame counter: right at each of the app's rates, twice a second, a pause never counted; the card's load averaged, and nothing where there is none |
 | `mood.test.mjs` | Mood: its target from the roster, the easing at any frame rate, the clocks, the light within bounds, nothing when off |

@@ -617,7 +617,7 @@ function syncForm(form, field, hooks, login) {
   for (const k in NUM) if (document.activeElement !== field(k)) field(k).value = settings[k];
   for (const k in RANGE) if (document.activeElement !== field(k)) field(k).value = Number.isNaN(place[k]) ? '' : place[k];
   const art = hasHD(T.id);
-  for (const e of form.querySelectorAll('.hd-only')) e.hidden = !viewMode.hd || !art || (REMOTE && e.classList.contains('host-only'));
+  for (const e of form.querySelectorAll('.hd-only')) e.hidden = !viewMode.hd || !art || (REMOTE && e.classList.contains('host-only')) || (e.classList.contains('tune') && !tune?.tells);
   for (const e of form.querySelectorAll('.hd-none')) e.hidden = !viewMode.hd || art;
   for (const o of field('view').options) if (o.value === 'hd' || o.value === 'anime') o.hidden = REMOTE;
   field('hdFps').value = String(perf.hdFps); field('hdQuality').value = perf.hdQuality; field('hdSmooth').value = perf.hdSmooth;
@@ -798,7 +798,7 @@ export function initSettings(hooks) {
     for (const k in RANGE) store.set(`adm.${k}`, Number.isNaN(place[k]) ? '' : String(place[k]));
     hooks.placed();
   };
-  tune = initTune(form, { perf, now: () => ({ quality: perf.hdQuality, smooth: perf.hdSmooth, fps: perf.hdFps }), apply: l => { setHD(l.fps, l.quality, l.smooth); sync(); } });
+  tune = initTune(form, { perf, now: () => ({ quality: perf.hdQuality, smooth: perf.hdSmooth, fps: perf.hdFps }), apply: l => { setHD(l.fps, l.quality, l.smooth); sync(); }, told: () => sync() });
   form.onsubmit = e => e.preventDefault();
   // The slider rescales while it is dragged, not only on release (9 steps: at most 9 relayouts per drag).
   form.oninput = e => { if (e.target.name === 'scale') { setScale(e.target.value); hooks.rescaled(); sync(); } };
@@ -827,5 +827,5 @@ export function initSettings(hooks) {
 
   onMailbox(() => sync()); // the poller's status line
   onView(() => sync()); // the tray or the handle switched the view under an open panel
-  panel(root, [opener], { onOpen: () => { if (!REMOTE) { readLogin(); readRemote().then(readFw); packs.read(); readStatus(); } sync(); } }); // readLogin: the tray may have changed it; packs: one dropped by hand
+  panel(root, [opener], { onOpen: () => { if (!REMOTE) { readLogin(); readRemote().then(readFw); packs.read(); readStatus(); } sync(); }, onClosed: () => tune.cancel() }); // readLogin: the tray may have changed it; packs: one dropped by hand
 }
