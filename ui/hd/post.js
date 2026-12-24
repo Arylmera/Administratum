@@ -23,12 +23,14 @@ export function makePost(renderer) {
   up.transparent = true; up.blending = THREE.CustomBlending; up.blendSrc = up.blendDst = THREE.OneFactor;
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), last), scene = new THREE.Scene(), cam = new THREE.Camera(); quad.frustumCulled = false; scene.add(quad);
   const O = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
-  let main = null, samples = -1, sheet = null; const mips = Array.from({ length: 5 }, () => new THREE.WebGLRenderTarget(4, 4, O));
+  // the light's own pictures need no fourth value: R11F_G11F_B10F, half the memory to write and read, where the card draws it with the samples asked for (three's RGBFormat and UnsignedInt101111Type, not in our bundle)
+  const gl = renderer.getContext?.(), small = !!gl?.getExtension('EXT_color_buffer_float') && Math.max(0, ...(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.R11F_G11F_B10F, gl.SAMPLES) ?? [])) >= 4, LIT = small ? { format: 1022, type: 35899 } : {};
+  let main = null, samples = -1, sheet = null; const mips = Array.from({ length: 5 }, () => new THREE.WebGLRenderTarget(4, 4, { ...O, ...LIT }));
   const pass = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(scene, cam); };
   return {
     // anime: two more pictures at once (anime.js OUT)
     target(W, H, ms, anime) {
-      const count = anime ? 3 : 1; if (samples !== ms || main.textures.length !== count) { main?.dispose(); main = new THREE.WebGLRenderTarget(W, H, { ...O, depthBuffer: true, samples: ms, count }); samples = ms; if (anime) main.textures[2].type = THREE.UnsignedByteType; else { sheet?.dispose(); sheet = null; } }
+      const count = anime ? 3 : 1; if (samples !== ms || main.textures.length !== count) { main?.dispose(); main = new THREE.WebGLRenderTarget(W, H, { ...O, depthBuffer: true, resolveDepthBuffer: false /* no pass reads it: only the samples' colours are copied out */, samples: ms, count }); Object.assign(main.textures[0], LIT); samples = ms; if (anime) main.textures[2].type = THREE.UnsignedByteType; else { sheet?.dispose(); sheet = null; } }
       main.setSize(W, H); // nothing when it already has that size
       if (mips[0].width !== W >> 1 || mips[0].height !== H >> 1) mips.forEach((r, i) => r.setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1))));
       return main;

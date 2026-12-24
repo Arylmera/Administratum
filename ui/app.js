@@ -36,6 +36,7 @@ import { makeHall3D } from './hall3d.js';
 import { hasHD, loadHD, makeSwitch } from './hd/view.js';
 import { makeLoad, makeMeter } from './fpsmeter.js';
 import { stepCss } from './cssanim.js';
+import { makeLoop, makePace } from './pace.js';
 import { initStripWin, switchStrip, stripHit, setThrough, growStrip, toggleStrip, showMenu, applyColumn, colScale, colHeight } from './stripwin.js';
 
 // The saved theme first: everything below draws in its colours and words (Settings changes it, adm.theme).
@@ -312,7 +313,8 @@ function busy(now) {
   }
   return false;
 }
-let last = performance.now(), drawn = last, acc = 0, visible = true;
+let last = performance.now(), drawn = last, rest = 0, visible = true; // rest: ms the hall may sleep before it looks again (pace.js)
+const pace = makePace();
 // Paused (setting on; minimised, in the tray or covered: WebView2 visibility or the backend's check): no frame is
 // scheduled, CSS animations are frozen (html.paused), the roster is only kept (applied once on resume) and the
 // minute/tithe timers skip. The backend fires the toasts; chimes still play. On resume everyone continues from
@@ -326,21 +328,26 @@ function wake() {
   if (pending) { const r = pending; pending = null; onRoster(r); }
   if (running) return;
   running = true;
-  last = drawn = performance.now(); acc = 0;
+  last = drawn = performance.now(); pace.reset();
   renderModes(); refreshTithe?.();
-  requestAnimationFrame(frame);
+  loop.start();
 }
 addEventListener('visibilitychange', wake);
-function frame(now) {
-  if (paused()) { running = false; document.documentElement.classList.add('paused'); return; } // wake() restarts the loop
-  requestAnimationFrame(frame);
-  draw(now);
-}
+const loop = makeLoop({
+  raf: f => requestAnimationFrame(f), later: (f, ms) => setTimeout(f, ms), drop: i => clearTimeout(i),
+  tick(now) {
+    if (paused()) { running = false; document.documentElement.classList.add('paused'); return null; } // wake() restarts the loop
+    rest = 0; draw(now);
+    return rest;
+  },
+});
+// a hand on the window: seen at the screen's next frame, asleep or not (a pointer only passing over wakes nothing)
+for (const e of ['pointerdown', 'pointermove', 'pointerup', 'click', 'wheel', 'keydown', 'resize']) addEventListener(e, ev => { if (e !== 'pointermove' || ev.buttons) loop.nudge(); }, { capture: true, passive: true });
 // A frame's drawing: one that throws under a pack's theme leaves that theme out and goes back to Ordo Administratum
 // (themes.js guarded).
 const draw = guarded(now => {
   const ms = Math.min(100, now - last);
-  acc += ms / 1000;
+  pace.add(now - last);
   last = now;
   stepPan(ms);
   settleLag(ms);
@@ -351,9 +358,9 @@ const draw = guarded(now => {
   if (perf.tuner && !(three() && hdOn())) tune.cancel('Stopped: the view changed.');
   const trial = perf.tuner?.trial;
   const active = !!trial || busy(now) || (three() && hdOn() && hd.view.moving()), fps = trial ? trial.fps : !active ? perf.idleFps : three() && hdOn() ? perf.hdFps : FPS, step = three() && !hdOn() && hall3d.moving() ? 0 : 1 / fps;
-  // Keep the remainder (a 60 Hz pair of 16.6 ms vsyncs counts as one 1/30 step, not three), backlog capped at a step.
-  if (acc < step - 0.004) return;
-  acc = Math.min(acc - step, step);
+  const due = pace.due(step);
+  rest = active ? 0 : pace.rest(step);
+  if (!due) return;
   const dt = Math.min(0.25, (now - drawn) / 1000);
   drawn = now;
   count(now, step && !active); // step 0: the 3D camera turning, every display frame
@@ -609,11 +616,11 @@ let refreshTithe = null;
 initSettings({ mode: () => state.mode, setMode, muted: () => state.muted, setMuted: m => { if (m !== state.muted) toggleMute(); }, placed: () => { sunDay = ''; renderModes(); }, rescaled: () => { fit(); growStrip(); }, quieted: renderQuiet,
   sided: () => { if (!column()) return; resetCast(); settleNext = true; applyColumn(); fit(); relayout(); growStrip(); }, // the column's side: mirrored at once
   roster: () => roster, roomsChanged: () => relayout(),
-  backdropChanged: () => backdropChanged(bg, () => { acc = 1; if (running && !paused()) draw(performance.now()); }), // Vista / Plates / Off: seen at once
+  backdropChanged: () => backdropChanged(bg, () => { pace.hurry(); if (running && !paused()) draw(performance.now()); }), // Vista / Plates / Off: seen at once
   // Settings > Rooms > Hall plan: another hall, so nobody walks across (as a switch into the strip); the wording follows
   planChanged: () => { resetCast(); for (const k in bg) delete bg[k]; chrome(); fit(); relayout(); } }); // Settings > Rooms: its live line, a rule saved
 fit();
-requestAnimationFrame(frame);
+loop.start();
 window.ADM_BOOTED = true;
 if (tauri() || REMOTE) {
   listen('roster', e => onRoster(e.payload));
