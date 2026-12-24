@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { answerable, answerCall, ANSWER_ORDER, kinOf, lineageOf, stuckLine, watchLines, cacheLine, cardOnPick } from './card.js';
+import { answerable, answerCall, ANSWER_ORDER, kinOf, lineageOf, stuckLine, watchLines, cacheLine, cardOnPick, orcaTarget } from './card.js';
 import { candleOf } from './scene.js';
 
 // Claude Code: a permission prompt in an Orca terminal.
@@ -44,10 +44,19 @@ assert.equal(lineageOf({ id: 'z' }, tok), null, 'a plain scribe');
   assert.ok(!cardOnPick(scribe, { ...claude, waitingFor: 'input needed' }, off), 'off: a free-text petition is answered in the terminal');
   assert.ok(cardOnPick(scribe, oc, off), 'off: an OpenCode request outside Orca');
   assert.ok(cardOnPick(scribe, { ...idle, orca: null }, off), 'off: no terminal to open');
+  const chat = { ...idle, orca: null, orcaChat: 'e9a04954' };
+  assert.ok(!cardOnPick(scribe, chat, off), 'off: an Orca chat opens, no card');
+  assert.ok(!cardOnPick(scribe, { ...chat, status: 'waiting' }, off), "off: a chat's petition is answered in the chat");
   assert.ok(cardOnPick({ id: 'watch', watch: true }, undefined, off), 'off: the Watchman (no session)');
   assert.ok(!cardOnPick(adept, claude, off), "off: an adept's card answers nothing");
   assert.ok(cardOnPick(scribe, idle, { on: false, remote: true }), 'remote: always');
 }
+// What a click opens in Orca: the terminal first, else the chat; a chat has no prompt on a terminal's screen to answer.
+assert.equal(orcaTarget({ orca: 'term_ab', orcaChat: 'e9a04954' }), 'orca:term_ab');
+assert.equal(orcaTarget({ orca: null, orcaChat: 'e9a04954' }), 'chat:e9a04954');
+assert.equal(orcaTarget({ orca: null, orcaChat: null }), null, 'outside Orca');
+assert.equal(orcaTarget(undefined), null, 'the Watchman');
+assert.ok(!answerable({ ...claude, orca: null, orcaChat: 'e9a04954' }), 'no Approve / Deny for a chat');
 // F7: Always is never next to Approve in the card's answer row (overlay.test.mjs checks the real DOM order).
 assert.deepEqual([...ANSWER_ORDER].sort(), ['always', 'no', 'yes'], 'every choice once');
 assert.ok(Math.abs(ANSWER_ORDER.indexOf('always') - ANSWER_ORDER.indexOf('yes')) > 1, 'Always is not adjacent to Approve');
@@ -164,6 +173,22 @@ assert.deepEqual(watchLines({}), []);
     assert.equal(openErr().hidden, true, 'and the error did not come back');
     closeCard(); actors.clear(); delete replies.open_session;
   }
+
+  // an Orca chat: the click opens it, as a terminal's does, and the card offers the button only when it failed
+  const opens = () => invoked('open_session').length, was = opens(), button = () => card.querySelector('.links button');
+  await show({ ...base, id: 'chat', orca: null, orcaChat: 'e9a04954' });
+  assert.equal(opens(), was + 1, 'one call');
+  assert.deepEqual(invoked('open_session').at(-1).args, { target: 'chat:e9a04954' });
+  assert.equal(button().hidden, true, 'already opened by the click');
+  closeCard();
+  replies.open_session = new Error('orca failed: No bot named Notes');
+  pick('chat'); await flush();
+  assert.equal(openErr().textContent, 'orca failed: No bot named Notes');
+  assert.equal(button().hidden, false, 'Open in Orca is back');
+  delete replies.open_session;
+  button().click(); await flush();
+  assert.deepEqual(invoked('open_session').at(-1).args, { target: 'chat:e9a04954' }, 'the button opens the chat too');
+  closeCard(); actors.clear();
 }
 
 // Antigravity: its CLI card in an Orca terminal is answered (the backend reads it with its own parser); the desktop

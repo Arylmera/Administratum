@@ -33,6 +33,7 @@ fn scribe(name: &str, dept: &str, status: &str, waiting_for: Option<&str>, since
         helpers: vec![],
         context: Some(Context { tokens, model: model.to_string() }),
         orca: None,
+        orca_chat: None,
         web: Some(format!("https://claude.ai/code/session_demo_{name}")),
         background: false,
         compacted_at: None,

@@ -3,7 +3,7 @@
 //! (`orchestration dispatch-show`) but takes 2 to 30 s a call while Orca is busy; the database answers in
 //! milliseconds. The schema is Orca's private one: a database without these columns gives no links and one status
 //! warning, never an error.
-use crate::status;
+use crate::{registry, status};
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use std::{
     collections::HashMap,
@@ -22,6 +22,17 @@ pub struct OrcaIds {
 impl OrcaIds {
     pub fn is_empty(&self) -> bool {
         self.session.is_none() && self.terminal.is_none()
+    }
+
+    /// The terminal to switch to, if any: a chat that Orca's orchestration dispatched carries a `structworker_…`
+    /// handle, which names a worker for the lineage and no terminal.
+    pub fn open_terminal(&self) -> Option<String> {
+        self.terminal.clone().filter(|t| registry::valid_orca_handle(t))
+    }
+
+    /// The chat to show, if any.
+    pub fn open_chat(&self) -> Option<String> {
+        self.session.clone().filter(|c| registry::valid_orca_chat(c))
     }
 }
 
@@ -157,6 +168,16 @@ mod tests {
             params![id, at, assignee.0, assignee.1, creator.0, creator.1],
         )
         .unwrap();
+    }
+
+    #[test]
+    fn a_dispatched_chat_opens_as_a_chat_never_as_a_terminal() {
+        let chat = "db689032-1111-4222-8333-444455556666";
+        let worker = ids(Some(chat), Some("structworker_4df9"));
+        assert_eq!((worker.open_terminal(), worker.open_chat().as_deref()), (None, Some(chat)));
+        let term = ids(None, Some("term_4df9"));
+        assert_eq!((term.open_terminal().as_deref(), term.open_chat()), (Some("term_4df9"), None));
+        assert_eq!(ids(Some("--help"), None).open_chat(), None);
     }
 
     #[test]

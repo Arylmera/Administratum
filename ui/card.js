@@ -309,15 +309,15 @@ function renderLinks(card, s) {
   // the click that opened this card already opened the terminal (pick): no button for it, unless an answer failed
   // (the prompt may not be on screen: its error says to open the terminal)
   const err = s && answerErr.has(episode(s));
-  orca.hidden = REMOTE || !s?.orca || (opened === sel && !err); web.hidden = !s?.web;
-  note.hidden = !REMOTE || !s?.orca; // the terminal is on the PC's screen
+  orca.hidden = REMOTE || !orcaTarget(s) || (opened === sel && !err); web.hidden = !s?.web;
+  note.hidden = !REMOTE || !orcaTarget(s); // the terminal or chat is on the PC's screen
   card.querySelector('.links').hidden = orca.hidden && web.hidden && note.hidden;
   // the card has done its job once the terminal or the web session is open: close it (closeCard)
   // the Claude desktop app runs on this PC (s.app): the session opens in it, not in the browser; the remote view's
   // link opens on its own device, so it stays the web page
   const app = !REMOTE && !!s?.app;
   web.textContent = app ? 'Open in Claude' : 'Open on claude.ai';
-  orca.onclick = () => { clearOpenErr(); openTarget(`orca:${s.orca}`, e => showOpenErr(s.id, e)); closeCard(); };
+  orca.onclick = () => { clearOpenErr(); openTarget(orcaTarget(s), e => showOpenErr(s.id, e)); closeCard(); };
   web.onclick = () => { clearOpenErr(); openTarget(`${app ? 'app' : 'web'}:${s.web}`, e => showOpenErr(s.id, e)); closeCard(); };
 }
 
@@ -330,24 +330,27 @@ function select(id) {
   renderCard();
 }
 
+// What opens session s in Orca: its terminal, else its chat; null outside Orca. A chat's petitions are answered there:
+// only a terminal's prompt can be (petition.js answerable).
+export const orcaTarget = s => (s?.orca ? `orca:${s.orca}` : s?.orcaChat ? `chat:${s.orcaChat}` : null);
 const ownerOf = a => rosterOf().find(r => r.id === (a.h ? a.owner : a.id));
 function openTarget(target, failed) {
   if (REMOTE) { if (target.startsWith('web:')) window.open(target.slice(4), '_blank', 'noopener'); return; } // on this device
   invoke('open_session', { target }).catch(err => { console.warn('open_session', err); failed?.(err); });
 }
 // Whether a click on character a (its session, or an adept's owner, s) shows its card. Settings' *Show the card when I
-// click a character* off: on the desktop the click only opens the terminal, unless the card has a petition to answer
-// or there is no terminal to open (the Watchman, a session outside Orca). The remote view opens no terminal: always.
+// click a character* off: on the desktop the click only opens the terminal or chat, unless the card has a petition to answer
+// or there is none to open (the Watchman, a session outside Orca). The remote view opens no terminal: always.
 export const cardOnPick = (a, s, { on = true, remote = false } = {}) =>
-  on || remote || !s?.orca || (!a?.h && answerable(s));
-// Select a character: its card, plus the scribe's (or the adept owner's) Orca terminal.
+  on || remote || !orcaTarget(s) || (!a?.h && answerable(s));
+// Select a character: its card, plus the scribe's (or the adept owner's) Orca terminal or chat.
 let opened = null; // the selected id whose terminal its click opened (renderLinks hides Open in Orca)
 export function pick(id) {
-  const a = cast.actors.get(id), s = a && ownerOf(a), orca = !REMOTE && !!s?.orca;
+  const a = cast.actors.get(id), s = a && ownerOf(a), target = orcaTarget(s), orca = !REMOTE && !!target;
   const shown = cardOnPick(a, s, { on: settings.cardOnClick, remote: REMOTE });
   // the terminal did not open: Open in Orca comes back on its card; with no card for this click (the setting off), a
   // toast says so (main.rs open_failed), or the click would seem to do nothing
-  if (s?.orca) openTarget(`orca:${s.orca}`, err => {
+  if (target) openTarget(target, err => {
     if (opened === id) { opened = null; showOpenErr(id, err); } else if (!shown) invoke('open_failed', { name: String(s.name ?? ''), error: String(err) }).catch(() => {});
   });
   if (!shown) { closeCard(); return; }

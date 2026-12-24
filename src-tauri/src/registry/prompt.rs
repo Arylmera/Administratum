@@ -5,6 +5,11 @@ pub fn valid_orca_handle(handle: &str) -> bool {
     handle.strip_prefix("term_").is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_hexdigit() || c == '-'))
 }
 
+/// Only an Orca chat id (`ORCA_AGENT_SESSION_ID`, a UUID) may be passed to the Orca CLI: never one that reads as a flag.
+pub fn valid_orca_chat(id: &str) -> bool {
+    (1..=64).contains(&id.len()) && !id.starts_with('-') && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+}
+
 /// Only a claude.ai code-session URL may be opened via the shell.
 pub fn valid_claude_web_url(url: &str) -> bool {
     // The id is passed through `cmd /c start`, so only allow characters cmd can't interpret (& | ^ < > etc.).
@@ -188,6 +193,15 @@ esc to cancel                                                    Gemini 4 Neon Â
         assert!(!valid_orca_handle("term_"));
         assert!(!valid_orca_handle("not_a_handle"));
         assert!(!valid_orca_handle("term_abc; rm -rf /"));
+        assert!(!valid_orca_handle("structworker_de110688-8eab-494d-9fc5-7ab9ae1c7742"), "a dispatched chat's handle is no terminal");
+    }
+
+    #[test]
+    fn orca_chat_validator() {
+        assert!(valid_orca_chat("e9a04954-8ecc-4af3-999f-83c331aebd13"));
+        for bad in ["", "--help", "-a", "abc def", "abc;ls", "orca_session_id:abc", &"a".repeat(65)] {
+            assert!(!valid_orca_chat(bad), "{bad}");
+        }
     }
 
     #[test]

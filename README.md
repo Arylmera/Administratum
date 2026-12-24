@@ -225,7 +225,7 @@ For the complete visual dictionary, lighting phases and liveliness rules, see [d
 
 ![A scribe's card with Approve, Always and Deny](docs/img/card.png)
 
-Click any character to open its card (and bring its Orca terminal to the front). The card shows the session's state, context fill, model and rank, current task, edited files, Suzerain lineage, Watchful pack alerts (`same file`, `port in use`, prompt-cache countdown), CI verdict line, and quick links (**Open in Orca**, **Open on claude.ai** / **Open in Claude**). Click a department plaque to open its folder in Explorer, Finder, VS Code or a custom command.
+Click any character to open its card (and bring its Orca terminal or chat to the front). The card shows the session's state, context fill, model and rank, current task, edited files, Suzerain lineage, Watchful pack alerts (`same file`, `port in use`, prompt-cache countdown), CI verdict line, and quick links (**Open in Orca**, **Open on claude.ai** / **Open in Claude**). Click a department plaque to open its folder in Explorer, Finder, VS Code or a custom command.
 
 <div id="answering-petitions"></div>
 
@@ -301,7 +301,7 @@ Measured on Windows 11 with a release build at rest:
 |---|---|
 | No toasts for petitions | Check OS notification permissions for Administratum and Focus / Do Not Disturb, or click **Settings → Alerts → Send a test notification** (and inspect **Settings → Status**) |
 | "No scribes on duty" while an agent runs | **Claude Code:** check that `~/.claude/sessions/` (`%USERPROFILE%\.claude\sessions\` on Windows) holds `<pid>.json` files. **OpenCode:** requires OpenCode 2.x running without `--standalone`. **Antigravity:** requires an open conversation holding a lock in `~/.gemini/antigravity-cli/presence/` or `~/.gemini/antigravity/presence/`. Sessions of another OS user or machine are not seen |
-| No **Open in Orca** button, or ✓ / ✗ missing on a petition | **Open in Orca** requires the session to be started inside an Orca terminal (`ORCA_TERMINAL_HANDLE` set) and `orca` (`orca-ide` on Linux) available. Answer buttons appear only for Claude Code and `agy` permission prompts in Orca and OpenCode 2.x permission prompts (not free-text questions, and never for the Antigravity desktop app: answer it in its window) |
+| No **Open in Orca** button, or ✓ / ✗ missing on a petition | **Open in Orca** requires the session to be started inside an Orca terminal (`ORCA_TERMINAL_HANDLE` set) or, for Claude Code, an Orca chat (`ORCA_AGENT_SESSION_ID` set), and `orca` (`orca-ide` on Linux) available. Answer buttons appear only for Claude Code and `agy` permission prompts in an Orca terminal (a chat's prompt is answered in the chat) and OpenCode 2.x permission prompts (not free-text questions, and never for the Antigravity desktop app: answer it in its window) |
 | "No permission prompt visible — open the terminal" | The permission dialog is no longer at the bottom of the Orca terminal screen (already answered, scrolled, or covered by other output). Click **Open in Orca** |
 | Context fill percentage looks wrong | Adjust the model family's context window in **Settings → Work → Context window** (Haiku, Other models, or Gemini) |
 | Remote view: tablet or phone page never loads | **Windows:** click **Settings → Remote view → Allow this port** and verify your Wi-Fi/Ethernet profile is marked *Private* (the firewall rule applies to Private networks only). Use your LAN address (`192.168.x.x`), not a WSL/Hyper-V virtual adapter (`172.x`). **macOS:** allow Administratum in the macOS firewall prompt |

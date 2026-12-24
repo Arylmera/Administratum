@@ -14,6 +14,7 @@ mod monitor;
 mod opencode;
 mod orca;
 mod orcabridge;
+mod orcachat;
 mod orcalineage;
 mod packs;
 mod poller;

@@ -16,7 +16,7 @@ Administratum never writes to `~/.claude`, `~/.local/share/opencode`, `~/.gemini
 | `~/.claude/projects/<project>/<sessionId>.jsonl` | Transcript tail for the task line, context size, model, compaction marker, risk check and `git push` ref line; appended bytes for Chronicon events and Tithe token usage |
 | `.../<sessionId>/subagents/agent-*.jsonl` and `agent-*.meta.json` | Active Claude Code subagents: type, task, model, context |
 | `ORCA_TERMINAL_HANDLE` in the environment of running `claude` and `agy` processes | Which Orca terminal a session lives in (read once per process) |
-| `ORCA_AGENT_SESSION_ID` in the environment of running `claude` processes | Which Orca chat a session lives in (read once per process, with the terminal handle) |
+| `ORCA_AGENT_SESSION_ID` in the environment of running `claude` processes | Which Orca chat a session lives in, to link Orca workers and to open the chat on a click (read once per process, with the terminal handle) |
 | Orca's `orchestration.db` (`%APPDATA%\orca`, or `ORCA_USER_DATA_PATH`), read-only, only while its `-wal` exists and a live session runs in Orca | Four columns of `dispatch_contexts` (the worker's and its creator's chat id and terminal handle): which session dispatched an Orca worker. Read at most every 5 s; guarded on `-wal` so SQLite never creates files in Orca's folder |
 | Process name and start time of each session's PID | Verifies whether the session process is still alive (guards against PID reuse) |
 | `~/.local/share/opencode/opencode.db` (OpenCode 2.x), read-only, only while its `-wal` exists | OpenCode sessions, prompts, context, subagents, Chronicon events and tokens. Guarded on `-wal` so SQLite never creates files in OpenCode's folder |
