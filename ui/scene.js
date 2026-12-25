@@ -75,11 +75,7 @@ export function drawStatic(g, daylight, hall = hallOf(0), rooms = []) {
   };
   [8, 26, 50, 74, 96, 128, 150, 172, 196].forEach((x, i) => { for (let k = 0; x + 200 * k < sw - 2; k++) scratch(x + 200 * k, i + k); });
   scratch(220 + ox, 9);
-  // Binary cant: 1-art-px glyphs (ones tall, zeros a dot), one per logical px.
-  g.fillStyle = I.cant;
-  [[2, WALL - 8, sw - 2], [74, WALL - 2, sw - 2], [rx + 2, WALL - 8, w - 2], [rx + 2, split - 5, w - 2]].forEach(([x, y, end]) => {
-    for (let i = 0; x + i < end; i++) g.fillRect(x + i, y, 0.5, BIN[(i + x) % BIN.length] === '1' ? 1 : 0.5);
-  });
+  binaryCant(g, [[2, WALL - 8, sw - 2], [74, WALL - 2, sw - 2], [rx + 2, WALL - 8, w - 2], [rx + 2, split - 5, w - 2]]);
   [[60, 104 + D, 14, 1], [73, 104 + D, 1, 6], [120 + dx, 204 + hy, 1, 12]].forEach(([x, y, cw, ch]) => rect(g, x, y, cw, ch, I.scratch)); // cracks
   [[30, 120 + D, 18, 8], [146 + ex, 186 + hy, 8, 6], [270 + ox, 196 + sb, 14, 6]].forEach(([x, y, cw, ch]) => rect(g, x, y, cw, ch, I.grime));
 
@@ -93,13 +89,26 @@ export function drawStatic(g, daylight, hall = hallOf(0), rooms = []) {
   tile(g, 'sanctum passage', 210 + ox, d0, 10, 36); tile(g, 'fitting wide', 210 + ox, d0 - 2); tile(g, 'fitting wide', 210 + ox, d1); // pillar opens onto the passage door
   rect(g, 254 + ox, 163 + sd, 44, 3, I.shadowDeep);
   drawAO(g, hall);
-  const named = props.map(([name, x, y, alt]) => [alt && name === 'SHELF' ? art.shelfB : name, x, y, alt]); // the second shelf design
+  drawProps(g, props, art, daylight);
+  tile(g, 'wall base', 0, h - 3, sw, 3); // scriptorium's bottom wall, the gate sits in it
+}
+
+// Binary cant: 1-art-px glyphs (ones tall, zeros a dot), one per logical px. runs: [x, y, end, from = x], from the
+// glyph of BIN a run starts at.
+function binaryCant(g, runs) {
+  g.fillStyle = I.cant;
+  for (const [x, y, end, from = x] of runs) for (let i = 0; x + i < end; i++) g.fillRect(x + i, y, 0.5, BIN[(i + from) % BIN.length] === '1' ? 1 : 0.5);
+}
+
+// A hall's static props (props.js) in the theme's wall art: every contact shadow first, then the props. A prop's alt
+// is its second design (a shelf's, a hanging's).
+function drawProps(g, props, art, daylight) {
+  const named = props.map(([name, x, y, alt]) => [alt && name === 'SHELF' ? art.shelfB : name, x, y, alt]);
   for (const [name, x, y] of named) if (STANDING.has(name)) contactShadow(g, shadowOf(MAPS[name], x, y), daylight ? 0.5 : 0.3);
   for (const [name, x, y, alt] of named) {
     if (name === 'HANGING' && !art.tallHang) blit(g, MAPS.BANNER, x + 0.5, 10); // the short banner, where it hung
     else blit(g, alt && name === 'HANGING' ? art.hangB : MAPS[name], x, y);
   }
-  tile(g, 'wall base', 0, h - 3, sw, 3); // scriptorium's bottom wall, the gate sits in it
 }
 
 // The back wall's windows at slots x (art: wallArt()). With a vista (vista.js) their glass shows the city's
@@ -128,19 +137,13 @@ function drawMirror(g, daylight, hall, rooms) {
   for (const Z of rooms) zoneName(g, Z);
   tile(g, 'pipe h', 0, 4, sw);
   for (let x = 20; x < sw - 6; x += 40) tile(g, 'fitting h', x, 3);
-  g.fillStyle = I.cant;
-  for (const [x, y] of [[2, WALL - 8], [74, WALL - 2]]) for (let i = 0; x + i < sw - 2; i++) g.fillRect(x + i, y, 0.5, BIN[(i + x) % BIN.length] === '1' ? 1 : 0.5);
+  binaryCant(g, [[2, WALL - 8, sw - 2], [74, WALL - 2, sw - 2]]);
   [[120 + dx, 204 + hy, 1, 12]].forEach(([x, y, cw, ch]) => rect(g, x, y, cw, ch, I.scratch));
   const art = wallArt();
   drawWindows(g, windows, art, daylight, winX);
   rect(g, hall.ox + 254, 163 + hall.sd, 44, 3, I.shadowDeep); // under the Lord's desk
   drawAO(g, hall);
-  const named = props.map(([name, x, y, alt]) => [alt && name === 'SHELF' ? art.shelfB : name, x, y, alt]);
-  for (const [name, x, y] of named) if (STANDING.has(name)) contactShadow(g, shadowOf(MAPS[name], x, y), daylight ? 0.5 : 0.3);
-  for (const [name, x, y, alt] of named) {
-    if (name === 'HANGING' && !art.tallHang) blit(g, MAPS.BANNER, x + 0.5, 10);
-    else blit(g, alt && name === 'HANGING' ? art.hangB : MAPS[name], x, y);
-  }
+  drawProps(g, props, art, daylight);
   tile(g, 'wall base', 0, h - 3, sw, 3);
 }
 // The Sanctum's low rail (drawScene, depth sorted with everyone): ENCLAVE_SIDE down both long sides of the column, an
@@ -188,12 +191,7 @@ function drawWing(g, { wx, h, rooms }, daylight) {
   tile(g, 'wall dark', wx - 8, 0, 8, h); tile(g, 'pipe v', wx - 5, 0, 3, h);
   const { props, windows } = wingFurniture({ rooms }), art = wallArt();
   drawWindows(g, windows, art, daylight, 0);
-  const named = props.map(([name, x, y, alt]) => [alt && name === 'SHELF' ? art.shelfB : name, x, y, alt]);
-  for (const [name, x, y] of named) if (STANDING.has(name)) contactShadow(g, shadowOf(MAPS[name], x, y), daylight ? 0.5 : 0.3);
-  for (const [name, x, y] of named) {
-    if (name === 'HANGING' && !art.tallHang) blit(g, MAPS.BANNER, x + 0.5, 10);
-    else blit(g, MAPS[name], x, y);
-  }
+  drawProps(g, props, art, daylight);
 }
 
 // A bay's seam (y: its first slot row's top, minus 2): a brass-edged iron sill across the floor between two
@@ -211,8 +209,7 @@ function bayWall(g, { rx, ox, baseH, dy }) {
   for (let y = baseH; y < baseH + dy; y += 64) {
     tile(g, 'pipe h', x(220), y + 10, 114);
     [232, 272, 312].forEach(fx => tile(g, 'fitting h', x(fx), y + 9));
-    g.fillStyle = I.cant;
-    for (let i = 0; 222 + i < 332; i++) g.fillRect(x(222) + i, y + 20, 0.5, BIN[(i + y) % BIN.length] === '1' ? 1 : 0.5);
+    binaryCant(g, [[x(222), y + 20, x(332), y]]);
     blit(g, MAPS.BANNER, x(240), y + 30); blit(g, MAPS.BANNER, x(294), y + 30); blit(g, MAPS.WINDOW, x(263), y + 28, I.windowNight);
   }
   for (const px of [x(210), x(334)]) { // the sanctum's pillars carry on down
