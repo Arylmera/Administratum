@@ -32,7 +32,7 @@ import { hhmmLocale } from './format.js';
 import { initCard, fillOf, renderCard, answerable, probeActions, pick, closeCard, actionsOn, noActions } from './card.js';
 import { vigil, onVigil, secondsLeft, bellDue } from './vigil.js';
 import { initViewport, stage, scale, size, pan, lag, viewW, viewH, drag, dragged, coarse, fit, stepPan, settleLag, setViewW, setDragged } from './viewport.js';
-import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncTags, syncHover, syncEdges, sealTags, sealText, stuckTags, stuckText, sheetTags, sheetText, sleepTags, sleepText, dozeTags, dozeText, watchTags, watchText, plaques3d, syncLampKeys, litLamps, lampHit, openLamp, syncMailSeal } from './overlay.js';
+import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncStatusTags, syncHover, syncEdges, plaques3d, syncLampKeys, litLamps, lampHit, openLamp, syncMailSeal } from './overlay.js';
 import { rooms } from './rooms.js';
 import { makeHall3D } from './hall3d.js';
 import { hasHD, loadHD, makeSwitch } from './hd/view.js';
@@ -386,12 +386,7 @@ const draw = guarded(now => {
     if (!hdOn()) hall3d.draw(view, cast.actors, now);
     renderPlaques(view.blocks);
     syncLabels();
-    syncTags(sealTags, 'sealed', sealText, 0, -18);
-    syncTags(stuckTags, 'stuck', stuckText, 0, -18);
-    syncTags(sheetTags, 'sheets', sheetText, 10, -2);
-    syncTags(sleepTags, 'sleep', sleepText, 0, -22); // over the head, as every tag in 3D
-    syncTags(watchTags, 'petition', watchText, 0, -22);
-    syncTags(dozeTags, 'doze', dozeText, 4, -22);
+    syncStatusTags(true);
     syncMailSeal(); // the mailbox's seal: the count waiting on you, over its box
     syncHover();
     const cur = drag3d() ? 'grabbing' : mouse && (actorAt(mouse) || (!REMOTE && mailAt(mouse))) ? 'pointer' : 'grab';
@@ -435,11 +430,7 @@ const draw = guarded(now => {
   syncLabels();
   syncScribeKeys(); // after the labels: a petitioner's label has its own button
   syncLampKeys();
-  syncTags(sealTags, 'sealed', sealText, 0, -18);
-  syncTags(stuckTags, 'stuck', stuckText, 0, -18);
-  syncTags(sheetTags, 'sheets', sheetText, 10, -2);
-  syncTags(sleepTags, 'sleep', sleepText, 10, -2);
-  syncTags(watchTags, 'petition', watchText, 0, -22);
+  syncStatusTags(false);
   syncMailSeal(); // the mailbox's seal: the count waiting on you
   syncHover();
   syncEdges();

@@ -142,7 +142,7 @@ export function renderPlaques(blocks) {
   }
 }
 
-// The Hall of Honours (backend `honours`): the week's four marks written over the plaque in the first alcove (scene.js
+// The Hall of Honours (backend `honours`): the week's four marks written over the plaque in the first alcove (props.js
 // honoursAt), flat in the 39° view too, each line centred on its field of the art (PROP_AT.HONOURS). Not in the strip,
 // not in a hall without an alcove. Asked again at start, at midnight and on each commit, answered petition or long task done.
 export const MARKS = ['commits', 'longest', 'fast', 'busiest'];
@@ -394,7 +394,7 @@ export function syncEdges() {
 
 // Small read-only tags over characters (a sealed scribe; Task 5's sheet count): one element per actor id, kept while
 // textOf(actor) is non-empty, placed at the actor's feet + (dx, dy) logical px.
-export function syncTags(tags, cls, textOf, dx, dy) {
+function syncTags(tags, cls, textOf, dx, dy) {
   for (const [id, el] of tags) { const a = cast.actors.get(id); if (!a || !textOf(a)) { el.remove(); tags.delete(id); } }
   for (const a of cast.actors.values()) {
     const text = textOf(a);
@@ -407,25 +407,25 @@ export function syncTags(tags, cls, textOf, dx, dy) {
   }
 }
 // A scribe stopped on a usage limit (backend `limit`): sealed until the reset hour.
-export const sealTags = new Map();
+const sealTags = new Map();
 export const sealText = a => (!a.h && !a.leaving && a.s?.limit && !labels.has(a.id)
   ? (a.s.limit.resetMs ? t('limitLabel', { time: hhmm(new Date(a.s.limit.resetMs)) }) : t('limitSealed')) : '');
 
 // A busy scribe making no progress (backend `stuck`); a seal or a petition label says more, so it yields to them.
-export const stuckTags = new Map();
+const stuckTags = new Map();
 export const stuckText = a => (!a.h && !a.leaving && a.s?.stuck && !a.s.limit && !labels.has(a.id) ? stuckLine(a.s.stuck) : '');
 
 // Two sessions on one file (backend `sameFile`); a seal, a stuck tag or a petition label says more, so it yields.
-export const sameTags = new Map();
+const sameTags = new Map();
 export const sameText = a => (!a.h && !a.leaving && a.s?.sameFile && !a.s.limit && !a.s.stuck && !labels.has(a.id) ? sameFileLine(a.s) : '');
 
 // 3D: a dozing scribe's z's (the 2D views draw them on the canvas, actors.js dozing), rising over its head. A napper on a
 // bench, or an idle scribe dozing at its desk (actors.js dozes).
-export const dozeTags = new Map();
+const dozeTags = new Map();
 export const dozeText = a => (view.three && !sleepText(a) && !a.h && !a.watch && !a.leaving && (a.pose === 'nap' || (a.pose === 'desk' && a.s?.status === 'idle' && !a.s.background)) ? 'z Z' : '');
 
 // The Watchman at the gate: the countdown's seconds over him.
-export const watchTags = new Map();
+const watchTags = new Map();
 export const watchText = a => (a.watch && !a.leaving && vigil.countdownEnd != null ? `${secondsLeft(Date.now())}s` : '');
 // The mailbox's red seal (mailbox.js mailboxDrawn): the count of conversations waiting on you, a petition-red tag over
 // the mailbox while it is over 0; none while the feature is off (no snapshot, as under REMOTE), in the strip or the column.
@@ -444,11 +444,22 @@ export function syncMailSeal() {
 }
 
 // A working scribe's files changed this turn, by its desk.
-export const sheetTags = new Map();
+const sheetTags = new Map();
 // A scribe dozing at its desk (the mirror hall has no bench): idle past napMin, how long in whole minutes.
-export const sleepTags = new Map();
+const sleepTags = new Map();
 export const sleepText = (a, now = Date.now()) => (asleep(a, now) ? `💤 ${Math.floor((now - a.s.sinceMs) / 60_000)} min` : '');
 export const sheetText = a => (!a.h && !a.leaving && a.pose === 'desk' && (a.s.status === 'busy' || a.s.status === 'shell') && filesOf(a.s.turn) ? `✎${filesOf(a.s.turn)}` : '');
+
+// Every tag over the scribes, each frame (the same-file one: syncLabels). is3d: the 3D view is drawn, its sleepers'
+// tag over the head as every tag there, and the z's.
+export function syncStatusTags(is3d) {
+  syncTags(sealTags, 'sealed', sealText, 0, -18);
+  syncTags(stuckTags, 'stuck', stuckText, 0, -18);
+  syncTags(sheetTags, 'sheets', sheetText, 10, -2);
+  syncTags(sleepTags, 'sleep', sleepText, ...(is3d ? [0, -22] : [10, -2]));
+  syncTags(watchTags, 'petition', watchText, 0, -22);
+  if (is3d) syncTags(dozeTags, 'doze', dozeText, 4, -22);
+}
 
 // Hover is re-tested every frame from the last mouse position: characters walk under a still cursor.
 export function syncHover() {

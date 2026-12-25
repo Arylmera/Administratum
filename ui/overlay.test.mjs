@@ -420,4 +420,24 @@ console.log('overlay breakout ok');
   assert.notEqual(over(sp.mailbox.x, sp.mailbox.y - 4), 'pointer', 'the feature off: nothing to point at');
   pointer = null; setHallMailbox(false);
 }
+// The status tags (syncStatusTags), beside a sleeper's desk in the 2D views, over its head in 3D as every tag there.
+{
+  const { syncStatusTags } = await import('./overlay.js'), { setHallPlan } = await import('./hallplan.js');
+  const ov = document.createElement('div'), cast = new Map(), at = (x, y, up = 0) => [x, y - up];
+  initOverlay({ cast: { actors: cast }, canvas, overlay: ov, at, feet: () => [100, 100], strip: () => false, hall: () => null, layout: () => null,
+    roster: () => [], mouse: () => null, actorAt: () => null, paused: () => false, hhmm: () => '18:00' });
+  await flush();
+  setHallPlan('rooms');
+  const add = (id, s) => cast.set(id, { id, pose: 'desk', s: { name: id, status: 'busy', ...s } });
+  add('tag-sleep', { status: 'idle', sinceMs: Date.now() - 60 * 60_000 }); add('tag-stuck', { stuck }); add('tag-seal', { limit: {} });
+  const tags = () => Object.fromEntries(ov.children.filter(e => /\btag\b/.test(e.className)).map(e => [e.className.split(' ').at(-1), [parseFloat(e.style.left), parseFloat(e.style.top)]]));
+  const k = (syncStatusTags(false), tags()).sealed[0] / 100; // the overlay's scale
+  const flat = tags(), px = (dx, dy) => [(100 + dx) * k, (100 + dy) * k];
+  assert.deepEqual(flat, { sealed: px(0, -18), stuck: px(0, -18), sleep: px(10, -2) }, 'the 2D views');
+  syncStatusTags(true);
+  assert.deepEqual(tags().sleep, px(0, -22), '3D: over the head');
+  cast.clear(); syncStatusTags(true);
+  assert.deepEqual(tags(), {}, 'gone with their scribes');
+  setHallPlan('open');
+}
 console.log('overlay mailbox ok');
