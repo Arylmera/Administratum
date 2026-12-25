@@ -18,6 +18,7 @@ import { T, onTheme, rgb, blendInto } from './theme.js';
 import { drawActor, drawCarried, CARRIED39, bodyOf, bodyOf39, bobOf, pipe, pipeOf, BURN_S, PUFF_S, FX_S, PICK_S } from './actors.js';
 import { shadowOf, contactShadow, castShadow, casterOf, FLY_H } from './depth.js';
 import * as S from './scene.js';
+import { deskFill, paperTop, paperFloor } from './paper.js';
 import { westFace, westLight } from './westwin.js';
 
 const fl = Math.floor;
@@ -231,17 +232,17 @@ export function drawScene39(g, layout, actors, fillOf, now) {
 
   const furniture = (kind, at, pile, lit, fill, a, bgShell, block) => {
     const p = placeOf(kind, at), AT = S.KIND[kind].at, front = g2 => onFace(g2, p.v0 + p.k.d - 1, p.yb), slate = g2 => onFace(g2, p.v0 + 4, p.yb);
-    // the desk's top (flat y 0 at its back, 2.6 art px a flat row), its pile spread over it (scene.js fitTop); a
+    // the desk's top (flat y 0 at its back, 2.6 art px a flat row), its pile spread over it (paper.js fitTop); a
     // console's pile lies beside it, on the floor (floor pass)
     const top = g2 => plane(g2, [0, p.v0 - 2.6 * at.y, p.k.top], [2, 0, 0], [0, 2.6, 0]), face = { x: p.k.x0 / 2, y: 0, w: p.k.w / 2, h: p.k.d / 2.6 };
-    floor.push(g2 => S.paperFloor(g2, pile, kind, fill, at, block, now));
-    if (kind === 'console') floor.push(g2 => S.paperTop(g2, pile, kind, fill, at)); // flat on the floor, under its adept
+    floor.push(g2 => paperFloor(g2, pile, kind, fill, at, block, now));
+    if (kind === 'console') floor.push(g2 => paperTop(g2, pile, kind, fill, at)); // flat on the floor, under its adept
     floor.push(g2 => { const e = shadowOf(MAPS[p.k.name], at.x, at.y); if (e) e.cy -= p.k.d / 4; contactShadow(g2, e, shade); });
     items.push({ foot: p.foot, draw(g2) {
       const k = art(p.k);
       drawBuf(g2, k.buf, lit ? k.lit : k.dim, p.u0, p.v0);
       if (a && !a.h) save(g2, slate, g3 => S.deskScreen(g3, a, at, S.KIND[kind]));
-      if (kind !== 'console') save(g2, top, g3 => S.paperTop(g3, pile, kind, fill, at, face));
+      if (kind !== 'console') save(g2, top, g3 => paperTop(g3, pile, kind, fill, at, face));
       if (bgShell) save(g2, front, g3 => S.spinCog(g3, at.x + AT.cog[0], at.y + AT.cog[1], t));
       if (!a) return;
       if (!a.h) save(g2, front, g3 => { const n = (a.seals ?? 0) - (S.stamping(a) ? 1 : 0); for (let i = 0; i < n; i++) S.seal(g3, at.x + AT.seals[i][0], at.y + AT.seals[i][1], 1); });
@@ -254,7 +255,7 @@ export function drawScene39(g, layout, actors, fillOf, now) {
   // seated this frame at furniture p: its full shift and front, eased in (sits loop below)
   const sit = (a, p) => Object.assign(sits.get(a.id) ?? sits.set(a.id, { k: 0, t: now, down: true }).get(a.id), { shift: frontShift(p, a), yb: p.yb, seen: true });
   for (const d of layout.desks) {
-    const a = actors.get(d.id), pile = d.id ?? d.was ?? d.key, kind = S.kindOf(d), fill = S.deskFill(d, a, fillOf);
+    const a = actors.get(d.id), pile = d.id ?? d.was ?? d.key, kind = S.kindOf(d), fill = deskFill(d, a, fillOf);
     const busy = !!a && a.pose === 'desk' && a.s.status === 'busy', candle = S.candleOf(a); // the cache clock (scene.js)
     const p = furniture(kind, d, pile, busy || S.candleLit(candle), fill, d.id && a, !!a?.s.background, blockOf(d.dept));
     if (a?.pose === 'desk') sit(a, p);

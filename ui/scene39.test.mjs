@@ -6,7 +6,8 @@ import { setView, sceneSize, toScreen, toFloor } from './view.js';
 import { Cast, face39, pipeOf } from './actors.js';
 import { use, pin, placeOf, lampFoot, actorFoot, actorAt39, frontShift, sitLevel, spriteOf, feetOf, actorShadow, gateFeet, frontProps, mailboxFoot, mailboxArt39 } from './scene39.js';
 import { setTheme } from './theme.js';
-import { beginFrame, stepGate, stepAlarm, sceneBusy, deskFill, reactionLights, KIND, flameOf, doorFrame } from './scene.js';
+import { beginFrame, stepGate, stepAlarm, sceneBusy, reactionLights, KIND, flameOf, doorFrame } from './scene.js';
+import { deskFill } from './paper.js';
 import { SCRIBE, SCRIBE39 } from './sprites.js';
 import { loadAllArt } from './sprites.js';
 await loadAllArt(); // sprites.js loads the active theme's art only: these tests visit every world
