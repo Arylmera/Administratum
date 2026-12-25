@@ -27,10 +27,8 @@ const BIN = '0100000101110110011001010010000001001111011011010110111001101001';
 // Half-pixel detail: 0.5 logical = 1 art px (the background canvas is drawn at RES). The room's structure is tiles
 // (room.js, ui/art/room-*.png); what stays drawn here is weathering and effects, in theme colours.
 
-import { PROPS, wingFurniture, propsOf } from './props.js';
+import { PROPS, STANDING, wingFurniture, propsOf } from './props.js';
 
-// Props that stand on the floor and get a contact shadow (depth.js); the rest hangs on a wall or lies flat.
-export const STANDING = new Set(['SHELF', 'SHELF_B', 'CRATE', 'BRAZIER', 'THRONE', 'COGITATOR', 'RECAFF', 'TABLE', 'BENCH', 'LORD_DESK', 'PAPER_STACK', 'BOOKS', 'COG_MECH']);
 // The scriptorium is 0..sw, its east wall sw..rx, the right column rx..w (refectorium 0..split - 10, a wall, the
 // sanctum split..baseH); bays (dy) extend the scriptorium below baseH, the right column then gets a plain wall.
 // A west wing (layout.js hallOf wx): the hall without it, moved east, then the wing (drawWing).

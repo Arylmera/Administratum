@@ -2,6 +2,9 @@
 // (propsOf). Shared by scene.js (drawing), isohall.js, overlay.js and the tests.
 import { WALL, WALL_DY, channelsOf } from './layout.js';
 
+// Props that stand on the floor and get a contact shadow (depth.js); the rest hangs on a wall or lies flat.
+export const STANDING = new Set(['SHELF', 'SHELF_B', 'CRATE', 'BRAZIER', 'THRONE', 'COGITATOR', 'RECAFF', 'TABLE', 'BENCH', 'LORD_DESK', 'PAPER_STACK', 'BOOKS', 'COG_MECH']);
+
 // Static props [map, x, y] on the measured hall (layout.js: 346x226, 40 px wall), by what they move with as the scene
 // grows (hallOf): w the scriptorium's west end, c its centre (gate, cogitator bank: + dx), e its east wall (+ sw - 200),
 // *b also its bottom wall (+ hy), f the floor between the desks (repeated across and down the hall),

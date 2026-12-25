@@ -172,7 +172,7 @@ for (const plan of ['open', 'rooms']) {
 // prop's (the throne, the desk, the candles), so the depth sort never weighs them against those; the first petitioner
 // before the desk drawn after both (in front)
 {
-  const { mailboxDrawn } = await import('./mailbox.js'), { placeProps } = await import('./isohall.js'), { STANDING } = await import('./scene.js');
+  const { mailboxDrawn } = await import('./mailbox.js'), { placeProps } = await import('./isohall.js'), { STANDING } = await import('./props.js');
   const snap = { repo: 'o/r', me: 'to:me', at: '', status: 'ok', conversations: [{ number: 1, turn: 'yours', lastAt: 'a' }], archive: [] };
   const apart = (a, b) => a.u1 <= b.u0 || b.u1 <= a.u0 || a.v1 <= b.v0 || b.v1 <= a.v0;
   for (const plan of ['open', 'rooms']) for (const n of [0, 1]) {
