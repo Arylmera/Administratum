@@ -29,6 +29,11 @@ pub fn set_question_prefs(enabled: bool, toast: bool) {
     QUESTION_TOAST.store(toast, Ordering::Relaxed);
 }
 
+/// Whether question petitions are shown at all: the tray and the Orca panel count by it, as the hall does.
+pub fn questions_on() -> bool {
+    QUESTIONS.load(Ordering::Relaxed)
+}
+
 /// The saved choices put in force before the first tick (setup, like quiet hours): the settings panel only pushes them
 /// once the webview is up, and a session already waiting at a restart would be told by the defaults.
 pub fn seed(saved: &serde_json::Value) {
@@ -151,7 +156,7 @@ pub fn notify(app: &AppHandle, tracker: &mut Tracker, roster: &[Session], first:
     }
     // Questions never go stale: one toast (if wanted) and one chime per episode.
     for s in tracker.new_questions(roster) {
-        if !QUESTIONS.load(Ordering::Relaxed) {
+        if !questions_on() {
             continue;
         }
         if QUESTION_TOAST.load(Ordering::Relaxed) && !quiet {

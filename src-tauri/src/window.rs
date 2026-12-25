@@ -117,9 +117,9 @@ pub fn set_chime_menu(item: tauri::State<ChimeItem>, on: bool) -> Result<(), Str
 /// The tray's id, to find it again for the tooltip.
 const TRAY_ID: &str = "main";
 
-/// Sessions waiting on the user: a petition (`status` waiting) or a question, each session once.
-pub fn waiting_count(roster: &[Session]) -> usize {
-    roster.iter().filter(|s| s.waits_on_person()).count()
+/// Sessions waiting on the user: a petition (`status` waiting) or a question (while `questions` are on), each once.
+pub fn waiting_count(roster: &[Session], questions: bool) -> usize {
+    roster.iter().filter(|s| s.waits_on_person(questions)).count()
 }
 
 /// The tray tooltip: the app's name, how many sessions wait on a petition or a question, and a silence from the Orca
@@ -224,8 +224,9 @@ mod tests {
         use crate::registry::{tests_session, Session};
         let s = |id: &str, status: &str, question: Option<&str>| Session { status: status.into(), question: question.map(Into::into), ..tests_session(id) };
         let roster = [s("a", "waiting", None), s("b", "busy", None), s("c", "idle", Some("Which one?")), s("d", "waiting", Some("both")), s("e", "idle", None)];
-        assert_eq!(super::waiting_count(&roster), 3, "a, c and d; d is one session though it is both");
-        assert_eq!(super::waiting_count(&[]), 0);
+        assert_eq!(super::waiting_count(&roster, true), 3, "a, c and d; d is one session though it is both");
+        assert_eq!(super::waiting_count(&roster, false), 2, "questions off: a and d");
+        assert_eq!(super::waiting_count(&[], true), 0);
     }
 
     #[test]

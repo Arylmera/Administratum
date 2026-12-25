@@ -99,10 +99,10 @@ pub struct Session {
 }
 
 impl Session {
-    /// Waits on the user: a petition (`status` waiting) or a closing question. The one rule the tray's count and the
-    /// Orca panel's petitions share.
-    pub fn waits_on_person(&self) -> bool {
-        self.status == "waiting" || self.question.is_some()
+    /// Waits on the user: a petition (`status` waiting) or, while Settings shows them (`questions`), a closing question.
+    /// The one rule the tray's count and the Orca panel's petitions share (ui/actors.js isPetitioner: the hall's).
+    pub fn waits_on_person(&self, questions: bool) -> bool {
+        self.status == "waiting" || (questions && self.question.is_some())
     }
 }
 

@@ -675,7 +675,7 @@ fn poll_loop(app: AppHandle, demo: bool) {
             if silenced.is_some() || status::entry("quiet").is_some() {
                 status::report_change("quiet", status::State::Ok, quiet::status_line(silenced));
             }
-            let text = window::tray_tooltip(window::waiting_count(&roster), silenced.map(quiet::clock).as_deref());
+            let text = window::tray_tooltip(window::waiting_count(&roster, notices::questions_on()), silenced.map(quiet::clock).as_deref());
             if tip.as_deref() != Some(text.as_str()) {
                 window::set_tray_tooltip(&app, &text);
                 tip = Some(text);
