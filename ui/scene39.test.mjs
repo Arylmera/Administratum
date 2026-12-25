@@ -131,7 +131,7 @@ for (const hall of [hallOf(0), hallOf(2, { w: MAX_W, h: 420 })]) {
   assert.equal(sitLevel(e, false, 1225), 0.75);
   assert.equal(sitLevel(e, false, 1450), 0, 'standing after 225 ms more');
 }
-// the per-frame state both views share (scene.js): one gate, one alarm skull, one desk-pile fade, the same lights
+// the per-frame state both views share (scene.js, paper.js): one gate, one alarm skull, one desk-pile fade, the same lights
 {
   const hall = hallOf(0);
   beginFrame({ hall, desks: [] }, 1000);

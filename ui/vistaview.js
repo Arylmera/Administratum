@@ -250,7 +250,7 @@ export function syncMargins({ stage, pan, scale, day, hall }) {
   return true;
 }
 
-// The Backdrop setting changed (settings.js hooks.backdropChanged): the cached backgrounds (app.js bg, their glass
+// The Backdrop setting changed (settingspanel.js hooks.backdropChanged): the cached backgrounds (app.js bg, their glass
 // and corners) dropped, the margins' key cleared, and one frame drawn at once rather than at the next idle tick.
 export function backdropChanged(cache, redraw) {
   for (const k in cache) delete cache[k];

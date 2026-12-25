@@ -1,5 +1,5 @@
 // Static prop placement of the flat hall: the measured layout (PROPS) and where each prop stands in a hall of any size
-// (propsOf). Shared by scene.js (drawing) and, through it, isohall.js, overlay.js and the tests.
+// (propsOf). Shared by scene.js (drawing), isohall.js, overlay.js and the tests.
 import { WALL, WALL_DY, channelsOf } from './layout.js';
 
 // Static props [map, x, y] on the measured hall (layout.js: 346x226, 40 px wall), by what they move with as the scene

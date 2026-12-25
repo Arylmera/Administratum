@@ -156,8 +156,7 @@ for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'sett
   const { setHallPlan, setHallMailbox } = await import('./hallplan.js');
   const { propsOf } = await import('./props.js');
   const { MAPS, PROP_AT, RES } = await import('./sprites.js');
-  // Settings > Mailbox on with a repo set: the hall keeps the mailbox's corner (layout.js). After the imports: settings.js
-  // (scene.js imports it) sets the flag from the store as it loads.
+  // Settings > Mailbox on with a repo set: the hall keeps the mailbox's corner (layout.js).
   setHallMailbox(true);
   const size = map => [map[0].length / RES, map.length / RES];
   const box = (s, [w, h]) => ({ x: s.x - w / 2, y: s.y - h, w, h }); // a spot is a foot: bottom centre

@@ -18,7 +18,7 @@ const SPEED = 80; // logical px per second
 const speed = () => (view.strip && !view.column ? 2 * SPEED : SPEED);
 const RIDE_DX = [-5, 0, 5]; // a rider's place in the car (lift.js slotOf), from the car's centre
 const STRIDE = SPEED / 16; // px walked per walk frame: the legs keep pace with the speed
-// Thresholds come from the settings panel (settings.js), read live:
+// Thresholds come from the settings (settings.js), read live:
 const COG_HOLD_MS = () => settings.cogHoldS * 1000; // a busy scribe stays at the cogitator this long after its last shell command
 const NAP_MS = () => settings.napMin * 60_000; // idle this long (no background shell) and a scribe leaves for the refectorium
 const RECAFF_S = 2; // seconds at the recaff dispenser on the way to a bench
