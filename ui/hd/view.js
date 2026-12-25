@@ -15,8 +15,8 @@ export async function loadHD(canvas, opts) {
   } catch (e) { console.warn('hd view', e); return null; }
 }
 
-// A frame it could not draw -> what gives way: 'hd', the anime style alone (its own art failed: e.anime; or its shaders,
-// refused in a world the app ships); 'world', this pack's world alone, drawn in 3D from now on; '3d', the whole view.
+// A frame it could not draw -> what gives way: 'hd', the anime style alone (a shader refused in it: e.anime, hall.js; or anything
+// it throws in a world the app ships); 'world', this pack's world alone, drawn in 3D from now on; '3d', the whole view.
 export const drawFailed = (e, anime, pack) => (e.anime || (anime && !pack) ? 'hd' : pack ? 'world' : '3d');
 
 // When the view is made and freed. want(style), 'hd' or 'anime': loaded once in that style (the other one's is freed first), `ready` when it can draw; want(false): freed, a load still

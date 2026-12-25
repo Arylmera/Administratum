@@ -104,12 +104,12 @@ assert.ok(hasHD('tier2') && !hasHD('no such world'), 'a world without HD art is 
   }
 }
 
-// a frame that throws: the anime style gives way first (its own art anywhere, its shaders in a shipped world), then a pack's
-// world alone, then the view
+// a frame that throws: the anime style gives way first (a shader refused in it, anywhere; anything it throws in a shipped
+// world), then a pack's world alone, then the view
 {
-  const own = Object.assign(new Error('a drawn figure'), { anime: true }), shader = new Error('a shader');
-  const table = [[own, true, false, 'hd'], [own, true, true, 'hd'], [own, false, false, 'hd'], [own, false, true, 'hd'],
-    [shader, true, false, 'hd'], [shader, true, true, 'world'], [shader, false, true, 'world'], [shader, false, false, '3d']];
+  const shader = Object.assign(new Error('a shader'), { anime: true }), other = new Error('a draw');
+  const table = [[shader, true, false, 'hd'], [shader, true, true, 'hd'], [shader, false, false, 'hd'], [shader, false, true, 'hd'],
+    [other, true, false, 'hd'], [other, true, true, 'world'], [other, false, true, 'world'], [other, false, false, '3d']];
   for (const [e, anime, pack, gives] of table) assert.equal(drawFailed(e, anime, pack), gives, `${e.message}, anime ${anime}, pack ${pack}`);
 }
 
