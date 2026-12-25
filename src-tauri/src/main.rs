@@ -464,11 +464,12 @@ fn main() {
             let dir = app.path().app_data_dir()?.join(if demo { "chronicon-demo" } else { "chronicon" });
             app.manage::<Chron>(Mutex::new(Chronicle::open(dir, now_ms(), demo)));
             app.manage::<Live>(Mutex::new(Vec::new()));
-            // Apply quiet hours before the poll thread's first tick, so a restart during the
-            // night window does not toast until the webview gets around to pushing set_quiet.
+            // Apply quiet hours, the question choices and the stale mark before the poll thread's first tick, so a restart
+            // does not toast against them until the webview gets around to pushing them.
             let saved = settings_path(app.handle()).map(|p| settings::load(&p)).unwrap_or_default();
             let (on, from, to) = settings::quiet_from_settings(&saved);
             quiet::set(on, from, to);
+            notices::seed(&saved);
             apply_settings(&saved);
             orcabridge::set_actor(orca_actor(app.handle().clone()));
             #[cfg(not(windows))]

@@ -5,7 +5,7 @@ use crate::{
     chronicle::{self, Event, Tithe},
     emit, mask, monitor, quiet,
     registry::{self, Session, Tracker},
-    toast,
+    settings, toast,
 };
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use tauri::AppHandle;
@@ -27,6 +27,16 @@ static QUESTION_TOAST: AtomicBool = AtomicBool::new(true);
 pub fn set_question_prefs(enabled: bool, toast: bool) {
     QUESTIONS.store(enabled, Ordering::Relaxed);
     QUESTION_TOAST.store(toast, Ordering::Relaxed);
+}
+
+/// The saved choices put in force before the first tick (setup, like quiet hours): the settings panel only pushes them
+/// once the webview is up, and a session already waiting at a restart would be told by the defaults.
+pub fn seed(saved: &serde_json::Value) {
+    let (on, toast) = settings::questions_from(saved);
+    set_question_prefs(on, toast);
+    if let Some(m) = settings::stale_minutes_from(saved) {
+        set_stale_minutes(m);
+    }
 }
 
 /// Sessions newly past the token alert. The first tick only seeds `alerts`: a session already past the mark
@@ -205,6 +215,17 @@ mod tests {
 
     fn session(id: &str, status: &str) -> Session {
         Session { id: id.into(), name: id.into(), dept: "Terra".into(), status: status.into(), waiting_for: Some("approve Bash".into()), ..Default::default() }
+    }
+
+    #[test]
+    fn saved_choices_hold_before_the_panel_pushes_them() {
+        let now = || (QUESTIONS.load(Ordering::Relaxed), QUESTION_TOAST.load(Ordering::Relaxed), STALE_MS.load(Ordering::Relaxed));
+        assert_eq!(now(), (true, true, registry::STALE_MS), "the defaults");
+        seed(&serde_json::json!({"adm.questions": "0", "adm.questionToast": "0", "adm.settings": r#"{"staleMin":12}"#}));
+        assert_eq!(now(), (false, false, 12 * 60_000));
+        seed(&serde_json::json!({}));
+        assert_eq!(now(), (true, true, 12 * 60_000), "nothing saved: questions on; the mark is left as it is");
+        set_stale_minutes(5);
     }
 
     #[test]

@@ -131,6 +131,18 @@ pub fn theme_from(v: &serde_json::Value) -> Option<String> {
     v["adm.theme"].as_str().filter(|t| !t.is_empty() && t.len() <= 32 && t.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')).map(str::to_string)
 }
 
+/// Question petitions as saved by the UI (`adm.questions`, `adm.questionToast`: "0" is off): (shown at all, toasted).
+pub fn questions_from(v: &serde_json::Value) -> (bool, bool) {
+    let on = |key: &str| v[key].as_str() != Some("0");
+    (on("adm.questions"), on("adm.questionToast"))
+}
+
+/// The stale-petition mark in minutes (`staleMin` inside `adm.settings`, the UI's own JSON string), None when unset.
+pub fn stale_minutes_from(v: &serde_json::Value) -> Option<u32> {
+    let ui: Value = serde_json::from_str(v["adm.settings"].as_str()?).ok()?;
+    ui["staleMin"].as_f64().map(|m| m.round() as u32)
+}
+
 pub fn quiet_from_settings(v: &serde_json::Value) -> (bool, u16, u16) {
     let num = |key: &str, default: u16| v[key].as_str().and_then(|s| s.parse().ok()).unwrap_or(default);
     (v["adm.quiet"].as_str() == Some("1"), num("adm.quietFrom", 1320), num("adm.quietTo", 480))
@@ -208,6 +220,16 @@ mod tests {
         assert_eq!(quiet_from_settings(&serde_json::json!({})), (false, 1320, 480), "missing keys: off, defaults");
         assert_eq!(quiet_from_settings(&serde_json::json!({"adm.quiet": "1", "adm.quietFrom": "60", "adm.quietTo": "120"})), (true, 60, 120));
         assert_eq!(quiet_from_settings(&serde_json::json!({"adm.quiet": "0", "adm.quietFrom": "oops"})), (false, 1320, 480), "unparsable falls back");
+    }
+
+    #[test]
+    fn question_and_stale_choices_read_as_the_ui_saves_them() {
+        assert_eq!((questions_from(&json!({})), stale_minutes_from(&json!({}))), ((true, true), None), "nothing saved: the defaults");
+        assert_eq!(questions_from(&json!({"adm.questions": "0", "adm.questionToast": "1"})), (false, true));
+        assert_eq!(questions_from(&json!({"adm.questions": "1", "adm.questionToast": "0"})), (true, false));
+        assert_eq!(stale_minutes_from(&json!({"adm.settings": r#"{"onTop":true,"staleMin":12}"#})), Some(12));
+        assert_eq!(stale_minutes_from(&json!({"adm.settings": "not json"})), None);
+        assert_eq!(stale_minutes_from(&json!({"adm.settings": r#"{"staleMin":"x"}"#})), None);
     }
 
     #[test]
