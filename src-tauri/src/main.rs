@@ -452,13 +452,17 @@ fn settings_load(app: AppHandle) -> Result<serde_json::Value, String> {
 fn settings_save(values: serde_json::Value, app: AppHandle) -> Result<(), String> {
     let path = settings_path(&app)?;
     settings::update(&path, |old| settings::merge_ui(&old, &values))?;
-    let saved = settings::load(&path);
-    orcabridge::set_theme(settings::theme_from(&saved));
-    monitor::set(monitor::config_from(&saved));
-    mailbox::set(mailbox::config_from(&saved));
-    rooms::set(rooms::rules_from(&saved));
-    orcabridge::set_actions(orcabridge::actions_from(&saved));
+    apply_settings(&settings::load(&path));
     Ok(())
+}
+
+/// What the backend itself reads of the saved settings, put in force: at start and after each save.
+fn apply_settings(saved: &serde_json::Value) {
+    orcabridge::set_theme(settings::theme_from(saved));
+    monitor::set(monitor::config_from(saved));
+    mailbox::set(mailbox::config_from(saved));
+    rooms::set(rooms::rules_from(saved));
+    orcabridge::set_actions(orcabridge::actions_from(saved));
 }
 
 /// Settings > System > Updates: the installed version and the newer one on GitHub Releases, if any.
@@ -695,11 +699,7 @@ fn main() {
             let saved = settings_path(app.handle()).map(|p| settings::load(&p)).unwrap_or_default();
             let (on, from, to) = settings::quiet_from_settings(&saved);
             quiet::set(on, from, to);
-            orcabridge::set_theme(settings::theme_from(&saved));
-            monitor::set(monitor::config_from(&saved));
-            mailbox::set(mailbox::config_from(&saved));
-            rooms::set(rooms::rules_from(&saved));
-            orcabridge::set_actions(orcabridge::actions_from(&saved));
+            apply_settings(&saved);
             orcabridge::set_actor(orca_actor(app.handle().clone()));
             #[cfg(not(windows))]
             toast::actions::hook(app.handle()); // before the first toast: toasts shown earlier report no click
