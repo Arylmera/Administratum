@@ -15,7 +15,8 @@ import { Cast, isStale, isQuestion, lanternOf, LAMP_S, FRESH_MS, WATCH_ID, RING_
 import { initChronicon } from './chronicon.js';
 import { start as startMailbox, rerender as rerenderMailbox, mailboxDrawn, mailboxHit } from './mailbox.js';
 import { initMailboxPanel, openMailbox } from './mailboxpanel.js';
-import { settings, store, place, perf, tune, quiet, initSettings, renderSettings } from './settings.js';
+import { settings, store, place, perf, quiet } from './settings.js';
+import { tune, initSettings, renderSettings } from './settingspanel.js';
 import { vistaOn } from './vista.js';
 import { bakeCorners, cutToHall, syncMargins, backdropChanged } from './vistaview.js';
 import { view as viewMode, setView, onView, sceneSize, toScreen, toFloor, hallView, stripKind } from './view.js';

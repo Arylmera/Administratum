@@ -24,7 +24,8 @@ const FILES = { 'bob__worlds/steam/theme.json': packFile({ name: 'Steam', world:
 replies.theme_packs = () => disk.map(p => ({ ...p }));
 replies.theme_pack_file = ({ path }) => FILES[path] ?? new Error(path === 'mine/broken/theme.json' ? '<b>bad</b> bytes' : 'not found');
 await import('./themes.js'); // every world's styles, as app.js loads them
-const { settings, store, view, quiet, place, perf, initSettings, MONITOR, MAILBOX } = await import('./settings.js');
+const { settings, store, view, quiet, place, perf, MONITOR, MAILBOX } = await import('./settings.js');
+const { initSettings } = await import('./settingspanel.js');
 const { T, t } = await import('./theme.js');
 
 // Loading: out-of-range values are clamped, unknown choices fall back to the default.
@@ -114,7 +115,7 @@ assert.equal(settings.stripSide, 'right');
   assert.equal(field('backdrop').value, 'plates', '3D: Off shows as Plates');
   assert.equal(settings.backdrop, 'off', 'the choice kept for 39°');
   // HD: its two rows in a world with HD art, the reason why not in another
-  const { tune } = await import('./settings.js'), seek = form.querySelector('.tune');
+  const { tune } = await import('./settingspanel.js'), seek = form.querySelector('.tune');
   setView('hd'); assert.equal(seek.hidden, true, 'the card\'s load not told yet: no search offered'); setView('3d');
   tune.read(40); // this machine tells its card's load (without: below)
   const hd = [...form.querySelectorAll('.hd-only')], none = form.querySelector('.hd-none');
