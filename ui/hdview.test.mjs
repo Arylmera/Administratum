@@ -10,7 +10,7 @@ globalThis.document ??= { createElement: () => ({ getContext: () => ({}) }) };
 
 // the door
 const { view, viewName, setView, hallView } = await import('./view.js');
-const { hasHD, hdFpsOf, hdQualityOf, hdSmoothOf, makeSwitch, QUALITIES } = await import('./hd/view.js'), { QUALITY, edgesOf } = await import('./hd/hall.js');
+const { hasHD, hdFpsOf, hdQualityOf, hdSmoothOf, makeSwitch, drawFailed, QUALITIES } = await import('./hd/view.js'), { QUALITY, edgesOf } = await import('./hd/hall.js');
 setView('hd');
 assert.deepEqual([view.hd, view.three, view.mode, viewName()], [true, true, '39', 'hd'], 'HD is the 3D view, drawn finer');
 setView('3d'); assert.deepEqual([view.hd, view.three, viewName()], [false, true, '3d']);
@@ -102,6 +102,15 @@ assert.ok(hasHD('tier2') && !hasHD('no such world'), 'a world without HD art is 
     assert.ok(l.rust >= 0 && l.rust <= 1 && l.flame.every(x => Number.isFinite(x) && x >= 0), `${id}: its rust, its flame`);
     for (const c of [l.paint.carpet, l.paint.deep, l.paint.trim, l.paint.trim2, ...['top', 'low', 'fog', 'sky', 'ground'].flatMap(k => [l.sky.night[k], l.sky.day[k]])]) assert.match(c, /^#[0-9a-f]{6}$/i, id);
   }
+}
+
+// a frame that throws: the anime style gives way first (its own art anywhere, its shaders in a shipped world), then a pack's
+// world alone, then the view
+{
+  const own = Object.assign(new Error('a drawn figure'), { anime: true }), shader = new Error('a shader');
+  const table = [[own, true, false, 'hd'], [own, true, true, 'hd'], [own, false, false, 'hd'], [own, false, true, 'hd'],
+    [shader, true, false, 'hd'], [shader, true, true, 'world'], [shader, false, true, 'world'], [shader, false, false, '3d']];
+  for (const [e, anime, pack, gives] of table) assert.equal(drawFailed(e, anime, pack), gives, `${e.message}, anime ${anime}, pack ${pack}`);
 }
 
 // its life: made when picked, freed when left, a late load freed as it lands, a failure told once and for good

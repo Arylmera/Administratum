@@ -35,7 +35,7 @@ import { initViewport, stage, scale, size, pan, lag, viewW, viewH, drag, dragged
 import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncStatusTags, syncHover, syncEdges, plaques3d, syncLampKeys, litLamps, lampHit, openLamp, syncMailSeal } from './overlay.js';
 import { rooms } from './rooms.js';
 import { makeHall3D } from './hall3d.js';
-import { hasHD, loadHD, makeSwitch } from './hd/view.js';
+import { hasHD, loadHD, makeSwitch, drawFailed } from './hd/view.js';
 import { makeAsk, makeLoad, makeMeter } from './fpsmeter.js';
 import { stepCss } from './cssanim.js';
 import { makeLoop, makePace } from './pace.js';
@@ -382,7 +382,15 @@ const draw = guarded(now => {
     view.hall = hall; view.level = level; view.plaques3d = plaques3d;
     view.live = { k, flow: mood.flow, t: now / 1000 }; // the room's air (ambience.js, backwall.js, lighting.js beams)
     if (viewMode.hd) { wantHD(); if (hdOn() !== hdShown) showHD(); } // the world changed, or a late load landed
-    if (hdOn()) { hd.view.quality(trial?.quality ?? perf.hdQuality, trial?.smooth ?? perf.hdSmooth); try { hd.view.draw(view, cast.actors, now); } catch (e) { if (e.anime || (viewMode.anime && !packOf(T.id))) { console.warn('anime view', e); noAnime = true; toHD(); } else if (packOf(T.id)) hd.view.refuse(T.id, e); else hd.fail('3d', e); } } // a pack's world that cannot be drawn: that one alone goes to 3D
+    if (hdOn()) {
+      hd.view.quality(trial?.quality ?? perf.hdQuality, trial?.smooth ?? perf.hdSmooth);
+      try { hd.view.draw(view, cast.actors, now); } catch (e) {
+        const gives = drawFailed(e, viewMode.anime, !!packOf(T.id));
+        if (gives === 'hd') { console.warn('anime view', e); noAnime = true; toHD(); }
+        else if (gives === 'world') hd.view.refuse(T.id, e);
+        else hd.fail('3d', e);
+      }
+    }
     if (!hdOn()) hall3d.draw(view, cast.actors, now);
     renderPlaques(view.blocks);
     syncLabels();
