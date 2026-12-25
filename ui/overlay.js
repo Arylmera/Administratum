@@ -15,7 +15,7 @@ import { settings } from './settings.js';
 import { TAN39 } from './iso.js';
 import { JAMB_UP } from './isohall.js';
 import { scale, pan, viewW, viewH, pannable, centreOn, drag, coarse, stage } from './viewport.js';
-import { honoursAt } from './scene.js';
+import { honoursAt } from './props.js';
 import { PROP_AT, MAILBOX39_AT } from './sprites.js';
 import { openWeek, fmtDur } from './chronicon.js';
 import { roomName } from './rooms.js';

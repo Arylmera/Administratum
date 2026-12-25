@@ -27,8 +27,6 @@ const BIN = '0100000101110110011001010010000001001111011011010110111001101001';
 // (room.js, ui/art/room-*.png); what stays drawn here is weathering and effects, in theme colours.
 
 import { PROPS, wingFurniture, propsOf } from './props.js';
-export { hung, honoursAt, propsOf } from './props.js'; // moved to ./props.js: their importers still import them from here
-export { WIN_Y, wallArt }; // re-exported from ./wallart.js: layout.test.mjs still imports them from here
 
 // Props that stand on the floor and get a contact shadow (depth.js); the rest hangs on a wall or lies flat.
 export const STANDING = new Set(['SHELF', 'SHELF_B', 'CRATE', 'BRAZIER', 'THRONE', 'COGITATOR', 'RECAFF', 'TABLE', 'BENCH', 'LORD_DESK', 'PAPER_STACK', 'BOOKS', 'COG_MECH']);

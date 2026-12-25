@@ -154,7 +154,7 @@ for (const k of ['header', 'title', 'board', 'archive', 'yours', 'theirs', 'sett
   const { mailboxSpots, mailboxDrawn, mailboxHit, MAILBOX_SIZE, SHELF_SIZE } = await import('./mailbox.js');
   const { hallOf, SCENE, MAX_W, WALL } = await import('./layout.js');
   const { setHallPlan, setHallMailbox } = await import('./hallplan.js');
-  const { propsOf } = await import('./scene.js');
+  const { propsOf } = await import('./props.js');
   const { MAPS, PROP_AT, RES } = await import('./sprites.js');
   // Settings > Mailbox on with a repo set: the hall keeps the mailbox's corner (layout.js). After the imports: settings.js
   // (scene.js imports it) sets the flag from the store as it loads.

@@ -3,7 +3,8 @@ import { WALL, lightLevel, planLayout, hallOf, layoutDepartments, zonesOf } from
 import { stripOf, layoutStrip } from './strip.js';
 import { columnOf, layoutColumn, columnPlaced } from './column.js';
 import { outline } from './outline.js';
-import { drawStatic, drawScene, sceneBusy, propsOf } from './scene.js';
+import { drawStatic, drawScene, sceneBusy } from './scene.js';
+import { propsOf } from './props.js';
 import { drawLighting } from './lighting.js';
 import { moodOf, makeMood, stepMood, moodLevel } from './mood.js';
 import { AMOUNT, flowLights, drawAmbience } from './ambience.js';

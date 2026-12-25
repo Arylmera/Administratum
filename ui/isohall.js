@@ -5,7 +5,9 @@
 // z 0..2 WALL, so the projected scene fits view.js sceneSize(hall).
 import { IsoBuf, P39, VS39 } from './iso.js';
 import { WALL, WALL_DY, WING_W, WING_DIV } from './layout.js';
-import { propsOf, wallArt, WIN_Y, STANDING, hung } from './scene.js';
+import { STANDING } from './scene.js';
+import { propsOf, hung } from './props.js';
+import { wallArt, WIN_Y } from './wallart.js';
 import { cellFrame } from './room.js';
 import { MAPS, PROP_AT, ROOM, RES } from './sprites.js';
 import { sheetOf, build39 } from './faces.js';
