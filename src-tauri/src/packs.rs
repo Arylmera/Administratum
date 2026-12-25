@@ -2,7 +2,9 @@
 //! here, never trusted. `list` names each pack and its theme folders; `read` serves one of its files, by a path it
 //! checks in full (the UI is not the guard): `<dir>/pack.json`, `<dir>/<folder>/<name>.json|png` or a folder's
 //! `hd-models.bin` (its HD models: numbers the UI checks one by one, ui/hd/worlds.js), plain segments only, a regular file of at most 2 MiB whose canonical path stays inside the themes root at that same shape. A
-//! pack's `pack-source.json` (where it was installed from) is read by `list`, never served. No Tauri in here.
+//! pack's `pack-source.json` (where it was installed from) is read by `list`, never served. No Tauri in here: the commands and the startup check are `app`.
+
+pub mod app;
 
 use serde::Serialize;
 use std::{
@@ -72,7 +74,7 @@ fn source(dir: &Path) -> Option<(String, Option<String>)> {
     Some((v["repo"].as_str()?.to_string(), v["installed"].as_str().map(str::to_string)))
 }
 
-/// How often the startup check downloads a pack again (main.rs `check_packs`, `due`).
+/// How often the startup check downloads a pack again (packs/app.rs `check_packs`, `due`).
 pub const CHECK_EVERY: Duration = Duration::from_secs(6 * 3600);
 
 /// Whether the startup check downloads the pack in `root/<dir>` again at `now`: when neither its install nor its last
@@ -162,7 +164,7 @@ pub fn mime(rel: &str) -> &'static str {
 
 // ---- install, update, remove: everything that decides what reaches the disk, from bytes and paths (no network)
 
-/// The largest archive downloaded (main.rs stops reading past it).
+/// The largest archive downloaded (packs/app.rs stops reading past it).
 pub const MAX_ARCHIVE: usize = 20 * 1024 * 1024;
 /// How old a `.tmp-*` / `.old-*` work folder must be before `install` takes it for a crashed run's.
 const STALE: Duration = Duration::from_secs(10 * 60);
@@ -517,7 +519,7 @@ pub fn update(root: &Path, dir: &str, archive: &[u8], now: &str) -> Result<Updat
     Ok(Updated { pack, changed: true })
 }
 
-/// A pack the startup check found changed (main.rs `check_packs`): its folder, its repo, and the very archive it
+/// A pack the startup check found changed (packs/app.rs `check_packs`): its folder, its repo, and the very archive it
 /// compared, which `apply` installs: never a second download, whose content the check never saw.
 pub struct Checked {
     pub dir: String,
