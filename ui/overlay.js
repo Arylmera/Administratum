@@ -450,8 +450,8 @@ const sleepTags = new Map();
 export const sleepText = (a, now = Date.now()) => (asleep(a, now) ? `💤 ${Math.floor((now - a.s.sinceMs) / 60_000)} min` : '');
 export const sheetText = a => (!a.h && !a.leaving && a.pose === 'desk' && (a.s.status === 'busy' || a.s.status === 'shell') && filesOf(a.s.turn) ? `✎${filesOf(a.s.turn)}` : '');
 
-// Every tag over the scribes, each frame (the same-file one: syncLabels). is3d: the 3D view is drawn, its sleepers'
-// tag over the head as every tag there, and the z's.
+// Every tag over the scribes, each frame (the same-file one: syncLabels). is3d: the 3D view is drawn: its
+// sleepers' tag over the head, not by the desk, and its dozers' z's.
 export function syncStatusTags(is3d) {
   syncTags(sealTags, 'sealed', sealText, 0, -18);
   syncTags(stuckTags, 'stuck', stuckText, 0, -18);

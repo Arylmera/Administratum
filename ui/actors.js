@@ -32,7 +32,7 @@ export const asleep = (a, now = Date.now()) => hallPlan.rooms && !a.h && !a.watc
   && !isQuestion(a.s) && !!a.s.sinceMs && now - a.s.sinceMs > NAP_MS();
 export const BURN_S = 1.5; // a compacted pile burns this long at the brazier
 export const PUFF_S = 0.8; // ...or goes up in a puff on the desk when its scribe is away
-// Fire points of the grand gate's two braziers (DECOR in scene.js); the burner stands on the aisle just north.
+// Fire points of the grand gate's two braziers (PROPS.cb in props.js); the burner stands on the aisle just north.
 const braziers = entry => [entry.x - 23, entry.x + 23].map(x => ({ x, y: entry.y - 11 }));
 // Chronicle reactions (scene.js draws them): seconds each plays. Test lamps are a.lamp, not an fx.
 export const FX_S = { commit: 3, push: 4.4, 'tool-error': 1, 'task-done': 1.5, order: 3.6 };
