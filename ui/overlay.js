@@ -458,7 +458,7 @@ export function syncStatusTags(is3d) {
   syncTags(sheetTags, 'sheets', sheetText, 10, -2);
   syncTags(sleepTags, 'sleep', sleepText, ...(is3d ? [0, -22] : [10, -2]));
   syncTags(watchTags, 'petition', watchText, 0, -22);
-  if (is3d) syncTags(dozeTags, 'doze', dozeText, 4, -22);
+  syncTags(dozeTags, 'doze', dozeText, 4, -22); // in every view: dozeText is empty outside 3D, which removes them
 }
 
 // Hover is re-tested every frame from the last mouse position: characters walk under a still cursor.
