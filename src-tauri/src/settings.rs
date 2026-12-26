@@ -3,8 +3,9 @@
 //! `remote.` (remote view: enabled, port, actions, token) and `bridge.` (the Orca plugin's listener: port, secret)
 //! belong to the backend: the UI never sees them (`public`) and never overwrites them (`merge_ui`).
 
+use crate::status;
 use serde_json::{Map, Value};
-use std::{fs, path::Path, sync::Mutex};
+use std::{fs, io::ErrorKind, path::Path, sync::Mutex};
 
 pub const MAX_BYTES: usize = 16 * 1024;
 const BACKEND: [&str; 2] = ["remote.", "bridge."];
@@ -30,11 +31,33 @@ pub fn merge_ui(old: &Value, new: &Value) -> Value {
     out
 }
 
-/// Read-modify-write of the file, serialised so the UI's saves and the backend's never lose each other's keys.
+/// Read-modify-write of the file, serialised so the UI's saves and the backend's never lose each other's keys. A file
+/// that is there is never saved over unread: a damaged one is set aside first, one that cannot be read fails the save.
 pub fn update(path: &Path, f: impl FnOnce(Value) -> Value) -> Result<(), String> {
     static LOCK: Mutex<()> = Mutex::new(());
     let _g = crate::lock(&LOCK);
-    save(path, &f(load(path)))
+    let old = match fs::read(path) {
+        Ok(bytes) => match parse(&bytes) {
+            Some(v) => v,
+            None => {
+                set_aside(path)?;
+                Value::Object(Map::new())
+            }
+        },
+        Err(e) if e.kind() == ErrorKind::NotFound => Value::Object(Map::new()),
+        Err(e) => return Err(format!("settings.json cannot be read: {e}")),
+    };
+    save(path, &f(old))
+}
+
+/// Renames a damaged settings file to the first free `settings.unreadable-<n>.json` beside it (it may hold the remote
+/// view's token and the bridge's secret), and says so in the status store.
+fn set_aside(path: &Path) -> Result<(), String> {
+    let kept = (1..).map(|n| path.with_file_name(format!("settings.unreadable-{n}.json"))).find(|p| !p.exists()).ok_or("no free name")?;
+    fs::rename(path, &kept).map_err(|e| format!("settings.json is damaged and cannot be set aside: {e}"))?;
+    let name = kept.file_name().unwrap_or_default().to_string_lossy();
+    status::report("settings", status::State::Warn, format!("settings.json was damaged: kept as {name}, the defaults are in use. Pair the phones again, or repair that file and put it back"));
+    Ok(())
 }
 
 /// An object of primitive values (string, number, bool, null), at most `MAX_BYTES` serialized.
@@ -52,7 +75,12 @@ pub fn validate(v: &Value) -> Result<String, String> {
 
 /// The saved object, or {} when missing, unreadable, corrupt or invalid.
 pub fn load(path: &Path) -> Value {
-    fs::read_to_string(path).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).filter(|v| validate(v).is_ok()).unwrap_or_else(|| Value::Object(Map::new()))
+    fs::read(path).ok().and_then(|b| parse(&b)).unwrap_or_else(|| Value::Object(Map::new()))
+}
+
+/// A settings file's object, None when it is damaged: not JSON, or not the shape `save` writes.
+fn parse(bytes: &[u8]) -> Option<Value> {
+    serde_json::from_slice::<Value>(bytes).ok().filter(|v| validate(v).is_ok())
 }
 
 /// Validate, then write atomically (temp file + rename), creating the directory if needed.
@@ -195,6 +223,40 @@ mod tests {
         })
         .unwrap();
         assert_eq!(load(&path), json!({"a": 1, "remote.port": 8000}));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// H5: a file broken by hand or a crash holds the pairing token and the bridge secret: kept, never saved over.
+    #[test]
+    fn a_damaged_file_is_set_aside_before_anything_is_saved() {
+        let dir = std::env::temp_dir().join(format!("adm-settings-bad-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        let set = |v: Value| {
+            update(&path, |mut old| {
+                old["n"] = v.clone();
+                old
+            })
+        };
+        let kept = |n: u32| fs::read(dir.join(format!("settings.unreadable-{n}.json"))).unwrap();
+        let broken = r#"{"remote.token": "t0k", "adm.muted": "1",}"#;
+        fs::write(&path, broken).unwrap();
+        set(json!(1)).unwrap();
+        assert_eq!(kept(1), broken.as_bytes(), "the damaged file, byte for byte");
+        assert_eq!(load(&path), json!({"n": 1}), "the app goes on from the defaults");
+        assert_eq!(status::entry("settings").map(|e| e.state), Some(status::State::Warn), "said in Settings > Status");
+        set(json!(2)).unwrap();
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2, "a good file is not set aside");
+        for bad in [&b"\xff\xfe{}"[..], b"[1]", b""] {
+            fs::write(&path, bad).unwrap();
+            set(json!(3)).unwrap();
+        }
+        assert_eq!((kept(1), kept(2), kept(3), kept(4)), (broken.into(), b"\xff\xfe{}".to_vec(), b"[1]".to_vec(), vec![]), "each under a name of its own");
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(&path).unwrap(); // there, but it cannot be read as a file: nothing is saved, nothing is moved
+        assert!(set(json!(4)).is_err());
+        assert!(path.is_dir());
         let _ = fs::remove_dir_all(&dir);
     }
 
