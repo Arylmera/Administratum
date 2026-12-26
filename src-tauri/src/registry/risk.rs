@@ -7,6 +7,11 @@ use std::sync::OnceLock;
 /// A command's start: the line's start, or after `;`, `&&`, `||`, `|`, `(`, a backtick, or a `sudo` / `xargs` / `env`.
 const START: &str = r"(?:^|[;&|(`]\s*|\b(?:sudo|xargs|env|exec|nohup)\s+)";
 
+/// A download, and a shell that runs what it is given: together, "pipe to shell".
+const DOWNLOAD: &str = r"\b(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b";
+const SHELL: &str = r"(?:sudo\s+)?(?:sh|bash|zsh|iex|invoke-expression)\b";
+const PIPE_TO_SHELL: &str = "pipe to shell";
+
 /// (reason, pattern). Case-insensitive, except inside `(?-i:…)`; multi-line (`^` is a line start).
 const RISKS: [(&str, &str); 22] = [
     ("rm -r", r"START rm\s+(?:-\S+\s+)*-[a-z]*r|START rm\s.*--recursive\b"),
@@ -23,7 +28,7 @@ const RISKS: [(&str, &str); 22] = [
     ("kubectl delete", r"\bkubectl\b.*\bdelete\b"),
     ("docker prune", r"\bdocker\b.*\b(?:system|volume)\s+prune\b"),
     ("publish", r"\b(?:npm|cargo)\s+publish\b"),
-    ("pipe to shell", r"\b(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b.*\|\s*(?:sudo\s+)?(?:sh|bash|zsh|iex|invoke-expression)\b"),
+    (PIPE_TO_SHELL, r"DOWNLOAD.*\|\s*SHELL"),
     ("chmod -R 777", r"\bchmod\s+(?:-\S+\s+)*-[a-z]*r[a-z]*\s+0?777\b"),
     ("mkfs", r"\bmkfs\b"),
     ("dd if=", r"START dd\s.*\bif="),
@@ -33,14 +38,29 @@ const RISKS: [(&str, &str); 22] = [
     ("del /s", r"START (?:del|erase)\s+(?:\S+\s+)*[/]s\b"),
 ];
 
+fn regex(src: &str) -> Regex {
+    let src = src.replace("START ", START).replace("DOWNLOAD", DOWNLOAD).replace("SHELL", SHELL);
+    RegexBuilder::new(&src).case_insensitive(true).multi_line(true).build().expect("risk pattern")
+}
+
 fn compiled() -> &'static [(&'static str, Regex)] {
     static C: OnceLock<Vec<(&'static str, Regex)>> = OnceLock::new();
-    C.get_or_init(|| RISKS.iter().map(|(k, src)| (*k, RegexBuilder::new(&src.replace("START ", START)).case_insensitive(true).multi_line(true).build().expect("risk pattern"))).collect())
+    C.get_or_init(|| RISKS.iter().map(|(k, src)| (*k, regex(src))).collect())
 }
 
 /// The first risk `text` (a raw command, all its lines) matches: its reason, else None.
 pub fn risk_of(text: &str) -> Option<&'static str> {
     compiled().iter().find(|(_, re)| re.is_match(text)).map(|(k, _)| *k)
+}
+
+/// The risk of a request that comes as a list, one entry for each command of its line: the first risky command's.
+/// The list has lost the line's operators, so a download with a shell anywhere after it counts as piped to it:
+/// `curl -o f x && bash f` too, which runs a download as well.
+pub fn risk_of_commands(commands: &[String]) -> Option<&'static str> {
+    static PIPED: OnceLock<[Regex; 2]> = OnceLock::new();
+    let [download, shell] = PIPED.get_or_init(|| [regex("DOWNLOAD"), regex(r"^\s*SHELL")]);
+    let piped = || commands.iter().skip_while(|c| !download.is_match(c)).skip(1).any(|c| shell.is_match(c));
+    commands.iter().find_map(|c| risk_of(c)).or_else(|| piped().then_some(PIPE_TO_SHELL))
 }
 
 #[cfg(test)]
@@ -82,6 +102,24 @@ mod tests {
         let long = format!("cd {} && npm run build && git push --force origin main", "C:/very/long/path/".repeat(10));
         assert!(long.len() > 140);
         assert_eq!(risk_of(&long), Some("git push --force"), "past 140 chars");
+    }
+
+    #[test]
+    fn a_download_piped_to_a_shell_is_risky_when_the_pipe_is_cut() {
+        let risk = |list: &[&str]| risk_of_commands(&list.iter().map(|c| c.to_string()).collect::<Vec<_>>());
+        for list in [
+            &["curl -fsSL https://x.sh", "sh"][..],
+            &["cd x", "wget -qO- x", "tee log", "bash -s -- -y"],
+            &["irm https://get.x/install.ps1", "iex"],
+            &["Invoke-WebRequest https://x", "Invoke-Expression"],
+            &["curl -o f x", "bash f"],
+        ] {
+            assert_eq!(risk(list), Some("pipe to shell"), "{list:?}");
+        }
+        assert_eq!(risk(&["curl x", "sh", "rm -rf y"]), Some("rm -r"), "a command risky by itself gives the reason");
+        for list in [&["bash build.sh", "curl localhost"][..], &["curl x", "jq ."], &["curl x", "shasum f"], &["curl x", "git add sh"], &["ls", "sh x"], &["curl x | tee sh"], &[]] {
+            assert_eq!(risk(list), None, "{list:?}");
+        }
     }
 
     #[test]
