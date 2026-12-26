@@ -568,6 +568,7 @@ function onChange(e, { field, hooks, setPlace, readLogin, applyRemote, readStatu
 const RESET_ARM_MS = 4000; // the window for the second click
 // Reset: every setting back to its default, the backend told, the panel refreshed.
 function resetAll(hooks, setPlace) {
+  const replan = settings.hallPlan !== DEFAULTS.hallPlan;
   Object.assign(settings, DEFAULTS);
   setPlace(NaN, NaN);
   setPerf(12, true); setShowFps(false);
@@ -580,12 +581,15 @@ function resetAll(hooks, setPlace) {
   store.set('adm.vigilDeadline', '');
   for (const k in MONITOR) store.set(`adm.${k}`, MONITOR[k]);
   for (const k in MAILBOX) store.set(`adm.${k}`, MAILBOX[k]);
-  if (setHallMailbox(mailboxHall())) hooks.planChanged?.();
+  setHallPlan(settings.hallPlan);
+  if (setHallMailbox(mailboxHall()) || replan) hooks.planChanged?.();
   const mb = document.getElementById('mailbox-prefs');
   for (const e of mb.querySelectorAll('[aria-invalid]')) e.removeAttribute('aria-invalid'); // before sync: it redraws the fields
   mb.querySelector('.mb-err').hidden = true;
   setScale('auto'); hooks.rescaled();
   save(); applyTop(); applyTaskbar(); pushStale(); pushQuestions(); pushQuiet();
+  invoke('set_strip_reserve', { on: settings.stripReserve }).catch(() => {});
+  applyBackdrop(); hooks.backdropChanged?.();
   hooks.setMode('auto'); hooks.setMuted(false);
   pickTheme('tier2');
   tune.cancel(); pickView('flat'); setHD(30, 'medium');
