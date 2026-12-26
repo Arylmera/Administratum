@@ -392,6 +392,7 @@ globalThis.devicePixelRatio = 1;
   const css = read('./css/hall.css').replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ sel: m[1].split(',').map(s => s.trim()), body: m[2] }));
   const hides = sel => rules.some(r => r.sel.includes(sel) && /display:\s*none/.test(r.body));
+  assert.ok(hides('html.three .edge'), 'H2: hall.css hides the edge arrows in 3D (the 2D pan\'s, last placed there)');
   for (const sel of ['html.strip #vista', 'html.three #vista', 'html.iso.bare #vista']) assert.ok(hides(sel), `hall.css hides ${sel}`);
   assert.ok(rules.some(r => r.sel.includes('html.vista #vista') && /display:\s*block/.test(r.body)), 'html.vista shows it');
   assert.ok(rules.some(r => r.sel.includes('#vista::after') && r.body.includes('radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.65))')), 'the vignette over the vista');
