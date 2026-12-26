@@ -11,7 +11,7 @@ use crate::{
 use serde::Serialize;
 use serde_json::Value;
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
@@ -21,6 +21,8 @@ use std::{
 const EVERY: Duration = Duration::from_secs(30);
 /// After a pass that found no Orca, or no bots.
 const EVERY_IDLE: Duration = Duration::from_secs(60);
+/// The longest wait after a slow pass: an item answered in Orca leaves the hall within about this time.
+const EVERY_MAX: Duration = Duration::from_secs(120);
 /// How long one CLI call may take before it is killed.
 const TIMEOUT: Duration = Duration::from_secs(5);
 const STATUS: &str = "orca items";
@@ -67,6 +69,8 @@ impl Shown {
 #[derive(Default)]
 struct State {
     items: Vec<Item>,
+    /// The bots whose list failed at the last pass.
+    failed: HashSet<String>,
     /// The live chats at the last tick, for the thread to learn whose they are.
     live: Vec<String>,
     /// Chat id -> the folder workspace it lives in (a bot's bears the bot's name); None for a project's chat.
@@ -136,20 +140,38 @@ fn items_of(answer: &Value, bot_id: &str, bot: &str, now_ms: i64) -> Vec<Item> {
         .collect()
 }
 
-/// One pass over every bot. A bot whose list fails keeps its last items (`last`). The number of bots comes with them.
-fn read(ask: Ask, last: &[Item], now_ms: i64) -> Result<(usize, Vec<Item>), String> {
+/// What one pass over the bots gave.
+#[derive(Debug, Default, PartialEq)]
+struct Pass {
+    bots: usize,
+    items: Vec<Item>,
+    /// The bots whose list failed, and how many of them had failed the pass before too.
+    failed: HashSet<String>,
+    lost: usize,
+}
+
+/// One pass over every bot. A bot whose list fails keeps its last items (`last`) once; when it had failed the pass before
+/// too (`failed`) they go, as they may be answered since.
+fn read(ask: Ask, last: &[Item], failed: &HashSet<String>, now_ms: i64) -> Result<Pass, String> {
     let answer = ask(&["bot", "list", "--json"])?;
     let bots = answer["bots"].as_array().ok_or("orca gave no list of bots")?;
-    let mut items = vec![];
+    let mut pass = Pass { bots: bots.len(), ..Pass::default() };
     for b in bots {
         // the id (a UUID, as a chat's) is passed on, never the name: a name could read as a flag
         let Some(id) = b["id"].as_str().filter(|id| crate::registry::valid_orca_chat(id)) else { continue };
         match ask(&["bot", "item", "list", "--bot", id, "--status", "needs-you", "--limit", "100", "--json"]) {
-            Ok(a) => items.extend(items_of(&a, id, b["name"].as_str().unwrap_or_default(), now_ms)),
-            Err(_) => items.extend(last.iter().filter(|i| i.bot_id == id).cloned()),
+            Ok(a) => pass.items.extend(items_of(&a, id, b["name"].as_str().unwrap_or_default(), now_ms)),
+            Err(_) => {
+                if failed.contains(id) {
+                    pass.lost += 1;
+                } else {
+                    pass.items.extend(last.iter().filter(|i| i.bot_id == id).cloned());
+                }
+                pass.failed.insert(id.into());
+            }
         }
     }
-    Ok((bots.len(), items))
+    Ok(pass)
 }
 
 /// The homes of the live chats not known yet, asked only while an item's own chat is not live. A failure is asked again.
@@ -168,29 +190,34 @@ fn learn_homes(ask: Ask, items: &[Item], live: &[String], known: &HashMap<String
     .collect()
 }
 
-/// The wait after a pass that took `took`: at most a twentieth of the time goes into asking.
+/// The wait after a pass that took `took`: a twentieth of the time at most goes into asking, but never a wait over `EVERY_MAX`.
 fn pause(took: Duration, idle: bool) -> Duration {
-    (if idle { EVERY_IDLE } else { EVERY }).max(took * 20)
+    (if idle { EVERY_IDLE } else { EVERY }).max((took * 20).min(EVERY_MAX))
 }
 
 /// One pass into the hub. `misses`: the passes in a row that found no Orca; the items go at the second (Orca was
 /// closed), so one slow answer does not blink them. True when there is nothing to watch for now.
 fn step(hub: &Hub, ask: Ask, misses: &mut u32, now_ms: i64) -> bool {
-    let (last, live, known) = {
+    let (last, failed, live, known) = {
         let st = crate::lock(&hub.0);
-        (st.items.clone(), st.live.clone(), st.homes.clone())
+        (st.items.clone(), st.failed.clone(), st.live.clone(), st.homes.clone())
     };
-    match read(ask, &last, now_ms) {
-        Ok((bots, items)) => {
+    match read(ask, &last, &failed, now_ms) {
+        Ok(pass) => {
             *misses = 0;
-            let learned = learn_homes(ask, &items, &live, &known);
+            let learned = learn_homes(ask, &pass.items, &live, &known);
             let mut st = crate::lock(&hub.0);
-            st.items = items;
+            st.items = pass.items;
+            st.failed = pass.failed;
             st.homes.extend(learned);
             let live = st.live.clone();
             st.homes.retain(|c, _| live.contains(c));
-            status::report_change(STATUS, status::State::Ok, "reads the bots' items");
-            bots == 0
+            drop(st);
+            match pass.lost {
+                0 => status::report_change(STATUS, status::State::Ok, "reads the bots' items"),
+                n => status::report_change(STATUS, status::State::Warn, format!("orca does not give the items of {n} of {} bots", pass.bots)),
+            }
+            pass.bots == 0
         }
         Err(e) => {
             *misses += 1;
@@ -262,8 +289,8 @@ mod tests {
     fn a_pass_reads_every_bot_and_counts_items_not_questions() {
         let calls = RefCell::default();
         let replies = [(RANGER, Ok(json!({"items": [raw(4, HOME), raw(5, OTHER)]}))), (SCOUT, Ok(json!({"items": []}))), ("bot list", bots())];
-        let got = read(&cli(&replies, &calls), &[], 0).unwrap();
-        assert_eq!(got, (2, vec![item(4, "Ranger", HOME), item(5, "Ranger", OTHER)]));
+        let got = read(&cli(&replies, &calls), &[], &HashSet::new(), 0).unwrap();
+        assert_eq!(got, Pass { bots: 2, items: vec![item(4, "Ranger", HOME), item(5, "Ranger", OTHER)], ..Pass::default() });
         let calls = calls.into_inner();
         assert_eq!(calls[1], format!("bot item list --bot {RANGER} --status needs-you --limit 100 --json"));
         assert!(calls.len() == 3 && calls[1..].iter().all(|c| c.starts_with("bot item list ")), "reads only: {calls:?}");
@@ -274,7 +301,7 @@ mod tests {
         let calls = RefCell::default();
         let replies = [(RANGER, Err("timeout".into())), (SCOUT, Ok(json!({"items": []}))), ("bot list", bots())];
         let last = [item(4, "Ranger", HOME), item(9, "Scout", OTHER)];
-        assert_eq!(read(&cli(&replies, &calls), &last, 0).unwrap().1, [item(4, "Ranger", HOME)]);
+        assert_eq!(read(&cli(&replies, &calls), &last, &HashSet::new(), 0).unwrap().items, [item(4, "Ranger", HOME)]);
     }
 
     #[test]
@@ -342,6 +369,21 @@ mod tests {
         step(&hub, &none, &mut misses, 0);
         assert_eq!((hub.apply(&mut roster).total(), roster[0].bot_items), (0, 0));
         assert_eq!(status::entry(STATUS).map(|e| e.state), Some(status::State::Warn));
+        // the same for one bot whose list fails while the others answer
+        let one_fails = [(RANGER, Err("orca failed: no".into())), (SCOUT, Ok(json!({"items": [raw(6, "gone")]}))), ("bot list", bots())];
+        let state = || status::entry(STATUS).map(|e| e.state);
+        step(&hub, &cli(&replies, &calls), &mut misses, 0);
+        step(&hub, &cli(&one_fails, &calls), &mut misses, 0);
+        assert_eq!((hub.apply(&mut roster).total(), state()), (3, Some(status::State::Ok)), "one failure keeps its items");
+        step(&hub, &cli(&replies, &calls), &mut misses, 0);
+        step(&hub, &cli(&one_fails, &calls), &mut misses, 0);
+        assert_eq!(hub.apply(&mut roster).total(), 3, "an answer in between starts the count again");
+        step(&hub, &cli(&one_fails, &calls), &mut misses, 0);
+        assert_eq!((hub.apply(&mut roster).total(), state()), (1, Some(status::State::Warn)), "gone at the second, and said; the other bot's stay");
+        step(&hub, &cli(&one_fails, &calls), &mut misses, 0);
+        assert_eq!((hub.apply(&mut roster).total(), state()), (1, Some(status::State::Warn)), "and stay gone while it fails");
+        step(&hub, &cli(&replies, &calls), &mut misses, 0);
+        assert_eq!((hub.apply(&mut roster).total(), state()), (2, Some(status::State::Ok)), "back with its next answer");
     }
 
     #[test]
@@ -378,5 +420,6 @@ mod tests {
         assert_eq!(pause(Duration::from_millis(600), false), EVERY);
         assert_eq!(pause(Duration::from_millis(4500), false), Duration::from_secs(90));
         assert_eq!(pause(Duration::ZERO, true), EVERY_IDLE);
+        assert_eq!(pause(Duration::from_secs(45), false), Duration::from_secs(120), "a hung Orca does not freeze the items for long");
     }
 }

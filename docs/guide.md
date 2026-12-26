@@ -128,7 +128,7 @@ An Orca bot can leave you an item with a question on it: Orca shows it as *needs
 - Items of a bot with no running chat have no scribe. The header counter includes them, and its tooltip names them; the tray icon counts them too.
 - A snoozed item comes back at its hour, as in Orca.
 
-Items are read only: answer them in Orca. They bring no toast and no chime, never turn stale, and do not hold back the Night Vigil. Administratum asks Orca's CLI every 30 s at most (every minute while Orca is closed or has no bot), so an answered item can stay up to about half a minute.
+Items are read only: answer them in Orca. They bring no toast and no chime, never turn stale, and do not hold back the Night Vigil. Administratum asks Orca's CLI every 30 s at most (every minute while Orca is closed or has no bot), so an answered item can stay up to about half a minute, or about two minutes when Orca answers slowly. The items of a bot whose list fails twice in a row leave the hall, and **Settings > Status** says so.
 
 ---
 
