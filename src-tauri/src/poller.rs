@@ -83,7 +83,7 @@ impl Poller {
                 files.insert(id.to_string(), listing(main, subs));
                 (tail, hs)
             },
-            |pid| orca_ids(sys, orca_cache, pid).terminal,
+            |pid| orca_ids(sys, orca_cache, pid).open_terminal(),
         );
         let mut roster = registry::merge(prev, scanned);
         registry::keep_context(prev, &mut roster);
@@ -128,6 +128,9 @@ impl Poller {
         // parent, read from its transcript, comes first).
         let live: Vec<(String, OrcaIds)> = roster.iter().map(|s| (s.id.clone(), orca_ids(sys, orca_cache, s.pid))).collect();
         let dispatched = lineage.parents(&live, Instant::now());
+        for (s, (_, ids)) in roster.iter_mut().zip(&live) {
+            s.orca_chat = ids.open_chat();
+        }
         for s in roster.iter_mut().filter(|s| s.parent.is_none()) {
             s.parent = dispatched.get(&s.id).cloned();
         }

@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod antigravity;
+mod botitems;
 mod chronicle;
 mod ci;
 mod ci_main;
@@ -15,6 +16,7 @@ mod notices;
 mod opencode;
 mod orca;
 mod orcabridge;
+mod orcachat;
 mod orcalineage;
 mod packs;
 mod poller;
@@ -481,6 +483,11 @@ fn main() {
             let hub = std::sync::Arc::new(ci::Hub::default());
             app.manage(hub.clone());
             ci::spawn(hub);
+            let items = std::sync::Arc::new(botitems::Hub::default());
+            app.manage(items.clone());
+            if !demo {
+                botitems::spawn(items);
+            }
             // the mailbox poller idles until `adm.mailbox` is on and a repo is set: no `gh` process before that
             mailbox::spawn(app.handle().clone());
             let handle = app.handle().clone();
@@ -562,6 +569,7 @@ fn poll_loop(app: AppHandle, demo: bool) {
     let mut last_t = 0;
     let mut tip: Option<String> = None; // the tray tooltip's text now
     let hub = app.state::<std::sync::Arc<ci::Hub>>();
+    let bot_items = app.state::<std::sync::Arc<botitems::Hub>>();
     loop {
         // A panic in one tick (transcripts are untrusted input) is logged and skipped; the next
         // tick runs as usual instead of the widget freezing on stale state.
@@ -658,8 +666,12 @@ fn poll_loop(app: AppHandle, demo: bool) {
             // Night Vigil: the newest transcript write.
             let last_write = last_write(&poller.files);
             vigil::app::tick(&app, &roster, last_write, now, demo);
+            // the bots' items that need the user: a number on each session, the texts to the PC's own page only
+            let items = bot_items.apply(&mut roster);
             lock(&app.state::<Live>()).clone_from(&roster);
             // ponytail: emit every tick (a late-loading webview never misses state); diff if it ever shows in a profile.
+            remote::publish("bot-items", &items.counts());
+            let _ = app.emit("bot-items", &items);
             emit(&app, "roster", &roster);
             // the same for the departments' CI lamps: a remote client that connects late has them within a second
             emit(&app, "ci-lamps", hub.lamps());
@@ -675,7 +687,7 @@ fn poll_loop(app: AppHandle, demo: bool) {
             if silenced.is_some() || status::entry("quiet").is_some() {
                 status::report_change("quiet", status::State::Ok, quiet::status_line(silenced));
             }
-            let text = window::tray_tooltip(window::waiting_count(&roster, notices::questions_on()), silenced.map(quiet::clock).as_deref());
+            let text = window::tray_tooltip(botitems::waiting(&roster, &items, notices::questions_on()), silenced.map(quiet::clock).as_deref());
             if tip.as_deref() != Some(text.as_str()) {
                 window::set_tray_tooltip(&app, &text);
                 tip = Some(text);

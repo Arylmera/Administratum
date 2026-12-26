@@ -26,10 +26,14 @@ const STALE_MS = () => settings.staleMin * 60_000; // a petition waiting longer 
 export const isStale = s => s.status === 'waiting' && s.sinceMs > 0 && Date.now() - s.sinceMs > STALE_MS();
 // A turn that ended on a question (backend `question`, idle only) queues like a petition, behind the real ones.
 export const isQuestion = s => questions.on && !!s.question && s.status !== 'waiting';
-const isPetitioner = s => s.status === 'waiting' || isQuestion(s);
-// Asleep at its desk (the rooms plan: the mirror hall has no bench): idle past napMin, no background shell, no limit, no question.
+// An Orca bot's chat with items that need you (backend `botItems`) queues the same way once its turn is done; while it works
+// (a background shell too) it stays at its desk. One place, however many items. No toast nor chime: Orca has its own.
+export const onItems = s => s.botItems > 0 && s.status === 'idle' && !s.background;
+const asks = s => isQuestion(s) || onItems(s);
+export const isPetitioner = s => s.status === 'waiting' || asks(s);
+// Asleep at its desk (the rooms plan: the mirror hall has no bench): idle past napMin, no background shell, no limit, nothing asked.
 export const asleep = (a, now = Date.now()) => hallPlan.rooms && !a.h && !a.watch && !a.leaving && a.pose === 'desk' && a.s?.status === 'idle' && !a.s.background && !a.s.limit
-  && !isQuestion(a.s) && !!a.s.sinceMs && now - a.s.sinceMs > NAP_MS();
+  && !asks(a.s) && !!a.s.sinceMs && now - a.s.sinceMs > NAP_MS();
 export const BURN_S = 1.5; // a compacted pile burns this long at the brazier
 export const PUFF_S = 0.8; // ...or goes up in a puff on the desk when its scribe is away
 // Fire points of the grand gate's two braziers (PROPS.cb in props.js); the burner stands on the aisle just north.
@@ -97,7 +101,7 @@ export class Cast {
     const queued = this.queued;
     this.queued = new Set(roster.filter(isPetitioner).map(s => s.id));
     if (kin && !first && [...this.queued].some(id => !queued?.has(id))) this.greetAt = Date.now();
-    const waiting = roster.filter(isPetitioner).sort((p, q) => isQuestion(p) - isQuestion(q) || p.sinceMs - q.sinceMs).map(s => s.id);
+    const waiting = roster.filter(isPetitioner).sort((p, q) => asks(p) - asks(q) || p.sinceMs - q.sinceMs).map(s => s.id);
     // Hysteresis: Bash calls flip a session busy<->shell every few seconds; don't walk back and forth for each one.
     const now = Date.now();
     for (const s of roster) { const a = this.actors.get(s.id); if (s.status === 'shell') a.lastShell = now; }
@@ -116,7 +120,7 @@ export class Cast {
   // spots: the refectory's (hallOf().refectory); a sleeper whose bench went with a smaller room takes another.
   napping(roster, spots = this.hall.refectory, now = Date.now()) {
     for (const [id, i] of this.naps) if (i >= spots.length) this.naps.delete(id);
-    const sleepy = roster.filter(s => s.status === 'idle' && !s.temp && !s.background && !s.limit && !isQuestion(s) && s.sinceMs && now - s.sinceMs > NAP_MS()).sort((p, q) => p.sinceMs - q.sinceMs); // the break-out room dozes at its desks
+    const sleepy = roster.filter(s => s.status === 'idle' && !s.temp && !s.background && !s.limit && !asks(s) && s.sinceMs && now - s.sinceMs > NAP_MS()).sort((p, q) => p.sinceMs - q.sinceMs); // the break-out room dozes at its desks
     for (const id of this.naps.keys()) if (!sleepy.some(s => s.id === id)) this.naps.delete(id);
     for (const s of sleepy) {
       if (this.naps.has(s.id)) continue;
@@ -412,7 +416,7 @@ const REST = { l: 0, r: 0 };
 // Feet-relative top-left (fx, fy), as drawActor. gesture: the gesture frame drawn as its body (bodyOf), which draws
 // its own arms and comes before the Zs: neither is laid over it.
 export function drawCarried(g, a, V, fx, fy, over, gesture = null) {
-  const A = V.at.rank?.[rankOf(a.s?.context?.model)] ?? V.at, scroll = isQuestion(a.s) ? MAPS.QSCROLL : V.scroll; // its rank's anchors (rankAnchors)
+  const A = V.at.rank?.[rankOf(a.s?.context?.model)] ?? V.at, scroll = a.s && a.s.status !== 'waiting' && asks(a.s) ? MAPS.QSCROLL : V.scroll; // its rank's anchors (rankAnchors)
   if (a.pose === 'walk') { if (a.target?.pose === 'queue') blit(g, scroll, fx + A.scroll.x, fy + A.scroll.y); return; }
   const { done, lift } = liftOf(a);
   if (V.arm && !gesture) {

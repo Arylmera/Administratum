@@ -175,7 +175,7 @@ pub fn tick(now: i64) {
     status::report_change(STATUS, state, message);
 }
 
-/// Builds the Orca panel's summary from this tick's roster (D21): a session is Orca's when it has a terminal handle or
+/// Builds the Orca panel's summary from this tick's roster (D21): a session is Orca's when it has a terminal handle, a chat id, or
 /// the plugin reported an agent under its id (F37, F41).
 pub use look::set_theme;
 
@@ -193,7 +193,7 @@ pub fn publish(roster: &[registry::Session], vigil: &crate::vigil::VigilState, q
 
 #[allow(clippy::too_many_arguments)]
 fn summary_from(b: &Bridge, roster: &[registry::Session], questions: bool, vigil: &crate::vigil::VigilState, quiet: bool, look: look::Look, app: &str, now: i64) -> summary::Summary {
-    let in_orca = |s: &registry::Session| s.orca.is_some() || b.agent(Some(&s.id), None).is_some();
+    let in_orca = |s: &registry::Session| s.orca.is_some() || s.orca_chat.is_some() || b.agent(Some(&s.id), None).is_some();
     summary::Summary { petitions: summary::petitions(roster, questions), ..summary::build(roster, &in_orca, vigil, quiet, look, app, now) }
 }
 
@@ -418,6 +418,9 @@ mod tests {
         let roster = [session("chat", None), session("elsewhere", None), session("term", Some("term_00000000-0000-4000-8000-000000000001"))];
         let sum = summary_from(&b, &roster, true, &Default::default(), false, Default::default(), "0.20.0", 1);
         assert_eq!(sum.outside.iter().map(|o| o.name.as_str()).collect::<Vec<_>>(), [roster[1].name.as_str()]);
+        let known = [registry::Session { orca_chat: Some("db689032".into()), ..session("by-env", None) }];
+        let sum = summary_from(&Bridge::default(), &known, true, &Default::default(), false, Default::default(), "0.20.0", 1);
+        assert!(sum.outside.is_empty(), "its own chat id says so without the plugin");
     }
 
     #[test]

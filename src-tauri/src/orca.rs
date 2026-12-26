@@ -154,8 +154,8 @@ pub(crate) fn open_url(url: &str) -> std::io::Result<std::process::Child> {
     return Command::new("xdg-open").arg(url).spawn();
 }
 
-/// Switch Orca's foreground terminal to `handle`, open `url` in the default browser, or open that claude.ai
-/// session in the Claude desktop app. `target` is "orca:<handle>", "web:<url>" or "app:<url>"; every branch
+/// Switch Orca's foreground terminal to `handle`, show an Orca chat (orcachat.rs), open `url` in the default browser, or open that claude.ai
+/// session in the Claude desktop app. `target` is "orca:<handle>", "chat:<id>", "web:<url>" or "app:<url>"; every branch
 /// validates before touching the shell so a malformed roster entry can never inject arguments. Off the main thread
 /// (async): the switch waits for Orca, up to its timeout.
 #[tauri::command(async)]
@@ -169,6 +169,8 @@ pub fn open_session(target: String) -> Result<(), String> {
             orca(&["terminal", "switch", "--terminal", handle])?;
         }
         Ok(())
+    } else if let Some(id) = target.strip_prefix("chat:") {
+        crate::orcachat::open(id)
     } else if let Some(url) = target.strip_prefix("web:") {
         if !registry::valid_claude_web_url(url) {
             return Err("invalid claude.ai url".into());

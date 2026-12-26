@@ -178,7 +178,7 @@ mod tests {
         d.orca = Some("not-a-handle".into());
         let roster = [a, b, c, d];
         let all = petitions(&roster, true);
-        assert_eq!(all.len(), crate::window::waiting_count(&roster, true), "the tray and the panel count the same");
+        assert_eq!(all.len(), crate::botitems::waiting(&roster, &Default::default(), true), "the tray and the panel count the same sessions");
         assert_eq!(all[0].asks.as_deref(), Some("Allow Bash: cargo test?"));
         assert_eq!(all[0].terminal_id.as_deref(), Some(T1));
         assert_eq!(all[1].asks.as_deref(), Some("Shall I push?"), "a question when there is no petition text");

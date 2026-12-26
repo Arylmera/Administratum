@@ -12,7 +12,8 @@ import { westBeamOf } from './westwin.js';
 import { RES } from './sprites.js';
 import { T, onTheme, switchTheme, t, hexA } from './theme.js';
 import { guarded, packOf, warnTheme } from './themes.js'; // registers the themes beyond Tier II
-import { Cast, isStale, isQuestion, lanternOf, LAMP_S, FRESH_MS, WATCH_ID, RING_S, GREET_MS } from './actors.js';
+import { startBotItems, itemCount, asleepTip } from './botitems.js';
+import { Cast, isStale, isQuestion, isPetitioner, lanternOf, LAMP_S, FRESH_MS, WATCH_ID, RING_S, GREET_MS } from './actors.js';
 import { initChronicon } from './chronicon.js';
 import { start as startMailbox, rerender as rerenderMailbox, mailboxDrawn, mailboxHit } from './mailbox.js';
 import { initMailboxPanel, openMailbox } from './mailboxpanel.js';
@@ -489,15 +490,17 @@ function onRoster(next) {
   if (centre && (hall.wx ?? 0) !== wx0) fit([centre[0] + (hall.wx ?? 0) - wx0, centre[1]]);
   // ponytail: sessions past the largest hall's capacity are not drawn; toast + counter still cover their petitions.
   // the column: a petitioner from a hidden floor still queues in the Sanctum (the petition is what the column is for)
-  cast.sync(roster.filter(s => layout.seats.has(s.id) || napping.has(s.id) || (column() && (s.status === 'waiting' || isQuestion(s)))), layout.seats, colorOf, layout.consoleSeats, layout.blocks, hall, layout.computers);
+  cast.sync(roster.filter(s => layout.seats.has(s.id) || napping.has(s.id) || (column() && isPetitioner(s))), layout.seats, colorOf, layout.consoleSeats, layout.blocks, hall, layout.computers);
   // settled once the window is the column (the layout made while it is still the hall's window would place them wrong)
   if (settleNext && column() && (!tauri() || columnPlaced(size.h, colHeight(), colScale()))) { settleNext = false; cast.settle(); }
-  const n = roster.filter(s => s.status === 'waiting').length, nq = roster.filter(isQuestion).length;
+  const n = roster.filter(s => s.status === 'waiting').length, ni = itemCount(roster);
+  const nq = roster.filter(s => isQuestion(s) && !s.botItems).length; // a bot that files an item ends its turn asking the same: once
   const count = document.getElementById('count');
-  const qs = t('questions', { n: nq });
-  count.textContent = n || !nq ? `${t('petitions', { n })}${nq ? ` · ${qs}` : ''}` : qs;
+  const asked = [nq && t('questions', { n: nq }), ni && t('botItems', { n: ni })].filter(Boolean);
+  count.textContent = [...(n || !asked.length ? [t('petitions', { n })] : []), ...asked].join(' · ');
+  if (count.title !== asleepTip()) count.title = asleepTip(); // the items of bots with no live chat: no scribe shows them
   count.classList.toggle('on', n > 0);
-  count.classList.toggle('ask', !n && nq > 0);
+  count.classList.toggle('ask', !n && asked.length > 0);
   count.classList.toggle('alarm', roster.some(isStale));
   renderCard();
   if (roster.some(answerable)) probeActions();
@@ -629,6 +632,7 @@ fit();
 loop.start();
 window.ADM_BOOTED = true;
 if (tauri() || REMOTE) {
+  startBotItems(); // before the roster: its items are in when it is drawn
   listen('roster', e => onRoster(e.payload));
   listen('silence', e => { const until = Number.isFinite(e.payload) ? e.payload : null; if (until !== silencedUntil) { silencedUntil = until; renderQuiet(); } });
   // Night Vigil, every second (not per frame: it rings and ticks while paused too): the bell at each 30 s mark of the
