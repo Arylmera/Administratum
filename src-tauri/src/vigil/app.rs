@@ -50,7 +50,7 @@ fn capture(app: &AppHandle, now: i64) {
     let (Some(dir), Some(day)) = (monitor::get().report_dir, crate::lock(&REPORT_DAY).clone()) else { return };
     let chron = app.state::<Chron>();
     let (cdir, live) = {
-        let c = crate::lock(&chron);
+        let mut c = crate::lock(&chron);
         c.flush();
         c.snapshot()
     };

@@ -519,7 +519,7 @@ fn main() {
         .expect("error while building Administratum")
         .run(|app, event| {
             if let RunEvent::Exit = event {
-                if let Ok(c) = app.state::<Chron>().lock() {
+                if let Ok(mut c) = app.state::<Chron>().lock() {
                     c.flush();
                 }
             }
