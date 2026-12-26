@@ -299,6 +299,9 @@ export function initChronicon(colorOf = () => null) {
     }), week);
   }
 
+  // A load that failed, told with its message.
+  const oops = message => { const p = h('p', 'quiet err', say('log.error', { error: message })); p.setAttribute('role', 'alert'); return p; };
+
   async function show(day) {
     if (day === 'week') return showWeek();
     const my = ++seq;
@@ -315,7 +318,6 @@ export function initChronicon(colorOf = () => null) {
     if (my !== seq || !isOpen()) return;
     cur = { day, events: (events ?? []).slice().sort((a, b) => b.ts - a.ts), filter: cur?.day === day ? cur.filter : '' };
     body.replaceChildren();
-    const oops = message => { const p = h('p', 'quiet err', say('log.error', { error: message })); p.setAttribute('role', 'alert'); return p; };
     if (!events && !tithe) { body.append(failed.events || failed.tithe ? oops(failed.events ?? failed.tithe) : h('p', 'quiet', say('log.silent'))); return; }
     body.append(summary(tithe, day === dayKey(), null, cur.events.length, colorOf));
     if (report?.markdown) body.append(reportSection(report.markdown));
@@ -328,11 +330,12 @@ export function initChronicon(colorOf = () => null) {
     mark('week');
     const keys = [];
     for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); keys.push(dayKey(d)); }
-    const list = await Promise.all(keys.map(day => invoke('tithe_day', { day }).catch(() => null)));
+    let failed = null; // the first day that did not load: its message, over the sum of the others
+    const list = await Promise.all(keys.map(day => invoke('tithe_day', { day }).catch(err => { failed ??= String(err?.message ?? err); return null; })));
     if (my !== seq || !isOpen()) return;
     cur = { day: 'week', events: [], filter: '' };
     const byDay = keys.map((k, i) => [new Date(`${k}T12:00`).toLocaleDateString('en-GB', { weekday: 'short' }), total(list[i])]);
-    body.replaceChildren(summary(sumTithes(list), false, byDay, null, colorOf));
+    body.replaceChildren(...(failed === null ? [] : [oops(failed)]), ...(failed !== null && !list.some(Boolean) ? [] : [summary(sumTithes(list), false, byDay, null, colorOf)]));
     body.scrollTop = 0;
   }
 
