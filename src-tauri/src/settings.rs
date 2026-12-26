@@ -56,7 +56,11 @@ fn set_aside(path: &Path) -> Result<(), String> {
     let kept = (1..).map(|n| path.with_file_name(format!("settings.unreadable-{n}.json"))).find(|p| !p.exists()).ok_or("no free name")?;
     fs::rename(path, &kept).map_err(|e| format!("settings.json is damaged and cannot be set aside: {e}"))?;
     let name = kept.file_name().unwrap_or_default().to_string_lossy();
-    status::report("settings", status::State::Warn, format!("settings.json was damaged: kept as {name}, the defaults are in use. Pair the phones again, or repair that file and put it back"));
+    status::report(
+        "settings",
+        status::State::Warn,
+        format!("settings.json was damaged: kept as {name}, a new file is in use. Set the remote view and the Orca plugin up again, or repair that file and put it back"),
+    );
     Ok(())
 }
 
@@ -244,7 +248,7 @@ mod tests {
         fs::write(&path, broken).unwrap();
         set(json!(1)).unwrap();
         assert_eq!(kept(1), broken.as_bytes(), "the damaged file, byte for byte");
-        assert_eq!(load(&path), json!({"n": 1}), "the app goes on from the defaults");
+        assert_eq!(load(&path), json!({"n": 1}), "the app goes on from an empty file");
         assert_eq!(status::entry("settings").map(|e| e.state), Some(status::State::Warn), "said in Settings > Status");
         set(json!(2)).unwrap();
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 2, "a good file is not set aside");
