@@ -207,7 +207,7 @@ Each active session is a **scribe** seated in its project's **department** (or a
 | **At the desk, screen & candle lit** | Working (`busy`): arms type, desk screen animates edits, reads, searches or web calls, with occasional thinking gestures |
 | **At the cogitator bank (or room computer)** | Running a shell command (held for 10 s after the command ends; a small brass cog turns on the desk for background shells) |
 | **Dozing at the desk (`z z`) → recaff → Refectorium bench** | Turn finished (`idle`); goes to nap after 2 min of inactivity while its prompt-cache candle burns down |
-| **Queued in the Sanctum with a red or parchment scroll** | **Petition** (`approve Bash`, `input needed`...) or **Question** at the end of a turn. After 5 min, a red beacon sweeps, a servo-skull hovers and a stale toast fires |
+| **Queued in the Sanctum with a red or parchment scroll** | **Petition** (`approve Bash`, `input needed`...) or **Question** at the end of a turn, or items of an Orca bot that need you. After 5 min, for a petition, a red beacon sweeps, a servo-skull hovers and a stale toast fires |
 | **Paper piles & gate brazier** | Context window fill (desk full at 50 %, floor sheets past 50 %, red sheets from 90 %). On **compaction**, the scribe carries its pile to the brazier and burns it |
 | **Robe colour & silhouette** | **Model rank**: *Magos* (Opus, Fable, Gemini 4 Carbon / Orchestrator), *Tech-priest* (Sonnet, Gemini 4 Neon, others), *Novice* (Haiku, Gemini 4 Hydrogen) |
 | **Purity seals, flying skull, desk & department lamps** | `git commit` stamps a seal; `git push` sends a servo-skull out the gate; optional **CI lamps** show the pushed commit's check status by the desk and the default branch's CI on the department beacon |
@@ -225,7 +225,7 @@ For the complete visual dictionary, lighting phases and liveliness rules, see [d
 
 ![A scribe's card with Approve, Always and Deny](docs/img/card.png)
 
-Click any character to open its card (and bring its Orca terminal to the front). The card shows the session's state, context fill, model and rank, current task, edited files, Suzerain lineage, Watchful pack alerts (`same file`, `port in use`, prompt-cache countdown), CI verdict line, and quick links (**Open in Orca**, **Open on claude.ai** / **Open in Claude**). Click a department plaque to open its folder in Explorer, Finder, VS Code or a custom command.
+Click any character to open its card (and bring its Orca terminal or chat to the front). The card shows the session's state, context fill, model and rank, current task, edited files, Suzerain lineage, Watchful pack alerts (`same file`, `port in use`, prompt-cache countdown), CI verdict line, and quick links (**Open in Orca**, **Open on claude.ai** / **Open in Claude**). Click a department plaque to open its folder in Explorer, Finder, VS Code or a custom command.
 
 <div id="answering-petitions"></div>
 
@@ -301,7 +301,7 @@ Measured on Windows 11 with a release build at rest:
 |---|---|
 | No toasts for petitions | Check OS notification permissions for Administratum and Focus / Do Not Disturb, or click **Settings → Alerts → Send a test notification** (and inspect **Settings → Status**) |
 | "No scribes on duty" while an agent runs | **Claude Code:** check that `~/.claude/sessions/` (`%USERPROFILE%\.claude\sessions\` on Windows) holds `<pid>.json` files. **OpenCode:** requires OpenCode 2.x running without `--standalone`. **Antigravity:** requires an open conversation holding a lock in `~/.gemini/antigravity-cli/presence/` or `~/.gemini/antigravity/presence/`. Sessions of another OS user or machine are not seen |
-| No **Open in Orca** button, or ✓ / ✗ missing on a petition | **Open in Orca** requires the session to be started inside an Orca terminal (`ORCA_TERMINAL_HANDLE` set) and `orca` (`orca-ide` on Linux) available. Answer buttons appear only for Claude Code and `agy` permission prompts in Orca and OpenCode 2.x permission prompts (not free-text questions, and never for the Antigravity desktop app: answer it in its window) |
+| No **Open in Orca** button, or ✓ / ✗ missing on a petition | **Open in Orca** requires the session to be started inside an Orca terminal (`ORCA_TERMINAL_HANDLE` set) or, for Claude Code, an Orca chat (`ORCA_AGENT_SESSION_ID` set), and `orca` (`orca-ide` on Linux) available. Answer buttons appear only for Claude Code and `agy` permission prompts in an Orca terminal (a chat's prompt is answered in the chat) and OpenCode 2.x permission prompts (not free-text questions, and never for the Antigravity desktop app: answer it in its window) |
 | "No permission prompt visible — open the terminal" | The permission dialog is no longer at the bottom of the Orca terminal screen (already answered, scrolled, or covered by other output). Click **Open in Orca** |
 | Context fill percentage looks wrong | Adjust the model family's context window in **Settings → Work → Context window** (Haiku, Other models, or Gemini) |
 | Remote view: tablet or phone page never loads | **Windows:** click **Settings → Remote view → Allow this port** and verify your Wi-Fi/Ethernet profile is marked *Private* (the firewall rule applies to Private networks only). Use your LAN address (`192.168.x.x`), not a WSL/Hyper-V virtual adapter (`172.x`). **macOS:** allow Administratum in the macOS firewall prompt |
