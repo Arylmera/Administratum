@@ -55,10 +55,11 @@ pub fn risk_of(text: &str) -> Option<&'static str> {
 
 /// The risk of a request that comes as a list, one entry for each command of its line: the first risky command's.
 /// The list has lost the line's operators, so a download with a shell anywhere after it counts as piped to it:
-/// `curl -o f x && bash f` too, which runs a download as well.
+/// `curl -o f x && bash f` too, which runs a download as well. The download's name counts anywhere in its command
+/// (`timeout 5 curl x`), so `command -v curl && bash f` is a false alarm: better one too many than one missed.
 pub fn risk_of_commands(commands: &[String]) -> Option<&'static str> {
     static PIPED: OnceLock<[Regex; 2]> = OnceLock::new();
-    let [download, shell] = PIPED.get_or_init(|| [regex("DOWNLOAD"), regex(r"^\s*SHELL")]);
+    let [download, shell] = PIPED.get_or_init(|| [regex("DOWNLOAD"), regex(r"\A\s*SHELL")]);
     let piped = || commands.iter().skip_while(|c| !download.is_match(c)).skip(1).any(|c| shell.is_match(c));
     commands.iter().find_map(|c| risk_of(c)).or_else(|| piped().then_some(PIPE_TO_SHELL))
 }
@@ -117,7 +118,16 @@ mod tests {
             assert_eq!(risk(list), Some("pipe to shell"), "{list:?}");
         }
         assert_eq!(risk(&["curl x", "sh", "rm -rf y"]), Some("rm -r"), "a command risky by itself gives the reason");
-        for list in [&["bash build.sh", "curl localhost"][..], &["curl x", "jq ."], &["curl x", "shasum f"], &["curl x", "git add sh"], &["ls", "sh x"], &["curl x | tee sh"], &[]] {
+        for list in [
+            &["bash build.sh", "curl localhost"][..],
+            &["curl x", "jq ."],
+            &["curl x", "shasum f"],
+            &["curl x", "git add sh"],
+            &["ls", "sh x"],
+            &["curl x | tee sh"],
+            &["curl x", "cat > R.md <<EOF\nbash b\nEOF"],
+            &[],
+        ] {
             assert_eq!(risk(list), None, "{list:?}");
         }
     }
