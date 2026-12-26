@@ -182,19 +182,19 @@ pub use look::set_theme;
 pub fn publish(roster: &[registry::Session], vigil: &crate::vigil::VigilState, quiet: bool, lamps: &[crate::ci::Lamp], app: &str, now: i64) {
     let look = look::current();
     let mut b = crate::lock(&STATE);
-    let mut sum = summary_from(&b, roster, vigil, quiet, look, app, now);
+    let mut sum = summary_from(&b, roster, crate::notices::questions_on(), vigil, quiet, look, app, now);
     sum.actions = actions_now(ACTIONS.load(Ordering::Relaxed));
     sum.silenced_until = crate::quiet::silenced_until(now);
-    sum.petitions = summary::petitions(roster, crate::notices::questions_on());
     sum.ci = summary::lamps(lamps);
     if let Ok(json) = serde_json::to_string(&sum) {
         b.set_summary(json);
     }
 }
 
-fn summary_from(b: &Bridge, roster: &[registry::Session], vigil: &crate::vigil::VigilState, quiet: bool, look: look::Look, app: &str, now: i64) -> summary::Summary {
+#[allow(clippy::too_many_arguments)]
+fn summary_from(b: &Bridge, roster: &[registry::Session], questions: bool, vigil: &crate::vigil::VigilState, quiet: bool, look: look::Look, app: &str, now: i64) -> summary::Summary {
     let in_orca = |s: &registry::Session| s.orca.is_some() || b.agent(Some(&s.id), None).is_some();
-    summary::build(roster, &in_orca, vigil, quiet, look, app, now)
+    summary::Summary { petitions: summary::petitions(roster, questions), ..summary::build(roster, &in_orca, vigil, quiet, look, app, now) }
 }
 
 /// What the Orca plugin adds to the roster (P3, D17: the files alone decide every status). A session is joined by its
@@ -416,8 +416,16 @@ mod tests {
         let mut b = Bridge::default();
         b.apply(agent(Some("chat"), None, protocol::AgentState::Working, None), 1);
         let roster = [session("chat", None), session("elsewhere", None), session("term", Some("term_00000000-0000-4000-8000-000000000001"))];
-        let sum = summary_from(&b, &roster, &Default::default(), false, Default::default(), "0.20.0", 1);
+        let sum = summary_from(&b, &roster, true, &Default::default(), false, Default::default(), "0.20.0", 1);
         assert_eq!(sum.outside.iter().map(|o| o.name.as_str()).collect::<Vec<_>>(), [roster[1].name.as_str()]);
+    }
+
+    #[test]
+    fn the_summary_carries_the_petitions_and_the_questions_while_they_are_on() {
+        let ask = registry::Session { question: Some("Which one?".into()), ..session("asks", None) };
+        let roster = [registry::Session { status: "waiting".into(), ..session("waits", None) }, ask];
+        let count = |questions| summary_from(&Bridge::default(), &roster, questions, &Default::default(), false, Default::default(), "0.20.0", 1).petitions.len();
+        assert_eq!((count(true), count(false)), (2, 1));
     }
 
     #[test]
