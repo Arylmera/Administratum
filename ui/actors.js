@@ -18,7 +18,7 @@ const SPEED = 80; // logical px per second
 const speed = () => (view.strip && !view.column ? 2 * SPEED : SPEED);
 const RIDE_DX = [-5, 0, 5]; // a rider's place in the car (lift.js slotOf), from the car's centre
 const STRIDE = SPEED / 16; // px walked per walk frame: the legs keep pace with the speed
-// Thresholds come from the settings panel (settings.js), read live:
+// Thresholds come from the settings (settings.js), read live:
 const COG_HOLD_MS = () => settings.cogHoldS * 1000; // a busy scribe stays at the cogitator this long after its last shell command
 const NAP_MS = () => settings.napMin * 60_000; // idle this long (no background shell) and a scribe leaves for the refectorium
 const RECAFF_S = 2; // seconds at the recaff dispenser on the way to a bench
@@ -32,7 +32,7 @@ export const asleep = (a, now = Date.now()) => hallPlan.rooms && !a.h && !a.watc
   && !isQuestion(a.s) && !!a.s.sinceMs && now - a.s.sinceMs > NAP_MS();
 export const BURN_S = 1.5; // a compacted pile burns this long at the brazier
 export const PUFF_S = 0.8; // ...or goes up in a puff on the desk when its scribe is away
-// Fire points of the grand gate's two braziers (DECOR in scene.js); the burner stands on the aisle just north.
+// Fire points of the grand gate's two braziers (PROPS.cb in props.js); the burner stands on the aisle just north.
 const braziers = entry => [entry.x - 23, entry.x + 23].map(x => ({ x, y: entry.y - 11 }));
 // Chronicle reactions (scene.js draws them): seconds each plays. Test lamps are a.lamp, not an fx.
 export const FX_S = { commit: 3, push: 4.4, 'tool-error': 1, 'task-done': 1.5, order: 3.6 };

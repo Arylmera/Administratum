@@ -5,7 +5,7 @@ import { WIN_Y, wallArt } from './wallart.js';
 
 const I = T.ink; // every colour drawn here, by name (theme.js)
 // Anchors of the active theme's art (sprites.js PROP_AT), rebuilt on a theme change: fromArt() at the end.
-let DESK_AT, LECTERN_AT, CONSOLE_AT, ROOMCOG_AT, SK, PAPER;
+let DESK_AT, LECTERN_AT, CONSOLE_AT, ROOMCOG_AT, SK;
 import { hallOf, WALL, WALL_DY, zonesOf, wingZones, WING_W, WING_DIV, mainSpots, scribeSpots } from './layout.js';
 import { lampsAt, scribeLampsAt, lampLights, LENS } from './cilamp.js';
 import { mailboxDrawn } from './mailbox.js';
@@ -20,18 +20,15 @@ import { carY, doorsOf as liftDoors } from './lift.js';
 import { settings } from './settings.js';
 import { vistaOn, glassMap, glassOver } from './vista.js';
 import { shadowOf, contactShadow, castShadow, casterOf, drawAO, FLY_H } from './depth.js';
+import { deskFill, prunePiles, paperTop, paperFloor } from './paper.js';
 
 const BIN = '0100000101110110011001010010000001001111011011010110111001101001';
 
 // Half-pixel detail: 0.5 logical = 1 art px (the background canvas is drawn at RES). The room's structure is tiles
 // (room.js, ui/art/room-*.png); what stays drawn here is weathering and effects, in theme colours.
 
-import { PROPS, wingFurniture, propsOf } from './props.js';
-export { hung, honoursAt, propsOf } from './props.js'; // moved to ./props.js: their importers still import them from here
-export { WIN_Y, wallArt }; // re-exported from ./wallart.js: layout.test.mjs still imports them from here
+import { PROPS, STANDING, wingFurniture, propsOf } from './props.js';
 
-// Props that stand on the floor and get a contact shadow (depth.js); the rest hangs on a wall or lies flat.
-export const STANDING = new Set(['SHELF', 'SHELF_B', 'CRATE', 'BRAZIER', 'THRONE', 'COGITATOR', 'RECAFF', 'TABLE', 'BENCH', 'LORD_DESK', 'PAPER_STACK', 'BOOKS', 'COG_MECH']);
 // The scriptorium is 0..sw, its east wall sw..rx, the right column rx..w (refectorium 0..split - 10, a wall, the
 // sanctum split..baseH); bays (dy) extend the scriptorium below baseH, the right column then gets a plain wall.
 // A west wing (layout.js hallOf wx): the hall without it, moved east, then the wing (drawWing).
@@ -77,11 +74,7 @@ export function drawStatic(g, daylight, hall = hallOf(0), rooms = []) {
   };
   [8, 26, 50, 74, 96, 128, 150, 172, 196].forEach((x, i) => { for (let k = 0; x + 200 * k < sw - 2; k++) scratch(x + 200 * k, i + k); });
   scratch(220 + ox, 9);
-  // Binary cant: 1-art-px glyphs (ones tall, zeros a dot), one per logical px.
-  g.fillStyle = I.cant;
-  [[2, WALL - 8, sw - 2], [74, WALL - 2, sw - 2], [rx + 2, WALL - 8, w - 2], [rx + 2, split - 5, w - 2]].forEach(([x, y, end]) => {
-    for (let i = 0; x + i < end; i++) g.fillRect(x + i, y, 0.5, BIN[(i + x) % BIN.length] === '1' ? 1 : 0.5);
-  });
+  binaryCant(g, [[2, WALL - 8, sw - 2], [74, WALL - 2, sw - 2], [rx + 2, WALL - 8, w - 2], [rx + 2, split - 5, w - 2]]);
   [[60, 104 + D, 14, 1], [73, 104 + D, 1, 6], [120 + dx, 204 + hy, 1, 12]].forEach(([x, y, cw, ch]) => rect(g, x, y, cw, ch, I.scratch)); // cracks
   [[30, 120 + D, 18, 8], [146 + ex, 186 + hy, 8, 6], [270 + ox, 196 + sb, 14, 6]].forEach(([x, y, cw, ch]) => rect(g, x, y, cw, ch, I.grime));
 
@@ -95,13 +88,26 @@ export function drawStatic(g, daylight, hall = hallOf(0), rooms = []) {
   tile(g, 'sanctum passage', 210 + ox, d0, 10, 36); tile(g, 'fitting wide', 210 + ox, d0 - 2); tile(g, 'fitting wide', 210 + ox, d1); // pillar opens onto the passage door
   rect(g, 254 + ox, 163 + sd, 44, 3, I.shadowDeep);
   drawAO(g, hall);
-  const named = props.map(([name, x, y, alt]) => [alt && name === 'SHELF' ? art.shelfB : name, x, y, alt]); // the second shelf design
+  drawProps(g, props, art, daylight);
+  tile(g, 'wall base', 0, h - 3, sw, 3); // scriptorium's bottom wall, the gate sits in it
+}
+
+// Binary cant: 1-art-px glyphs (ones tall, zeros a dot), one per logical px. runs: [x, y, end, from = x], from the
+// glyph of BIN a run starts at.
+function binaryCant(g, runs) {
+  g.fillStyle = I.cant;
+  for (const [x, y, end, from = x] of runs) for (let i = 0; x + i < end; i++) g.fillRect(x + i, y, 0.5, BIN[(i + from) % BIN.length] === '1' ? 1 : 0.5);
+}
+
+// A hall's static props (props.js) in the theme's wall art: every contact shadow first, then the props. A prop's alt
+// is its second design (a shelf's, a hanging's).
+function drawProps(g, props, art, daylight) {
+  const named = props.map(([name, x, y, alt]) => [alt && name === 'SHELF' ? art.shelfB : name, x, y, alt]);
   for (const [name, x, y] of named) if (STANDING.has(name)) contactShadow(g, shadowOf(MAPS[name], x, y), daylight ? 0.5 : 0.3);
   for (const [name, x, y, alt] of named) {
     if (name === 'HANGING' && !art.tallHang) blit(g, MAPS.BANNER, x + 0.5, 10); // the short banner, where it hung
     else blit(g, alt && name === 'HANGING' ? art.hangB : MAPS[name], x, y);
   }
-  tile(g, 'wall base', 0, h - 3, sw, 3); // scriptorium's bottom wall, the gate sits in it
 }
 
 // The back wall's windows at slots x (art: wallArt()). With a vista (vista.js) their glass shows the city's
@@ -130,19 +136,13 @@ function drawMirror(g, daylight, hall, rooms) {
   for (const Z of rooms) zoneName(g, Z);
   tile(g, 'pipe h', 0, 4, sw);
   for (let x = 20; x < sw - 6; x += 40) tile(g, 'fitting h', x, 3);
-  g.fillStyle = I.cant;
-  for (const [x, y] of [[2, WALL - 8], [74, WALL - 2]]) for (let i = 0; x + i < sw - 2; i++) g.fillRect(x + i, y, 0.5, BIN[(i + x) % BIN.length] === '1' ? 1 : 0.5);
+  binaryCant(g, [[2, WALL - 8, sw - 2], [74, WALL - 2, sw - 2]]);
   [[120 + dx, 204 + hy, 1, 12]].forEach(([x, y, cw, ch]) => rect(g, x, y, cw, ch, I.scratch));
   const art = wallArt();
   drawWindows(g, windows, art, daylight, winX);
   rect(g, hall.ox + 254, 163 + hall.sd, 44, 3, I.shadowDeep); // under the Lord's desk
   drawAO(g, hall);
-  const named = props.map(([name, x, y, alt]) => [alt && name === 'SHELF' ? art.shelfB : name, x, y, alt]);
-  for (const [name, x, y] of named) if (STANDING.has(name)) contactShadow(g, shadowOf(MAPS[name], x, y), daylight ? 0.5 : 0.3);
-  for (const [name, x, y, alt] of named) {
-    if (name === 'HANGING' && !art.tallHang) blit(g, MAPS.BANNER, x + 0.5, 10);
-    else blit(g, alt && name === 'HANGING' ? art.hangB : MAPS[name], x, y);
-  }
+  drawProps(g, props, art, daylight);
   tile(g, 'wall base', 0, h - 3, sw, 3);
 }
 // The Sanctum's low rail (drawScene, depth sorted with everyone): ENCLAVE_SIDE down both long sides of the column, an
@@ -190,12 +190,7 @@ function drawWing(g, { wx, h, rooms }, daylight) {
   tile(g, 'wall dark', wx - 8, 0, 8, h); tile(g, 'pipe v', wx - 5, 0, 3, h);
   const { props, windows } = wingFurniture({ rooms }), art = wallArt();
   drawWindows(g, windows, art, daylight, 0);
-  const named = props.map(([name, x, y, alt]) => [alt && name === 'SHELF' ? art.shelfB : name, x, y, alt]);
-  for (const [name, x, y] of named) if (STANDING.has(name)) contactShadow(g, shadowOf(MAPS[name], x, y), daylight ? 0.5 : 0.3);
-  for (const [name, x, y] of named) {
-    if (name === 'HANGING' && !art.tallHang) blit(g, MAPS.BANNER, x + 0.5, 10);
-    else blit(g, MAPS[name], x, y);
-  }
+  drawProps(g, props, art, daylight);
 }
 
 // A bay's seam (y: its first slot row's top, minus 2): a brass-edged iron sill across the floor between two
@@ -213,8 +208,7 @@ function bayWall(g, { rx, ox, baseH, dy }) {
   for (let y = baseH; y < baseH + dy; y += 64) {
     tile(g, 'pipe h', x(220), y + 10, 114);
     [232, 272, 312].forEach(fx => tile(g, 'fitting h', x(fx), y + 9));
-    g.fillStyle = I.cant;
-    for (let i = 0; 222 + i < 332; i++) g.fillRect(x(222) + i, y + 20, 0.5, BIN[(i + y) % BIN.length] === '1' ? 1 : 0.5);
+    binaryCant(g, [[x(222), y + 20, x(332), y]]);
     blit(g, MAPS.BANNER, x(240), y + 30); blit(g, MAPS.BANNER, x(294), y + 30); blit(g, MAPS.WINDOW, x(263), y + 28, I.windowNight);
   }
   for (const px of [x(210), x(334)]) { // the sanctum's pillars carry on down
@@ -230,17 +224,6 @@ const perFrame = p => Math.min(1, p * frameDt * 30); // a per-frame chance tuned
 const rugInk = new Map(); // block colour -> [fill, outline]
 const rugOf = c => rugInk.get(c) ?? rugInk.set(c, [hexA(c, 0.07), hexA(c, 0.3)]).get(c);
 
-const PILE_FADE_MS = 4000;
-const lastFill = new Map(); // desk key -> its occupant's last paper fill, for the fade once it leaves
-// A desk's paper fill this frame (both views): its scribe's context, none while the scribe carries it to the brazier;
-// an empty desk (its scribe gone, see planLayout) keeps its last fill, fading away over PILE_FADE_MS.
-export function deskFill(d, a, fillOf) {
-  const fill = !d.id ? (lastFill.get(d.key) ?? 0) * Math.max(0, 1 - (Date.now() - d.freeSince) / PILE_FADE_MS)
-    : a?.burn ? 0 : fillOf(a?.s.context); // a burner carries its pile away
-  if (d.id) lastFill.set(d.key, fill);
-  return fill;
-}
-
 // One frame of everything that moves or depends on the roster, over the static background.
 // actors: Cast.actors; fillOf: context -> paper fill. Returns every light of the frame for drawLighting.
 // layout.hall: hallOf() of the current bays; layout.level: lightLevel() (shadows soften at night).
@@ -250,7 +233,7 @@ export function beginFrame(layout, now) {
   H = layout.hall ?? hallOf(0);
   frameDt = lastNow ? Math.min(0.25, (now - lastNow) / 1000) : 0; // 0.25: above a 6 fps idle frame
   lastNow = now;
-  prunePiles(now, layout);
+  prunePiles(now, layout.desks);
   return frameDt;
 }
 // The back wall's slow life, over the background (backwall.js; 39°: on the wall's plane). windows: the slots (the 39°
@@ -518,151 +501,6 @@ export const COG_TURN = 16;
 function spinCog(g, cx, cy, t) {
   const cv = sprite(MAPS[`SHELL_COG_${Math.floor(t * COG_TURN / Math.PI) % COG_TURN}`]); // t * 2 rad: a turn every pi s
   g.drawImage(cv, cx - cv.width / (2 * RES), cy - cv.height / (2 * RES), cv.width / RES, cv.height / RES);
-}
-
-
-// Context paper. fill = context tokens / model window: 0..0.5 covers the desk (or a small pile beside a
-// console), above 0.5 sheets fall and spread over the department floor, dense at 1. Red sheets from 0.9.
-// Every desk/console has one deterministic sheet list (seeded by its id); fill only picks how many show.
-// x0, y0: the pile's origin on the surface; cx, cy: where fallen sheets spread from (the sprite's paper / pile anchors).
-// dy, jy: row step and random drop: a desk/lectern top is ~4.5 px deep, so its rows (2.5 px sheets) stay within 1 px.
-const paperAt = (name, k) => ({ ...k, x0: PROP_AT[name].paper[0], y0: PROP_AT[name].paper[1], cx: PROP_AT[name].pile[0], cy: PROP_AT[name].pile[1] });
-const papers = () => ({
-  desk: paperAt('DESK', { cols: 6, rows: 3, dx: 4.8, dy: 0.25, jy: 0.5, layers: 4, floor: 56, r0: 14, reach: 30 }),
-  lectern: paperAt('LECTERN', { cols: 4, rows: 3, dx: 4.4, dy: 0.25, jy: 0.5, layers: 4, floor: 40, r0: 11, reach: 22 }),
-  console: paperAt('CONSOLE', { cols: 1, rows: 3, dx: 0, dy: 0.5, jy: 1, layers: 2, floor: 5, r0: 9, reach: 6 }),
-});
-// Paper is cached: each pile's desk-top sheets, and its settled floor sheets, are rasterised once into a small canvas
-// (redrawn only when the sheet count, the red warning or the place changes) and blitted; fluttering sheets draw live.
-const piles = new Map(); // `${kind}:${id}` -> sheet lists and caches; dropped a minute after the pile was last drawn
-let pruned = 0;
-function prunePiles(now, layout) {
-  if (Math.abs(now - pruned) < 5000) return;
-  pruned = now;
-  for (const [k, p] of piles) if (now - p.seen > 60_000) piles.delete(k);
-  const keys = new Set(layout.desks.map(d => d.key));
-  for (const k of lastFill.keys()) if (!keys.has(k)) lastFill.delete(k);
-}
-function pileOf(id, kind, now) {
-  let p = piles.get(`${kind}:${id}`);
-  if (p) { if (now) p.seen = now; return p; }
-  let seed = [...id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261);
-  const rnd = () => { // mulberry32
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  const k = PAPER[kind];
-  const top = [];
-  for (let r = 0; r < k.rows; r++) for (let c = 0; c < k.cols; c++) {
-    top.push({ x: half(k.x0 + c * k.dx + rnd() * 1.5), y: half(k.y0 + r * k.dy + rnd() * k.jy), w: rnd() < 0.5 ? 4 : 5 });
-  }
-  for (let i = top.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [top[i], top[j]] = [top[j], top[i]]; }
-  top.forEach((t, i) => { t.layers = 1 + Math.floor(rnd() * (1 + k.layers * i / top.length)); t.red = i % 6 === 5; });
-  const floor = Array.from({ length: k.floor }, (_, i) => {
-    const a = rnd() * Math.PI * 2, r = k.r0 + k.reach * ((i + 1) / k.floor) ** 0.8 * (0.5 + 0.5 * rnd());
-    const flat = rnd() < 0.6;
-    return { x: half(k.cx + Math.cos(a) * r * 1.2), y: half(k.cy + Math.sin(a) * r * 0.8), w: flat ? 4 : 3, h: flat ? 3 : 4, red: i % 5 === 2 };
-  });
-  p = { top, floor, tb: boundsOf(top), shown: -1, born: [], seen: now ?? 0, topKey: -1, topCv: null, fKey: [], fCv: null, fAt: null,
-    fx: new Float64Array(floor.length), fy: new Float64Array(floor.length) };
-  piles.set(`${kind}:${id}`, p);
-  return p;
-}
-// A top pile's bounds (sheet outlines included), pile-local: every sheet edge sits on the art-px grid.
-function boundsOf(top) {
-  const tb = { x0: Math.min(...top.map(t => t.x)) - 0.5, y0: Math.min(...top.map(t => t.y - t.layers + 1)) - 0.5 };
-  tb.w = Math.max(...top.map(t => t.x + t.w)) + 0.5 - tb.x0; tb.h = Math.max(...top.map(t => t.y)) + 3 - tb.y0;
-  return tb;
-}
-// The same sheets spread over a face rect (pile-local x, y, w, h; the 39° desk top): each keeps its size and its place
-// in the pile's order, its position mapped across the face so the whole stack (outline and layers) stays on it.
-function fitTop(p, f) {
-  const key = `${f.x},${f.y},${f.w},${f.h}`;
-  if (p.fit?.key === key) return p.fit;
-  const span = v => { const a = Math.min(...v), b = Math.max(...v); return x => (b > a ? (x - a) / (b - a) : 0.5); };
-  const fx = span(p.top.map(t => t.x)), fy = span(p.top.map(t => t.y)), down = v => Math.floor(v * 2) / 2; // down: never past the face
-  const top = p.top.map(t => ({ ...t, x: down(f.x + 0.5 + fx(t.x) * Math.max(0, f.w - t.w - 1)),
-    y: down(f.y + t.layers - 0.5 + fy(t.y) * Math.max(0, f.h - t.layers - 2.5)) }));
-  return (p.fit = { key, top, tb: boundsOf(top), topKey: -1, topCv: null });
-}
-const topCount = (p, fill) => Math.round(Math.min(Math.max(0, fill), 0.5) / 0.5 * p.top.length);
-const floorCount = (p, fill) => Math.round(Math.min(1, Math.max(0, fill - 0.5) / 0.5) * p.floor.length);
-// (Re)sizes a canvas at RES over the logical rect (x0, y0, w, h) and maps its context so logical coords draw in place.
-function rasterIn(cv, x0, y0, w, h) {
-  cv ??= document.createElement('canvas');
-  cv.width = Math.ceil(w * RES); cv.height = Math.ceil(h * RES); // also clears it
-  cv.getContext('2d').setTransform(RES, 0, 0, RES, -x0 * RES, -y0 * RES);
-  return cv;
-}
-function sheet(g, x, y, w, h, red) {
-  rect(g, x - 0.5, y - 0.5, w + 1, h + 1, I.outline);
-  rect(g, x, y, w, h, red ? I.parchmentWarn : I.parchment);
-  g.fillStyle = red ? I.crimson : I.parchmentShade; g.fillRect(x + 0.5, y + 1, w - 1.5, 0.5);
-  if (h > 3) g.fillRect(x + 0.5, y + 2.5, w - 2, 0.5);
-}
-// On the desk surface (or beside the console), drawn with the furniture; face: spread over that rect (fitTop).
-function paperTop(g, id, kind, fill, at, face) {
-  const q = pileOf(id, kind), n = topCount(q, fill), key = 2 * n + (fill >= 0.9 ? 1 : 0);
-  if (!n) return;
-  const p = face ? fitTop(q, face) : q, { tb } = p;
-  if (p.topKey !== key) { // the count or the warning changed: redraw the pile (back to front) into its canvas
-    p.topKey = key;
-    p.topCv = rasterIn(p.topCv, tb.x0, tb.y0, tb.w, tb.h);
-    const c = p.topCv.getContext('2d');
-    for (const t of p.top.slice(0, n).sort((a, b) => a.y - b.y)) {
-      for (let l = 0; l < t.layers; l++) sheet(c, t.x, t.y - l, t.w, 2.5, key % 2 && t.red && l === t.layers - 1);
-    }
-  }
-  g.drawImage(p.topCv, at.x + tb.x0, at.y + tb.y0, p.topCv.width / RES, p.topCv.height / RES);
-}
-// Fallen sheets on the floor around it, kept inside the department block; new ones flutter down from the desk.
-const fit = (v, lo, hi) => Math.min(hi, Math.max(lo, v < lo ? 2 * lo - v : v > hi ? 2 * hi - v : v));
-const fKeySame = (key, settled, warn, at, b) => key[0] === settled && key[1] === warn && key[2] === at.x && key[3] === at.y
-  && key[4] === b.x && key[5] === b.y && key[6] === b.w && key[7] === b.h;
-function paperFloor(g, id, kind, fill, at, block, now) {
-  const p = pileOf(id, kind, now), m = floorCount(p, fill), k = PAPER[kind];
-  if (m > p.shown) for (let i = Math.max(0, p.shown); i < m; i++) p.born[i] = p.shown < 0 ? -1e9 : now;
-  p.shown = m;
-  if (!m) return;
-  const warn = fill >= 0.9;
-  let settled = 0; // born[] never decreases along the list, so the settled sheets are a prefix
-  while (settled < m && now - p.born[settled] >= 700) settled++;
-  for (let i = 0; i < m; i++) { // resting place, kept inside the department block
-    const s = p.floor[i];
-    p.fx[i] = fit(at.x + s.x, block.x + 1, block.x + block.w - s.w - 1);
-    p.fy[i] = fit(at.y + s.y, block.y + 1, block.y + block.h - s.h - 1);
-  }
-  // The settled prefix is cached once its key holds two frames running (a gliding desk or block draws live).
-  let from = 0;
-  if (!fKeySame(p.fKey, settled, warn, at, block)) { p.fKey = [settled, warn, at.x, at.y, block.x, block.y, block.w, block.h]; p.fAt = null; }
-  else if (settled) {
-    if (!p.fAt) { // rasterise sheets 0..settled-1 into a canvas over their bounds
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (let i = 0; i < settled; i++) {
-        x0 = Math.min(x0, p.fx[i] - 0.5); y0 = Math.min(y0, p.fy[i] - 0.5);
-        x1 = Math.max(x1, p.fx[i] + p.floor[i].w + 0.5); y1 = Math.max(y1, p.fy[i] + p.floor[i].h + 0.5);
-      }
-      p.fCv = rasterIn(p.fCv, x0, y0, x1 - x0, y1 - y0);
-      const c = p.fCv.getContext('2d');
-      for (let i = 0; i < settled; i++) sheet(c, p.fx[i], p.fy[i], p.floor[i].w, p.floor[i].h, warn && p.floor[i].red);
-      p.fAt = { x: x0, y: y0 };
-    }
-    g.drawImage(p.fCv, p.fAt.x, p.fAt.y, p.fCv.width / RES, p.fCv.height / RES);
-    from = settled;
-  }
-  for (let i = from; i < m; i++) {
-    const s = p.floor[i];
-    let x = p.fx[i], y = p.fy[i];
-    const t = (now - p.born[i]) / 700;
-    if (t < 1) { // flutter down from the desk edge
-      const sx = at.x + k.cx, sy = at.y + k.cy - 6;
-      x = half(sx + (x - sx) * t + Math.sin(t * 9) * 2 * (1 - t));
-      y = half(sy + (y - sy) * t * t);
-    }
-    sheet(g, x, y, s.w, s.h, warn && s.red);
-  }
 }
 
 // Compaction ritual (actors.js Cast.compacted). The carried pile: old context sheets tied with a red cord, held at
@@ -1255,16 +1093,14 @@ function drawBeacon(g, t, on, { x, y }) {
   tile(g, 'beacon cage', fx, fy);
 }
 
-// The anchors above from the active art (a theme may redraw desks, the skull... with its own anchors). A change drops
-// the paper piles: their sheets were laid out on the old surfaces.
+// The anchors above from the active art (a theme may redraw desks, the skull... with its own anchors).
 function fromArt() {
   DESK_AT = { ...PROP_AT.DESK, scale: 1 }; LECTERN_AT = { ...PROP_AT.LECTERN, scale: 1 }; CONSOLE_AT = { ...PROP_AT.CONSOLE, scale: 0.6 }; ROOMCOG_AT = PROP_AT.ROOMCOG;
   KIND.desk.at = DESK_AT; KIND.lectern.at = LECTERN_AT; KIND.console.at = CONSOLE_AT; KIND.roomcog.at = ROOMCOG_AT;
   SK = PROP_AT.SKULL; // centre (its position), carry (a pushed sheet), beam (the searchlight)
-  PAPER = papers();
 }
 fromArt();
-onTheme(() => { fromArt(); piles.clear(); });
-// What the 39° layer (scene39.js) draws with: the same paper, effects, animations and lights, projected there.
-export { MAG, KIND, kindOf, paperTop, paperFloor, seal, stamp, spark, glint, puff, flare, bundle, flyShadow, spinCog,
+onTheme(fromArt);
+// What the 39° layer (scene39.js) draws with: the same effects, animations and lights, projected there.
+export { MAG, KIND, kindOf, seal, stamp, spark, glint, puff, flare, bundle, flyShadow, spinCog,
   newest, stamping, deskScreen, flameOf, drawCogitator, drawBeacon, staticLights, deskLight, consoleLight, computerAt, computerLight, doorsOf, doorFrame, near, skullRed };

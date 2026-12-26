@@ -44,7 +44,7 @@ Inside those folders:
 
 | Path | Content |
 |---|---|
-| `settings.json` | UI settings, the remote view's port, switches and pairing token, and the Orca plugin listener's port and secret (`bridge.*`, never shown to the UI or the LAN view). The WebView's `localStorage` holds only a local cache |
+| `settings.json` | UI settings, the remote view's port, switches and pairing token, and the Orca plugin listener's port and secret (`bridge.*`, never shown to the UI or the LAN view). The WebView's `localStorage` holds only a local cache. A damaged `settings.json` is kept beside it as `settings.unreadable-<n>.json` (never deleted by the app; it may hold the same token and secret) and the app starts a new file: the UI settings come back from that cache, the remote view and the Orca plugin are set up again |
 | `chronicon/YYYY-MM-DD.jsonl` | That day's events: timestamp, kind, session name, department, and masked short detail (commit subject, test command, tool name...) |
 | `chronicon/YYYY-MM-DD.tithe.json` | That day's token and working-time totals, plus 288 five-minute token buckets for the usage window |
 | `chronicon/offsets.json` | Byte offsets recording how far each JSONL transcript has been read |

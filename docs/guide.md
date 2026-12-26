@@ -112,7 +112,7 @@ When a petition is a **permission prompt** (`approve ...`) in a **Claude Code** 
 
 Nothing read from the screen is stored or sent anywhere. If the check fails, or if the petition was already answered in the terminal, nothing is typed and the card says *No permission prompt visible — open the terminal*. Free-text petitions (`input needed`, open dialogs) cannot be answered from the widget; use **Open in Orca** for those.
 
-**Risky commands (Watchful pack, always on):** if a petition's pending command matches a risky pattern (`rm -r`, `git push --force` or `+ref`, `git reset --hard`, `DROP TABLE`, `terraform destroy`, `curl … | sh`, `irm … | iex`, `sudo` and others, checked across every line of the command), its label and card turn red with the reason. *Always* is hidden, *Approve* on the PC requires a second click 0.4 to 5 s after the first (a double-click never sends), and the toast, phone page and remote view offer *Deny* only.
+**Risky commands (Watchful pack, always on):** if a petition's pending command matches a risky pattern (`rm -r`, `git push --force` or `+ref`, `git reset --hard`, `DROP TABLE`, `terraform destroy`, `curl … | sh`, `irm … | iex`, `bash <(curl …)`, `iex (irm …)`, `iex` on a .NET `DownloadString(…)`, `sudo` and others, checked across every line of the command; an OpenCode request lists its commands without the `|` between them, so there a download with a shell after it counts too, `curl -o f x && bash f` included), its label and card turn red with the reason. *Always* is hidden, *Approve* on the PC requires a second click 0.4 to 5 s after the first (a double-click never sends), and the toast, phone page and remote view offer *Deny* only.
 
 ---
 

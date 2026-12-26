@@ -72,7 +72,7 @@ html.strip #vista, html.three #vista, html.iso.bare #vista { display: none; }
 html.three #stage { position: fixed; left: 0; right: 0; bottom: 0; top: var(--head3d, 44px); margin: 0; width: auto !important; height: auto !important; max-width: none; max-height: none; box-shadow: none; overflow: visible; pointer-events: none; } /* after #scene3d in the page: drawn over it */
 html.three #stage > :not(#world) { pointer-events: auto; }
 html.three #world { inset: 0; width: auto !important; height: auto !important; transform: none !important; pointer-events: none; }
-html.three #scene, html.three #overlay > :not(.lbl):not(#tip):not(.plaque):not(.honours), html.three #overlay > .plaque.usage { display: none; }
+html.three #scene, html.three .edge, html.three #overlay > :not(.lbl):not(#tip):not(.plaque):not(.honours), html.three #overlay > .plaque.usage { display: none; }
 #scene { display: block; image-rendering: pixelated; touch-action: none; }
 #world { touch-action: none; -webkit-touch-callout: none; }
 .count.link { color: var(--flame); border-color: var(--copper); }

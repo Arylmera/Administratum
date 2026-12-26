@@ -6,7 +6,9 @@ use crate::{
     chronicle_day, chronicle_days, honours,
     opencode::answer_opencode,
     orca::{answer_petition, peek_petition},
-    packs, remote, settings, settings_load, settings_path, status, themes_root, tithe_day,
+    packs,
+    packs::app::themes_root,
+    remote, settings, settings_load, settings_path, status, tithe_day,
     vigil::app::vigil_set,
 };
 use tauri::{AppHandle, Manager};

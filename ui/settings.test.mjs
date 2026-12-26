@@ -24,7 +24,8 @@ const FILES = { 'bob__worlds/steam/theme.json': packFile({ name: 'Steam', world:
 replies.theme_packs = () => disk.map(p => ({ ...p }));
 replies.theme_pack_file = ({ path }) => FILES[path] ?? new Error(path === 'mine/broken/theme.json' ? '<b>bad</b> bytes' : 'not found');
 await import('./themes.js'); // every world's styles, as app.js loads them
-const { settings, store, view, quiet, place, perf, initSettings, MONITOR, MAILBOX } = await import('./settings.js');
+const { settings, store, view, quiet, place, perf, MONITOR, MAILBOX } = await import('./settings.js');
+const { initSettings } = await import('./settingspanel.js');
 const { T, t } = await import('./theme.js');
 
 // Loading: out-of-range values are clamped, unknown choices fall back to the default.
@@ -114,7 +115,7 @@ assert.equal(settings.stripSide, 'right');
   assert.equal(field('backdrop').value, 'plates', '3D: Off shows as Plates');
   assert.equal(settings.backdrop, 'off', 'the choice kept for 39°');
   // HD: its two rows in a world with HD art, the reason why not in another
-  const { tune } = await import('./settings.js'), seek = form.querySelector('.tune');
+  const { tune } = await import('./settingspanel.js'), seek = form.querySelector('.tune');
   setView('hd'); assert.equal(seek.hidden, true, 'the card\'s load not told yet: no search offered'); setView('3d');
   tune.read(40); // this machine tells its card's load (without: below)
   const hd = [...form.querySelectorAll('.hd-only')], none = form.querySelector('.hd-none');
@@ -479,6 +480,9 @@ change('stuck', false);
 change('reportOn', true);
 
 // Reset: every value back to its default, theme and view included. Two clicks: the first only arms (F8).
+change('hallPlan', 'rooms'); settings.stripReserve = true; // H1: these and the backdrop take effect at reset, not at the next start
+settings.backdrop = 'off'; document.documentElement.classList.add('bare');
+hooks.backdropChanged = () => seen.push(['backdrop', document.documentElement.classList.contains('bare')]);
 seen.length = 0;
 change('mailboxRepo', 'not a repo'); // an invalid entry on the card when Reset comes
 assert.equal(form.querySelector('.mb-err').hidden, false);
@@ -500,7 +504,10 @@ assert.equal(form.querySelector('.mb-err').hidden, false);
 }
 assert.equal(settings.staleMin, 5);
 assert.equal((await import('./hallplan.js')).hallMailbox.on, false, 'reset: the mailbox off, its corner given back');
-assert.ok(seen.some(e => e[0] === 'plan'), 'and the hall rebuilt');
+assert.equal((await import('./hallplan.js')).hallPlan.rooms, false, 'reset: the open hall');
+assert.equal(seen.filter(e => e[0] === 'plan').length, 1, 'and the hall rebuilt, once');
+assert.deepEqual(seen.filter(e => e[0] === 'backdrop'), [['backdrop', false]], 'reset: the Vista drawn at once, its margins shown');
+delete hooks.backdropChanged;
 assert.equal(settings.onTop, true);
 assert.equal(settings.taskbar, false, 'reset: off the taskbar');
 assert.equal(calls.filter(c => c.name === 'setSkipTaskbar').at(-1).args, true);
@@ -707,8 +714,12 @@ assert.equal(field('mailboxToast').checked, true);
   assert.equal(add.disabled, true);
   add.click();
   assert.equal(rowsNow().length, MAX_ROOMS);
-  // Reset to defaults leaves the rooms alone
+  // Reset to defaults leaves the rooms alone; the mailbox off already, the plan alone rebuilds the hall, and the strip's
+  // reserved screen space is given back
+  change('hallPlan', 'rooms'); settings.stripReserve = true; seen.length = 0; calls.length = 0;
   form.querySelector('.reset').click(); form.querySelector('.reset').click();
+  assert.equal(seen.filter(e => e[0] === 'plan').length, 1);
+  assert.deepEqual(invoked('set_strip_reserve').map(c => c.args), [{ on: false }]);
   assert.deepEqual(rooms.list.map(r => r.id), [second]);
 }
 

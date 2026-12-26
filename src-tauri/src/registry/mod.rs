@@ -17,7 +17,7 @@ pub use files::{direct_transcript, file_tail, find_transcript, fork_parent, list
 pub(crate) use helpers::helper_meta;
 pub use helpers::{active_helpers, read_helper, Completions};
 pub use prompt::{claude_desktop_link, parse_agy_prompt, parse_permission_prompt, valid_claude_web_url, valid_opencode_id, valid_orca_handle, Prompt};
-pub use risk::risk_of;
+pub use risk::{risk_of, risk_of_commands};
 pub use sessions::{adopt, dept_of, keep_context, merge, scan, temp_dept, track_compaction};
 pub(crate) use tail::{clip, clip_to, iso_utc_ms};
 pub use tail::{read_tail, Tail};
@@ -99,10 +99,10 @@ pub struct Session {
 }
 
 impl Session {
-    /// Waits on the user: a petition (`status` waiting) or a closing question. The one rule the tray's count and the
-    /// Orca panel's petitions share.
-    pub fn waits_on_person(&self) -> bool {
-        self.status == "waiting" || self.question.is_some()
+    /// Waits on the user: a petition (`status` waiting) or, while Settings shows them (`questions`), a closing question.
+    /// The one rule the tray's count and the Orca panel's petitions share (ui/actors.js isPetitioner: the hall's).
+    pub fn waits_on_person(&self, questions: bool) -> bool {
+        self.status == "waiting" || (questions && self.question.is_some())
     }
 }
 

@@ -143,7 +143,7 @@ export const TEXT = {
   prefs: { theme: 'World', look: 'Look', resetArmed: 'Click again to reset', chime: 'Petition chime', petitions: 'Petitions', questions: 'A question at the end of a turn counts as a petition',
     stale: 'Petition turns stale after', nap: 'Idle to the Refectorium after', cog: 'Stay at the cogitator for',
     pauseHint: 'Near-zero CPU when unseen; petitions still alert.',
-    // Settings > Hall > Added themes (settings.js initPacks): theme packs from outside
+    // Settings > Hall > Added themes (settingspanel.js initPacks): theme packs from outside
     packs: { title: 'Added themes', add: 'Add from GitHub', placeholder: 'owner/repo', install: 'Install', update: 'Update', remove: 'Remove',
       local: 'local folder', localHint: 'delete its folder by hand', count: ['{n} theme', '{n} themes'], restart: 'Restart to apply', none: 'None yet.', installing: 'Downloading…',
       bad: 'Not a repository name: owner/repo',
@@ -155,7 +155,7 @@ export const TEXT = {
     // the tabs (look, hall, alerts, work, themes, system, remote, status); petitions, scribes and rooms title cards inside them
     cat: { look: 'Appearance', hall: 'Hall', alerts: 'Alerts', work: 'Work', themes: 'Themes', petitions: 'Petitions', scribes: 'Scribes', rooms: 'Rooms', system: 'System', remote: 'Remote view', status: 'Status' },
     // Settings > Status (the backend's integration_status), a save that failed, the remote view's states, the update's progress,
-    // the test notification, the CI switch (settings.js)
+    // the test notification, the CI switch (settings.js, settingspanel.js)
     status: { title: 'Integrations', empty: 'No integration has reported yet.', ago: '{time} ago', ok: 'OK', warn: 'Warning', error: 'Error', failed: 'Status unavailable: {error}' },
     saveFailed: 'Not saved: {error}',
     remote: { failed: 'The remote view could not be read: {error}', notListening: 'Left on, but not listening on the network: {error}',

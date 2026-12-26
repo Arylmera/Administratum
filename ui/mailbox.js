@@ -36,7 +36,7 @@ export const shelfFrame = n => `SHELF_ARCHIVE.${n >= 15 ? 3 : n >= 5 ? 2 : n >= 
 
 // ---- in the hall (spec 2026-11-30-mailbox-39-design.md): the mailbox and the shelf in the Magos's sanctum -----------
 // Logical px (the art is RES times that: tools/mailbox_art/kit.mjs). The mailbox stands on the left paper stack's spot, just west of the candles,
-// beside the throne (scene.js PROPS.s: the stack makes way while the hall keeps the corner, propsOf), the shelf (a tall
+// beside the throne (props.js PROPS.s: the stack makes way while the hall keeps the corner, propsOf), the shelf (a tall
 // bookcase, up to the top of the sanctum's wall face in the flat view; the right banner makes way for it) against
 // the sanctum's back wall east of the throne: under the right banner in the open hall and the wing (the sanctum's wall
 // foot, split + 30), beside the right hanging in the rooms plan (the hall's back wall, WALL; the hanging, magos.x + 21 .. + 34, reaches
@@ -91,7 +91,7 @@ export function statusLine(snapshot, say = t) {
 
 const counter = () => document.getElementById('mailbox-count');
 // Set up (Settings: on, a repo and a label) with no snapshot yet: the first poll runs (it can take seconds, one gh call
-// per issue). The counter then says so at once instead of staying hidden. settings.js sets it on every sync.
+// per issue). The counter then says so at once instead of staying hidden. settingspanel.js sets it on every sync.
 let reading = false;
 function render() {
   const el = counter();

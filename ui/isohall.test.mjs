@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { setTheme, T } from './theme.js';
 import './themes.js';
 import { roomPlan, bounds, renderHall39, buildHall39, placeProps, wingBands, sealsOnDesk } from './isohall.js';
-import { hung as hungOn } from './scene.js';
+import { hung as hungOn } from './props.js';
 import { hallOf, WALL, SCENE, MAX_W, WING_W } from './layout.js';
 import { P39 } from './iso.js';
 import { setView, sceneSize, toScreen } from './view.js';
@@ -168,7 +168,7 @@ for (const k in GRID) assert.equal(got[k], GRID[k], `${k}: the 39° background c
   const { glassIn39, glassPasses, buildHallInto, ID } = await import('./isohall.js');
   const { IsoBuf, VS39 } = await import('./iso.js');
   const { WIN_Y, wallArt } = await import('./wallart.js');
-  const { propsOf } = await import('./scene.js');
+  const { propsOf } = await import('./props.js');
   setTheme('tier2');
   const was = { ...VISTA }, backdrop = settings.backdrop;
   const hall = hallOf(0), art = wallArt(), win = art.win, px0 = 2 * (propsOf(hall).windows[0] + art.winDx), P = px0 + 6;

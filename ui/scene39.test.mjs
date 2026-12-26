@@ -6,7 +6,8 @@ import { setView, sceneSize, toScreen, toFloor } from './view.js';
 import { Cast, face39, pipeOf } from './actors.js';
 import { use, pin, placeOf, lampFoot, actorFoot, actorAt39, frontShift, sitLevel, spriteOf, feetOf, actorShadow, gateFeet, frontProps, mailboxFoot, mailboxArt39 } from './scene39.js';
 import { setTheme } from './theme.js';
-import { beginFrame, stepGate, stepAlarm, sceneBusy, deskFill, reactionLights, KIND, flameOf, doorFrame } from './scene.js';
+import { beginFrame, stepGate, stepAlarm, sceneBusy, reactionLights, KIND, flameOf, doorFrame } from './scene.js';
+import { deskFill } from './paper.js';
 import { SCRIBE, SCRIBE39 } from './sprites.js';
 import { loadAllArt } from './sprites.js';
 await loadAllArt(); // sprites.js loads the active theme's art only: these tests visit every world
@@ -130,7 +131,7 @@ for (const hall of [hallOf(0), hallOf(2, { w: MAX_W, h: 420 })]) {
   assert.equal(sitLevel(e, false, 1225), 0.75);
   assert.equal(sitLevel(e, false, 1450), 0, 'standing after 225 ms more');
 }
-// the per-frame state both views share (scene.js): one gate, one alarm skull, one desk-pile fade, the same lights
+// the per-frame state both views share (scene.js, paper.js): one gate, one alarm skull, one desk-pile fade, the same lights
 {
   const hall = hallOf(0);
   beginFrame({ hall, desks: [] }, 1000);
@@ -171,7 +172,7 @@ for (const plan of ['open', 'rooms']) {
 // prop's (the throne, the desk, the candles), so the depth sort never weighs them against those; the first petitioner
 // before the desk drawn after both (in front)
 {
-  const { mailboxDrawn } = await import('./mailbox.js'), { placeProps } = await import('./isohall.js'), { STANDING } = await import('./scene.js');
+  const { mailboxDrawn } = await import('./mailbox.js'), { placeProps } = await import('./isohall.js'), { STANDING } = await import('./props.js');
   const snap = { repo: 'o/r', me: 'to:me', at: '', status: 'ok', conversations: [{ number: 1, turn: 'yours', lastAt: 'a' }], archive: [] };
   const apart = (a, b) => a.u1 <= b.u0 || b.u1 <= a.u0 || a.v1 <= b.v0 || b.v1 <= a.v0;
   for (const plan of ['open', 'rooms']) for (const n of [0, 1]) {

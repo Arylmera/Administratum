@@ -297,6 +297,14 @@ await flush();
   await showDay(0);
   assert.equal(body.textContent, say('log.error', { error: 'log file is locked' }), 'both failed: the error state');
   assert.notEqual(body.textContent, say('log.silent'));
+  // H7: the Week tab says it too; the days that did load are still added up
+  document.querySelector('#chron [data-day="week"]').click(); await flush();
+  assert.equal(body.querySelectorAll('[role="alert"]').length, 1, 'seven failed days, one line');
+  assert.equal(body.textContent, say('log.error', { error: 'tithe unreadable' }), 'no day loaded: the error alone, never a week of zeros');
+  replies.tithe_day = ({ day }) => (day === PAST ? new Error('tithe unreadable') : saved.t({ day }));
+  document.querySelector('#chron [data-day="week"]').click(); await flush();
+  assert.equal(body.querySelector('.quiet.err').textContent, say('log.error', { error: 'tithe unreadable' }));
+  assert.ok(body.querySelector('.stats'), 'the other days are still shown');
   Object.assign(replies, { chronicle_day: null, tithe_day: null });
   await showDay(4);
   assert.equal(body.textContent, say('log.silent'), 'nothing recorded is still the silent state');

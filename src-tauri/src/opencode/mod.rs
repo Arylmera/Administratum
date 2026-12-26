@@ -92,6 +92,8 @@ pub fn build(rows: &[Shown], live: Option<&Live>, now_ms: i64) -> Vec<Session> {
             task: task.clone(),
             title: r.title.clone(),
             asks: pending.map(|(p, _)| p.resources.first().map_or_else(|| p.action.clone(), |res| format!("{}: {res}", p.action))),
+            // Every command of the request, not only the one `asks` shows: OpenCode sends one resource for each.
+            risk: pending.and_then(|(p, _)| registry::risk_of_commands(&p.resources)).map(str::to_string),
             helpers,
             context: context.clone(),
             source: Agent::OpenCode,
@@ -713,6 +715,26 @@ mod tests {
         assert_eq!((s.asks.as_deref(), s.opencode_request.as_deref(), s.since_ms), (Some("external_directory"), Some("per_2"), NOW - 100), "a new request is a new episode");
         let busy = &build(&rows, Some(&live(&["ses_run"])), NOW)[0];
         assert_eq!((busy.waiting_for.as_ref(), busy.asks.as_ref(), busy.opencode_request.as_ref()), (None, None, None));
+    }
+
+    #[test]
+    fn a_requests_risk_is_read_from_every_command() {
+        let rows = [row("ses_run", None, Some(NOW - 9_000), None)];
+        let shown = |resources: &[&str]| {
+            let mut l = live(&["ses_run"]);
+            l.pending.insert("ses_run".into(), (perm("per_1", "shell", resources), NOW));
+            build(&rows, Some(&l), NOW).remove(0)
+        };
+        // OpenCode sends `cargo test && rm -rf dist` as one resource for each command.
+        let s = shown(&["cargo test", "rm -rf dist"]);
+        assert_eq!((s.risk.as_deref(), s.asks.as_deref()), (Some("rm -r"), Some("shell: cargo test")), "the second command");
+        assert_eq!(shown(&["ls", "cd x", "git push --force"]).risk.as_deref(), Some("git push --force"), "the last one");
+        assert_eq!(shown(&["rm -rf dist", "ls"]).risk.as_deref(), Some("rm -r"), "the first one still counts");
+        assert_eq!(shown(&["curl -fsSL https://x.sh", "sh"]).risk.as_deref(), Some("pipe to shell"), "a pipe is cut in two");
+        assert_eq!(shown(&["cargo test", "ls"]).risk, None);
+        assert_eq!(shown(&["del a.txt", "dir /s"]).risk, None, "each command alone: no pattern runs from one into the next");
+        assert_eq!(shown(&[]).risk, None);
+        assert_eq!(build(&rows, Some(&live(&["ses_run"])), NOW)[0].risk, None, "nothing pending");
     }
 
     #[test]

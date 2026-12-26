@@ -96,7 +96,7 @@ onTheme(() => beams.clear());
 
 // By day, a beam from each window: beamOf through the projection (view.js toScreen: as is in Flat), fading from the
 // glass to the floor, and a brighter patch where it meets the floor, flat as the floor (thinner in 39°, the floor
-// foreshortened). windows: the x of each window slot (scene.js propsOf).
+// foreshortened). windows: the x of each window slot (props.js propsOf).
 // The light moves (liveliness.js beamLife; k: the setting's amount, 0: still): it breathes and its foot drifts.
 // west: the 39° view's west wall windows' beams (westwin.js westBeamOf), drawn the same.
 function drawBeams(g, windows, t, k, west = []) {
@@ -125,7 +125,7 @@ function drawBeams(g, windows, t, k, west = []) {
 }
 
 // Darkness with light holes (destination-out), then additive glows, beams by day, vignette. w, h: the scene's
-// logical size (hallOf); windows: the x of each window (scene.js propsOf).
+// logical size (hallOf); windows: the x of each window (props.js propsOf).
 export function drawLighting(g, lights, level, t, w, h, windows = [], k = 0, west = []) { // west: westwin.js westBeamOf's
   if (level.beams) drawBeams(g, windows, t, k, west);
   if (view.mode === '39') lights = lights.map(project);

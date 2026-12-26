@@ -92,6 +92,23 @@ fn opt(s: &Option<String>, max: usize) -> Option<String> {
     s.as_deref().filter(|t| !t.trim().is_empty()).map(|t| text(t, max))
 }
 
+/// Who waits on the user, for the panel, by the tray's rule (`Session::waits_on_person`); at most `MAX_SNAPSHOT`.
+pub fn petitions(roster: &[Session], questions: bool) -> Vec<Petition> {
+    roster
+        .iter()
+        .filter(|s| s.waits_on_person(questions))
+        .take(MAX_SNAPSHOT)
+        .map(|s| Petition {
+            name: text(&s.name, MAX_ID),
+            dept: text(&s.dept, MAX_ID),
+            agent: s.source,
+            since_ms: s.since_ms,
+            asks: opt(&s.asks, MAX_TITLE).or_else(|| opt(&s.question, MAX_TITLE)),
+            terminal_id: s.orca.clone().filter(|t| registry::valid_orca_handle(t)),
+        })
+        .collect()
+}
+
 /// `in_orca`: whether Orca hosts the session (F37: a terminal handle, or an agent the plugin reported under its id).
 pub fn build(roster: &[Session], in_orca: &dyn Fn(&Session) -> bool, vigil: &crate::vigil::VigilState, quiet: bool, look: super::look::Look, app: &str, at: i64) -> Summary {
     let outside = roster
@@ -108,25 +125,12 @@ pub fn build(roster: &[Session], in_orca: &dyn Fn(&Session) -> bool, vigil: &cra
             title: opt(&s.title, MAX_TITLE),
         })
         .collect();
-    let petitions = roster
-        .iter()
-        .filter(|s| s.waits_on_person())
-        .take(MAX_SNAPSHOT)
-        .map(|s| Petition {
-            name: text(&s.name, MAX_ID),
-            dept: text(&s.dept, MAX_ID),
-            agent: s.source,
-            since_ms: s.since_ms,
-            asks: opt(&s.asks, MAX_TITLE).or_else(|| opt(&s.question, MAX_TITLE)),
-            terminal_id: s.orca.clone().filter(|t| registry::valid_orca_handle(t)),
-        })
-        .collect();
     Summary {
         protocol: PROTOCOL,
         app: text(app, MAX_ID),
         at,
         outside,
-        petitions,
+        petitions: Vec::new(),
         vigil: Vigil { armed: vigil.armed, deadline: vigil.deadline },
         quiet,
         actions: Vec::new(),
@@ -173,12 +177,13 @@ mod tests {
         let mut d = session("d", "waiting");
         d.orca = Some("not-a-handle".into());
         let roster = [a, b, c, d];
-        let sum = build(&roster, &|s| s.orca.is_some(), &Default::default(), false, Default::default(), "0.20.0", 1);
-        assert_eq!(sum.petitions.len(), crate::window::waiting_count(&roster), "the tray and the panel count the same");
-        assert_eq!(sum.petitions[0].asks.as_deref(), Some("Allow Bash: cargo test?"));
-        assert_eq!(sum.petitions[0].terminal_id.as_deref(), Some(T1));
-        assert_eq!(sum.petitions[1].asks.as_deref(), Some("Shall I push?"), "a question when there is no petition text");
-        assert_eq!(sum.petitions[2].terminal_id, None, "an invalid handle is not passed on");
+        let all = petitions(&roster, true);
+        assert_eq!(all.len(), crate::window::waiting_count(&roster, true), "the tray and the panel count the same");
+        assert_eq!(all[0].asks.as_deref(), Some("Allow Bash: cargo test?"));
+        assert_eq!(all[0].terminal_id.as_deref(), Some(T1));
+        assert_eq!(all[1].asks.as_deref(), Some("Shall I push?"), "a question when there is no petition text");
+        assert_eq!(all[2].terminal_id, None, "an invalid handle is not passed on");
+        assert_eq!(petitions(&roster, false).iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["n-a", "n-d"], "questions off in Settings: petitions only, as in the hall");
     }
 
     /// D22: a sentinel in every path-like field never reaches the serialized summary.
@@ -190,7 +195,9 @@ mod tests {
         s.web = Some(format!("https://x/{SENTINEL}"));
         s.branch = Some(SENTINEL.into());
         s.waiting_for = Some(SENTINEL.into());
-        let mut sum = build(&[s], &nobody, &Default::default(), false, Default::default(), "0.20.0", 1);
+        let roster = [s];
+        let mut sum = build(&roster, &nobody, &Default::default(), false, Default::default(), "0.20.0", 1);
+        sum.petitions = petitions(&roster, true);
         // the CI lamps (D32): their folder, branch and commit stay home
         let lamp = crate::ci::Lamp { dept: "Dept".into(), cwd: SENTINEL.into(), state: registry::CiStatus::Fail, branch: SENTINEL.into(), sha7: "SENTINEL".into(), failed: Some("test".into()) };
         sum.ci = lamps(&[lamp]);
@@ -235,7 +242,9 @@ mod tests {
         let mut s = session("a", "waiting");
         s.asks = Some(format!("token ghp_{} {}", "a".repeat(36), "x".repeat(500)));
         s.title = Some("y".repeat(500));
-        let sum = build(&[s], &nobody, &Default::default(), false, Default::default(), "0.20.0", 1);
+        let roster = [s];
+        let mut sum = build(&roster, &nobody, &Default::default(), false, Default::default(), "0.20.0", 1);
+        sum.petitions = petitions(&roster, true);
         let asks = sum.petitions[0].asks.clone().unwrap();
         assert!(!asks.contains(&"a".repeat(36)), "masked: {asks}");
         assert!(asks.chars().count() <= MAX_TITLE + 1);
@@ -247,7 +256,7 @@ mod tests {
         let roster: Vec<Session> = (0..MAX_SNAPSHOT + 5).map(|i| session(&i.to_string(), "waiting")).collect();
         let vigil = crate::vigil::VigilState { armed: true, deadline: Some(9), ..Default::default() };
         let sum = build(&roster, &nobody, &vigil, true, Default::default(), "0.20.0", 42);
-        assert_eq!((sum.outside.len(), sum.petitions.len()), (MAX_SNAPSHOT, MAX_SNAPSHOT));
+        assert_eq!((sum.outside.len(), petitions(&roster, true).len()), (MAX_SNAPSHOT, MAX_SNAPSHOT));
         assert_eq!((sum.protocol, sum.app.as_str(), sum.at, sum.quiet), (PROTOCOL, "0.20.0", 42, true));
         assert_eq!(sum.vigil, Vigil { armed: true, deadline: Some(9) });
     }
@@ -274,8 +283,9 @@ mod tests {
         c.dept = "Terra".into();
         c.web = Some("https://claude.ai/code/session_01abc".into());
         c.since_ms = 1765000000000;
+        let roster = [a, b, c];
         let mut sum = build(
-            &[a, b, c],
+            &roster,
             &|s| s.orca.is_some(),
             &Default::default(),
             false,
@@ -283,6 +293,7 @@ mod tests {
             "0.20.0",
             1765000000000,
         );
+        sum.petitions = petitions(&roster, true);
         sum.actions = super::super::protocol::ACTS.map(String::from).to_vec();
         sum.silenced_until = Some(1765003600000);
         sum.ci = lamps(&[crate::ci::Lamp {

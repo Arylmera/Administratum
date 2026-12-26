@@ -1,12 +1,15 @@
 //! Chronicon: events and Tithe (tokens + working time) read incrementally from Claude Code transcripts and
 //! OpenCode's message rows (fed in as transcript lines). Read-only on `~/.claude` and OpenCode; everything it
 //! writes lives in the app data dir.
-use crate::registry::{self, Agent, FileStat, Repeat, Session, TurnSummary};
+use crate::{
+    registry::{self, Agent, FileStat, Repeat, Session, TurnSummary},
+    status,
+};
 use chrono::{Local, NaiveDate, NaiveDateTime, TimeZone, Timelike};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
-    collections::{BTreeMap, HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet, VecDeque},
     fs,
     io::{BufRead, BufReader, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
@@ -832,6 +835,11 @@ pub struct Chronicle {
     recent: HashMap<String, Vec<(i64, String)>>,
     /// Live pushes found since the last `take_ci`.
     ci: Vec<CiPush>,
+    /// What a failed write left to write again: event lines by day, and the Tithes of days that ended meanwhile.
+    unsaved: VecDeque<(String, String)>,
+    ended: Vec<Tithe>,
+    /// The last write failed (the status entry `chronicle` says it).
+    failing: bool,
 }
 
 /// A file untouched since before today needs no offset: first sight skips it to its end anyway.
@@ -846,25 +854,30 @@ fn prune_seqs(seqs: &mut HashMap<String, (i64, i64)>, today_start: i64) {
 
 const SEQS: &str = "opencode-seqs.json";
 
-fn write_atomic(path: &Path, text: &str) {
+fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
     let tmp = path.with_extension("tmp");
-    if fs::write(&tmp, text).is_ok() {
-        let _ = fs::rename(&tmp, path);
-    }
+    fs::write(&tmp, text)?;
+    fs::rename(&tmp, path)
 }
 
 fn load_json<T: serde::de::DeserializeOwned + Default>(p: &Path) -> T {
     fs::read_to_string(p).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
-fn save_json<T: Serialize>(p: &Path, v: &T) {
-    if let Ok(t) = serde_json::to_string(v) {
-        write_atomic(p, &t);
-    }
+fn save_json<T: Serialize>(p: &Path, v: &T) -> std::io::Result<()> {
+    write_atomic(p, &serde_json::to_string(v)?)
+}
+
+fn tithe_file(dir: &Path, day: &str) -> PathBuf {
+    dir.join(format!("{day}.tithe.json"))
+}
+
+fn open_events(dir: &Path, day: &str) -> std::io::Result<fs::File> {
+    fs::OpenOptions::new().create(true).append(true).open(dir.join(format!("{day}.jsonl")))
 }
 
 fn load_tithe(dir: &Path, day: &str) -> Option<Tithe> {
-    let t: Tithe = serde_json::from_str(&fs::read_to_string(dir.join(format!("{day}.tithe.json"))).ok()?).ok()?;
+    let t: Tithe = serde_json::from_str(&fs::read_to_string(tithe_file(dir, day)).ok()?).ok()?;
     (t.hourly.len() == 24).then_some(t)
 }
 
@@ -899,7 +912,22 @@ impl Chronicle {
         prune_seqs(&mut seqs, today_start);
         let today = day_of(now_ms);
         let tithe = load_tithe(&dir, &today).unwrap_or_else(|| Tithe::new(&today));
-        Chronicle { dir, offsets, cursors: HashMap::new(), seqs, oc: HashMap::new(), ag: HashMap::new(), tithe, last_flush_ms: now_ms, dirty: false, recent: HashMap::new(), ci: vec![] }
+        Chronicle {
+            dir,
+            offsets,
+            cursors: HashMap::new(),
+            seqs,
+            oc: HashMap::new(),
+            ag: HashMap::new(),
+            tithe,
+            last_flush_ms: now_ms,
+            dirty: false,
+            recent: HashMap::new(),
+            ci: vec![],
+            unsaved: VecDeque::new(),
+            ended: vec![],
+            failing: false,
+        }
     }
 
     pub fn dir(&self) -> &Path {
@@ -1074,8 +1102,12 @@ impl Chronicle {
     fn tithe_at(&mut self, ts: i64) -> Option<&mut Tithe> {
         let day = day_of(ts);
         if day > self.tithe.day {
-            self.flush();
-            self.tithe = load_tithe(&self.dir, &day).unwrap_or_else(|| Tithe::new(&day));
+            let saved = self.flush();
+            let next = load_tithe(&self.dir, &day).unwrap_or_else(|| Tithe::new(&day));
+            let old = std::mem::replace(&mut self.tithe, next);
+            if !saved {
+                self.ended.push(old);
+            }
             prune_offsets(&mut self.offsets, midnight_ms(ts));
             prune_seqs(&mut self.seqs, midnight_ms(ts));
         }
@@ -1112,29 +1144,95 @@ impl Chronicle {
         }
     }
 
-    /// Appends `e` to its day's event file.
-    pub fn record(&self, e: &Event) {
+    /// Appends `e` to its day's event file. A line that cannot be written, and every one after it while writes fail,
+    /// waits for a flush.
+    pub fn record(&mut self, e: &Event) {
         let Ok(line) = serde_json::to_string(e) else { return };
-        if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(self.dir.join(format!("{}.jsonl", day_of(e.ts)))) {
-            let _ = writeln!(f, "{line}");
+        self.unsaved.push_back((day_of(e.ts), format!("{line}\n")));
+        if self.failing {
+            return;
         }
+        let done = self.write_events(true).and(self.write_events(false));
+        if done.is_err() {
+            self.outcome(done); // the recovery is the next flush's to say: it writes everything
+        }
+    }
+
+    /// The waiting lines of the live Tithe's day (`today`), or of the other days; in order, up to the first failure.
+    fn write_events(&mut self, today: bool) -> std::io::Result<()> {
+        let mut i = 0;
+        while let Some((day, line)) = self.unsaved.get_mut(i) {
+            if (*day == self.tithe.day) != today {
+                i += 1;
+                continue;
+            }
+            let mut f = open_events(&self.dir, day)?;
+            let before = f.metadata()?.len();
+            if let Err(e) = f.write_all(line.as_bytes()) {
+                if f.metadata().is_ok_and(|m| m.len() > before) && !line.starts_with('\n') {
+                    line.insert(0, '\n'); // cut short: the next try starts on a line of its own
+                }
+                return Err(e);
+            }
+            self.unsaved.remove(i);
+        }
+        Ok(())
+    }
+
+    /// Says a write's failure, and its recovery, once each (Settings > Status); whether it was saved.
+    fn outcome(&mut self, done: std::io::Result<()>) -> bool {
+        match &done {
+            Err(e) => status::report_change("chronicle", status::State::Error, format!("not saved, tried again: {e}")),
+            Ok(()) if self.failing => status::report("chronicle", status::State::Ok, "saved again"),
+            Ok(()) => {}
+        }
+        self.failing = done.is_err();
+        !self.failing
     }
 
     /// Offsets persist with the Tithe, so the two always agree: tokens are never counted twice. Every 30 s at most
     /// while only tokens moved; at once in a tick that `recorded` transcript events, so a crash cannot replay them
     /// into the day file a second time (the window shrinks to the gap between the append and this write).
     pub fn maybe_flush(&mut self, now_ms: i64, recorded: bool) {
-        if self.dirty && (recorded || now_ms - self.last_flush_ms >= FLUSH_MS) {
+        if (self.dirty || self.failing) && (recorded || now_ms - self.last_flush_ms >= FLUSH_MS) {
             self.last_flush_ms = now_ms;
-            self.dirty = false;
-            self.flush();
+            self.dirty = !self.flush();
         }
     }
 
-    pub fn flush(&self) {
-        save_json(&self.dir.join(format!("{}.tithe.json", self.tithe.day)), &self.tithe);
-        save_json(&self.dir.join("offsets.json"), &self.offsets);
-        save_json(&self.dir.join(SEQS), &self.seqs);
+    /// Whether all of it was saved.
+    pub fn flush(&mut self) -> bool {
+        let past = self.write_past();
+        let done = self.write_today().and(past);
+        self.outcome(done)
+    }
+
+    /// Days that are over: what cannot be written waits, and never holds today back.
+    fn write_past(&mut self) -> std::io::Result<()> {
+        let mut done = self.write_events(false);
+        let dir = &self.dir;
+        self.ended.retain(|t| {
+            let saved = save_json(&tithe_file(dir, &t.day), t);
+            let keep = saved.is_err();
+            if keep {
+                done = saved;
+            }
+            keep
+        });
+        done
+    }
+
+    /// No further than the first failure: the offsets never run ahead of the events and tokens they stand for. The
+    /// Tithe goes before the lines (saved again it is the same, an appended line is doubled), once their file opens.
+    fn write_today(&mut self) -> std::io::Result<()> {
+        let today = &self.tithe.day;
+        if self.unsaved.iter().any(|(day, _)| day == today) {
+            open_events(&self.dir, today)?;
+        }
+        save_json(&tithe_file(&self.dir, today), &self.tithe)?;
+        self.write_events(true)?;
+        save_json(&self.dir.join("offsets.json"), &self.offsets)?;
+        save_json(&self.dir.join(SEQS), &self.seqs)
     }
 
     /// Today's live Tithe.
@@ -1799,6 +1897,82 @@ mod tests {
         assert!(!saved.exists(), "clean again after a flush");
     }
 
+    /// H8: a full disk or a locked folder, here a folder that is gone: nothing counts as saved, all of it is written later.
+    #[test]
+    fn a_failed_write_is_kept_said_and_retried() {
+        let d = temp_dir("failing");
+        let t = now();
+        let mut c = Chronicle::open(d.clone(), t, true);
+        let used = |ts: i64| Usage { ts, model: "m".into(), tokens: Tokens { input: 1, ..Default::default() }, in_window: true };
+        let e = |ts: i64, id: &str| Event::for_session(ts, "commit", &crate::registry::tests_session(id), String::new());
+        c.add_usage("Terra", &used(t));
+        fs::remove_dir_all(&d).unwrap();
+        c.record(&e(t, "a"));
+        c.record(&e(t + 1, "b"));
+        assert!(c.failing);
+        c.maybe_flush(t + FLUSH_MS, false);
+        assert!(!d.exists());
+        assert_eq!(status::entry("chronicle").map(|s| s.state), Some(status::State::Error), "said in Settings > Status");
+        c.add_usage("Terra", &used(t + DAY)); // a new day while it still fails: the old day's Tithe waits too
+        fs::create_dir_all(&d).unwrap();
+        c.maybe_flush(t + FLUSH_MS + 1_000, false);
+        assert!(fs::read_dir(&d).unwrap().next().is_none(), "retried every 30 s, not every tick");
+        c.maybe_flush(t + 2 * FLUSH_MS, false);
+        assert_eq!(read_events(&d, &day_of(t)).iter().map(|e| e.session_id.as_str()).collect::<Vec<_>>(), ["a", "b"], "each event once, in order");
+        let tokens = |ts: i64| load_tithe(&d, &day_of(ts)).map(|t| t.tokens.total());
+        assert_eq!((tokens(t), tokens(t + DAY)), (Some(1), Some(1)), "both days' Tithes");
+        assert!(d.join("offsets.json").exists());
+        assert_eq!(status::entry("chronicle").map(|s| s.state), Some(status::State::Ok));
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// H8: one file that cannot be written (here: a folder of its name) neither doubles the rest nor stops another day.
+    #[test]
+    fn one_blocked_file_neither_doubles_nor_stops_the_others() {
+        let d = temp_dir("blocked");
+        let t = now();
+        let used = |ts: i64| Usage { ts, model: "m".into(), tokens: Tokens { input: 1, ..Default::default() }, in_window: true };
+        let e = |ts: i64, id: &str| Event::for_session(ts, "commit", &crate::registry::tests_session(id), String::new());
+        let ids = |ts: i64| read_events(&d, &day_of(ts)).into_iter().map(|e| e.session_id).collect::<Vec<_>>();
+        let (day, next) = (day_of(t), day_of(t + DAY));
+        let offsets = d.join("offsets.json");
+
+        // today's Tithe: the offsets wait, so a restart reads again; the events must not pile up in the file meanwhile
+        let mut c = Chronicle::open(d.clone(), t, true);
+        fs::create_dir(tithe_file(&d, &day)).unwrap();
+        c.add_usage("Terra", &used(t));
+        for id in ["a", "b", "c"] {
+            c.record(&e(t, id));
+            c.maybe_flush(t, true);
+        }
+        assert_eq!((ids(t), offsets.exists()), (vec!["a".to_string()], false), "only what was written before the failure was known");
+        fs::remove_dir(tithe_file(&d, &day)).unwrap();
+        assert!(c.flush());
+        assert_eq!((ids(t).join(""), offsets.exists()), ("abc".into(), true));
+
+        // today's events: its Tithe and the offsets wait for them
+        let mut c = Chronicle::open(d.clone(), t, true);
+        fs::create_dir(d.join(format!("{day}.jsonl"))).unwrap();
+        c.add_usage("Terra", &used(t));
+        c.record(&e(t, "a"));
+        assert!(!c.flush());
+        assert!(!tithe_file(&d, &day).exists() && !offsets.exists());
+
+        // a day that is over: its lines and its Tithe wait, today goes on
+        fs::create_dir(tithe_file(&d, &day)).unwrap();
+        c.add_usage("Terra", &used(t + DAY));
+        c.record(&e(t + DAY, "n"));
+        assert!(!c.flush(), "still said to fail");
+        assert_eq!(ids(t + DAY), ["n"]);
+        assert!(tithe_file(&d, &next).is_file() && offsets.is_file());
+        fs::remove_dir(tithe_file(&d, &day)).unwrap();
+        fs::remove_dir(d.join(format!("{day}.jsonl"))).unwrap();
+        assert!(c.flush());
+        assert_eq!((ids(t), ids(t + DAY)), (vec!["a".to_string()], vec!["n".to_string()]));
+        assert_eq!(load_tithe(&d, &day).map(|t| t.tokens.total()), Some(1));
+        let _ = fs::remove_dir_all(&d);
+    }
+
     #[test]
     fn recorded_events_flush_at_once() {
         let d = temp_dir("events");
@@ -2333,7 +2507,7 @@ mod tests {
         for (name, minute) in [(&gone, hm(21, 30)), (&oldest, hm(0, 30))] {
             let mut t = Tithe::new(name);
             t.fine[(minute / 5) as usize] = 7;
-            save_json(&d.join(format!("{name}.tithe.json")), &t);
+            save_json(&d.join(format!("{name}.tithe.json")), &t).unwrap();
         }
         let e = Event { reset_ms: Some(midnight + 2 * H), hit_ms: Some(midnight + H), ..Event::for_session(midnight + H, "limit", &crate::registry::tests_session("a"), String::new()) };
         fs::write(d.join(format!("{oldest}.jsonl")), serde_json::to_string(&e).unwrap() + "\n").unwrap();
