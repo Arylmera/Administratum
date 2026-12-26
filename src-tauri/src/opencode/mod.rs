@@ -93,7 +93,7 @@ pub fn build(rows: &[Shown], live: Option<&Live>, now_ms: i64) -> Vec<Session> {
             title: r.title.clone(),
             asks: pending.map(|(p, _)| p.resources.first().map_or_else(|| p.action.clone(), |res| format!("{}: {res}", p.action))),
             // Every command of the request, not only the one `asks` shows: OpenCode sends one resource for each.
-            risk: pending.and_then(|(p, _)| registry::risk_of(&p.resources.join("\n"))).map(str::to_string),
+            risk: pending.and_then(|(p, _)| p.resources.iter().find_map(|r| registry::risk_of(r))).map(str::to_string),
             helpers,
             context: context.clone(),
             source: Agent::OpenCode,
@@ -731,6 +731,7 @@ mod tests {
         assert_eq!(shown(&["ls", "cd x", "git push --force"]).risk.as_deref(), Some("git push --force"), "the last one");
         assert_eq!(shown(&["rm -rf dist", "ls"]).risk.as_deref(), Some("rm -r"), "the first one still counts");
         assert_eq!(shown(&["cargo test", "ls"]).risk, None);
+        assert_eq!(shown(&["del a.txt", "dir /s"]).risk, None, "each command alone: no pattern runs from one into the next");
         assert_eq!(shown(&[]).risk, None);
         assert_eq!(build(&rows, Some(&live(&["ses_run"])), NOW)[0].risk, None, "nothing pending");
     }

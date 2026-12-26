@@ -700,7 +700,7 @@ fn fill_tokens_today(roster: &mut [Session], c: &Chronicle, now: i64) {
 
 /// An OpenCode or Antigravity petition's risk, from its request's detail as the agent gives it (the poller fills
 /// Claude's from the transcript, registry/tail.rs `pending_risk`). A risk already found in OpenCode's whole list of
-/// commands (opencode `build`) stays: `asks` shows the first one only.
+/// commands (opencode `build`) stays: `asks` shows the first one only. The demo's OpenCode petition has no list.
 fn request_risk(roster: &mut [Session]) {
     for s in roster.iter_mut().filter(|s| s.source != registry::Agent::Claude && s.risk.is_none()) {
         // asks is "<action>: <resource>": the resource is the command (a command start for the patterns)
