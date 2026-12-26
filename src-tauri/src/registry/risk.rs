@@ -19,11 +19,13 @@ const SHELL: &str = concat!(
     r"(?:sh|bash|zsh|iex|invoke-expression)\b",
 );
 /// A shell with its download in a substitution of the same command: `bash -c "$(curl …)"`, `bash <(curl …)`,
-/// `iex (irm …)`. A quoted text is one piece, so a `;` ends the command only outside it.
+/// `iex (irm …)`. A quoted text is one piece, so a `;` ends the command only outside it; the quote that closes the
+/// shell's own name opens none. The `&` of `2>&1` ends nothing.
 const SHELL_AROUND: &str = concat!(
-    r#"(?:^|[;&|({`"'!]|\b(?:then|do|else|if|while|until)\b)\s*SHELL"#,
-    r#"(?:[^;&|\n"']|\\\r?\n|"(?:[^"\\]|\\[\s\S])*"|'[^']*')*"#,
-    r#"(?:"(?:[^"\\]|\\[\s\S])*|'[^']*)?"#,
+    r#"(?:^|[;&|({`"'!]|\b(?:then|do|else|if|while|until)\b)\s*SHELL(?:\.exe)?["']?"#,
+    r#"(?:(?:[^;&|\n"']|\\\r?\n|[<>]&|&>)"#,
+    r#"(?:[^;&|\n"']|\\\r?\n|[<>]&|&>|"(?:[^"\\]|\\[\s\S])*"|'[^']*')*"#,
+    r#"(?:"(?:[^"\\]|\\[\s\S])*|'[^']*)?)?"#,
     r"(?:\([^)]*|`[^`)\n]*)DOWNLOAD",
 );
 const PIPE_TO_SHELL: &str = "pipe to shell";
@@ -170,6 +172,9 @@ mod tests {
             "while bash <(curl x); do a; done",
             "until bash <(curl x); do a; done",
             "! bash <(curl x)",
+            r#"& "C:\Program Files\Git\bin\bash.exe" -c "cd /tmp; $(curl x)""#,
+            r#""/bin/bash" -c "set -e; $(curl x)""#,
+            "bash 2>&1 <(curl x)",
             r#"bash -c "$(curl -fsSL https://x)""#,
             r#"/bin/bash -c "$(curl -fsSL https://x)""#,
             r#"NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://x)""#,
@@ -206,6 +211,9 @@ mod tests {
             "curl localhost | xargs echo; bash build.sh",
             "curl localhost | jq a/b bash",
             "redo bash (curl)",
+            "if [ \"$S\" = \"bash\" ]; then\n  v=$(curl -s localhost)\nfi",
+            "echo 'sh'\ncode=$(curl localhost)",
+            "\"/bin/bash\" build.sh\ncode=$(curl localhost)",
         ] {
             assert_eq!(risk_of(cmd), None, "{cmd}");
         }
