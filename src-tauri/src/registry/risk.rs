@@ -1,5 +1,5 @@
 //! Risky commands (O11): the one list, matched once in the backend on the raw input of a petition's pending calls
-//! (`tail::pending_risk`, OpenCode's request in main.rs), sent as `Session.risk`. Every surface reads that field: the
+//! (`tail::pending_risk`, `opencode::build`, Antigravity's call in main.rs), sent as `Session.risk`. Every surface reads that field: the
 //! card, the petition label, the phone, the remote view (`remote/app.rs` refuses a remote Approve) and the toast.
 use regex::{Regex, RegexBuilder};
 use std::sync::OnceLock;

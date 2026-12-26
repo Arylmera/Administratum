@@ -699,9 +699,10 @@ fn fill_tokens_today(roster: &mut [Session], c: &Chronicle, now: i64) {
 }
 
 /// An OpenCode or Antigravity petition's risk, from its request's detail as the agent gives it (the poller fills
-/// Claude's from the transcript, registry/tail.rs `pending_risk`).
+/// Claude's from the transcript, registry/tail.rs `pending_risk`). A risk already found in OpenCode's whole list of
+/// commands (opencode `build`) stays: `asks` shows the first one only.
 fn request_risk(roster: &mut [Session]) {
-    for s in roster.iter_mut().filter(|s| s.source != registry::Agent::Claude) {
+    for s in roster.iter_mut().filter(|s| s.source != registry::Agent::Claude && s.risk.is_none()) {
         // asks is "<action>: <resource>": the resource is the command (a command start for the patterns)
         let command = s.asks.as_deref().filter(|_| s.status == "waiting").map(|a| a.split_once(": ").map_or(a, |(_, r)| r));
         s.risk = command.and_then(registry::risk_of).map(str::to_string);
@@ -751,10 +752,15 @@ mod tests {
             oc("bash: rm -rf x", "busy"),
             oc("bash: rm -rf x", "waiting"),
             Session { asks: Some("rm -rf x".into()), risk: Some("kept".into()), ..session("c", "waiting") },
+            Session { risk: Some("rm -r".into()), ..oc("bash: cargo test", "waiting") },
         ];
         request_risk(&mut roster);
         let risks: Vec<_> = roster.iter().map(|s| s.risk.as_deref()).collect();
-        assert_eq!(risks, [Some("git push --force"), None, None, Some("rm -r"), Some("kept")], "only a waiting OpenCode request, its command after the action; Claude's comes from its transcript");
+        assert_eq!(
+            risks,
+            [Some("git push --force"), None, None, Some("rm -r"), Some("kept"), Some("rm -r")],
+            "only a waiting OpenCode request, its command after the action; Claude's comes from its transcript; one found in a later command stays"
+        );
         assert_eq!(notices::petition_body(&roster[0], &toast::Text::default()), "Terra · approve Bash · risky: git push --force");
     }
 
