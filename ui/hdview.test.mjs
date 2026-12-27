@@ -55,6 +55,15 @@ assert.ok(hasHD('tier2') && !hasHD('no such world'), 'a world without HD art is 
 }
 
 // what is written on the north wall (the Hall of Honours) is never drawn from a point at the camera's eye: its letters covered the screen
+// a drag ends with its press, however that ends: a pointer cancelled or its capture lost leaves nothing turning
+{
+  const { makeCam } = await import('./cam3d.js'), on = {}, c = makeCam({ addEventListener: (k, f) => { on[k] = f; }, setPointerCapture() {} }), at = (x, y) => ({ clientX: x, clientY: y, button: 0, pointerId: 1 });
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    on.pointerdown(at(0, 0)); on.pointermove(at(20, 0)); assert.ok(c.dragging(), `${end}: dragging`);
+    on[end]?.({}); const yaw = c.cam.yaw; on.pointermove(at(90, 0));
+    assert.deepEqual([c.dragging(), c.cam.yaw], [false, yaw], `${end}: the drag is over`);
+  }
+}
 {
   const { makeCam, viewAt, WALL_NEAR } = await import('./cam3d.js'), { WALL } = await import('./layout.js'), c = makeCam({ addEventListener() {}, clientWidth: 1200 });
   const at = u => { c.drawn({ mvp: viewAt([130, 24, 24], 90, 1.45, 0.12, 1200 / 700), W: 1200, H: 700, north: true, face: 6 }); return c.projectWall(u / 2, WALL - 12); }; // looking west along the wall from u 219

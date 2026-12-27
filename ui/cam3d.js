@@ -74,7 +74,9 @@ export function makeCam(canvas) {
   let drag = null;
   let moved = false; // the last press turned or panned (not a click)
   canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, pan: e.shiftKey || e.button === 2 }; moved = false; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointerup', () => { drag = null; keep(); });
+  // a press can end without its pointerup (a touch taken by the system, the capture lost): it ends the drag too
+  const release = () => { if (drag) { drag = null; keep(); } };
+  for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(e, release);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   // a double click: back to the first view (the default angle, the whole hall in sight)
   canvas.addEventListener('dblclick', () => { cam.yaw = YAW0; cam.pitch = PITCH0; cam.dist = 0; kept = null; store.set('adm.cam3d', ''); stir(); });
