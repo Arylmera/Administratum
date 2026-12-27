@@ -337,6 +337,10 @@ setHallPlan('open');
   assert.equal(a.on.pointerdown.length, 1, 'G1: one set of handlers'); assert.equal(a.said.length, 0);
   a.fire('webglcontextlost'); assert.equal(a.said.length, 1, 'G1: lost again: told at once');
   const b = make(); b.draw(1); b.fire('webglcontextlost'); waits().at(-1).f(); assert.equal(b.said.length, 1, 'G1: not back in time: told');
+  // left (app.js free3d): the context given back, once, and its loss is no accident
+  const c = make(); c.draw(1); log.length = 0; c.h.dispose(); c.h.dispose();
+  assert.equal(log.filter(k => k === 'getExtension').length, 1, 'G2: freed once'); assert.equal(c.draw(2), 0, 'G2: and draws no more');
+  c.fire('webglcontextlost'); assert.deepEqual([c.said.length, log.includes('createProgram')], [0, false], 'G2: nobody told');
   [globalThis.setTimeout, globalThis.clearTimeout] = real;
 }
 

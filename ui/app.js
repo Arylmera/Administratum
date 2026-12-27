@@ -53,8 +53,11 @@ document.documentElement.classList.toggle('iso', viewMode.mode === '39'); // the
 // The 3D view (hall3d.js): its own canvas under the header, the stage hidden; made on first use. No WebGL2, or its
 // shaders fail, or its graphics context is lost for good: hall3d is false for good and the view falls back to 2.5D (saved
 // as adm.view), once, outside the frame.
-const canvas3d = document.getElementById('scene3d');
-let hall3d;
+// Left for FREE_MS, it is freed (free3d) and made again on the next use, its camera kept: that takes a second or more, so
+// going back and forth between two views does not free it.
+let canvas3d = document.getElementById('scene3d');
+const FREE_MS = 60_000;
+let hall3d, cam3 = null, leaving = 0;
 // The HD view (hd/hall.js), over the 3D view: the same hall in fine models, on its own canvas. Loaded when it is picked,
 // freed when it is left (hd/view.js makeSwitch); the 3D view draws meanwhile, and in a world without HD art. It fails: the
 // 3D view, or 2.5D when the graphics context was lost, saved, until the app restarts.
@@ -81,15 +84,24 @@ function showHD() { // the canvas of the view that draws, the camera carried fro
 const drag3d = () => !!cur3()?.dragging?.();
 const three = () => viewMode.three && !!hall3d;
 function make3d() {
-  if (hall3d === undefined) try { hall3d = makeHall3D(canvas3d, { onLost: lost3d }) ?? false; } catch (e) { console.warn('hall3d', e); hall3d = false; }
+  if (hall3d !== undefined) return hall3d;
+  try { hall3d = makeHall3D(canvas3d, { onLost: lost3d }) ?? false; } catch (e) { console.warn('hall3d', e); hall3d = false; }
+  if (hall3d && cam3) hall3d.camera.follow(cam3);
   return hall3d;
 }
 function lost3d() {
   if (!hall3d) return;
-  console.warn('hall3d', 'its graphics context was lost'); hall3d = false;
-  if (viewMode.three) { store.set('adm.view', '39'); setView('39'); }
+  if (!viewMode.three) { free3d(); return; } // left already: made again on the next use
+  console.warn('hall3d', 'its graphics context was lost'); hall3d.dispose(); hall3d = false;
+  store.set('adm.view', '39'); setView('39');
+}
+function free3d() { // a canvas of its own next time: a freed one's context is gone
+  if (!hall3d) return;
+  cam3 = hall3d.camera.cam; hall3d.dispose(); hall3d = undefined;
+  const c = canvas3d.cloneNode(false); canvas3d.replaceWith(c); canvas3d = c; handlers3d(c);
 }
 function show3d() {
+  clearTimeout(leaving);
   setDeep(viewMode.three); // before any layout of this view
   if (viewMode.hd && hd.dead) { queueMicrotask(() => { store.set('adm.view', '3d'); setView('3d'); }); return; } // it failed once this run
   if (viewMode.anime && noAnime) { toHD(); return; }
@@ -98,6 +110,7 @@ function show3d() {
   document.documentElement.classList.toggle('three', on);
   wantHD(); showHD();
   if (on) document.documentElement.style.setProperty('--head3d', `${document.querySelector('header')?.getBoundingClientRect().bottom ?? 44}px`);
+  else if (hall3d) leaving = setTimeout(free3d, FREE_MS);
 }
 show3d();
 if (stripKind(saved) && !REMOTE) invoke('strip_supported').then(ok => ok && setView(saved), () => {});

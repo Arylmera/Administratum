@@ -774,17 +774,20 @@ export function makeHall3D(canvas, { onLost } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: true }); // no preserveDrawingBuffer: nothing reads the canvas back, and keeping it costs a copy a frame
   if (!gl) return null;
   const C3 = makeCam(canvas); // the camera and the picks (cam3d.js)
-  let hall = hallOn(gl, canvas, C3), lost = 0, dark = false, wait = 0;
+  let hall = hallOn(gl, canvas, C3), lost = 0, dark = false, gone = false, wait = 0;
   canvas.addEventListener('webglcontextlost', e => {
+    if (gone) return;
     e.preventDefault(); dark = true; // not prevented, it never comes back
     if (++lost > 1) onLost?.(); else wait = setTimeout(() => onLost?.(), LOST_MS);
   });
   canvas.addEventListener('webglcontextrestored', () => {
-    clearTimeout(wait);
+    clearTimeout(wait); if (gone) return;
     try { hall = hallOn(gl, canvas, C3); dark = false; } catch (e) { console.warn('hall3d', e); onLost?.(); }
   });
   const { actorAt, mailAt, project, projectWall, dragged, dragging, moving } = C3;
-  return { draw: (...a) => { if (!dark) hall(...a); }, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3 };
+  // freed whole: every buffer and texture goes with the context; the canvas has none to give after it
+  const dispose = () => { if (gone) return; gone = dark = true; clearTimeout(wait); if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext(); };
+  return { draw: (...a) => { if (!dark) hall(...a); }, dispose, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3 };
 }
 // all that lives in the graphics context -> draw(view, actors, now)
 function hallOn(gl, canvas, C3) {
