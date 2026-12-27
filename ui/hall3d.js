@@ -766,9 +766,28 @@ export function mailboxVox(d) {
 
 
 const FLOOR_MS = 250; // the floor's texture painted again at most this often while the blocks glide
-export function makeHall3D(canvas) {
+// The view on its canvas. Its graphics context can be lost (a sleep, a driver's restart), and all it held with it: the hall
+// is built again when it comes back, the camera (cam3d.js) staying as it was. As the HD view (hd/hall.js): lost once, it
+// comes back or within LOST_MS the caller is told (onLost); lost twice, told at once.
+export const LOST_MS = 5000;
+export function makeHall3D(canvas, { onLost } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: true }); // no preserveDrawingBuffer: nothing reads the canvas back, and keeping it costs a copy a frame
   if (!gl) return null;
+  const C3 = makeCam(canvas); // the camera and the picks (cam3d.js)
+  let hall = hallOn(gl, canvas, C3), lost = 0, dark = false, wait = 0;
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault(); dark = true; // not prevented, it never comes back
+    if (++lost > 1) onLost?.(); else wait = setTimeout(() => onLost?.(), LOST_MS);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(wait);
+    try { hall = hallOn(gl, canvas, C3); dark = false; } catch (e) { console.warn('hall3d', e); onLost?.(); }
+  });
+  const { actorAt, mailAt, project, projectWall, dragged, dragging, moving } = C3;
+  return { draw: (...a) => { if (!dark) hall(...a); }, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3 };
+}
+// all that lives in the graphics context -> draw(view, actors, now)
+function hallOn(gl, canvas, C3) {
   const prog = gl.createProgram();
   for (const [t, s] of [[gl.VERTEX_SHADER, VS_SRC], [gl.FRAGMENT_SHADER, FS_SRC]]) {
     const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
@@ -1040,8 +1059,6 @@ export function makeHall3D(canvas) {
     furn = new Map(); figs = new Map();
   }
 
-  const C3 = makeCam(canvas); // the camera and the picks (cam3d.js)
-
   const draws = [];
   const ONE = [1, 1, 1]; // a draw's scale: the meshes as built (a carved figure's: figure)
   function put(m, x, y, z, rot = 0, scl = ONE, fig = 0) { if (m?.n) draws.push({ m, x, y, z, rot, scl, fig }); } // fig: a figure (LIGHT's fill)
@@ -1132,6 +1149,5 @@ export function makeHall3D(canvas) {
     gl.drawArrays(gl.TRIANGLES, 0, tris.length / 7);
     gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
   }
-  const { actorAt, mailAt, project, projectWall, dragged, dragging, moving } = C3;
-  return { draw, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3 };
+  return draw;
 }

@@ -318,6 +318,28 @@ setHallPlan('open');
   setHallPlan('open');
 }
 
+// G1: the graphics context lost (sleep, a driver's restart) and back: asked back, nothing drawn meanwhile, the hall built again
+// under the same camera, one set of pointer handlers; not back in LOST_MS, or lost again: the caller is told (app.js: 2.5D)
+{
+  const real = [globalThis.setTimeout, globalThis.clearTimeout], later = new Map(); let id = 0;
+  globalThis.setTimeout = (f, ms) => { later.set(++id, { f, ms }); return id; }; globalThis.clearTimeout = i => later.delete(i);
+  const log = [], gl = new Proxy({}, { get: (o, k) => (typeof k !== 'string' ? undefined : /^[A-Z0-9_]+$/.test(k) ? k
+    : (...a) => { log.push(k); return k.startsWith('create') || k === 'getUniformLocation' ? {} : { getShaderParameter: true, getProgramParameter: true, getParameter: 4096 }[k] ?? null; }) });
+  const make = () => { const on = {}, said = []; const h = H3.makeHall3D({ clientWidth: 1280, clientHeight: 715, width: 1, height: 1, addEventListener: (k, f) => { (on[k] ??= []).push(f); }, setPointerCapture() {}, getContext: () => gl }, { onLost: () => said.push(1) });
+    const fire = (k, e = {}) => { let kept = false; for (const f of on[k] ?? []) f({ preventDefault() { kept = true; }, ...e }); return kept; };
+    return { h, on, said, fire, draw: now => { log.length = 0; h.draw({ hall: hallOf(0), level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] }, new Map(), now); return log.length; } }; };
+  const waits = () => [...later.values()].filter(t => t.ms === H3.LOST_MS);
+  const a = make(); a.draw(1); a.fire('wheel', { deltaY: 300 }); a.draw(2); const seen = a.h.project(100, 100).join(), still = a.draw(3);
+  assert.ok(a.fire('webglcontextlost'), 'G1: prevented, or the context never comes back');
+  assert.equal(a.draw(4), 0, 'G1: nothing drawn while it is lost'); assert.equal(waits().length, 1, 'G1: and a wait begun');
+  a.fire('webglcontextrestored'); assert.equal(waits().length, 0, 'G1: back: the wait is over');
+  assert.ok(a.draw(5) > still, 'G1: the room built and sent again'); assert.equal(a.h.project(100, 100).join(), seen, 'G1: the camera as it was');
+  assert.equal(a.on.pointerdown.length, 1, 'G1: one set of handlers'); assert.equal(a.said.length, 0);
+  a.fire('webglcontextlost'); assert.equal(a.said.length, 1, 'G1: lost again: told at once');
+  const b = make(); b.draw(1); b.fire('webglcontextlost'); waits().at(-1).f(); assert.equal(b.said.length, 1, 'G1: not back in time: told');
+  [globalThis.setTimeout, globalThis.clearTimeout] = real;
+}
+
 // C6: the first view refits only when the set of rooms in use changes: a room growing (more scribes, the same rooms)
 // moves nothing; a room freed counts as in use for the rooms' own grace (planLayout's DEPT_GRACE_MS: no second grace
 // here), then the view refits. C7: a refit eases from the old view to the new one over EASE_MS, never a jump; the app

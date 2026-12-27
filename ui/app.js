@@ -51,7 +51,8 @@ const first = hallView(stripKind(saved) ? store.get('adm.hallView', 'flat') : sa
 setView(REMOTE && (first === 'hd' || first === 'anime') ? '3d' : first); // the HD view is the app's own window's
 document.documentElement.classList.toggle('iso', viewMode.mode === '39'); // the 39° view: no frame round the stage (index.html)
 // The 3D view (hall3d.js): its own canvas under the header, the stage hidden; made on first use. No WebGL2, or its
-// shaders fail: hall3d is false for good and the view falls back to 2.5D (saved as adm.view), once, outside the frame.
+// shaders fail, or its graphics context is lost for good: hall3d is false for good and the view falls back to 2.5D (saved
+// as adm.view), once, outside the frame.
 const canvas3d = document.getElementById('scene3d');
 let hall3d;
 // The HD view (hd/hall.js), over the 3D view: the same hall in fine models, on its own canvas. Loaded when it is picked,
@@ -80,8 +81,13 @@ function showHD() { // the canvas of the view that draws, the camera carried fro
 const drag3d = () => !!cur3()?.dragging?.();
 const three = () => viewMode.three && !!hall3d;
 function make3d() {
-  if (hall3d === undefined) try { hall3d = makeHall3D(canvas3d) ?? false; } catch (e) { console.warn('hall3d', e); hall3d = false; }
+  if (hall3d === undefined) try { hall3d = makeHall3D(canvas3d, { onLost: lost3d }) ?? false; } catch (e) { console.warn('hall3d', e); hall3d = false; }
   return hall3d;
+}
+function lost3d() {
+  if (!hall3d) return;
+  console.warn('hall3d', 'its graphics context was lost'); hall3d = false;
+  if (viewMode.three) { store.set('adm.view', '39'); setView('39'); }
 }
 function show3d() {
   setDeep(viewMode.three); // before any layout of this view
