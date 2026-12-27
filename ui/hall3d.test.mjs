@@ -337,6 +337,10 @@ setHallPlan('open');
   assert.equal(a.on.pointerdown.length, 1, 'G1: one set of handlers'); assert.equal(a.said.length, 0);
   a.fire('webglcontextlost'); assert.equal(a.said.length, 1, 'G1: lost again: told at once');
   const b = make(); b.draw(1); b.fire('webglcontextlost'); waits().at(-1).f(); assert.equal(b.said.length, 1, 'G1: not back in time: told');
+  // what the app does then: a hidden canvas's loss under the HD view changes no view; it still picks, and says it is lost
+  assert.deepEqual([H3.whenLost(true, false), H3.whenLost(true, true), H3.whenLost(false, false)], ['39', 'wait', 'free'], 'G1: 3D goes to 2.5D, HD stays');
+  assert.ok(b.h.lost() && b.h.project(100, 100), 'G1: lost, and still there for the picks');
+  b.fire('webglcontextrestored'); assert.ok(!b.h.lost() && b.draw(9) > 0, 'G1: back after the wait: it draws again');
   // left (app.js free3d): the context given back, once, and its loss is no accident
   const c = make(); c.draw(1); log.length = 0; c.h.dispose(); c.h.dispose();
   assert.equal(log.filter(k => k === 'getExtension').length, 1, 'G2: freed once'); assert.equal(c.draw(2), 0, 'G2: and draws no more');

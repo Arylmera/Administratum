@@ -770,6 +770,9 @@ const FLOOR_MS = 250; // the floor's texture painted again at most this often wh
 // is built again when it comes back, the camera (cam3d.js) staying as it was. As the HD view (hd/hall.js): lost once, it
 // comes back or within LOST_MS the caller is told (onLost); lost twice, told at once.
 export const LOST_MS = 5000;
+// The context lost for good -> what the app does (app.js lost3d): 'free' it, the 3D views left already; 'wait' under a drawing
+// HD view, which has a context and a count of its own; else '39', the view to go to.
+export const whenLost = (three, underHD) => (!three ? 'free' : underHD ? 'wait' : '39');
 export function makeHall3D(canvas, { onLost } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: true }); // no preserveDrawingBuffer: nothing reads the canvas back, and keeping it costs a copy a frame
   if (!gl) return null;
@@ -787,7 +790,7 @@ export function makeHall3D(canvas, { onLost } = {}) {
   const { actorAt, mailAt, project, projectWall, dragged, dragging, moving } = C3;
   // freed whole: every buffer and texture goes with the context; the canvas has none to give after it
   const dispose = () => { if (gone) return; gone = dark = true; clearTimeout(wait); if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext(); };
-  return { draw: (...a) => { if (!dark) hall(...a); }, dispose, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3 };
+  return { draw: (...a) => { if (!dark) hall(...a); }, dispose, lost: () => dark, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3 };
 }
 // all that lives in the graphics context -> draw(view, actors, now)
 function hallOn(gl, canvas, C3) {
