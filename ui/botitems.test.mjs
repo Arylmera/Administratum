@@ -49,7 +49,7 @@ assert.equal(asleepTip(), 'No live chat:\nScout · #6 Pick trail 6');
   const { initOverlay, syncLabels } = await import('./overlay.js');
   const actors = new Map([['bot', { id: 'bot', s: bot, pose: 'queue', leaving: false }], ['plain', { id: 'plain', s: s('plain'), pose: 'desk', leaving: false }]]);
   const canvas = document.createElement('canvas'), overlay = document.createElement('div');
-  initViewport({ canvas, overlay, scene: () => ({ w: 1, h: 1 }), iso: () => false, strip: () => false, at: () => [0, 0], relayout: () => {}, setMouse: () => {} });
+  initViewport({ canvas, overlay, scene: () => ({ w: 1, h: 1 }), iso: () => false, strip: () => false, relayout: () => {}, setMouse: () => {} });
   initOverlay({ cast: { actors }, canvas, overlay, at: () => [0, 0], feet: () => [0, 0], strip: () => false, hall: () => null, layout: () => null, roster: () => [], mouse: () => null, actorAt: () => null, paused: () => false, hhmm: () => '' });
   syncLabels();
   assert.match(overlay.textContent, /^Ranger2 bot items/, "one label, with its bot's name, not the chat's");

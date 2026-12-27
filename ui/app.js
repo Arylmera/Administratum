@@ -267,7 +267,7 @@ addEventListener('resize', () => {
     refloor = false; setViewW(0); fit(hallFloor);
   }, 150);
 });
-initViewport({ canvas, overlay, scene, iso, strip, at, relayout, setMouse: e => { mouse = e; } }); // scroll, drag-to-pan, double-click, arrow keys (viewport.js)
+initViewport({ canvas, overlay, scene, iso, strip, relayout, setMouse: e => { mouse = e; } }); // scroll, drag-to-pan, double-click, arrow keys (viewport.js)
 // A new scene size: lay the hall out again (desks glide, scribes walk, the right rooms move with their actors).
 function relayout() {
   hall = column() ? columnHall(layout.floors) : strip() ? stripOf(size.w) : hallOf(layout.bays ?? 0, layout.size ?? size, layout.wing);

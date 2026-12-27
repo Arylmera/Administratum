@@ -8,7 +8,7 @@ const { initViewport } = await import('./viewport.js');
 const { initOverlay, syncLabels, syncScribeKeys, sealText, stuckText, sameText, honoursLines } = await import('./overlay.js');
 
 const actors = new Map(), canvas = document.createElement('canvas'), overlay = document.createElement('div');
-initViewport({ canvas, overlay, scene: () => ({ w: 1, h: 1 }), iso: () => false, strip: () => false, at: () => [0, 0], relayout: () => {}, setMouse: () => {} });
+initViewport({ canvas, overlay, scene: () => ({ w: 1, h: 1 }), iso: () => false, strip: () => false, relayout: () => {}, setMouse: () => {} });
 initOverlay({ cast: { actors }, canvas, overlay, at: () => [0, 0], feet: () => [0, 0],
   strip: () => false, hall: () => null, layout: () => null, roster: () => [], mouse: () => null, actorAt: () => null, paused: () => false, hhmm: d => d.toISOString().slice(11, 16) });
 await flush();
