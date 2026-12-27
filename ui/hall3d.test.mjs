@@ -296,6 +296,23 @@ setHallPlan('open');
   store.set('adm.cam3d', '');
 }
 
+// F1: the floor's texture, through the real draw: painted again when Settings > Rooms' soft tint is toggled
+{
+  let sent = 0;
+  const gl = new Proxy({}, { get: (o, k) => (typeof k !== 'string' ? undefined : /^[A-Z0-9_]+$/.test(k) ? k
+    : (...a) => { if (k === 'texImage2D' && a.length === 6) sent++; return k.startsWith('create') || k === 'getUniformLocation' ? {} : { getShaderParameter: true, getProgramParameter: true, getParameter: 4096 }[k] ?? null; }) });
+  const { layoutDepartments } = await import('./layout.js');
+  setHallPlan('rooms');
+  const hall = hallOf(0), crew = layoutDepartments([{ name: 'Terra', color: '#d9a84e', ids: ['a', 'b', 'c'] }]).blocks;
+  const h = H3.makeHall3D({ clientWidth: 1280, clientHeight: 715, width: 1, height: 1, addEventListener() {}, setPointerCapture() {}, getContext: () => gl });
+  const paints = (now, dx = 0) => { sent = 0; h.draw({ hall, level: { beams: true, dark: 0.18 }, desks: [], blocks: crew.map(b => ({ ...b, x: b.x + dx })), consoles: [] }, new Map(), now); return sent > 0; };
+  assert.ok(paints(1000), 'F1: painted at first'); assert.ok(!paints(1033), 'F1: then kept');
+  const was = settings.roomTint; settings.roomTint = !was;
+  assert.ok(paints(1066), 'F1: the tint toggled: painted at once'); assert.ok(!paints(1100), 'F1: once');
+  settings.roomTint = was; assert.ok(paints(1133), 'F1: and back');
+  setHallPlan('open');
+}
+
 // C6: the first view refits only when the set of rooms in use changes: a room growing (more scribes, the same rooms)
 // moves nothing; a room freed counts as in use for the rooms' own grace (planLayout's DEPT_GRACE_MS: no second grace
 // here), then the view refits. C7: a refit eases from the old view to the new one over EASE_MS, never a jump; the app
