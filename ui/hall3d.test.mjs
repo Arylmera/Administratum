@@ -296,7 +296,7 @@ setHallPlan('open');
   store.set('adm.cam3d', '');
 }
 
-// F1: the floor's texture, through the real draw: painted again when Settings > Rooms' soft tint is toggled
+// F1, F2: the floor's texture, through the real draw: painted again when Settings > Rooms' soft tint is toggled
 {
   let sent = 0;
   const gl = new Proxy({}, { get: (o, k) => (typeof k !== 'string' ? undefined : /^[A-Z0-9_]+$/.test(k) ? k
@@ -310,6 +310,11 @@ setHallPlan('open');
   const was = settings.roomTint; settings.roomTint = !was;
   assert.ok(paints(1066), 'F1: the tint toggled: painted at once'); assert.ok(!paints(1100), 'F1: once');
   settings.roomTint = was; assert.ok(paints(1133), 'F1: and back');
+  // F2: blocks gliding (glide.js: 800 ms, another place each frame): four paints a second at most, the resting place painted last
+  let n = 0; for (let i = 1; i <= 24; i++) n += paints(2000 + i * 33, i);
+  assert.ok(n >= 3 && n <= 4, `F2: a glide of 24 frames painted ${n} times`);
+  let last = 0; for (let i = 25; i <= 40; i++) last += paints(2000 + i * 33, 24);
+  assert.equal(last, 1, 'F2: once more, where they rest');
   setHallPlan('open');
 }
 

@@ -765,6 +765,7 @@ export function mailboxVox(d) {
 }
 
 
+const FLOOR_MS = 250; // the floor's texture painted again at most this often while the blocks glide
 export function makeHall3D(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: true }); // no preserveDrawingBuffer: nothing reads the canvas back, and keeping it costs a copy a frame
   if (!gl) return null;
@@ -810,8 +811,8 @@ export function makeHall3D(canvas) {
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic'); // the floor at a grazing angle: sharp, not smeared
   if (aniso) for (const tx of [ftex, ptex]) { gl.bindTexture(gl.TEXTURE_2D, tx); gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
   gl.useProgram(fprog); gl.uniform1i(gl.getUniformLocation(fprog, 'tex'), 0); gl.uniform1i(gl.getUniformLocation(fprog, 'ptex'), 1);
-  let floorKey = '', floorSize = [0, 0];
-  document.fonts?.ready.then(() => { floorKey = ''; }); // the rooms' names' font: paint again once it is in
+  let floorKey = '', floorBase = '', floorAt = 0, floorSize = [0, 0]; // floorAt: when it was last painted (ms)
+  document.fonts?.ready.then(() => { floorKey = floorBase = ''; }); // the rooms' names' font: paint again once it is in
   // the rooms' floors (a closed room's tiles, an open cell's tint and name) and the rugs, as the 39° view lays them
   // and the Suzerains' daises (scene.js drawPlinths; their links are voxels, linksMesh)
   function floorDecal(view, actors, now, r) {
@@ -819,9 +820,9 @@ export function makeHall3D(canvas) {
     const P = view.plaques3d ?? [], desks = view.desks ?? [], at = d => `${d.x},${d.y},${+!!d.compact}`;
     const lords = new Set([...actors.values()].map(a => a.s?.parent).filter(Boolean));
     const daises = desks.filter(d => lords.has(d.id)).map(at).join(';');
-    const k = `${roomKey}:${+settings.roomTint}:${daises}:${JSON.stringify(P)}:${Zs.map(Z => `${Z.id},${Z.x},${Z.y},${Z.w},${Z.h},${Z.color},${+Z.open},${Z.name}`).join(';')}:${blocks.map(b => `${b.name},${b.x},${b.y},${b.w},${b.h}`).join(';')}`;
-    if (k === floorKey) return;
-    floorKey = k;
+    const base = `${roomKey}:${+settings.roomTint}`, k = `${base}:${daises}:${JSON.stringify(P)}:${Zs.map(Z => `${Z.id},${Z.x},${Z.y},${Z.w},${Z.h},${Z.color},${+Z.open},${Z.name}`).join(';')}:${blocks.map(b => `${b.name},${b.x},${b.y},${b.w},${b.h}`).join(';')}`;
+    if (k === floorKey || (base === floorBase && now - floorAt < FLOOR_MS)) return; // a glide moves it every frame: four times a second then, as the HD view
+    floorKey = k; floorBase = base; floorAt = now;
     const K = hall.w * (hall.h - WALL) * 16 <= 16e6 ? 4 : RES; // 4 px a logical px while it fits: the rooms' names stay sharp
     const W = hall.w * K, H = (hall.h - WALL) * K, c = document.createElement('canvas');
     c.width = W; c.height = H;
