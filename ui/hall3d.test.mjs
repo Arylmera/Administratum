@@ -348,6 +348,19 @@ setHallPlan('open');
   [globalThis.setTimeout, globalThis.clearTimeout] = real;
 }
 
+// C5c: a double click goes back to the first view for good: the save its own clicks left waiting does not bring the camera back
+{
+  const { makeCam } = await import('./cam3d.js'), real = [globalThis.setTimeout, globalThis.clearTimeout], later = new Map(); let id = 0;
+  globalThis.setTimeout = f => { later.set(++id, f); return id; }; globalThis.clearTimeout = i => later.delete(i);
+  const run = () => { for (const [i, f] of [...later]) { later.delete(i); f(); } };
+  const on = {}, at = { clientX: 5, clientY: 5, button: 0, pointerId: 1 }; makeCam({ addEventListener: (k, f) => { on[k] = f; }, setPointerCapture() {} });
+  on.wheel({ preventDefault() {}, deltaY: 50 }); run(); assert.ok(store.get('adm.cam3d', ''), 'C5c: a zoom is saved');
+  for (let i = 0; i < 2; i++) { on.pointerdown(at); on.pointerup(at); } on.dblclick(at); run();
+  assert.equal(store.get('adm.cam3d', ''), '', 'C5c: nothing saved after a double click');
+  on.wheel({ preventDefault() {}, deltaY: 50 }); run(); assert.ok(store.get('adm.cam3d', ''), 'C5c: a later zoom is');
+  store.set('adm.cam3d', ''); [globalThis.setTimeout, globalThis.clearTimeout] = real;
+}
+
 // C6: the first view refits only when the set of rooms in use changes: a room growing (more scribes, the same rooms)
 // moves nothing; a room freed counts as in use for the rooms' own grace (planLayout's DEPT_GRACE_MS: no second grace
 // here), then the view refits. C7: a refit eases from the old view to the new one over EASE_MS, never a jump; the app

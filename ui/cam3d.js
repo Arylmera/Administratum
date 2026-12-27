@@ -79,7 +79,7 @@ export function makeCam(canvas) {
   for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(e, release);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   // a double click: back to the first view (the default angle, the whole hall in sight)
-  canvas.addEventListener('dblclick', () => { cam.yaw = YAW0; cam.pitch = PITCH0; cam.dist = 0; kept = null; store.set('adm.cam3d', ''); stir(); });
+  canvas.addEventListener('dblclick', () => { cam.yaw = YAW0; cam.pitch = PITCH0; cam.dist = 0; kept = null; clearTimeout(saveAt); /* its clicks' own save */ store.set('adm.cam3d', ''); stir(); });
   // the last time the camera was moved: app.js draws every display frame meanwhile (moving), not the scene's 30 or idle fps
   let stirred = -Infinity;
   const stir = () => { stirred = performance.now(); };
