@@ -22,6 +22,7 @@ const { windowInk } = await import('./vista.js');
 const { placeOf } = await import('./scene39.js');
 const S = await import('./scene.js');
 const H3 = await import('./hall3d.js');
+const { store } = await import('./settings.js');
 
 const SHIPPED = ['tier2', 'forge', 'xenos', 'night', 'contrast', 'cyber', 'orbital', 'corpo', 'rain', 'matrix', 'synth', 'tower', 'vault', 'darwin'];
 const SIZES = [{ w: 640, h: 400 }, { w: 554, h: 330 }, { w: 900, h: 520 }];
@@ -174,7 +175,7 @@ for (const plan of ['rooms', 'open']) for (const size of SIZES) for (const th of
   const wallN = nOf(W.south), glassN = nOf(W.panes.south, { ...T.px, ...windowInk(true) }), lowN = nOf(H3.edgeOf(hall).south);
   assert.ok(wallN > 0 && glassN > 0 && lowN > 0 && new Set([wallN, glassN, lowN]).size === 3, `G5: the south meshes tell apart (${wallN}, ${glassN}, ${lowN})`);
   const drawn = (yaw, day = true) => {
-    mem.set('adm.cam3d', JSON.stringify({ yaw, pitch: 0.6, dist: 1500, target: [U / 2, 0, V / 2], hall: `${hall.w}x${hall.h}` }));
+    store.set('adm.cam3d', JSON.stringify({ yaw, pitch: 0.6, dist: 1500, target: [U / 2, 0, V / 2], hall: `${hall.w}x${hall.h}` }));
     const h3 = H3.makeHall3D({ clientWidth: 1280, clientHeight: 715, width: 1, height: 1, addEventListener() {}, setPointerCapture() {}, getContext: () => gl });
     log.length = 0; h3.draw({ hall, level: { beams: day, dark: day ? 0.18 : 0.78 }, desks: [], blocks: [], consoles: [] }, new Map(), 1);
     return { h3, counts: log.filter(l => l[0] === 'drawArraysInstanced').map(l => l[4]) };

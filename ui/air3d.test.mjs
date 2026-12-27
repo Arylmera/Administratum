@@ -22,6 +22,7 @@ const { windowInk } = await import('./vista.js');
 const { placeOf } = await import('./scene39.js');
 const S = await import('./scene.js');
 const H3 = await import('./hall3d.js');
+const { store } = await import('./settings.js');
 const A = await import('./air3d.js');
 const { wallArt } = await import('./wallart.js');
 const { sparks, SPARK_N } = await import('./ambience.js');
@@ -120,7 +121,7 @@ for (const plan of ['rooms', 'open']) for (const th of ['tier2', 'darwin', 'cybe
     : (...a) => { log.push([k, ...a]); return k.startsWith('create') || k === 'getUniformLocation' ? {} : { getShaderParameter: true, getProgramParameter: true, getParameter: 4096 }[k] ?? null; }) });
   setHallPlan('open'); setTheme('tier2');
   const hall = hallOf(0, { w: 640, h: 400 }), W = H3.wallsOf(hall);
-  mem.set('adm.cam3d', JSON.stringify({ yaw: 0.5, pitch: 0.6, dist: 1500, target: [W.U / 2, 0, W.V / 2], hall: `${hall.w}x${hall.h}` }));
+  store.set('adm.cam3d', JSON.stringify({ yaw: 0.5, pitch: 0.6, dist: 1500, target: [W.U / 2, 0, W.V / 2], hall: `${hall.w}x${hall.h}` }));
   const h3 = H3.makeHall3D({ clientWidth: 1280, clientHeight: 715, width: 1, height: 1, addEventListener() {}, setPointerCapture() {}, getContext: () => gl });
   const run = (k, day) => {
     log.length = 0;

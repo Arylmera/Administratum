@@ -283,7 +283,7 @@ function fakeGl(log) {
 const canvas3d = log => { const gl = fakeGl(log); return { gl, clientWidth: 800, clientHeight: 500, width: 1, height: 1, addEventListener() {}, setPointerCapture() {}, getContext: () => gl }; };
 
 const { hallOf, WALL } = await import('./layout.js');
-const { settings } = await import('./settings.js');
+const { settings, store } = await import('./settings.js');
 const hall = hallOf(0);
 const frame = (make, n = 1) => {
   const log = [], c = canvas3d(log), h = make(c);
@@ -408,7 +408,7 @@ const state = (lines, upTo, on, off) => { let s = null; for (const l of lines.sl
 // the base drawn at scale 1), on a square canvas (the farthest first view) and a wide one, for a small and a large hall
 {
   for (const pitch of [0.75, 0.6]) for (const [w, h] of [[800, 800], [1600, 900]]) for (const hl of [hallOf(0), { ...hallOf(0), w: 700, h: 600 }]) {
-    localStorage.removeItem('adm.cam3d'); globalThis.location.search = `?pitch3d=${pitch}`; // 0.6: the default from round three (D22, set in hall3d.js by worker L)
+    store.set('adm.cam3d', ''); globalThis.location.search = `?pitch3d=${pitch}`; // 0.6: the default from round three (D22, set in hall3d.js by worker L)
     const log = [], c = canvas3d(log); c.clientWidth = w; c.clientHeight = h;
     makeHall3D(c).draw({ hall: hl, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] }, new Map(), 1);
     const scl = log.filter(l => /^uniform1f \S+:scl /.test(l)).map(l => +l.split(' ').at(-1));
@@ -907,7 +907,7 @@ const await_fs = await import('node:fs');
   assert.ok(lb.length > 0, 'Orbital has landmarks');
   for (const pitch of [0.75, 0.6, 0.2]) { // 0.6: the default from round three (D22, worker L)
     globalThis.location.search = `?yaw3d=0.55&pitch3d=${pitch}`;
-    localStorage.removeItem('adm.cam3d');
+    store.set('adm.cam3d', '');
     const { vals, c } = capture();
     makeHall3D(c).draw({ hall: H0, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] }, new Map(), 1000);
     const M = vals.filter(v => v[0] === 'uniformMatrix4fv').at(-1)[3];
@@ -924,7 +924,7 @@ const await_fs = await import('node:fs');
   }
   }
   globalThis.location.search = '';
-  localStorage.removeItem('adm.cam3d');
+  store.set('adm.cam3d', '');
   setTheme('tier2');
 }
 // B13 (worker T: a body of one hour, its other half clear in the atlas): the sky shader weighs a body by its texel's

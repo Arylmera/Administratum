@@ -12,6 +12,7 @@ const { setHallPlan } = await import('./hallplan.js');
 const { hallOf, WALL } = await import('./layout.js');
 const { ID } = await import('./isohall.js');
 const H3 = await import('./hall3d.js');
+const { store } = await import('./settings.js');
 
 // ---- the floors (B3): a strip (the rooms plan's Sanctum carpet, the open plan's channels and sills) over its floor ----
 // Every texel a strip covers is painted as the strips alone paint it (their own order kept where they cross) (the 39° view lays a strip over its floor), in
@@ -253,7 +254,7 @@ setHallPlan('open');
   const hall = hallOf(0), crew = layoutDepartments([{ name: 'Terra', color: '#d9a84e', ids: ids('t', 12) }]).blocks, none = layoutDepartments([]).blocks;
   const view = blocks => ({ hall, level: { beams: true, dark: 0.18 }, desks: [], blocks, consoles: [] });
   const at = h => h.project(hall.w / 2, hall.h / 2).map(x => +x.toFixed(2)).join(',');
-  localStorage.removeItem('adm.cam3d');
+  store.set('adm.cam3d', '');
   const c = canvasOf(), h = H3.makeHall3D(c);
   h.draw(view(none), new Map(), 1); const a0 = at(h);
   h.draw(view(crew), new Map(), 2); h.draw(view(crew), new Map(), 2 + H3.EASE_MS); const a1 = at(h);
@@ -262,13 +263,37 @@ setHallPlan('open');
   h.draw(view(crew), new Map(), 3); const a2 = at(h);
   h.draw(view(none), new Map(), 4);
   assert.equal(at(h), a2, 'C5: after a zoom the camera stays where the user put it');
-  localStorage.setItem('adm.cam3d', JSON.stringify({ yaw: 1.1, pitch: 0.9, dist: 777, target: [300, 16, 200], hall: `${hall.w}x${hall.h}` }));
+  store.set('adm.cam3d', JSON.stringify({ yaw: 1.1, pitch: 0.9, dist: 777, target: [300, 16, 200], hall: `${hall.w}x${hall.h}` }));
   const k = H3.makeHall3D(canvasOf());
   k.draw(view(none), new Map(), 1); const k0 = at(k);
   k.draw(view(crew), new Map(), 2);
   assert.equal(at(k), k0, 'C5: a saved camera is kept, whatever the rooms');
   assert.ok(k0 !== a0, 'C5: and it is not the first view');
-  localStorage.removeItem('adm.cam3d'); setHallPlan('open');
+  store.set('adm.cam3d', ''); setHallPlan('open');
+}
+
+// C5b: a damaged saved camera (keptCam): what can be used is, the rest is the first view's; never a camera that draws nothing
+{
+  const { keptCam, PITCH } = await import('./cam3d.js');
+  const good = { yaw: 1.1, pitch: 0.9, dist: 777, target: [300, 16, 200], hall: '640x400' }, read = o => keptCam(JSON.stringify(o));
+  assert.deepEqual(read(good), good, 'C5b: a whole one as saved');
+  for (const bad of ['', '{', 'null', '3', '"x"']) assert.equal(keptCam(bad), null, `C5b: ${bad || 'nothing'}: none`);
+  assert.deepEqual(read({ ...good, yaw: NaN, pitch: null }), { dist: 777, target: good.target, hall: good.hall }, 'C5b: an angle that is no number left out');
+  assert.equal(read({ ...good, pitch: 9 }).pitch, PITCH[1]); assert.equal(read({ ...good, pitch: -2 }).pitch, PITCH[0]);
+  assert.equal(read({ ...good, dist: 1e9 }).dist, H3.ZOOM[1]);
+  for (const o of [{ target: undefined }, { target: [1, 2] }, { target: [1, null, 3] }, { target: 'abc' }, { dist: undefined }, { dist: 0 }, { dist: '777' }])
+    assert.deepEqual(read({ ...good, ...o }), { yaw: 1.1, pitch: 0.9 }, `C5b: ${JSON.stringify(o)}: the angles kept, the first view fitted`);
+  // through the real draw: every damaged camera still projects the hall
+  const gl = new Proxy({}, { get: (o, k) => (typeof k !== 'string' ? undefined : /^[A-Z0-9_]+$/.test(k) ? k
+    : (...a) => (k.startsWith('create') || k === 'getUniformLocation' ? {} : { getShaderParameter: true, getProgramParameter: true, getParameter: 4096 }[k] ?? null)) });
+  const hall = hallOf(0), hk = `${hall.w}x${hall.h}`;
+  for (const o of [{ yaw: null }, { pitch: 'up' }, { target: undefined }, { target: [null, 0, 0] }, { dist: undefined }]) {
+    store.set('adm.cam3d', JSON.stringify({ ...good, hall: hk, ...o }));
+    const h = H3.makeHall3D({ clientWidth: 1280, clientHeight: 715, width: 1, height: 1, addEventListener() {}, setPointerCapture() {}, getContext: () => gl });
+    h.draw({ hall, level: { beams: true, dark: 0.18 }, desks: [], blocks: [], consoles: [] }, new Map(), 1);
+    assert.ok(h.project(hall.w / 2, hall.h / 2)?.every(Number.isFinite), `C5b: ${JSON.stringify(o)}: the hall in view`);
+  }
+  store.set('adm.cam3d', '');
 }
 
 // C6: the first view refits only when the set of rooms in use changes: a room growing (more scribes, the same rooms)
@@ -280,7 +305,7 @@ setHallPlan('open');
   const gl = new Proxy({}, { get: (o, k) => (typeof k !== 'string' ? undefined : /^[A-Z0-9_]+$/.test(k) ? k
     : (...a) => (k.startsWith('create') || k === 'getUniformLocation' ? {} : { getShaderParameter: true, getProgramParameter: true, getParameter: 4096 }[k] ?? null)) });
   const c = { clientWidth: 1280, clientHeight: 715, width: 1, height: 1, addEventListener() {}, setPointerCapture() {}, getContext: () => gl };
-  setHallPlan('rooms'); localStorage.removeItem('adm.cam3d');
+  setHallPlan('rooms'); store.set('adm.cam3d', '');
   const rooms = [{ id: 'r1', color: '#ff0000', pattern: 'a' }, { id: 'r2', color: '#00ff00', pattern: 'b' }];
   const ids = (p, n) => Array.from({ length: n }, (_, i) => p + i);
   const A = n => ({ name: 'A', color: '#ffffff', room: 'r1', ids: ids('a', n), helpers: [] }), B = { name: 'B', color: '#ffffff', room: 'r2', ids: ids('b', 3), helpers: [] };

@@ -22,7 +22,7 @@ const saveLine = msg => {
 };
 const write = () => invoke('settings_save', { values: { ...mem } }).then(() => saveLine(''), err => { console.warn('settings_save', err); saveLine(String(err?.message ?? err)); });
 const persist = () => { if (REMOTE) return; clearTimeout(saveTimer); saveTimer = setTimeout(write, 300); };
-const LOCAL = ['adm.mode', 'adm.muted', 'adm.scale', 'adm.theme', 'adm.view']; // the remote view's own choices
+const LOCAL = ['adm.mode', 'adm.muted', 'adm.scale', 'adm.theme', 'adm.view', 'adm.cam3d']; // the remote view's own choices
 if (REMOTE) {
   if (saved && typeof saved === 'object') Object.assign(mem, saved);
   try { for (const k of LOCAL) { const v = localStorage.getItem(k); if (v != null) mem[k] = v; } } catch { /* storage blocked */ }
