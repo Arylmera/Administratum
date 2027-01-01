@@ -60,6 +60,12 @@ for (let x = 0; x <= hall.w; x += 7) {
   }
 }
 assert.ok(worst <= 1, `toFloor(toScreen(.)) off by ${worst} logical px, want <= 1`);
+// a switch inverts the view it leaves by its name: the 3D views stand on the 2.5D stage, the others on the flat one
+{
+  const p = toScreen(200, 100, 0, WALL);
+  for (const name of ['3d', 'hd', 'anime']) assert.deepEqual(toFloor(...p, WALL, name), toFloor(...p, WALL, '39'), `${name}: as 2.5D`);
+  for (const name of ['flat', 'strip', 'vstrip']) assert.deepEqual(toFloor(...p, WALL, name), p, `${name}: identity`);
+}
 setView('flat');
 
 // strip: a window mode drawn with the flat projection; viewName()/hallView() give the view name vs. the hall view.

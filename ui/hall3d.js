@@ -765,9 +765,35 @@ export function mailboxVox(d) {
 }
 
 
-export function makeHall3D(canvas) {
+const FLOOR_MS = 250; // the floor's texture painted again at most this often while the blocks glide
+// The view on its canvas. Its graphics context can be lost (a sleep, a driver's restart), and all it held with it: the hall
+// is built again when it comes back, the camera (cam3d.js) staying as it was. As the HD view (hd/hall.js): lost once, it
+// comes back or within LOST_MS the caller is told (onLost); lost twice, told at once.
+export const LOST_MS = 5000;
+// The context lost for good -> what the app does (app.js lost3d): 'free' it, the 3D views left already; 'wait' under a drawing
+// HD view, which has a context and a count of its own; else '39', the view to go to.
+export const whenLost = (three, underHD) => (!three ? 'free' : underHD ? 'wait' : '39');
+export function makeHall3D(canvas, { onLost } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: true }); // no preserveDrawingBuffer: nothing reads the canvas back, and keeping it costs a copy a frame
   if (!gl) return null;
+  const C3 = makeCam(canvas); // the camera and the picks (cam3d.js)
+  let hall = hallOn(gl, canvas, C3), lost = 0, dark = false, gone = false, wait = 0;
+  canvas.addEventListener('webglcontextlost', e => {
+    if (gone) return;
+    e.preventDefault(); dark = true; // not prevented, it never comes back
+    if (++lost > 1) onLost?.(); else wait = setTimeout(() => onLost?.(), LOST_MS);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(wait); if (gone) return;
+    try { hall = hallOn(gl, canvas, C3); dark = false; } catch (e) { console.warn('hall3d', e); onLost?.(); }
+  });
+  const { actorAt, mailAt, project, projectWall, dragged, dragging, moving } = C3;
+  // freed whole: every buffer and texture goes with the context; the canvas has none to give after it
+  const dispose = () => { if (gone) return; gone = dark = true; clearTimeout(wait); if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext(); };
+  return { draw: (...a) => { if (!dark) hall(...a); }, dispose, lost: () => dark, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3 };
+}
+// all that lives in the graphics context -> draw(view, actors, now)
+function hallOn(gl, canvas, C3) {
   const prog = gl.createProgram();
   for (const [t, s] of [[gl.VERTEX_SHADER, VS_SRC], [gl.FRAGMENT_SHADER, FS_SRC]]) {
     const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
@@ -810,8 +836,8 @@ export function makeHall3D(canvas) {
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic'); // the floor at a grazing angle: sharp, not smeared
   if (aniso) for (const tx of [ftex, ptex]) { gl.bindTexture(gl.TEXTURE_2D, tx); gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
   gl.useProgram(fprog); gl.uniform1i(gl.getUniformLocation(fprog, 'tex'), 0); gl.uniform1i(gl.getUniformLocation(fprog, 'ptex'), 1);
-  let floorKey = '', floorSize = [0, 0];
-  document.fonts?.ready.then(() => { floorKey = ''; }); // the rooms' names' font: paint again once it is in
+  let floorKey = '', floorBase = '', floorAt = 0, floorSize = [0, 0]; // floorAt: when it was last painted (ms)
+  document.fonts?.ready.then(() => { floorKey = floorBase = ''; }); // the rooms' names' font: paint again once it is in
   // the rooms' floors (a closed room's tiles, an open cell's tint and name) and the rugs, as the 39° view lays them
   // and the Suzerains' daises (scene.js drawPlinths; their links are voxels, linksMesh)
   function floorDecal(view, actors, now, r) {
@@ -819,9 +845,9 @@ export function makeHall3D(canvas) {
     const P = view.plaques3d ?? [], desks = view.desks ?? [], at = d => `${d.x},${d.y},${+!!d.compact}`;
     const lords = new Set([...actors.values()].map(a => a.s?.parent).filter(Boolean));
     const daises = desks.filter(d => lords.has(d.id)).map(at).join(';');
-    const k = `${roomKey}:${daises}:${JSON.stringify(P)}:${Zs.map(Z => `${Z.id},${Z.x},${Z.y},${Z.w},${Z.h},${Z.color},${+Z.open},${Z.name}`).join(';')}:${blocks.map(b => `${b.name},${b.x},${b.y},${b.w},${b.h}`).join(';')}`;
-    if (k === floorKey) return;
-    floorKey = k;
+    const base = `${roomKey}:${+settings.roomTint}`, k = `${base}:${daises}:${JSON.stringify(P)}:${Zs.map(Z => `${Z.id},${Z.x},${Z.y},${Z.w},${Z.h},${Z.color},${+Z.open},${Z.name}`).join(';')}:${blocks.map(b => `${b.name},${b.x},${b.y},${b.w},${b.h}`).join(';')}`;
+    if (k === floorKey || (base === floorBase && now - floorAt < FLOOR_MS)) return; // a glide moves it every frame: four times a second then, as the HD view
+    floorKey = k; floorBase = base; floorAt = now;
     const K = hall.w * (hall.h - WALL) * 16 <= 16e6 ? 4 : RES; // 4 px a logical px while it fits: the rooms' names stay sharp
     const W = hall.w * K, H = (hall.h - WALL) * K, c = document.createElement('canvas');
     c.width = W; c.height = H;
@@ -1039,8 +1065,6 @@ export function makeHall3D(canvas) {
     furn = new Map(); figs = new Map();
   }
 
-  const C3 = makeCam(canvas); // the camera and the picks (cam3d.js)
-
   const draws = [];
   const ONE = [1, 1, 1]; // a draw's scale: the meshes as built (a carved figure's: figure)
   function put(m, x, y, z, rot = 0, scl = ONE, fig = 0) { if (m?.n) draws.push({ m, x, y, z, rot, scl, fig }); } // fig: a figure (LIGHT's fill)
@@ -1131,6 +1155,5 @@ export function makeHall3D(canvas) {
     gl.drawArrays(gl.TRIANGLES, 0, tris.length / 7);
     gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
   }
-  const { actorAt, mailAt, project, projectWall, dragged, dragging, moving } = C3;
-  return { draw, actorAt, mailAt, project, projectWall, dragged, dragging, moving, gl, camera: C3 };
+  return draw;
 }

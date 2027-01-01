@@ -35,7 +35,7 @@ import { vigil, onVigil, secondsLeft, bellDue } from './vigil.js';
 import { initViewport, stage, scale, size, pan, lag, viewW, viewH, drag, dragged, coarse, fit, stepPan, settleLag, setViewW, setDragged } from './viewport.js';
 import { initOverlay, renderPlaques, syncLabels, syncScribeKeys, syncStatusTags, syncHover, syncEdges, plaques3d, syncLampKeys, litLamps, lampHit, openLamp, syncMailSeal } from './overlay.js';
 import { rooms } from './rooms.js';
-import { makeHall3D } from './hall3d.js';
+import { makeHall3D, whenLost } from './hall3d.js';
 import { hasHD, loadHD, makeSwitch, drawFailed } from './hd/view.js';
 import { makeAsk, makeLoad, makeMeter } from './fpsmeter.js';
 import { stepCss } from './cssanim.js';
@@ -51,9 +51,13 @@ const first = hallView(stripKind(saved) ? store.get('adm.hallView', 'flat') : sa
 setView(REMOTE && (first === 'hd' || first === 'anime') ? '3d' : first); // the HD view is the app's own window's
 document.documentElement.classList.toggle('iso', viewMode.mode === '39'); // the 39° view: no frame round the stage (index.html)
 // The 3D view (hall3d.js): its own canvas under the header, the stage hidden; made on first use. No WebGL2, or its
-// shaders fail: hall3d is false for good and the view falls back to 2.5D (saved as adm.view), once, outside the frame.
-const canvas3d = document.getElementById('scene3d');
-let hall3d;
+// shaders fail, or its graphics context is lost for good: hall3d is false for good and the view falls back to 2.5D (saved
+// as adm.view), once, outside the frame.
+// Left for FREE_MS, it is freed (free3d) and made again on the next use, its camera kept: that takes a second or more, so
+// going back and forth between two views does not free it.
+let canvas3d = document.getElementById('scene3d');
+const FREE_MS = 60_000;
+let hall3d, cam3 = null, leaving = 0, waiting = false; // waiting: lost for good under the HD view (back3d)
 // The HD view (hd/hall.js), over the 3D view: the same hall in fine models, on its own canvas. Loaded when it is picked,
 // freed when it is left (hd/view.js makeSwitch); the 3D view draws meanwhile, and in a world without HD art. It fails: the
 // 3D view, or 2.5D when the graphics context was lost, saved, until the app restarts.
@@ -80,10 +84,37 @@ function showHD() { // the canvas of the view that draws, the camera carried fro
 const drag3d = () => !!cur3()?.dragging?.();
 const three = () => viewMode.three && !!hall3d;
 function make3d() {
-  if (hall3d === undefined) try { hall3d = makeHall3D(canvas3d) ?? false; } catch (e) { console.warn('hall3d', e); hall3d = false; }
+  if (hall3d !== undefined) return hall3d;
+  try { hall3d = makeHall3D(canvas3d, { onLost: lost3d }) ?? false; } catch (e) { console.warn('hall3d', e); hall3d = false; }
+  if (hall3d && cam3) hall3d.camera.follow(cam3);
   return hall3d;
 }
+function lost3d() {
+  if (!hall3d) return;
+  const to = whenLost(viewMode.three, hdOn());
+  if (to === 'free') { free3d(); return; } // made again on the next use
+  if (to === 'wait') { waiting = true; return; }
+  console.warn('hall3d', 'its graphics context was lost'); hall3d.dispose(); hall3d = false;
+  store.set('adm.view', to); setView(to);
+}
+// The 3D view draws again after the HD one: lost for good meanwhile, and not come back since, it is made anew -> false: it
+// cannot be, 2.5D then
+function back3d() {
+  if (!waiting) return true;
+  waiting = false;
+  if (!hall3d.lost()) return true;
+  free3d();
+  if (make3d()) return true;
+  queueMicrotask(() => { store.set('adm.view', '39'); setView('39'); });
+  return false;
+}
+function free3d() { // a canvas of its own next time: a freed one's context is gone
+  if (!hall3d) return;
+  cam3 = hall3d.camera.cam; hall3d.dispose(); hall3d = undefined; waiting = false;
+  const c = canvas3d.cloneNode(false); canvas3d.replaceWith(c); canvas3d = c; handlers3d(c);
+}
 function show3d() {
+  clearTimeout(leaving);
   setDeep(viewMode.three); // before any layout of this view
   if (viewMode.hd && hd.dead) { queueMicrotask(() => { store.set('adm.view', '3d'); setView('3d'); }); return; } // it failed once this run
   if (viewMode.anime && noAnime) { toHD(); return; }
@@ -92,6 +123,7 @@ function show3d() {
   document.documentElement.classList.toggle('three', on);
   wantHD(); showHD();
   if (on) document.documentElement.style.setProperty('--head3d', `${document.querySelector('header')?.getBoundingClientRect().bottom ?? 44}px`);
+  else if (hall3d) leaving = setTimeout(free3d, FREE_MS);
 }
 show3d();
 if (stripKind(saved) && !REMOTE) invoke('strip_supported').then(ok => ok && setView(saved), () => {});
@@ -267,7 +299,7 @@ addEventListener('resize', () => {
     refloor = false; setViewW(0); fit(hallFloor);
   }, 150);
 });
-initViewport({ canvas, overlay, scene, iso, strip, at, relayout, setMouse: e => { mouse = e; } }); // scroll, drag-to-pan, double-click, arrow keys (viewport.js)
+initViewport({ canvas, overlay, scene, iso, strip, relayout, setMouse: e => { mouse = e; } }); // scroll, drag-to-pan, double-click, arrow keys (viewport.js)
 // A new scene size: lay the hall out again (desks glide, scribes walk, the right rooms move with their actors).
 function relayout() {
   hall = column() ? columnHall(layout.floors) : strip() ? stripOf(size.w) : hallOf(layout.bays ?? 0, layout.size ?? size, layout.wing);
@@ -392,7 +424,7 @@ const draw = guarded(now => {
         else hd.fail('3d', e);
       }
     }
-    if (!hdOn()) hall3d.draw(view, cast.actors, now);
+    if (!hdOn()) { if (!back3d()) return; hall3d.draw(view, cast.actors, now); }
     renderPlaques(view.blocks);
     syncLabels();
     syncStatusTags(true);

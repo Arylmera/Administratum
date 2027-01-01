@@ -7,9 +7,9 @@ import { RES } from './sprites.js';
 import { view as scaleSetting } from './settings.js';
 import { stripScale, colScale } from './stripwin.js';
 import { COL_W } from './column.js';
-import { view as viewMode } from './view.js';
+import { view as viewMode, toScreen } from './view.js';
 
-let canvas, overlay, scene, iso, strip, at, relayout, setMouse; // app.js's (initViewport)
+let canvas, overlay, scene, iso, strip, relayout, setMouse; // app.js's (initViewport)
 export let scale = 2;
 export let size = { ...SCENE }; // the scene's logical size, from the window and the Scale setting (fit)
 
@@ -89,7 +89,7 @@ export function fit(floor) { // floor: a floor point to centre on (a view switch
     least = Math.min(least, READABLE); // a big window's flat pixels are big: it may show more hall, down to READABLE
     scale = Math.min(scale, Math.max(least, Math.min(W / S.w, H / S.h)));
   }
-  if (floor) { scene(); const [x, y] = at(...floor); viewCentre = { x, y }; } // scene(): the 39° offset, fresh
+  if (floor) { scene(); const [x, y] = toScreen(...floor); viewCentre = { x, y }; } // scene(): the 39° offset, fresh. toScreen: under a 3D view too, the stage stays where 2.5D will show it
   applySize(W, H);
 }
 // The stage and the scene's CSS size for the window's W x H (CSS px), the view kept on its logical centre.
@@ -126,7 +126,7 @@ export function stepPan(ms) {
 export let drag = null, dragged = false;
 export let coarse; // matchMedia('(pointer: coarse)') (initViewport)
 export function initViewport(o) {
-  ({ canvas, overlay, scene, iso, strip, at, relayout, setMouse } = o);
+  ({ canvas, overlay, scene, iso, strip, relayout, setMouse } = o);
   stage = document.getElementById('stage'); world = document.getElementById('world');
   addEventListener('scroll', () => scrollTo(0, 0)); // the page never scrolls, only the stage's pan (index.html: overflow clip)
   // Click-and-hold drag pans once the pointer moves more than 4 px; a shorter move stays a click.

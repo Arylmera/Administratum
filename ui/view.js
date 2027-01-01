@@ -25,6 +25,7 @@ export { P39 };
 export const view = { mode: 'flat', strip: false, column: false, three: false, hd: false, anime: false };
 export const viewName = () => (view.column ? 'vstrip' : view.strip ? 'strip' : view.anime ? 'anime' : view.hd ? 'hd' : view.three ? '3d' : view.mode);
 export const hallView = name => (name === '39' || name === '3d' || name === 'hd' || name === 'anime' ? name : 'flat');
+const on39 = name => name !== 'flat' && hallView(name) === name; // laid out on the 39° projection: 2.5D and the 3D views (view.three)
 export const stripKind = name => name === 'strip' || name === 'vstrip';
 const listeners = new Set();
 export const onView = fn => { listeners.add(fn); return () => listeners.delete(fn); };
@@ -75,9 +76,10 @@ export function toScreen(x, y, z = 0, WALL = WALL_DEFAULT) {
 
 // Inverse of toScreen for a floor point (z = 0): flat is identity; 39 solves P39's continuous form (its floors
 // round to the nearest art px, so this lands within one logical px of the true floor point). mode: the view to
-// invert, by default the current one (a view switch inverts the one it leaves; the 39 offset is still its own).
+// invert, by default the current one (a view switch inverts the one it leaves; the 39 offset is still its own). The 3D
+// views keep the 2.5D stage under them: they invert as it does.
 export function toFloor(sx, sy, WALL = WALL_DEFAULT, mode = view.mode) {
-  if (mode !== '39') return [sx, sy];
+  if (!on39(mode)) return [sx, sy];
   const X = 2 * (sx - off.x), Y = 2 * (sy - off.y);
   const v = (Y - X / 3) * 6 / (5 * K), u = X + K * v;
   return [Math.round(u / 2), Math.round(v / 2 + WALL)];

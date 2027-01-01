@@ -13,7 +13,7 @@ doc.getBoundingClientRect = () => ({ width: win.w, height: win.h });
 header.getBoundingClientRect = () => ({ bottom: 40 });
 let S = { ...SCENE }, isoOn = true;
 initViewport({ canvas: document.createElement('canvas'), overlay: document.createElement('div'), scene: () => S, iso: () => isoOn, strip: () => false,
-  at: () => [0, 0], relayout: () => {}, setMouse: () => {} });
+  relayout: () => {}, setMouse: () => {} });
 
 // Flat reference: the scale the flat Auto view uses for this window.
 isoOn = false; S = { w: 300, h: 200 }; fit();
@@ -76,4 +76,16 @@ assert.ok(V.scale > 2 && !pannable(), 'rooms plan: a big hall is all in view on 
 S = { w: 2000, h: 2000 }; fit();
 assert.equal(V.scale, 2, 'rooms plan: never below READABLE');
 hallPlan.rooms = false;
+// A view switch keeps the floor point (app.js centreFloor -> fit), under a 3D view as in 2.5D: its hidden stage stands
+// where 2.5D will show it, whatever the 3D camera looks at.
+{
+  const { setView, sceneSize, toScreen, toFloor } = await import('./view.js'), { WALL } = await import('./layout.js');
+  const hall = { w: 1600, h: 1200 }, P = [700, 500], centre = name => toFloor((V.viewW / 2 - pan.x) / V.scale, (V.viewH / 2 - pan.y) / V.scale, WALL, name);
+  win = { w: 700, h: 500 };
+  for (const name of ['39', '3d', 'hd', 'anime']) {
+    setView(name); S = sceneSize(hall); fit(P);
+    const c = centre(name); assert.ok(Math.hypot(c[0] - P[0], c[1] - P[1]) <= 2, `${name}: centred on ${P} (${c})`);
+  }
+  setView('flat');
+}
 console.log('viewport ok');

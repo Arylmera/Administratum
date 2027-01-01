@@ -3,6 +3,7 @@
 // Drag: turn; Shift+drag or the right button: pan; wheel: zoom; double click: the first view again.
 import { WALL, zonesOf } from './layout.js';
 import { FIG } from './vox3d.js';
+import { store } from './settings.js';
 
 const WALL_Z = () => 2 * WALL; // the walls' height (art px; isohall.js roomPlan Z)
 export const FOV = 0.7; // the camera's vertical field of view (rad)
@@ -46,25 +47,39 @@ export function firstView(view, a, yaw = YAW0, pitch = PITCH0) {
   return { target, dist: hi };
 }
 
+export const PITCH = [0.05, 1.5]; // the pitch's range (rad): never level with the floor, never straight down
+const within = ([lo, hi], v) => Math.max(lo, Math.min(hi, v));
+// The saved camera (adm.cam3d) as far as it can be used: an angle that is no finite number is left out, the pitch and
+// the distance are brought within their ranges, and without a whole target and a distance there is no hall: the first view
+// is fitted. Not JSON, not an object: null.
+export function keptCam(text) {
+  let o = null;
+  try { o = JSON.parse(text || 'null'); } catch { /* damaged: the first view */ }
+  if (!o || typeof o !== 'object') return null;
+  const ok = Number.isFinite, whole = ok(o.dist) && o.dist > 0 && Array.isArray(o.target) && o.target.length === 3 && o.target.every(ok);
+  return { ...(ok(o.yaw) && { yaw: o.yaw }), ...(ok(o.pitch) && { pitch: within(PITCH, o.pitch) }), ...(whole && { dist: within(ZOOM, o.dist), target: o.target, hall: o.hall }) };
+}
+
 // -> { cam, step: the frame's camera, eye, mvp, sight: the walls in sight, look: what was drawn (for the picks), ... }
 export function makeCam(canvas) {
   // ---- the camera: orbit round the hall's centre ----
   const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? +q.get(k) : d); // ?yaw3d= ?pitch3d= ?at3d=u,v,distance: the preview's
   // the camera kept between runs (adm.cam3d), a hall of another size starting from the default view
-  let kept = null;
-  try { kept = JSON.parse(localStorage.getItem('adm.cam3d') ?? 'null'); } catch {}
+  let kept = keptCam(store.get('adm.cam3d', ''));
   // auto: the first view, fitted again when the set of rooms in use changes (firstView), until a turn, a pan or a zoom;
   // ease: a refit under way ({ t0, from, to }: target and distance), EASE_MS long
   const cam = { yaw: num('yaw3d', kept?.yaw ?? YAW0), pitch: num('pitch3d', kept?.pitch ?? PITCH0), dist: 0, target: [0, 0, 0], hall: '', auto: false, fit: '', ease: null };
   let saveAt = 0;
-  const keep = () => { clearTimeout(saveAt); saveAt = setTimeout(() => localStorage.setItem('adm.cam3d', JSON.stringify({ yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist, target: cam.target, hall: cam.hall })), 400); };
+  const keep = () => { clearTimeout(saveAt); saveAt = setTimeout(() => store.set('adm.cam3d', JSON.stringify({ yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist, target: cam.target, hall: cam.hall })), 400); };
   let drag = null;
   let moved = false; // the last press turned or panned (not a click)
   canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, pan: e.shiftKey || e.button === 2 }; moved = false; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointerup', () => { drag = null; keep(); });
+  // a press can end without its pointerup (a touch taken by the system, the capture lost): it ends the drag too
+  const release = () => { if (drag) { drag = null; keep(); } };
+  for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(e, release);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   // a double click: back to the first view (the default angle, the whole hall in sight)
-  canvas.addEventListener('dblclick', () => { cam.yaw = YAW0; cam.pitch = PITCH0; cam.dist = 0; kept = null; localStorage.removeItem('adm.cam3d'); stir(); });
+  canvas.addEventListener('dblclick', () => { cam.yaw = YAW0; cam.pitch = PITCH0; cam.dist = 0; kept = null; clearTimeout(saveAt); /* its clicks' own save */ store.set('adm.cam3d', ''); stir(); });
   // the last time the camera was moved: app.js draws every display frame meanwhile (moving), not the scene's 30 or idle fps
   let stirred = -Infinity;
   const stir = () => { stirred = performance.now(); };
@@ -74,9 +89,9 @@ export function makeCam(canvas) {
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4) moved = true;
     stir(); cam.auto = false; cam.ease = null;
     if (drag.pan) { const k = cam.dist / 900, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); cam.target = [cam.target[0] - dx * c * k, cam.target[1], cam.target[2] + dx * s * k - dy * k]; }
-    else { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.05, Math.min(1.5, cam.pitch + dy * 0.006)); }
+    else { cam.yaw -= dx * 0.006; cam.pitch = within(PITCH, cam.pitch + dy * 0.006); }
   });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(ZOOM[0], Math.min(ZOOM[1], cam.dist * Math.exp(e.deltaY * 0.001))); cam.auto = false; cam.ease = null; keep(); stir(); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = within(ZOOM, cam.dist * Math.exp(e.deltaY * 0.001)); cam.auto = false; cam.ease = null; keep(); stir(); }, { passive: false });
 
   // the camera's projection x view at distance dist (aspect a), round cam.target at cam.yaw and cam.pitch; near and far
   // by the distance: a fixed near of 4 left the far floor some 0.02 art px of depth precision
